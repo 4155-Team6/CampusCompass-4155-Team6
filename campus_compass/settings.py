@@ -48,11 +48,26 @@ if not SECRET_KEY:
 DEBUG = _env_bool("DEBUG", default="False")
 
 # Comma-separated list, e.g. "campus-compass.onrender.com,localhost,127.0.0.1".
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-    if host.strip()
-]
+# Unset is fine in development (defaults to localhost) but a hard error in a
+# deployed environment, matching the SECRET_KEY / DATABASE_URL guards — an
+# unset value there otherwise surfaces as opaque DisallowedHost 400s. Render
+# injects RENDER_EXTERNAL_HOSTNAME on every deploy, so the first deploy works
+# before anyone sets ALLOWED_HOSTS by hand.
+_allowed_hosts_raw = os.environ.get("ALLOWED_HOSTS")
+if _allowed_hosts_raw is None:
+    render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+    if render_hostname:
+        _allowed_hosts_raw = render_hostname
+    elif DEBUG:
+        _allowed_hosts_raw = "localhost,127.0.0.1"
+    else:
+        raise ImproperlyConfigured(
+            "ALLOWED_HOSTS is not set. A deployed environment must list its "
+            "hostname(s), e.g. ALLOWED_HOSTS=campus-compass.onrender.com "
+            "(see docs/setup.md)."
+        )
+
+ALLOWED_HOSTS = [host.strip() for host in _allowed_hosts_raw.split(",") if host.strip()]
 
 # Render terminates TLS at its proxy; trust the forwarded host for CSRF.
 CSRF_TRUSTED_ORIGINS = [
@@ -125,7 +140,8 @@ if not DATABASE_URL:
     if not DEBUG:
         raise ImproperlyConfigured(
             "DATABASE_URL is not set. A deployed environment must point at a "
-            "PostgreSQL database (see docs/setup.md and render.yaml)."
+            "PostgreSQL database (see docs/setup.md and render.yaml). "
+            "For a local SQLite start, set DEBUG=True instead."
         )
     DATABASE_URL = f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
 

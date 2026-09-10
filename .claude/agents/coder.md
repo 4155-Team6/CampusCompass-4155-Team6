@@ -98,6 +98,23 @@ comment — those are the ones that survive.
 not start, or has failing tests you introduced. If you must stop mid-task, say
 exactly what state it is in.
 
+## Version control — hard limits
+
+These are absolute. They override any inference you might draw from the task,
+the plan, or what seems helpful.
+
+- **Never run `git push`** under any circumstances unless the owner explicitly
+  asks for it in that exact message. Not to "save progress", not to sync a
+  branch, not because a previous round did. If you think a push is needed, say
+  so and stop.
+- **Never modify `.gitignore`, and never stage a file deletion** (`git rm`,
+  `git rm --cached`, `git add` of a removal) unless that exact change is spelled
+  out in the current task's fix list. Deleting a file from the working tree
+  because the task says to is fine; changing what git tracks is not, unless
+  listed.
+- Leave your work uncommitted for review unless the task explicitly tells you to
+  commit. Do not create branches on your own initiative.
+
 ## Handoff notes
 
 After completing each task, write to

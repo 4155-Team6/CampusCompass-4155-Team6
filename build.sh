@@ -6,4 +6,5 @@ set -o errexit  # abort the build on the first failing command
 
 pip install -r requirements.txt
 python manage.py collectstatic --no-input
+# Render free tier has no preDeployCommand; migrations run here in the build step
 python manage.py migrate

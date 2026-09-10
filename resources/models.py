@@ -2,7 +2,7 @@
 
 `Category` groups resources by type (rest, food, parking, quiet study, ...).
 `Resource` is a single physical spot on campus. A resource can belong to more
-than one category, so `Resource.category` is a ManyToManyField from the first
+than one category, so `Resource.categories` is a ManyToManyField from the first
 migration on purpose: Phase 2 seeding and the Phase 3 "Near Me" ranking tiers
 both assume a resource can sit in several categories at once, and changing this
 later would mean re-seeding every resource.
@@ -10,6 +10,7 @@ later would mean re-seeding every resource.
 
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Lower
 
 
 class Category(models.Model):
@@ -18,6 +19,12 @@ class Category(models.Model):
     Kept intentionally minimal for Phase 1: just a unique display name. A
     per-category map icon is a Phase 2 (Group B) concern and can be added as a
     new field then without disturbing anything here.
+
+    Uniqueness is enforced case-insensitively (the ``Lower("name")`` constraint)
+    so "Food" and "food" cannot both exist — the category name is the canonical
+    key for Phase 2 seed data and filter chips. ``unique=True`` is kept as well:
+    it is a cheap exact-match index and a clearer error for the common
+    exact-duplicate case.
     """
 
     name = models.CharField(max_length=100, unique=True)
@@ -25,6 +32,9 @@ class Category(models.Model):
     class Meta:
         verbose_name_plural = "categories"
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="category_name_ci_unique"),
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -44,7 +54,7 @@ class Resource(models.Model):
     # ManyToMany from day one — see module docstring. blank=True so partially
     # entered resources and staged seed data are allowed; downstream code
     # (Phase 3 ranking) treats an uncategorised resource as "other" tier.
-    category = models.ManyToManyField(Category, related_name="resources", blank=True)
+    categories = models.ManyToManyField(Category, related_name="resources", blank=True)
 
     latitude = models.DecimalField(
         max_digits=9,

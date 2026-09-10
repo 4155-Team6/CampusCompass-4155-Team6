@@ -60,10 +60,14 @@ Quick start from a fresh clone:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # then set SECRET_KEY and DATABASE_URL
+cp .env.example .env          # then edit .env: set SECRET_KEY, and DEBUG=True for local dev
 python manage.py migrate
 python manage.py runserver
 ```
+
+Leaving `DATABASE_URL` commented out in `.env` gives a zero-config SQLite start,
+which is all you need to run the app locally. To use local PostgreSQL instead
+(recommended before signing off backend work), see [`docs/setup.md`](docs/setup.md).
 
 Open http://127.0.0.1:8000/ for the placeholder landing page and
 http://127.0.0.1:8000/admin/ for the Django admin.

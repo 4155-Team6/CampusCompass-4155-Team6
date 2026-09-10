@@ -20,8 +20,9 @@ pip install -r requirements.txt
 cp .env.example .env
 #    Then edit .env:
 #      - SECRET_KEY: any non-empty string is fine locally
-#      - DATABASE_URL: point at your local Postgres (see below), or delete the
-#        line to use the SQLite fallback
+#      - DEBUG: set to True for local development
+#      - DATABASE_URL: stays commented out for a zero-config SQLite start;
+#        uncomment and point it at your local Postgres to use Postgres (see below)
 
 # 4. Apply migrations
 python manage.py migrate
@@ -58,10 +59,11 @@ DATABASE_URL=postgres://campus_compass:campus_compass@localhost:5432/campus_comp
 
 ### SQLite fallback (quick start only)
 
-If `DATABASE_URL` is not set **and** `DEBUG=True`, the project uses a local
-`db.sqlite3` file. This is only for convenience and CI smoke tests — all real
-work targets Postgres. When `DEBUG=False`, a missing `DATABASE_URL` is a hard
-startup error (no silent downgrade in a deployed environment).
+`.env.example` ships with `DATABASE_URL` commented out, so a bare
+`cp .env.example .env` (plus `DEBUG=True`) uses a local `db.sqlite3` file. This
+is only for convenience and CI smoke tests — all real work targets Postgres.
+When `DEBUG=False`, a missing `DATABASE_URL` is a hard startup error (no silent
+downgrade in a deployed environment).
 
 ## Environment variables
 
@@ -69,7 +71,7 @@ startup error (no silent downgrade in a deployed environment).
 |---|---|---|
 | `SECRET_KEY` | yes | Django secret key. No default — startup fails without it. |
 | `DEBUG` | no (default `False`) | `True` enables debug pages and the SQLite fallback. |
-| `ALLOWED_HOSTS` | no (default `localhost,127.0.0.1`) | Comma-separated hostnames. |
+| `ALLOWED_HOSTS` | yes in deploys | Comma-separated hostnames. Defaults to `localhost,127.0.0.1` when unset **and** `DEBUG=True`; unset with `DEBUG=False` is a hard startup error. |
 | `CSRF_TRUSTED_ORIGINS` | no | Comma-separated full origins (`https://host`). Needed for the Render deploy. |
 | `DATABASE_URL` | yes in deploys | PostgreSQL connection string. |
 
@@ -80,10 +82,11 @@ startup error (no silent downgrade in a deployed environment).
 Everything required is in the repo:
 
 - `render.yaml` — blueprint defining one free web service + one free managed
-  Postgres database.
-- `build.sh` — install deps, `collectstatic`, `migrate`.
-- `Procfile` — `gunicorn campus_compass.wsgi:application` (Render can also read
-  the start command from `render.yaml`).
+  Postgres database. It is the source of truth for the build and start
+  commands (`buildCommand: ./build.sh`, `startCommand: gunicorn
+  campus_compass.wsgi:application`).
+- `build.sh` — install deps, `collectstatic`, `migrate`. Migrations run in the
+  build step because Render's free tier has no `preDeployCommand`.
 - WhiteNoise serves static files from the app process, so no separate static
   host is needed.
 
@@ -93,8 +96,11 @@ Steps for the deployer:
 2. In Render: **New > Blueprint**, point it at the repo. Render reads
    `render.yaml` and provisions the web service and database.
 3. `DATABASE_URL` is wired automatically from the database. `SECRET_KEY` is
-   generated. `DEBUG` is `False`.
-4. After the first deploy, set `ALLOWED_HOSTS` to the assigned hostname (e.g.
+   generated. `DEBUG` is `False`. `ALLOWED_HOSTS` is left unset — settings fall
+   back to Render's `RENDER_EXTERNAL_HOSTNAME`, so the first deploy comes up
+   without manual host config.
+4. After the first deploy, for a stable value (and once you add a custom
+   domain) set `ALLOWED_HOSTS` to the assigned hostname (e.g.
    `campus-compass.onrender.com`) and `CSRF_TRUSTED_ORIGINS` to
    `https://campus-compass.onrender.com`, then trigger a redeploy.
 5. Confirm the landing page loads at the Render URL. This satisfies the Phase 1
