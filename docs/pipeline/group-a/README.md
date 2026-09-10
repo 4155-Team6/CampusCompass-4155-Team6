@@ -7,4 +7,5 @@
 - Awaiting: —
 
 ## Files
-(none yet — the coder will add build notes here after the first task)
+- `01-task1-2-build-notes.md` — coder build notes for Phase 1 Tasks 1 & 2
+  (Django project + Postgres + Render pipeline; `Resource` / `Category` models).

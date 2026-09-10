@@ -1,0 +1,51 @@
+/* Global styles for Campus Compass. Phase 1 only needs the placeholder
+   landing page to look intentional rather than broken. */
+
+:root {
+  --uncc-green: #005035;
+  --uncc-gold: #a49665;
+  --text: #1b1b1b;
+  --bg: #f7f7f4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+main {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.landing {
+  max-width: 32rem;
+  text-align: center;
+}
+
+.landing h1 {
+  margin: 0 0 0.5rem;
+  font-size: 2.5rem;
+  color: var(--uncc-green);
+}
+
+.landing .tagline {
+  font-size: 1.25rem;
+  margin: 0 0 1.5rem;
+}
+
+.landing .status {
+  color: #555;
+  border-top: 3px solid var(--uncc-gold);
+  padding-top: 1.5rem;
+}
