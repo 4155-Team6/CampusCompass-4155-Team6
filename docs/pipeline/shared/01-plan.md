@@ -38,7 +38,7 @@ the team's quality tooling (lint, format, CI, tests) enforced from day one.
 1. `[Group A]` Initialize the Django project, connect it to a Postgres database
    on Render, and confirm the deploy pipeline works end to end with a
    placeholder page.
-2. `[Group A]` Define the `Resource` model (name, category — many-to-many, not
+2. `[Group A]` Define the `Resource` model (name, categories — many-to-many, not
    a single field — latitude/longitude, floor as a plain text/number
    attribute, hours, description, photo) and the `Category` model.
 3. `[Group A]` Define `Club`, `ClubRole` (title, fixed permission flags:

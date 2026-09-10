@@ -52,6 +52,30 @@ Planned for later phases, should time allow:
 
 Python and Django were chosen because the whole team already knows Python, and Django's built-in admin panel and auth system cover much of the project's account and approval-flow needs without custom-building them. PostgreSQL pairs natively with Django and supports geospatial queries for the Near Me ranking engine. Leaflet.js was chosen over a React frontend to keep the learning curve low given mixed JavaScript experience across the team. Render was chosen for hosting since it requires no dedicated DevOps experience and offers a free tier suitable for this project.
 
+## Local Development
+
+Quick start from a fresh clone:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env          # then edit .env: set SECRET_KEY, and DEBUG=True for local dev
+python manage.py migrate
+python manage.py runserver
+```
+
+Leaving `DATABASE_URL` commented out in `.env` gives a zero-config SQLite start,
+which is all you need to run the app locally. To use local PostgreSQL instead
+(recommended before signing off backend work), see [`docs/setup.md`](docs/setup.md).
+
+Open http://127.0.0.1:8000/ for the placeholder landing page and
+http://127.0.0.1:8000/admin/ for the Django admin.
+
+Full instructions — local PostgreSQL setup, the SQLite fallback, every
+environment variable, and Render deployment steps — are in
+[`docs/setup.md`](docs/setup.md).
+
 ## Scrum Team Roles
 
 | Role | Team Member |

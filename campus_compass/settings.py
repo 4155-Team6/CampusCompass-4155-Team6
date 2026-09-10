@@ -1,0 +1,205 @@
+"""
+Django settings for the Campus Compass project.
+
+All environment-specific values (secret key, debug flag, allowed hosts, database
+URL) are read from environment variables so the same code runs unchanged on a
+developer laptop and on Render. Local development loads those variables from a
+`.env` file via python-dotenv; Render injects them directly.
+
+See docs/setup.md for the from-fresh-clone setup steps.
+"""
+
+import os
+from pathlib import Path
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load a local .env if present. On Render there is no .env file and the platform
+# supplies the variables, so a missing file here is expected, not an error.
+load_dotenv(BASE_DIR / ".env")
+
+
+def _env_bool(name: str, default: str = "False") -> bool:
+    """Read an environment variable as a boolean.
+
+    Accepts the common truthy spellings ("1", "true", "yes", "on"), case
+    insensitively. Any other value (including unset) resolves to False unless a
+    different ``default`` string is passed.
+    """
+    return os.environ.get(name, default).strip().lower() in {"1", "true", "yes", "on"}
+
+
+# --- Core security settings -------------------------------------------------
+
+# SECRET_KEY has no default on purpose: a shared fallback key is a security
+# footgun. Developers copy .env.example (which ships a throwaway dev key) and
+# Render sets a generated value.
+SECRET_KEY = os.environ.get("SECRET_KEY")
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "SECRET_KEY is not set. Copy .env.example to .env for local development, "
+        "or set SECRET_KEY in the environment (see docs/setup.md)."
+    )
+
+DEBUG = _env_bool("DEBUG", default="False")
+
+# Comma-separated list, e.g. "campus-compass.onrender.com,localhost,127.0.0.1".
+# Unset is fine in development (defaults to localhost) but a hard error in a
+# deployed environment, matching the SECRET_KEY / DATABASE_URL guards — an
+# unset value there otherwise surfaces as opaque DisallowedHost 400s. Render
+# injects RENDER_EXTERNAL_HOSTNAME on every deploy, so the first deploy works
+# before anyone sets ALLOWED_HOSTS by hand.
+_allowed_hosts_raw = os.environ.get("ALLOWED_HOSTS")
+if _allowed_hosts_raw is None:
+    render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+    if render_hostname:
+        _allowed_hosts_raw = render_hostname
+    elif DEBUG:
+        _allowed_hosts_raw = "localhost,127.0.0.1"
+    else:
+        raise ImproperlyConfigured(
+            "ALLOWED_HOSTS is not set. A deployed environment must list its "
+            "hostname(s), e.g. ALLOWED_HOSTS=campus-compass.onrender.com "
+            "(see docs/setup.md)."
+        )
+
+ALLOWED_HOSTS = [host.strip() for host in _allowed_hosts_raw.split(",") if host.strip()]
+
+# Render terminates TLS at its proxy; trust the forwarded host for CSRF.
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+
+# --- Application definition ------------------------------------------------
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "resources",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    # WhiteNoise serves collected static files in every environment so the
+    # single Render service needs no separate static host or CDN.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "campus_compass.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "campus_compass.wsgi.application"
+
+
+# --- Database ------------------------------------------------------------------
+
+# PostgreSQL is the project database (see the build plan tech-stack table).
+# It is configured entirely through DATABASE_URL, e.g.
+#   postgres://USER:PASSWORD@HOST:5432/campus_compass
+# Render's managed Postgres sets this automatically (wired in render.yaml).
+#
+# When DATABASE_URL is unset we fall back to a local SQLite file. This is a
+# deliberate, documented convenience for a zero-config local start and for CI
+# smoke tests; it is NOT for production. When DEBUG is False (i.e. a deployed
+# environment) a missing DATABASE_URL is a hard error instead of a silent
+# downgrade.
+DATABASE_URL = os.environ.get("DATABASE_URL")
+if not DATABASE_URL:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "DATABASE_URL is not set. A deployed environment must point at a "
+            "PostgreSQL database (see docs/setup.md and render.yaml). "
+            "For a local SQLite start, set DEBUG=True instead."
+        )
+    DATABASE_URL = f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
+
+DATABASES = {
+    "default": dj_database_url.parse(
+        DATABASE_URL,
+        conn_max_age=600,
+        conn_health_checks=True,
+    )
+}
+
+
+# --- Password validation -----------------------------------------------------
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+
+# --- Internationalization --------------------------------------------------
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "America/New_York"
+USE_I18N = True
+USE_TZ = True
+
+
+# --- Static and media files ----------------------------------------------------
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+
+# Compressed, hash-named static files served by WhiteNoise.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+# Uploaded resource photos. On Render's ephemeral disk these do not survive a
+# redeploy; a persistent disk or object storage is a later concern, out of
+# scope for Phase 1.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+# --- Production hardening ---------------------------------------------------
+
+# Applied only when DEBUG is off so local HTTP development is unaffected.
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
