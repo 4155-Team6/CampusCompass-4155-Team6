@@ -2,83 +2,124 @@
 
 ITSC 4155 Group Project — UNC Charlotte
 
-## Project Overview
+Live: https://campus-compass-hz5d.onrender.com
 
-Campus Compass is a campus resource web application that helps UNC Charlotte students quickly find useful resources around campus. Students will be able to use an interactive, icon-based map to locate resources such as quiet study areas, places to rest, food and vending locations, parking, charging spots, and club events.
+## Project overview
 
-A major planned feature is a **Near Me** recommendation system — the project's core computational component. Near Me will recommend and rank nearby resources based on factors such as the student's location, distance, resource category priority (rest/shelter spots first, then food, then everything else), and recent crowd-reported availability. If GPS permission is unavailable, students will be able to manually select a campus building as their location.
+Campus Compass helps UNC Charlotte students find places on campus worth going to
+right now — somewhere to sit out of the weather, food, a quiet spot to study,
+parking, a vending machine, or a club event. Campus buildings and the resources
+inside them both appear as icons on a map; tapping a building opens a panel
+listing everything it contains.
 
-Campus Compass is delivered as a Progressive Web App (PWA) — installable to a phone's home screen without requiring native iOS/Android development or app store review.
+Its distinguishing feature is **Near Me**, a weighted ranking function that
+scores nearby resources against category priority, walking distance, and
+availability reported by other students. That ranking, not the map, is the
+project's computational component.
 
-## Problem Statement
+Registered clubs can post events tied to a location, with registration,
+capacity limits and waitlists.
 
-UNC Charlotte students often need to find campus resources quickly, such as a quiet place to study, nearby food, parking, or a charging spot. That information is currently spread across multiple sources, and it can be difficult to know which options are closest, currently available, or relevant to a student's location.
+## Problem statement
 
-Campus Compass aims to address this problem by providing a single web application where students can discover, filter, and rank campus resources. The application is intended to reduce the time spent searching for resources and to support more informed decisions through location-based recommendations and student-reported availability.
+Students often need a place to go with only a few minutes to find it — between
+classes, before a shift, waiting out weather. That information is scattered
+across university pages that are organised by department rather than by "where
+can I go right now", and none of it reflects whether a place is actually
+available at this moment.
 
-## Planned Features
+Campus Compass puts it in one place, ranks it by what a student in a hurry
+actually wants, and lets students keep it accurate for each other.
 
-The following features are planned for Campus Compass. These items describe intended functionality and are not yet implemented.
+## Features
 
-- **Interactive campus resource map:** Display campus resources on a map, with a distinct icon per category, so students can visually locate study areas, rest spots, food and vending locations, parking, charging spots, and club events.
-- **Search and category filtering:** Allow students to search for resources and filter results by category.
-- **Near Me ranked recommendations:** Recommend and rank nearby resources based on student location, distance, resource category priority, and recent crowd-reported availability. If GPS permission is unavailable, students will be able to manually select a campus building.
-- **Student tips and availability reports:** Allow students to share tips and report current availability for campus resources, with rate limiting to prevent abuse.
-- **Favorites:** Allow students to save resources they want to find again later.
-- **Reporting incorrect resource information:** Allow students to flag resource details that appear inaccurate so the information can be reviewed by an admin. Conflicting reports on the same resource are all retained, not auto-merged.
-- **Vending machine and charging spot locations:** Include vending machines and charging spots as discoverable campus resources, including which floor they're on where applicable. Starts as a team-sourced list and grows over time.
-- **Club registration:** Allow clubs to register through the application, with a unique (case-insensitive) club name enforced at registration. Registration creates a President role for the submitter automatically.
-- **Club officer roles:** Allow a club president to create custom titled roles (e.g. "Treasurer") and assign members to them with a chosen subset of a fixed set of permissions (post events, edit club info, manage members, approve members).
-- **Club ownership transfer:** Allow a club president to transfer leadership to another current member — for example, when they graduate — with an admin override available if a president becomes inactive.
-- **Admin approval for club registrations:** Require administrator review and approval before a club registration becomes visible to students.
-- **Club event posting:** Allow approved clubs to post events tied to a map location, discoverable on the map and in an Events view.
-- **Admin issue review:** Give admins a queue of flagged resource reports to review and resolve.
+Implemented:
 
-Planned for later phases, should time allow:
-- **Walking ETA:** Show estimated walking time to a resource, alongside distance.
-- **Admin analytics:** A basic view showing the most-favorited and most-viewed resources.
+- Campus resources with categories, coordinates and photos, editable in the
+  Django admin
 
-## Technology Stack
+Planned, in roughly build order:
+
+- **Buildings on the map** — every major campus building as an icon, with a panel
+  listing the resources and events inside it
+- **Parking** — decks and surface lots with permit type and rate information
+- **Search and category filtering** — results grouped under the building that
+  contains them
+- **Near Me ranked recommendations** — weighted by category tier, distance and
+  recent availability reports, with a manual building selector when GPS is
+  unavailable
+- **Tips and availability reports** — students report whether a spot is empty,
+  moderate or full, which feeds the ranking
+- **Favourites** — save resources, buildings and parking facilities
+- **Report incorrect information** — one queue for admins covering buildings,
+  resources and parking; conflicting reports are all kept, never merged
+- **Club registration and approval** — unique club names, admin review before a
+  club becomes visible
+- **Club roles and membership** — ranked roles with four permissions; officers
+  can add members and students can request to join
+- **Ownership transfer and succession** — presidents hand off voluntarily, and
+  departures nominate the next-ranked member automatically
+- **Events** — posted by approved clubs, tied to a location, with capacity,
+  waitlists and members-only visibility
+- **Notifications** — in-app bell for waitlist promotions, cancellations and
+  club changes
+- **Simulated parking occupancy** — availability that changes over the day,
+  clearly labelled as simulated
+
+Later, if time allows: walking ETA from a routing service, offline caching,
+installable PWA, Center City campus.
+
+## Technology stack
 
 | Layer | Choice |
 | --- | --- |
-| Language | Python |
-| Backend framework | Django |
-| Database | PostgreSQL |
-| Frontend | Django server-rendered templates + Leaflet.js |
-| Hosting | Render (single deployment) |
-| Code quality | Black (formatter), Ruff (linter), pre-commit, GitHub Actions CI |
+| Language | Python 3.12+ |
+| Backend | Django 5.2 |
+| Database | PostgreSQL 15+ |
+| Frontend | Django templates + Leaflet.js |
+| Map tiles | OpenStreetMap via Leaflet |
+| Off-campus search | Google Places API |
+| Hosting | Render, single deployment |
+| Code quality | Black, Ruff, pre-commit, GitHub Actions |
 | Testing | pytest, pytest-django |
 
-Python and Django were chosen because the whole team already knows Python, and Django's built-in admin panel and auth system cover much of the project's account and approval-flow needs without custom-building them. PostgreSQL pairs natively with Django and supports geospatial queries for the Near Me ranking engine. Leaflet.js was chosen over a React frontend to keep the learning curve low given mixed JavaScript experience across the team. Render was chosen for hosting since it requires no dedicated DevOps experience and offers a free tier suitable for this project.
+Python and Django because the whole team already knows Python, and Django's
+admin and auth cover the approval queues and accounts without custom work.
+PostgreSQL because it pairs natively with Django and is what Render provides.
+Leaflet rather than Google Maps for the base map because it needs no API key or
+billing account, which keeps the one external key we do use narrow in scope.
 
-## Local Development
+## Local development
 
-Quick start from a fresh clone:
+Requires **Python 3.12 or newer** — Django 5.2 will not install on older
+versions.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env          # then edit .env: set SECRET_KEY, and DEBUG=True for local dev
+python3.12 -m venv venv
+source venv/bin/activate
+pip install -r requirements-dev.txt
+pre-commit install
+cp .env.example .env          # then set SECRET_KEY and DEBUG=True
 python manage.py migrate
+pytest                        # all tests should pass
 python manage.py runserver
 ```
 
-Leaving `DATABASE_URL` commented out in `.env` gives a zero-config SQLite start,
-which is all you need to run the app locally. To use local PostgreSQL instead
-(recommended before signing off backend work), see [`docs/setup.md`](docs/setup.md).
+Leaving `DATABASE_URL` commented out in `.env` gives a zero-config SQLite start.
+Local PostgreSQL is recommended for backend work and needs two easily-missed
+grants — see [`docs/setup.md`](docs/setup.md), which also covers every
+environment variable, the development tooling and deployment.
 
-Open http://127.0.0.1:8000/ for the placeholder landing page and
-http://127.0.0.1:8000/admin/ for the Django admin.
+## Design reference
 
-Full instructions — local PostgreSQL setup, the SQLite fallback, every
-environment variable, and Render deployment steps — are in
-[`docs/setup.md`](docs/setup.md).
+[`docs/pipeline/shared/mockups/design-reference.html`](docs/pipeline/shared/mockups/design-reference.html)
+— open it in a browser. It shows every agreed screen with the reasoning behind
+each decision, and works offline. Read it before building anything with a user
+interface.
 
-## Scrum Team Roles
+## Scrum team
 
-| Role | Team Member |
+| Role | Team member |
 | --- | --- |
 | Product Owner | Monkpeh |
 | Scrum Master | Smriti Bhemireddy |
@@ -87,28 +128,49 @@ environment variable, and Render deployment steps — are in
 | Developer | Joseph Watson |
 | Developer | Marcus Conlon |
 
-## Agile/Scrum Development Approach
+## How we work
 
-The team will use Scrum throughout development. Work will be organized into sprints, with regular planning, stand-ups, reviews, and retrospectives to keep progress visible and aligned with course and product goals.
+Work is organised into sprints with planning, stand-ups, reviews and
+retrospectives. Product Backlog Items are tracked as GitHub Issues.
 
-Product Backlog Items will be tracked through **GitHub Issues**. Issues will represent planned work such as features, user stories, and tasks, and they will be used to manage the product backlog as the project moves from planning into implementation.
+The project board runs five lanes: **To Do → In Progress → Review → Test →
+Done**. An issue is reassigned to a different developer at each handoff between
+In Progress, Review and Test, so review is real rather than self-approval.
 
-The GitHub Project board follows five lanes: **To Do → In Progress → Review → Test → Done**. An issue is reassigned to a different developer at each handoff between In Progress, Review, and Test, to ensure real review rather than self-approval.
+### Task groups
 
-### Task Groups
+| Group | Owns |
+| --- | --- |
+| **A** | Models, business logic, ranking algorithm, event backend, occupancy simulation |
+| **B** | Leaflet map, all UI templates, Events tab, notification bell |
+| **C** | Seed data, import scripts, admin data-entry tooling, distance calculation |
+| **D** | Club registration, membership, roles, reports, rate limiting |
+| **E** | Lint, CI, tests, agent pipeline, deployment, releases, onboarding docs |
 
-Work is organized into five task groups, so contributors can pick up related work consistently:
+Event *backend* logic sits with Group A; the Events *tab and UI* sit with Group
+B. Group D owns clubs and membership only.
 
-- **Group A — Backend & Core Logic:** data models, auth, the Near Me ranking algorithm, club role/permission logic
-- **Group B — Frontend & Map:** Leaflet integration, icon rendering, search/filter UI, favorites and events views
-- **Group C — Data & Seeding:** initial resource data, admin data-entry tooling, vending machine data, walking ETA
-- **Group D — Club & Admin Workflows:** club registration/approval, event posting, issue review, rate limiting
-- **Group E — Quality, Process & Deployment:** linting/CI setup, testing, the AI-assisted build pipeline, Render deployment
+### Branching
 
-### AI-Assisted Development
+Feature branches off `main`, named `group-<letter>/phase<n>`, merged by pull
+request. Pre-commit hooks format and lint before every commit; the same checks
+run in CI on every pull request.
 
-The team uses a four-stage agent pipeline (architect → coder → tester → manager) in Claude Code to structure AI-assisted development, defined in `.claude/agents/`. Each task group works from its own namespaced folder under `docs/pipeline/<group>/`, referencing the shared build plan at `docs/pipeline/shared/01-plan.md`. Every team member is expected to understand any code an AI agent produces on their behalf, per the course's academic integrity policy.
+### AI-assisted development
 
-## Current Project Status
+A four-stage agent pipeline (architect → coder → tester → manager) in Claude
+Code structures AI-assisted work, defined in `.claude/agents/`. Each task group
+works from its own folder under `docs/pipeline/<group>/`, against the shared
+build plan at [`docs/pipeline/shared/01-plan.md`](docs/pipeline/shared/01-plan.md).
 
-Campus Compass is currently in the **planning and initial setup** stage. The product vision, feature set, tech stack, and development process are defined, and the initial GitHub Issues backlog and Scrum board are in place. Implementation of the features listed above has not yet begun.
+Every team member is expected to understand any code produced on their behalf,
+per the course's academic integrity policy.
+
+## Project status
+
+**Phase 1 complete.** The Django project is deployed on Render with PostgreSQL,
+the `Category` and `Resource` models are in place, and lint, tests and CI are
+running. Phase 2 — buildings, parking and real seed data — is next.
+
+The full phase breakdown is in
+[`docs/pipeline/shared/01-plan.md`](docs/pipeline/shared/01-plan.md).

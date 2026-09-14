@@ -1,114 +1,188 @@
-# Campus Compass — local setup & deployment
+# Campus Compass — local setup and deployment
 
 ## Prerequisites
 
-- Python 3.9+ (Render runs 3.12; the project also runs on 3.9)
-- PostgreSQL 14+ running locally (recommended). A SQLite fallback exists for a
-  zero-config quick start — see "Database options" below.
+- **Python 3.12 or newer.** Django 5.2 and Pillow 12 do not run on 3.11 or below.
+  Check with `python3.12 --version`. On macOS, `brew install python@3.12` if you
+  do not have it.
+- **PostgreSQL 15 or newer** running locally. A SQLite fallback exists for a
+  zero-config start, but all real work targets Postgres — see "Database options".
 
 ## From a fresh clone
 
 ```bash
-# 1. Create and activate a virtual environment
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+# 1. Create and activate a virtual environment (must be 3.12+)
+python3.12 -m venv venv
+source venv/bin/activate         # Windows: venv\Scripts\activate
 
-# 2. Install dependencies
-pip install -r requirements.txt
+# 2. Install runtime and development dependencies
+pip install -r requirements-dev.txt
 
-# 3. Create your local env file
+# 3. Install the git hooks that format and lint on commit
+pre-commit install
+
+# 4. Create your local env file
 cp .env.example .env
 #    Then edit .env:
-#      - SECRET_KEY: any non-empty string is fine locally
+#      - SECRET_KEY: generate one with
+#          python -c "import secrets; print(secrets.token_urlsafe(50))"
 #      - DEBUG: set to True for local development
-#      - DATABASE_URL: stays commented out for a zero-config SQLite start;
-#        uncomment and point it at your local Postgres to use Postgres (see below)
+#      - DATABASE_URL: leave commented for SQLite, or point it at local
+#        Postgres (see "Database options")
 
-# 4. Apply migrations
+# 5. Apply migrations
 python manage.py migrate
 
-# 5. Run the dev server
+# 6. Confirm the setup works
+pytest
+
+# 7. Run the dev server
 python manage.py runserver
-#    Open http://127.0.0.1:8000/  -> placeholder landing page
-#    Open http://127.0.0.1:8000/admin/  -> admin login
 ```
 
-Create an admin account with `python manage.py createsuperuser` if you need to
-log into `/admin/`.
+`pytest` passing is the real signal that your environment is correct — it
+exercises the database, the models and a rendered page. If all tests pass, you
+are set up properly.
+
+Open http://127.0.0.1:8000/ for the landing page and
+http://127.0.0.1:8000/admin/ for the Django admin. Create an admin account with
+`python manage.py createsuperuser` if you need to log in.
 
 ## Database options
 
-The database is configured entirely by the `DATABASE_URL` environment variable
-(parsed by `dj-database-url`).
+The database is configured entirely by the `DATABASE_URL` environment variable,
+parsed by `dj-database-url`.
 
 ### Local PostgreSQL (recommended — matches production)
 
-Create a database and matching role once:
+Run these once in a superuser `psql` session
+(`psql -U postgres`, using the password set when Postgres was installed):
+
+```sql
+CREATE DATABASE campus_compass;
+CREATE USER campus_compass_user WITH PASSWORD 'choose-a-local-password';
+GRANT ALL PRIVILEGES ON DATABASE campus_compass TO campus_compass_user;
+```
+
+Then connect to that database and grant schema rights:
 
 ```bash
-# Using a superuser psql session:
-CREATE ROLE campus_compass WITH LOGIN PASSWORD 'campus_compass';
-CREATE DATABASE campus_compass OWNER campus_compass;
+psql -U postgres campus_compass
 ```
+
+```sql
+GRANT ALL ON SCHEMA public TO campus_compass_user;
+ALTER USER campus_compass_user CREATEDB;
+```
+
+Both of those last two are required and easy to miss:
+
+- **`GRANT ALL ON SCHEMA public`** — Postgres 15 changed the default so a new
+  role no longer gets rights on the `public` schema automatically. Without it,
+  `migrate` fails with `permission denied for schema public`.
+- **`ALTER USER ... CREATEDB`** — Django creates a throwaway
+  `test_campus_compass` database for each test run. Without this, `pytest`
+  fails with `permission denied to create database`.
 
 Then in `.env`:
 
 ```
-DATABASE_URL=postgres://campus_compass:campus_compass@localhost:5432/campus_compass
+DATABASE_URL=postgres://campus_compass_user:choose-a-local-password@localhost:5432/campus_compass
 ```
 
 ### SQLite fallback (quick start only)
 
 `.env.example` ships with `DATABASE_URL` commented out, so a bare
-`cp .env.example .env` (plus `DEBUG=True`) uses a local `db.sqlite3` file. This
-is only for convenience and CI smoke tests — all real work targets Postgres.
-When `DEBUG=False`, a missing `DATABASE_URL` is a hard startup error (no silent
-downgrade in a deployed environment).
+`cp .env.example .env` plus `DEBUG=True` uses a local `db.sqlite3` file. This is
+for convenience only. SQLite does not enforce the same constraints as Postgres —
+the case-insensitive unique constraint on `Category.name` behaves differently —
+so verify backend work against Postgres before signing it off.
+
+When `DEBUG=False`, a missing `DATABASE_URL` is a hard startup error. There is
+no silent downgrade in a deployed environment.
+
+## Development tooling
+
+The project uses Black to format, Ruff to lint, and pre-commit to run both
+automatically before each commit.
+
+```bash
+pre-commit install          # once, after cloning
+pre-commit run --all-files  # check the whole repo by hand
+pytest                      # run the test suite
+```
+
+When a hook modifies a file, your commit is stopped. Re-stage the fixed files
+and commit again — that is the hooks working, not an error.
+
+Configuration lives in `.pre-commit-config.yaml` and `pyproject.toml`. Both
+tools are set to a 100-character line length; Django-generated migrations are
+excluded from both.
+
+The same checks run in GitHub Actions on every pull request
+(`.github/workflows/ci.yml`), so code that skips the local hooks is still caught
+before it merges.
 
 ## Environment variables
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `SECRET_KEY` | yes | Django secret key. No default — startup fails without it. |
+| `SECRET_KEY` | yes | Django secret key. No default — startup fails without it. Generate a separate one for each environment; never reuse your local key in a deploy. |
 | `DEBUG` | no (default `False`) | `True` enables debug pages and the SQLite fallback. |
-| `ALLOWED_HOSTS` | yes in deploys | Comma-separated hostnames. Defaults to `localhost,127.0.0.1` when unset **and** `DEBUG=True`; unset with `DEBUG=False` is a hard startup error. |
-| `CSRF_TRUSTED_ORIGINS` | no | Comma-separated full origins (`https://host`). Needed for the Render deploy. |
+| `ALLOWED_HOSTS` | yes in deploys | Comma-separated hostnames, no scheme. Defaults to `localhost,127.0.0.1` when unset **and** `DEBUG=True`. Unset with `DEBUG=False` is a hard startup error. |
+| `CSRF_TRUSTED_ORIGINS` | no | Comma-separated full origins including scheme (`https://host`). Needed for the Render deploy. |
 | `DATABASE_URL` | yes in deploys | PostgreSQL connection string. |
+| `PYTHON_VERSION` | Render only | Must be `3.12.13` or newer. |
 
-## Deploying to Render
+`.env` is gitignored and must never be committed. When a teammate needs a shared
+value such as an API key, send it directly — not in the repo, not in a shared
+channel log.
 
-**Status: not yet deployed — needs a team member with a Render account.**
+## Deployment
 
-Everything required is in the repo:
+**Status: deployed and live at https://campus-compass-hz5d.onrender.com**
 
-- `render.yaml` — blueprint defining one free web service + one free managed
-  Postgres database. It is the source of truth for the build and start
-  commands (`buildCommand: ./build.sh`, `startCommand: gunicorn
-  campus_compass.wsgi:application`).
-- `build.sh` — install deps, `collectstatic`, `migrate`. Migrations run in the
-  build step because Render's free tier has no `preDeployCommand`.
+The deployment is defined by:
+
+- `render.yaml` — blueprint defining one free web service and one free managed
+  Postgres database. Source of truth for the build and start commands
+  (`buildCommand: ./build.sh`, `startCommand: gunicorn campus_compass.wsgi:application`).
+- `build.sh` — installs dependencies, runs `collectstatic`, runs `migrate`.
+  Migrations run at build time because Render's free tier has no
+  `preDeployCommand`.
 - WhiteNoise serves static files from the app process, so no separate static
   host is needed.
 
-Steps for the deployer:
+Render redeploys automatically on every push to `main`. Watch the Deploys tab
+after pushing anything that touches dependencies or settings.
 
-1. Push this repo to GitHub.
-2. In Render: **New > Blueprint**, point it at the repo. Render reads
-   `render.yaml` and provisions the web service and database.
-3. `DATABASE_URL` is wired automatically from the database. `SECRET_KEY` is
-   generated. `DEBUG` is `False`. `ALLOWED_HOSTS` is left unset — settings fall
-   back to Render's `RENDER_EXTERNAL_HOSTNAME`, so the first deploy comes up
-   without manual host config.
-4. After the first deploy, for a stable value (and once you add a custom
-   domain) set `ALLOWED_HOSTS` to the assigned hostname (e.g.
-   `campus-compass.onrender.com`) and `CSRF_TRUSTED_ORIGINS` to
-   `https://campus-compass.onrender.com`, then trigger a redeploy.
-5. Confirm the landing page loads at the Render URL. This satisfies the Phase 1
-   acceptance criterion "the deployed Render URL loads a page without error",
-   which cannot be verified until this deploy happens.
+### If the deployment needs recreating
 
-## Uploaded media note
+1. In Render: **New > Blueprint**, pointed at this repo on the `main` branch.
+2. `DATABASE_URL` wires automatically from the provisioned database.
+   `SECRET_KEY` is generated. `DEBUG` is `False`.
+3. Set `PYTHON_VERSION` to `3.12.13`. The build fails on older versions.
+4. Leave `ALLOWED_HOSTS` unset for the first deploy — settings fall back to
+   Render's `RENDER_EXTERNAL_HOSTNAME` so the service comes up without manual
+   host config.
+5. After the first deploy, set `ALLOWED_HOSTS` to the assigned hostname
+   (no scheme) and `CSRF_TRUSTED_ORIGINS` to the full URL (with `https://`),
+   then redeploy.
+
+## Uploaded media
 
 `Resource.photo` uploads land in `MEDIA_ROOT` (`media/`). Render's default disk
-is ephemeral, so uploaded photos do not survive a redeploy. A persistent disk
-or object storage is out of scope for Phase 1.
+is ephemeral, so uploaded photos do not survive a redeploy. Persistent storage
+is out of scope for this project — seed photos should be committed to the repo
+rather than uploaded through the admin.
+
+## Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| `ModuleNotFoundError: No module named 'django'` | Virtual environment not activated. Run `source venv/bin/activate`. |
+| `permission denied for schema public` | Missing `GRANT ALL ON SCHEMA public TO campus_compass_user;` |
+| `permission denied to create database` (during `pytest`) | Missing `ALTER USER campus_compass_user CREATEDB;` |
+| `ImproperlyConfigured: SECRET_KEY` | `.env` missing or `SECRET_KEY` unset. |
+| Pip installs fail on Django or Pillow | Virtual environment built with Python 3.11 or older. Delete `venv` and rebuild with `python3.12 -m venv venv`. |
+| Commit rejected by a hook | A hook reformatted a file. Re-stage and commit again. |
