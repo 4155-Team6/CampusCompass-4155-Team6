@@ -2,7 +2,7 @@
 # Pinned to the versions the project was built and tested against.
 # Install: pip install -r requirements.txt
 
-Django==5.2.16              # web framework + ORM + admin + auth (LTS; supports Python 3.9)
+Django==5.2.16              # web framework + ORM + admin + auth (LTS; requires Python 3.10+)
 dj-database-url==3.0.1      # parse DATABASE_URL into Django's DATABASES setting
 psycopg2-binary==2.9.12     # PostgreSQL driver
 gunicorn==23.0.0            # WSGI server used to run the app on Render

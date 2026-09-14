@@ -32,4 +32,4 @@ services:
         # e.g. https://campus-compass.onrender.com
         sync: false
       - key: PYTHON_VERSION
-        value: "3.12.6"
+        value: "3.12.13"
