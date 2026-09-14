@@ -1,10 +1,14 @@
 # Group E — Quality, Process & Deployment
 
 ## State
-- Current phase: 1
-- Current round: 1
-- Status: in progress (tasks 6–7 can start once Group A task 1 is done)
-- Awaiting: —
+- Current phase: —
+- Current round: —
+- Status: Phase 1 support complete — pre-commit (Black + Ruff), GitHub Actions
+  CI, pytest scaffold, Dependabot security updates, Render deployment, and
+  setup docs are all done and verified via a fresh clone.
+- Remaining: seed-reset management command, blocked on Group C having seed
+  data to reset. Nothing else outstanding.
 
 ## Files
-(none yet — the coder will add build notes here after the first task)
+See `docs/setup.md`, `.github/workflows/ci.yml`, `.pre-commit-config.yaml`,
+and `pyproject.toml` for what was built.
