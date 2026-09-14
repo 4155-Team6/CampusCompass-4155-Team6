@@ -30,3 +30,4 @@ htmlcov/
 
 # Local MCP server config (per-developer, e.g. IDE bridge)
 .mcp.json
+qodana.yaml
