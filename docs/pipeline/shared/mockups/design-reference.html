@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Compass — Design Reference</title>
+<style>
+  :root {
+    --green: #005035;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  }
+  [data-theme="light"] {
+    --bg: #F7F7F4;
+    --surface: #FFFFFF;
+    --surface-2: #EFEFEA;
+    --line: #DEDED7;
+    --line-strong: #C4C4BB;
+    --ink: #1B1C1A;
+    --ink-2: #55564F;
+    --ink-3: #85867E;
+    --accent: #005035;
+    --accent-bg: #E2EDE8;
+    --accent-ink: #FFFFFF;
+    --rest: #2F7D4F;
+    --food: #B26A00;
+    --quiet: #2B5C9B;
+    --park: #6B6B63;
+    --warn: #A4442B;
+  }
+  [data-theme="dark"] {
+    --bg: #131513;
+    --surface: #1C1F1D;
+    --surface-2: #252925;
+    --line: #333833;
+    --line-strong: #4A504A;
+    --ink: #E9EAE5;
+    --ink-2: #A9ABA3;
+    --ink-3: #7C7E76;
+    --accent: #5FBF8D;
+    --accent-bg: #1E3329;
+    --accent-ink: #0E1610;
+    --rest: #62BC85;
+    --food: #D99A3C;
+    --quiet: #6C9FD8;
+    --park: #9A9C92;
+    --warn: #D97A5C;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--font); font-size: 15px; line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px 100px; }
+
+  header {
+    position: sticky; top: 0; z-index: 10; background: var(--bg);
+    border-bottom: 1px solid var(--line); margin-bottom: 40px;
+  }
+  .bar { max-width: 1060px; margin: 0 auto; padding: 16px 24px;
+         display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .brand { font-size: 17px; font-weight: 640; letter-spacing: -0.01em; margin: 0; }
+  .brand span { color: var(--ink-3); font-weight: 400; }
+  nav { display: flex; gap: 14px; flex-wrap: wrap; margin-left: auto; }
+  nav a { color: var(--ink-2); text-decoration: none; font-size: 13px; padding: 3px 0;
+          border-bottom: 1.5px solid transparent; }
+  nav a:hover, nav a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
+    border-radius: 7px; padding: 6px 11px; font: inherit; font-size: 13px;
+  }
+  .toggle:hover { border-color: var(--accent); }
+  .toggle svg { width: 15px; height: 15px; }
+  [data-theme="light"] .i-moon { display: block; }
+  [data-theme="light"] .i-sun { display: none; }
+  [data-theme="dark"] .i-moon { display: none; }
+  [data-theme="dark"] .i-sun { display: block; }
+
+  .lede { max-width: 62ch; color: var(--ink-2); margin: 0 0 8px; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  section { margin: 0 0 64px; scroll-margin-top: 78px; }
+  h2 { font-size: 21px; font-weight: 640; letter-spacing: -0.015em; margin: 0 0 6px; }
+  .note { color: var(--ink-2); font-size: 14px; max-width: 66ch; margin: 0 0 20px; }
+  .decision {
+    border-left: 2.5px solid var(--accent); padding: 2px 0 2px 14px;
+    color: var(--ink-2); font-size: 13.5px; max-width: 64ch; margin: 0 0 20px;
+  }
+  .decision b { color: var(--ink); font-weight: 600; }
+
+  .stage {
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 14px; padding: 26px; display: flex; justify-content: center;
+  }
+  .stage.wide { padding: 22px; display: block; overflow-x: auto; }
+
+  /* phone frame */
+  .phone {
+    width: 310px; background: var(--surface); border: 1px solid var(--line-strong);
+    border-radius: 26px; overflow: hidden;
+  }
+  .srch { padding: 11px 14px; display: flex; align-items: center; gap: 9px;
+          border-bottom: 1px solid var(--line); color: var(--ink-3); font-size: 13.5px; }
+  .chips { padding: 9px 12px; display: flex; gap: 6px; overflow-x: auto;
+           border-bottom: 1px solid var(--line); }
+  .chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+          font-size: 11.5px; padding: 4px 9px; border-radius: 20px;
+          background: var(--surface-2); color: var(--ink-2); }
+  .chip.on { background: var(--accent-bg); color: var(--accent); font-weight: 550; }
+  .chip svg { width: 13px; height: 13px; }
+
+  .map { position: relative; height: 272px; background: var(--surface-2); }
+  .map svg.base { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .pin { position: absolute; border-radius: 50%; display: flex;
+         align-items: center; justify-content: center; }
+  .pin svg { width: 55%; height: 55%; }
+  .pin.r { background: var(--rest); color: #fff; }
+  .pin.f { background: var(--food); color: #fff; }
+  .pin.q { background: var(--quiet); color: #fff; }
+  .pin.p { background: var(--park); color: #fff; }
+  .pin.b { background: var(--accent); color: var(--accent-ink);
+           box-shadow: 0 0 0 2.5px var(--surface); }
+  .badge { position: absolute; min-width: 19px; height: 19px; padding: 0 5px;
+           border-radius: 10px; background: var(--warn); color: #fff;
+           font-size: 11px; font-weight: 700; display: flex;
+           align-items: center; justify-content: center;
+           box-shadow: 0 0 0 2px var(--surface); }
+  .nearme { position: absolute; right: 10px; bottom: 10px; display: flex;
+            align-items: center; gap: 6px; background: var(--surface);
+            border: 1px solid var(--line-strong); border-radius: 8px;
+            padding: 6px 10px; font-size: 11.5px; font-weight: 550; }
+  .nearme svg { width: 14px; height: 14px; color: var(--accent); }
+
+  .row { padding: 11px 14px; display: flex; align-items: center; gap: 11px;
+         border-top: 1px solid var(--line); }
+  .row p { margin: 0; }
+  .t1 { font-size: 12.5px; font-weight: 550; }
+  .t2 { font-size: 11.5px; color: var(--ink-2); }
+  .t3 { font-size: 11px; color: var(--ink-3); }
+
+  .tabbar { display: flex; justify-content: space-around; padding: 10px 0;
+            border-top: 1px solid var(--line); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 3px;
+         color: var(--ink-3); font-size: 10px; }
+  .tab.on { color: var(--accent); }
+  .tab svg { width: 19px; height: 19px; }
+
+  /* panel */
+  .split { display: flex; gap: 0; border: 1px solid var(--line-strong);
+           border-radius: 14px; overflow: hidden; background: var(--surface);
+           width: 100%; max-width: 700px; }
+  .split .map { flex: 1; min-height: 380px; }
+  .panel { width: 285px; border-left: 1px solid var(--line); padding: 15px;
+           max-height: 380px; overflow-y: auto; }
+  .phead { display: flex; align-items: center; gap: 9px; margin-bottom: 3px; }
+  .phead svg { width: 18px; height: 18px; color: var(--accent); }
+  .phead h3 { font-size: 15px; font-weight: 620; margin: 0; flex: 1; }
+  .grp { font-size: 11px; font-weight: 600; color: var(--ink-3); margin: 14px 0 2px; }
+  .item { display: flex; gap: 9px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .item > svg { width: 15px; height: 15px; margin-top: 2px; flex-shrink: 0; }
+
+  /* generic card list */
+  .card { background: var(--surface); border: 1px solid var(--line-strong);
+          border-radius: 12px; overflow: hidden; width: 100%; max-width: 400px; }
+  .two { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start;
+         justify-content: center; }
+
+  table.spec { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.spec td { padding: 5px 0; vertical-align: top; }
+  table.spec td:first-child { color: var(--ink-3); width: 110px; padding-right: 12px; }
+
+  .formula { font-family: var(--mono); font-size: 12px; background: var(--surface-2);
+             border-radius: 7px; padding: 10px 12px; line-height: 1.75; }
+  .score { display: flex; justify-content: space-between; gap: 10px;
+           font-size: 12.5px; padding: 7px 10px; background: var(--surface-2);
+           border-radius: 7px; margin-bottom: 5px; }
+  .score em { font-style: normal; color: var(--ink-3); font-family: var(--mono);
+              font-size: 11.5px; }
+  .verdict { font-size: 12.5px; margin: 10px 0 0; }
+  .verdict.good { color: var(--rest); }
+  .verdict.bad { color: var(--warn); }
+
+  .tierrow { display: flex; gap: 9px; flex-wrap: wrap; margin-bottom: 20px; }
+  .tier { border: 1px solid var(--line); border-radius: 9px; padding: 10px 14px;
+          background: var(--surface); }
+  .tier b { display: block; font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+  .tier span { font-size: 11px; color: var(--ink-3); font-family: var(--mono); }
+
+  .er { width: 100%; min-width: 900px; }
+  .er text { font-family: var(--font); }
+  .er .box { fill: var(--surface); stroke: var(--line-strong); }
+  .er .box-key { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+  .er .hd-a { fill: var(--accent); }
+  .er .hd-b { fill: var(--surface-2); }
+  .er .ttl-a { fill: var(--accent-ink); }
+  .er .ttl-b { fill: var(--ink); }
+  .er .fld { fill: var(--ink-2); }
+  .er .sub { fill: var(--ink-3); }
+  .er .grpl { fill: var(--ink-3); }
+  .er .rel { stroke: var(--line-strong); stroke-width: 1.5; fill: none; }
+  .er .relt { fill: var(--ink-3); }
+
+  footer { border-top: 1px solid var(--line); padding-top: 20px;
+           color: var(--ink-3); font-size: 13px; }
+  @media (max-width: 720px) {
+    .split { flex-direction: column; }
+    .panel { width: 100%; border-left: none; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-rest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/><path d="M3 13a2 2 0 0 1 4 0v3h10v-3a2 2 0 0 1 4 0v6H3z"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 3c-1.5 2-2 4-2 6h4c0-2-.5-4-2-6zM17 9v12"/></symbol>
+  <symbol id="i-quiet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 1 4 18.5"/></symbol>
+  <symbol id="i-park" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19V5h4.5a4 4 0 0 1 0 8H8"/></symbol>
+  <symbol id="i-vend" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h11v9a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 11h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M8 3v2M12 3v2"/></symbol>
+  <symbol id="i-bldg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V6l8-3 8 3v15"/><path d="M2 21h20"/><path d="M9 21v-5h6v5"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-calx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M10 15l4 4M14 15l-4 4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-usercheck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 11-5.7"/><path d="m16 18 2 2 4-4"/></symbol>
+  <symbol id="i-loc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 4-4 4 4M12 8v8"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 4.5 4L12 4l4.5 7L21 7l-2 12H5z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></symbol>
+</svg>
+
+<header>
+  <div class="bar">
+    <p class="brand">Campus Compass <span>/ design reference</span></p>
+    <nav>
+      <a href="#map">Map</a>
+      <a href="#panel">Building panel</a>
+      <a href="#search">Search</a>
+      <a href="#events">Events</a>
+      <a href="#bell">Notifications</a>
+      <a href="#rank">Ranking</a>
+      <a href="#data">Data model</a>
+    </nav>
+    <button class="toggle" id="tt" aria-label="Switch colour theme">
+      <svg class="i-moon"><use href="#i-moon"/></svg>
+      <svg class="i-sun"><use href="#i-sun"/></svg>
+      <span id="ttl">Dark</span>
+    </button>
+  </div>
+</header>
+
+<div class="wrap">
+
+<p class="lede">These are the agreed designs for Campus Compass, drawn from the team's planning
+decisions. They show intent and behaviour, not final visual styling — colour, spacing and
+typography are all still open when Group B builds the real thing. <strong>What is settled here is
+structure:</strong> what appears where, what happens on interaction, and what the data behind it
+has to support.</p>
+
+<section id="map">
+  <h2>Map view</h2>
+  <p class="note">The default screen. Buildings and individual resources both render as pins;
+  building pins are larger. A badge on a building pin means resource pins are hidden underneath
+  it at this zoom level.</p>
+  <p class="decision"><b>Decided:</b> “Near me” is a button on the map, not a tab. The fourth nav
+  slot is Events. Resource pins stay visible by default; if seeding proves it too cluttered, they
+  hide until a building is tapped, with the category filters as the escape hatch either way.</p>
+  <div class="stage">
+    <div class="phone">
+      <div class="srch"><svg style="width:15px;height:15px"><use href="#i-search"/></svg> Search campus</div>
+      <div class="chips">
+        <span class="chip on"><svg><use href="#i-rest"/></svg>Rest</span>
+        <span class="chip"><svg><use href="#i-food"/></svg>Food</span>
+        <span class="chip"><svg><use href="#i-quiet"/></svg>Quiet</span>
+        <span class="chip"><svg><use href="#i-park"/></svg>Parking</span>
+      </div>
+      <div class="map">
+        <svg class="base" viewBox="0 0 310 272" preserveAspectRatio="none">
+          <rect x="22" y="28" width="74" height="52" fill="var(--surface)" stroke="var(--line)"/>
+          <rect x="140" y="20" width="92" height="60" fill="var(--surface)" stroke="var(--line)"/>
+          <rect x="56" y="140" width="98" height="54" fill="var(--surface)" stroke="var(--line)"/>
+          <rect x="190" y="150" width="62" height="70" fill="var(--surface)" stroke="var(--line)"/>
+          <path d="M0 110h310M118 0v272" stroke="var(--line)" stroke-width="7" opacity=".5"/>
+        </svg>
+        <div class="pin b" style="left:158px;top:30px;width:38px;height:38px"><svg><use href="#i-bldg"/></svg></div>
+        <div class="badge" style="left:187px;top:25px">3</div>
+        <div class="pin r" style="left:48px;top:44px;width:25px;height:25px"><svg><use href="#i-rest"/></svg></div>
+        <div class="pin q" style="left:96px;top:156px;width:25px;height:25px"><svg><use href="#i-quiet"/></svg></div>
+        <div class="pin p" style="left:208px;top:176px;width:25px;height:25px"><svg><use href="#i-park"/></svg></div>
+        <div class="pin f" style="left:250px;top:96px;width:19px;height:19px"><svg><use href="#i-food"/></svg></div>
+        <div class="nearme"><svg><use href="#i-loc"/></svg> Near me</div>
+      </div>
+      <div class="row">
+        <div class="pin r" style="position:static;width:23px;height:23px;flex-shrink:0"><svg><use href="#i-rest"/></svg></div>
+        <div style="flex:1">
+          <p class="t1">Atkins Library, 2nd floor lounge</p>
+          <p class="t2">3 min walk · usually quiet</p>
+        </div>
+        <svg style="width:16px;height:16px;color:var(--ink-3)"><use href="#i-star"/></svg>
+      </div>
+      <div class="tabbar">
+        <span class="tab on"><svg><use href="#i-map"/></svg>Map</span>
+        <span class="tab"><svg><use href="#i-cal"/></svg>Events</span>
+        <span class="tab"><svg><use href="#i-star"/></svg>Saved</span>
+        <span class="tab"><svg><use href="#i-user"/></svg>Profile</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="panel">
+  <h2>Building panel</h2>
+  <p class="note">Tapping a building pin zooms the map to that building and opens a scrollable
+  panel listing everything inside it — resources first, then events happening this week.</p>
+  <p class="decision"><b>Decided:</b> buildings can be favourited and reported, but not tipped or
+  rated. Resources that sit outside any building keep their own smaller pin and are never
+  absorbed into a building.</p>
+  <div class="stage">
+    <div class="split">
+      <div class="map">
+        <svg class="base" viewBox="0 0 340 380" preserveAspectRatio="none">
+          <rect x="58" y="88" width="194" height="152" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.5"/>
+          <rect x="18" y="268" width="82" height="62" fill="var(--surface-2)" stroke="var(--line)"/>
+          <rect x="250" y="278" width="72" height="52" fill="var(--surface-2)" stroke="var(--line)"/>
+          <text x="155" y="118" text-anchor="middle" font-size="11" fill="var(--ink-3)">Woodward Hall</text>
+        </svg>
+        <div class="pin b" style="left:128px;top:148px;width:46px;height:46px"><svg><use href="#i-bldg"/></svg></div>
+        <div class="badge" style="left:164px;top:142px">4</div>
+        <div class="pin r" style="left:94px;top:204px;width:24px;height:24px"><svg><use href="#i-rest"/></svg></div>
+        <div class="pin f" style="left:196px;top:200px;width:24px;height:24px"><svg><use href="#i-food"/></svg></div>
+        <div class="pin r" style="left:38px;top:288px;width:18px;height:18px"><svg><use href="#i-rest"/></svg></div>
+        <div style="position:absolute;left:16px;top:308px;font-size:9.5px;color:var(--ink-3)">outside a building</div>
+      </div>
+      <div class="panel">
+        <div class="phead">
+          <svg><use href="#i-bldg"/></svg>
+          <h3>Woodward Hall</h3>
+          <svg style="width:16px;height:16px;color:var(--ink-3)"><use href="#i-star"/></svg>
+        </div>
+        <p class="t2" style="margin:0">Building 25 · academic · 4 min walk</p>
+        <p class="t3" style="margin:0">Mon–Thu 7am–11pm, hours vary on breaks</p>
+        <p class="grp">Inside (4)</p>
+        <div class="item"><svg style="color:var(--rest)"><use href="#i-rest"/></svg>
+          <div><p class="t1">2nd floor lounge</p><p class="t3">Rest · reported moderate 20 min ago</p></div></div>
+        <div class="item"><svg style="color:var(--quiet)"><use href="#i-quiet"/></svg>
+          <div><p class="t1">4th floor study nook</p><p class="t3">Quiet study · floor 4</p></div></div>
+        <div class="item"><svg style="color:var(--food)"><use href="#i-vend"/></svg>
+          <div><p class="t1">Vending, floors 1 and 3</p><p class="t3">Food and vending</p></div></div>
+        <div class="item"><svg style="color:var(--rest)"><use href="#i-rest"/></svg>
+          <div><p class="t1">Lobby seating</p><p class="t3">Rest · floor 1</p></div></div>
+        <p class="grp">This week (1)</p>
+        <div class="item"><svg style="color:var(--ink-2)"><use href="#i-cal"/></svg>
+          <div><p class="t1">ColorStack study night</p><p class="t3">Thu 6:00 PM · Room 130 · 12 of 30 going</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="search">
+  <h2>Search results</h2>
+  <p class="note">Results group under the building that contains them, expandable. Anything not
+  inside a building collects in its own section at the bottom.</p>
+  <p class="decision"><b>Decided:</b> searching a building name surfaces the building
+  <em>and</em> its contents. Free-text search also reaches off-campus results through Google
+  Places, shown separately from campus results.</p>
+  <div class="stage">
+    <div class="card">
+      <div class="srch"><svg style="width:15px;height:15px"><use href="#i-search"/></svg> quiet</div>
+      <div class="chips">
+        <span class="chip on">All</span>
+        <span class="chip">Buildings</span>
+        <span class="chip">Food</span>
+        <span class="chip">Parking</span>
+      </div>
+      <div style="padding:11px 14px;border-top:1px solid var(--line)">
+        <div style="display:flex;align-items:center;gap:9px">
+          <svg style="width:14px;height:14px;color:var(--ink-3)"><use href="#i-down"/></svg>
+          <svg style="width:17px;height:17px;color:var(--accent)"><use href="#i-bldg"/></svg>
+          <div style="flex:1">
+            <p class="t1" style="font-weight:620">Atkins Library</p>
+            <p class="t3">Building 4 · 3 min walk · 2 matches</p>
+          </div>
+        </div>
+        <div style="margin-left:35px;margin-top:7px">
+          <div class="item" style="padding:6px 0"><svg style="color:var(--quiet)"><use href="#i-quiet"/></svg>
+            <div><p class="t1">3rd floor silent zone</p><p class="t3">Quiet study · floor 3</p></div></div>
+          <div class="item" style="padding:6px 0"><svg style="color:var(--quiet)"><use href="#i-quiet"/></svg>
+            <div><p class="t1">Halton Reading Room</p><p class="t3">Quiet study · floor 1</p></div></div>
+        </div>
+      </div>
+      <div style="padding:11px 14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:9px">
+        <svg style="width:14px;height:14px;color:var(--ink-3)"><use href="#i-right"/></svg>
+        <svg style="width:17px;height:17px;color:var(--accent)"><use href="#i-bldg"/></svg>
+        <div style="flex:1">
+          <p class="t1" style="font-weight:620">Fretwell</p>
+          <p class="t3">Building 45 · 6 min walk · 1 match</p>
+        </div>
+      </div>
+      <div style="padding:11px 14px;border-top:1px solid var(--line)">
+        <p class="grp" style="margin:0 0 7px">Not inside a building</p>
+        <div style="display:flex;gap:9px">
+          <svg style="width:15px;height:15px;color:var(--rest);margin-top:2px"><use href="#i-rest"/></svg>
+          <div><p class="t1">Belk Plaza benches</p><p class="t3">Rest · outdoor · 2 min walk</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="events">
+  <h2>Events tab</h2>
+  <p class="note">A flat list grouped by date, newest day first. A month grid was considered and
+  deferred — the list carries the same information for a fraction of the build cost and reads
+  better on a phone.</p>
+  <p class="decision"><b>Decided:</b> the map shows only events happening within the week; this
+  tab holds everything. Capacity is visible, but who is attending is not — that list is for club
+  officers only. Members-only events never appear here for non-members.</p>
+  <div class="stage">
+    <div class="card">
+      <div class="chips" style="border-top:none">
+        <span class="chip on">All</span>
+        <span class="chip">My clubs</span>
+        <span class="chip">This week</span>
+      </div>
+      <p class="grp" style="padding:9px 14px 2px;margin:0;color:var(--accent)">Today · Wed 14 Oct</p>
+      <div class="row">
+        <div style="text-align:center;min-width:46px">
+          <p class="t1" style="font-weight:620">6:00</p><p class="t3">PM</p>
+        </div>
+        <div style="flex:1">
+          <p class="t1">ColorStack study night</p>
+          <p class="t3">Woodward Hall 130 · 12 of 30 going</p>
+        </div>
+      </div>
+      <div class="row">
+        <div style="text-align:center;min-width:46px">
+          <p class="t1" style="font-weight:620">7:30</p><p class="t3">PM</p>
+        </div>
+        <div style="flex:1">
+          <p class="t1">Intramural signup</p>
+          <p class="t3">Student Union · no cap</p>
+        </div>
+      </div>
+      <p class="grp" style="padding:9px 14px 2px;margin:0">Fri 16 Oct</p>
+      <div class="row">
+        <div style="text-align:center;min-width:46px">
+          <p class="t1" style="font-weight:620">12:00</p><p class="t3">PM</p>
+        </div>
+        <div style="flex:1">
+          <p class="t1">CS club lunch and learn</p>
+          <p class="t3">Atkins 2nd floor · 8 of 20 going</p>
+        </div>
+      </div>
+      <p class="grp" style="padding:9px 14px 2px;margin:0">Mon 19 Oct</p>
+      <div class="row">
+        <div style="text-align:center;min-width:46px">
+          <p class="t1" style="font-weight:620">5:00</p><p class="t3">PM</p>
+        </div>
+        <div style="flex:1">
+          <p class="t1">Résumé workshop</p>
+          <p class="t3">Fretwell 100 · full, 3 on waitlist</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="bell">
+  <h2>Notifications</h2>
+  <p class="note">One chronological list, type carried by the icon. Tabs by category were
+  considered and rejected — at the volume a student will see, splitting the list only creates
+  places for a message to go unnoticed.</p>
+  <p class="decision"><b>Decided:</b> in-app only for now. Web Push is deliberately deferred —
+  the notification records are stored from the start, so adding real push later needs no change
+  to anything already built. Older notifications load as the list is scrolled.</p>
+  <div class="stage">
+    <div class="card" style="max-width:340px">
+      <div class="row" style="border-top:none">
+        <svg style="width:17px;height:17px"><use href="#i-bell"/></svg>
+        <span class="t1" style="font-size:13.5px;font-weight:620">Notifications</span>
+      </div>
+      <div class="row">
+        <svg style="width:16px;height:16px;color:var(--rest);flex-shrink:0"><use href="#i-up"/></svg>
+        <div><p class="t1" style="font-weight:400">A place opened up — you're in for <b>CS club lunch and learn</b></p>
+        <p class="t3">10 minutes ago</p></div>
+      </div>
+      <div class="row">
+        <svg style="width:16px;height:16px;color:var(--warn);flex-shrink:0"><use href="#i-calx"/></svg>
+        <div><p class="t1" style="font-weight:400"><b>Résumé workshop</b> was cancelled</p>
+        <p class="t3">2 hours ago</p></div>
+      </div>
+      <div class="row">
+        <svg style="width:16px;height:16px;color:var(--accent);flex-shrink:0"><use href="#i-usercheck"/></svg>
+        <div><p class="t1" style="font-weight:400">You've joined <b>ColorStack</b></p>
+        <p class="t3">Yesterday</p></div>
+      </div>
+      <div class="row">
+        <svg style="width:16px;height:16px;color:var(--accent);flex-shrink:0"><use href="#i-crown"/></svg>
+        <div><p class="t1" style="font-weight:400">You're now president of <b>Chess Club</b> — confirm or pass it on</p>
+        <p class="t3">3 days ago</p></div>
+      </div>
+      <div style="padding:9px;text-align:center;border-top:1px solid var(--line)">
+        <span class="t3">Scroll for older</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="rank">
+  <h2>Near me ranking</h2>
+  <p class="note">This is the computational core of the project. Each category carries a
+  <code>rank_tier</code>, and the ranking function weighs that tier against walking distance and
+  the most recent availability report.</p>
+  <p class="decision"><b>Decided:</b> weighted scoring, not hard tiers. Hard tiers would put a
+  nine-minute lounge above a café sixty seconds away, which is the wrong answer. Because the tier
+  lives on the Category row, retuning the order is a data change rather than a code change.
+  Buildings never enter the ranking — their contents do.</p>
+  <div class="stage" style="display:block">
+    <div class="tierrow">
+      <div class="tier"><span>rank_tier 1</span><b>Rest and shelter</b></div>
+      <div class="tier"><span>rank_tier 2</span><b>Food and vending</b></div>
+      <div class="tier"><span>rank_tier 3</span><b>Quiet study · charging · parking</b></div>
+    </div>
+    <div class="two" style="justify-content:flex-start">
+      <div style="flex:1;min-width:280px">
+        <p class="t1" style="margin:0 0 7px">The function</p>
+        <div class="formula">
+          score = (4 − rank_tier) × 10<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;− walk_minutes × 1.5<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;+ availability_bonus<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;− closed_penalty
+        </div>
+        <p class="t2" style="margin-top:9px">
+          <code>availability_bonus</code> comes from the most recent tip: empty +5, moderate 0,
+          full −8. <code>closed_penalty</code> uses the optional open and close times, which exist
+          only for ranking and are never shown to the user.
+        </p>
+      </div>
+      <div style="flex:1;min-width:280px">
+        <p class="t1" style="margin:0 0 7px">Worked example</p>
+        <div class="score"><span>Café · 1 min · reported empty</span><em>20 − 1.5 + 5 = 23.5</em></div>
+        <div class="score"><span>Lounge · 9 min · reported empty</span><em>30 − 13.5 + 5 = 21.5</em></div>
+        <p class="verdict good">Rest still outranks food at equal distance. But a café a minute
+        away beats a nine-minute walk, which is what a student actually wants.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="data">
+  <h2>Data model</h2>
+  <p class="note">Eleven tables plus Django's built-in user. Two patterns repeat: a
+  <code>target_type</code> column where a row can point at more than one kind of thing, and a
+  status column where a record moves through states rather than being deleted.</p>
+  <p class="decision"><b>Decided:</b> anything derivable is derived, not stored. A past event is
+  one whose end time has gone by; parking availability is a subtraction; the double-booking
+  warning is a query over a student's own registrations.</p>
+  <div class="stage wide">
+    <svg class="er" viewBox="0 0 980 700">
+      <text x="16" y="16" class="grpl" font-size="11" font-weight="600">PLACES</text>
+
+      <rect class="box-key" x="16" y="28" width="168" height="122" rx="7"/>
+      <rect class="hd-a" x="16" y="28" width="168" height="22" rx="7"/>
+      <rect class="hd-a" x="16" y="42" width="168" height="8"/>
+      <text x="100" y="44" class="ttl-a" font-size="11" font-weight="700" text-anchor="middle">Building</text>
+      <text x="27" y="67" class="fld" font-size="9">name · campus_number</text>
+      <text x="27" y="82" class="fld" font-size="9">latitude · longitude</text>
+      <text x="27" y="97" class="fld" font-size="9">building_type · hours</text>
+      <text x="27" y="112" class="fld" font-size="9">open_time · close_time</text>
+      <text x="27" y="127" class="fld" font-size="9">arcgis_objectid · cafm_num</text>
+      <text x="27" y="142" class="sub" font-size="8">last_synced_at · description · photo</text>
+
+      <rect class="box-key" x="228" y="28" width="168" height="122" rx="7"/>
+      <rect class="hd-a" x="228" y="28" width="168" height="22" rx="7"/>
+      <rect class="hd-a" x="228" y="42" width="168" height="8"/>
+      <text x="312" y="44" class="ttl-a" font-size="11" font-weight="700" text-anchor="middle">Resource</text>
+      <text x="239" y="67" class="fld" font-size="9">name · building_id →</text>
+      <text x="239" y="82" class="fld" font-size="9">categories (M2M)</text>
+      <text x="239" y="97" class="fld" font-size="9">latitude · longitude · floor</text>
+      <text x="239" y="112" class="fld" font-size="9">hours · open_time · close_time</text>
+      <text x="239" y="127" class="fld" font-size="9">description · photo</text>
+      <text x="239" y="143" class="sub" font-size="8">building null = stands alone</text>
+
+      <rect class="box" x="440" y="28" width="152" height="92" rx="7"/>
+      <rect class="hd-b" x="440" y="28" width="152" height="22" rx="7"/>
+      <rect class="hd-b" x="440" y="42" width="152" height="8"/>
+      <text x="516" y="44" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">Category</text>
+      <text x="451" y="67" class="fld" font-size="9">name (case-insens. unique)</text>
+      <text x="451" y="82" class="fld" font-size="9">icon_key</text>
+      <text x="451" y="97" class="fld" font-size="9">rank_tier</text>
+      <text x="451" y="113" class="sub" font-size="8">rest · food · quiet · vending</text>
+
+      <rect class="box" x="636" y="28" width="168" height="122" rx="7"/>
+      <rect class="hd-b" x="636" y="28" width="168" height="22" rx="7"/>
+      <rect class="hd-b" x="636" y="42" width="168" height="8"/>
+      <text x="720" y="44" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">ParkingFacility</text>
+      <text x="647" y="67" class="fld" font-size="9">name · facility_type</text>
+      <text x="647" y="82" class="fld" font-size="9">permit_type</text>
+      <text x="647" y="97" class="fld" font-size="9">total_spaces (nullable)</text>
+      <text x="647" y="112" class="fld" font-size="9">occupied_spaces</text>
+      <text x="647" y="127" class="fld" font-size="9">rate_details · lat · lng</text>
+      <text x="647" y="143" class="sub" font-size="8">null total = not tracked</text>
+
+      <path class="rel" d="M184 72h44"/>
+      <text x="206" y="66" class="relt" font-size="8" text-anchor="middle">1:M</text>
+      <path class="rel" d="M396 82h44" stroke-dasharray="3,2"/>
+      <text x="418" y="76" class="relt" font-size="8" text-anchor="middle">M:M</text>
+
+      <text x="16" y="186" class="grpl" font-size="11" font-weight="600">PEOPLE AND CLUBS</text>
+
+      <rect class="box" x="16" y="198" width="152" height="74" rx="7"/>
+      <rect class="hd-b" x="16" y="198" width="152" height="22" rx="7"/>
+      <rect class="hd-b" x="16" y="212" width="152" height="8"/>
+      <text x="92" y="214" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">User</text>
+      <text x="27" y="237" class="fld" font-size="9">username · email</text>
+      <text x="27" y="252" class="fld" font-size="9">is_staff (site admin)</text>
+      <text x="27" y="266" class="sub" font-size="8">Django built-in</text>
+
+      <rect class="box" x="212" y="198" width="162" height="90" rx="7"/>
+      <rect class="hd-b" x="212" y="198" width="162" height="22" rx="7"/>
+      <rect class="hd-b" x="212" y="212" width="162" height="8"/>
+      <text x="293" y="214" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">Club</text>
+      <text x="223" y="237" class="fld" font-size="9">name (case-insens. unique)</text>
+      <text x="223" y="252" class="fld" font-size="9">description · contact</text>
+      <text x="223" y="267" class="fld" font-size="9">status · approved_by →</text>
+      <text x="223" y="282" class="sub" font-size="8">pending · approved · rejected</text>
+
+      <rect class="box" x="418" y="198" width="162" height="90" rx="7"/>
+      <rect class="hd-b" x="418" y="198" width="162" height="22" rx="7"/>
+      <rect class="hd-b" x="418" y="212" width="162" height="8"/>
+      <text x="499" y="214" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">ClubRole</text>
+      <text x="429" y="237" class="fld" font-size="9">club_id → · title</text>
+      <text x="429" y="252" class="fld" font-size="9">rank (1 president, 2 VP…)</text>
+      <text x="429" y="267" class="fld" font-size="9">can_post_events · can_edit_club</text>
+      <text x="429" y="282" class="sub" font-size="8">can_manage_members · can_approve_members</text>
+
+      <rect class="box" x="624" y="198" width="180" height="90" rx="7"/>
+      <rect class="hd-b" x="624" y="198" width="180" height="22" rx="7"/>
+      <rect class="hd-b" x="624" y="212" width="180" height="8"/>
+      <text x="714" y="214" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">ClubMembership</text>
+      <text x="635" y="237" class="fld" font-size="9">user_id → · club_id →</text>
+      <text x="635" y="252" class="fld" font-size="9">role_id → (nullable)</text>
+      <text x="635" y="267" class="fld" font-size="9">status</text>
+      <text x="635" y="282" class="sub" font-size="8">requested · active · removed</text>
+
+      <path class="rel" d="M374 238h44"/>
+      <path class="rel" d="M580 242h44"/>
+      <path class="rel" d="M92 272v28h622v-12"/>
+
+      <text x="16" y="340" class="grpl" font-size="11" font-weight="600">EVENTS</text>
+
+      <rect class="box" x="16" y="352" width="178" height="136" rx="7"/>
+      <rect class="hd-b" x="16" y="352" width="178" height="22" rx="7"/>
+      <rect class="hd-b" x="16" y="366" width="178" height="8"/>
+      <text x="105" y="368" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">Event</text>
+      <text x="27" y="391" class="fld" font-size="9">club_id → · created_by →</text>
+      <text x="27" y="406" class="fld" font-size="9">title · description</text>
+      <text x="27" y="421" class="fld" font-size="9">building_id → · location_detail</text>
+      <text x="27" y="436" class="fld" font-size="9">start_time · end_time</text>
+      <text x="27" y="451" class="fld" font-size="9">capacity · waitlist_cap</text>
+      <text x="27" y="466" class="fld" font-size="9">members_only · status</text>
+      <text x="27" y="481" class="sub" font-size="8">active · archived · cancelled</text>
+
+      <rect class="box" x="238" y="352" width="178" height="122" rx="7"/>
+      <rect class="hd-b" x="238" y="352" width="178" height="22" rx="7"/>
+      <rect class="hd-b" x="238" y="366" width="178" height="8"/>
+      <text x="327" y="368" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">EventRegistration</text>
+      <text x="249" y="391" class="fld" font-size="9">user_id → · event_id →</text>
+      <text x="249" y="406" class="fld" font-size="9">status</text>
+      <text x="249" y="420" class="sub" font-size="8">registered · waitlisted · completed</text>
+      <text x="249" y="432" class="sub" font-size="8">cancelled · removed_by_officer</text>
+      <text x="249" y="449" class="fld" font-size="9">waitlist_position</text>
+      <text x="249" y="464" class="fld" font-size="9">created_at</text>
+
+      <path class="rel" d="M194 396h44"/>
+
+      <text x="468" y="340" class="grpl" font-size="11" font-weight="600">COMMUNITY DATA</text>
+
+      <rect class="box" x="468" y="352" width="152" height="94" rx="7"/>
+      <rect class="hd-b" x="468" y="352" width="152" height="22" rx="7"/>
+      <rect class="hd-b" x="468" y="366" width="152" height="8"/>
+      <text x="544" y="368" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">Tip</text>
+      <text x="479" y="391" class="fld" font-size="9">user_id → · resource_id →</text>
+      <text x="479" y="406" class="fld" font-size="9">text</text>
+      <text x="479" y="421" class="fld" font-size="9">availability_signal</text>
+      <text x="479" y="435" class="sub" font-size="8">empty · moderate · full</text>
+
+      <rect class="box" x="652" y="352" width="152" height="94" rx="7"/>
+      <rect class="hd-b" x="652" y="352" width="152" height="22" rx="7"/>
+      <rect class="hd-b" x="652" y="366" width="152" height="8"/>
+      <text x="728" y="368" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">Favorite</text>
+      <text x="663" y="391" class="fld" font-size="9">user_id →</text>
+      <text x="663" y="406" class="fld" font-size="9">target_type</text>
+      <text x="663" y="421" class="fld" font-size="9">target_id</text>
+      <text x="663" y="437" class="sub" font-size="8">resource · building · parking</text>
+
+      <rect class="box" x="468" y="468" width="152" height="106" rx="7"/>
+      <rect class="hd-b" x="468" y="468" width="152" height="22" rx="7"/>
+      <rect class="hd-b" x="468" y="482" width="152" height="8"/>
+      <text x="544" y="484" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">Report</text>
+      <text x="479" y="507" class="fld" font-size="9">user_id → · resolved_by →</text>
+      <text x="479" y="522" class="fld" font-size="9">target_type · target_id</text>
+      <text x="479" y="536" class="sub" font-size="8">building · resource · parking</text>
+      <text x="479" y="553" class="fld" font-size="9">description · status</text>
+      <text x="479" y="567" class="sub" font-size="8">open · in_progress · resolved · dismissed</text>
+
+      <rect class="box" x="652" y="468" width="152" height="106" rx="7"/>
+      <rect class="hd-b" x="652" y="468" width="152" height="22" rx="7"/>
+      <rect class="hd-b" x="652" y="482" width="152" height="8"/>
+      <text x="728" y="484" class="ttl-b" font-size="11" font-weight="700" text-anchor="middle">Notification</text>
+      <text x="663" y="507" class="fld" font-size="9">user_id →</text>
+      <text x="663" y="522" class="fld" font-size="9">type · message</text>
+      <text x="663" y="537" class="fld" font-size="9">link_url</text>
+      <text x="663" y="552" class="fld" font-size="9">created_at</text>
+      <text x="663" y="567" class="sub" font-size="8">rolling list, paginated</text>
+
+      <rect class="box" x="16" y="600" width="788" height="86" rx="8"/>
+      <text x="30" y="621" class="ttl-b" font-size="11" font-weight="600">Derived at query time, never stored</text>
+      <text x="30" y="640" class="fld" font-size="9">A past event is one whose end_time has passed. The status column covers only manual archiving and cancellation.</text>
+      <text x="30" y="655" class="fld" font-size="9">Parking availability is (total_spaces − occupied_spaces) ÷ total_spaces.</text>
+      <text x="30" y="670" class="fld" font-size="9">The double-booking warning is a query over the student's own registrations for overlapping times.</text>
+    </svg>
+  </div>
+</section>
+
+<footer>
+  <p>Campus Compass · ITSC 4155 · Team 6. Open this file in any browser; it needs no network
+  connection. Structure is agreed, visual styling is not — Group B owns the final look.</p>
+</footer>
+
+</div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById('tt');
+    var label = document.getElementById('ttl');
+    function apply(mode) {
+      root.setAttribute('data-theme', mode);
+      label.textContent = mode === 'light' ? 'Dark' : 'Light';
+      try { localStorage.setItem('cc-theme', mode); } catch (e) {}
+    }
+    var saved = null;
+    try { saved = localStorage.getItem('cc-theme'); } catch (e) {}
+    if (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      saved = 'dark';
+    }
+    apply(saved || 'light');
+    btn.addEventListener('click', function () {
+      apply(root.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    });
+  })();
+</script>
+
+</body>
+</html>

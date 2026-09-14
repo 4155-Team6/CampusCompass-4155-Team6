@@ -1,251 +1,431 @@
-# Campus Compass — Build Plan
+# Campus Compass — Build Plan (revision 2)
+
+> Supersedes revision 1. Phases renumbered. Buildings, parking, club membership,
+> and event registration have been folded in; Group A tasks 3–5 from revision 1
+> are absorbed into Phases 2 and 6 below.
+>
+> Visual reference for every feature in this plan:
+> `docs/pipeline/shared/mockups/design-reference.html` — open it in a browser.
 
 ## 1. Project summary
 
-Campus Compass is a web app (installed as a Progressive Web App) that helps
-UNC Charlotte students quickly find campus resources — places to rest, food
-and vending, quiet study spots, parking, charging spots, and club events — on
-an interactive, icon-based map. Its standout feature is a "Near Me" ranking
-engine that recommends nearby resources based on distance, category priority,
-and student-reported availability, rather than just listing everything nearby.
-Students can leave tips, favorite spots, and report bad info; clubs can
-register (pending admin approval) and post events tied to a map location. The
-team of six is building it as a single-deployment Django + PostgreSQL + Leaflet
-application, hosted on Render.
+Campus Compass is an installable web app that helps UNC Charlotte students find
+places on campus worth going to right now — somewhere to sit out of the weather,
+food, a quiet spot to study, parking, a vending machine, or a club event. Campus
+buildings and the resources inside them both appear as icons on a map; tapping a
+building opens a panel listing everything it contains.
 
-## 2. Recommended tech stack
+Its distinguishing feature is **Near Me**, a weighted ranking function that scores
+nearby resources against category priority, walking distance, and availability
+reported by other students. That ranking, not the map, is the project's
+computational component.
 
-| Choice | Decision | Rationale | Rejected alternative | Reversible? |
-|---|---|---|---|---|
-| Language | Python | Entire team already knows it; avoids a Python-to-Java conversion-tool approach that was considered and rejected as unreliable | Java (Spring Boot) | One-way door once Phase 1 models exist |
-| Backend framework | Django | Built-in admin panel covers club approval and resource editing for free; built-in auth covers test-user accounts; ORM pairs cleanly with Postgres | Flask/FastAPI (more manual setup for the same features) | One-way door |
-| Database | PostgreSQL | Native Django support; PostGIS extension available for real geospatial "Near Me" queries; Render's free tier is Postgres-native | MariaDB (weaker geospatial support) | One-way door |
-| Frontend | Django server-rendered templates + Leaflet.js (via CDN) | Team's JS comfort is mixed; no build tooling or npm required; Leaflet is approachable even with minimal JS | React SPA (steeper learning curve for less JS-comfortable members) | Reversible — a React layer could be added later without a full rewrite |
-| Hosting | Render, single deployment (Django serves everything) | No DevOps specialist on the team; free tier; one service to manage instead of two | AWS (EC2/ECS/RDS) — too much infra overhead for a one-semester team | Reversible |
-| Auth | Django built-in auth, fake/test student accounts | Avoids FERPA exposure and IT/registrar coordination delay | Real student ID verification against UNCC's database | Deferred as future stretch, not built now |
-| Code quality | Black (formatter) + Ruff (linter) + pre-commit + GitHub Actions CI | Six people on personal machines need enforced, automatic consistency | Manual style guide only (unenforced, drifts) | Reversible |
-| Testing | pytest + pytest-django | Less boilerplate than Django's default test runner; integrates cleanly with CI | Django's built-in `unittest`-based runner | Reversible |
-| AI-assisted build process | architect/coder/tester/manager Claude Code agent pipeline, namespaced per task group in `docs/pipeline/<group>/` | Structures AI-assisted development with a documented, reviewable trail per group | Ad hoc AI use with no shared process | Reversible |
+Registered clubs can post events tied to a location, with registration,
+capacity and waitlists. A small team of six builds it as a single-deployment
+Django application on Render.
 
-## 3. Phased breakdown
+## 2. Tech stack
 
-### Phase 1: Foundation & Data Models
-**Deliverable:** Django project deployed to Render (even as a placeholder page),
-core data models migrated, admin panel reachable, test-user auth working, and
-the team's quality tooling (lint, format, CI, tests) enforced from day one.
+| Choice | Decision | Why | Rejected |
+|---|---|---|---|
+| Language | Python | Whole team already knows it | Java; and writing in Python then machine-translating to Java, which does not survive contact with a framework |
+| Backend | Django | Admin panel, auth and ORM cover club approval, test accounts and the report queues without custom work | Flask, FastAPI |
+| Database | PostgreSQL 18 | Native Django support; Render's free tier is Postgres | MariaDB |
+| Frontend | Django templates + Leaflet.js | Team's JS comfort is mixed; no build step, no npm | React SPA |
+| Map tiles | Leaflet + OpenStreetMap | No API key, no billing account, nothing to rate-limit mid-demo | Google Maps JS API |
+| Off-campus search | Google Places API | Only external key in the project; narrow blast radius | — |
+| Hosting | Render, single service | No DevOps specialist on the team | AWS |
+| Time zone | `USE_TZ = True`, `TIME_ZONE = "America/New_York"` | Stored UTC, displayed Charlotte time, DST handled | Naive datetimes |
+| Quality | Black, Ruff, pre-commit, GitHub Actions | Six people on six machines | Unenforced style guide |
+| Testing | pytest + pytest-django | Less boilerplate, clean CI integration | Django's default runner |
 
-**Tasks:**
-1. `[Group A]` Initialize the Django project, connect it to a Postgres database
-   on Render, and confirm the deploy pipeline works end to end with a
-   placeholder page.
-2. `[Group A]` Define the `Resource` model (name, categories — many-to-many, not
-   a single field — latitude/longitude, floor as a plain text/number
-   attribute, hours, description, photo) and the `Category` model.
-3. `[Group A]` Define `Club`, `ClubRole` (title, fixed permission flags:
-   `can_post_events`, `can_edit_club_info`, `can_manage_members`,
-   `can_approve_members`), and `ClubMembership` models. On club approval
-   (Phase 5), a non-deletable "President" `ClubRole` with all permissions is
-   auto-created for the submitter — model that constraint now even though it's
-   used later.
-4. `[Group A]` Set up auth using Django's built-in system; seed clearly-labeled
-   fake test-student accounts (e.g. username `test-0001`, name "Jordan
-   Testuser") — never real student data.
-5. `[Group A]` Customize the Django admin: register all models, and for
-   `Resource`, add click-to-place-pin lat/long entry instead of manual
-   coordinate typing.
-6. `[Group E]` Set up pre-commit hooks (Black, Ruff) and a GitHub Action that
-   re-runs them on every PR.
-7. `[Group E]` Set up the pytest + pytest-django scaffold and one smoke test to
-   prove CI is wired correctly.
+One-way doors: language, framework, database. Everything else is reversible.
 
-**Acceptance criteria:**
-- The deployed Render URL loads a page without error.
-- `python manage.py migrate` runs cleanly from a fresh clone, following only
-  the README's documented steps.
-- `/admin/` is reachable and lists `Resource`, `Category`, `Club`, and
-  `ClubRole` entries.
-- A seeded test user can log in through the admin or a basic login view.
-- `pre-commit run --all-files` passes with zero errors on a clean checkout.
-- A GitHub Action runs on every PR and reports pass/fail for lint and tests.
+## 3. Task groups
+
+| Group | Owns |
+|---|---|
+| **A** | Models, business logic, ranking algorithm, event backend, occupancy simulation |
+| **B** | Leaflet map, all UI templates, Events tab, notification bell |
+| **C** | All seed data, import scripts, admin data-entry tooling, distance calculation |
+| **D** | Club registration, membership, roles, reports, rate limiting |
+| **E** | Lint, CI, tests, agent pipeline, deployment, releases, onboarding docs |
+
+Event **backend** logic sits with Group A; the Events **tab and UI** sit with
+Group B. Group D owns clubs and membership only.
 
 ---
 
-### Phase 2: Map & Core Browsing (MVP)
-**Deliverable:** A student can open the app, see a Leaflet map with icon pins
-for real seeded resources, and search/filter by category.
+## 4. Phases
 
-**Tasks:**
-1. `[Group C]` Write a seed script loading initial resources (rest, food,
-   parking, quiet study) from real UNCC locations the team has personally
-   verified.
-2. `[Group B]` Integrate Leaflet on the map template; render pins from the
-   `Resource` queryset with a distinct icon per category.
-3. `[Group B]` Build the category filter chips and search bar (client-side
-   filter, or a simple query param with server re-render — coder's choice,
-   document which).
-4. `[Group B]` Build the resource detail view (clicking a pin shows name,
-   category icon, hours, description, floor if set).
-
-**Acceptance criteria:**
-- Loading the map view shows at least 15 seeded pins across 4 categories.
-- Clicking a pin opens a detail panel with name, icon, hours, and description.
-- Selecting a category chip filters visible pins to only that category; an
-  "all" option resets the filter.
-- Typing a resource name into search narrows the pin list to matching names
-  (case-insensitive substring match).
+### Phase 1 — Foundation `COMPLETE`
+Django project on Render with Postgres, `Category` and `Resource` models,
+`categories` as a many-to-many from the first migration, case-insensitive unique
+constraint on `Category.name`, lint and CI in place.
+Live at `https://campus-compass-hz5d.onrender.com`.
 
 ---
 
-### Phase 3: Near Me Ranking Engine (MVP — computational component)
-**Deliverable:** The map-only "Near Me" button returns a ranked list of nearby
-resources — this is the project's required computational/data-driven component.
+### Phase 2 — Places: buildings, parking, and real data
+**Deliverable:** the database holds real UNCC buildings, parking facilities and a
+starter set of resources, all visible and editable in the Django admin.
 
-**Tasks:**
-1. `[Group A]` Implement the ranking function: resources are sorted into tiers
-   (rest/shelter first, food second, everything else after), each tier
-   internally sorted by distance; leave a placeholder hook for the
-   availability signal that Phase 4's tips will feed in.
-2. `[Group C]` Build the manual building-selector fallback UI for when GPS is
-   denied.
-3. `[Group B]` Add the map-only "Near Me" button (not a bottom-nav tab) that
-   requests browser geolocation, falls back to the manual selector on denial,
-   and displays the ranked results.
+**Tasks**
+1. `[Group A]` `Building` model — `name`, `campus_number`, `latitude`,
+   `longitude`, `building_type`, `hours` (free text), optional
+   `typical_open_time` / `typical_close_time`, `description`, `photo`,
+   `arcgis_objectid`, `cafm_num`, `last_synced_at`.
+2. `[Group A]` Add nullable `building` FK to `Resource`. Null means the resource
+   stands alone (an outdoor bench, a standalone lot) and keeps its own pin.
+   Add `typical_open_time` / `typical_close_time` to `Resource` as well.
+3. `[Group A]` Add `icon_key` and `rank_tier` to `Category`.
+4. `[Group A]` `ParkingFacility` model — `name`, `facility_type` (deck or lot),
+   `permit_type`, `total_spaces` (nullable: null means availability is not
+   tracked), `occupied_spaces`, `rate_details`, `latitude`, `longitude`,
+   `arcgis_objectid`, `last_synced_at`.
+5. `[Group C]` Hand-curated seed file for buildings. Coordinates read from the
+   public campus map. Scope is the buildings students actually navigate by —
+   academic, administrative, major student services, athletics — not every shed
+   and utility structure. Target 30–40 entries, not the full campus.
+6. `[Group C]` Seed parking facilities, including surface lots. Rate text for
+   visitor parking: `$5 first hour, $2 each additional hour, $15 max daily,
+   $20 lost ticket fee, per visit. Rates subject to change.`
+7. `[Group C]` Seed categories with tiers: rest and shelter `rank_tier 1`;
+   food and vending `rank_tier 2`; quiet study, charging and parking
+   `rank_tier 3`.
+8. `[Group C]` Seed an initial set of resources across several buildings,
+   including vending and charging spots the team has personally seen, plus at
+   least three resources with no building, to exercise the standalone path.
+9. `[Group A]` Register everything in the Django admin. Resource and building
+   creation forms use a click-on-a-map widget to capture latitude and longitude
+   rather than typed coordinates.
 
-**Acceptance criteria:**
-- With GPS granted, tapping "Near Me" returns results ordered rest-tier first,
-  then food-tier, then other, each tier sorted by ascending distance.
-- With GPS denied, the building selector appears; after a building is chosen,
-  the same ranked list is computed from that building's coordinates.
-- Ranking computation over the seeded dataset completes in under 1 second
-  (documented in the build notes; does not need an automated perf test).
-
----
-
-### Phase 4: Student Contributions (should-have)
-**Deliverable:** Tips, favorites, issue reporting, and abuse-prevention rate
-limiting.
-
-**Tasks:**
-1. `[Group D]` Build the tip/availability-report model and submission form,
-   tied to an authenticated user and a resource.
-2. `[Group D]` Add rate limiting: a combined cap of 25 submissions per user per
-   rolling 7-day window, counted across tips, issue reports, and club-creation
-   requests together (see Decisions section — this was an open question,
-   resolved here).
-3. `[Group B]` Build the favorite toggle and the favorites view.
-4. `[Group D]` Build the report-an-issue form and the admin-only review queue.
-   Conflicting/duplicate reports on the same resource are both kept visible —
-   never auto-merged or overwritten.
-5. `[Group A]` Wire the tip/availability signal into the Phase 3 ranking
-   function, replacing the placeholder.
-
-**Acceptance criteria:**
-- A logged-in user can submit a tip on a resource; it appears on that
-  resource's detail view immediately.
-- A 26th submission (tip, report, or club-creation, combined) from one user
-  within a rolling 7-day window is rejected with a clear inline message.
-- Favoriting a resource adds it to `/favorites`; unfavoriting removes it.
-- Submitting a report creates an entry visible in an admin-only queue.
-- Two conflicting reports on the same resource both remain visible in the
-  queue as separate entries.
+**Acceptance criteria**
+- `/admin/` lists Building, Resource, Category and ParkingFacility.
+- At least 30 buildings, 10 parking facilities and 25 resources are present
+  after the seed command runs on an empty database.
+- At least 3 seeded resources have a null `building`.
+- Every seeded category has a `rank_tier` and an `icon_key`.
+- Re-running the seed command does not create duplicate rows.
+- Creating a Resource in the admin allows setting its coordinates by clicking a
+  map, and the saved values match the clicked point to 5 decimal places.
 
 ---
 
-### Phase 5: Clubs & Events (should-have)
-**Deliverable:** Club registration with admin approval, custom officer roles,
-ownership transfer, and event posting.
+### Phase 3 — Map and browsing  *(midterm deliverable)*
+**Deliverable:** a student can open the site, see the campus map with buildings
+and resources as icons, filter by category, search, and tap a building to see
+what is inside it. This is what gets demonstrated at the midterm.
 
-**Tasks:**
-1. `[Group D]` Build the club registration form; on submit, creates a `Club`
-   with `status=pending` and auto-creates the "President" `ClubRole` (all
-   permissions, non-deletable) assigned to the submitter. `Club.name` has a
-   case-insensitive unique constraint at the database level — a registration
-   attempt using a name that already exists (in any status, not just approved)
-   is rejected before it is created, with a clear inline form error.
-2. `[Group D]` Build the admin approval queue for pending clubs (approve
-   makes it visible; reject records a reason and keeps it hidden).
-3. `[Group D]` Build club officer role management: the president can create a
-   custom `ClubRole` with any title and any subset of the four fixed
-   permissions, and assign members to it.
-4. `[Group D]` Build ownership transfer: the president can transfer the
-   President role to another current member; an admin can force-transfer
-   regardless of the current president's status (for graduated/inactive
-   presidents).
-5. `[Group B]` Build event posting (title, description, date/time, map
-   location) tied to an approved club, and the Events tab showing approved
-   clubs' events.
+**Tasks**
+1. `[Group B]` Leaflet map centred on campus, with OpenStreetMap tiles.
+2. `[Group B]` Render building pins and resource pins from the database. Building
+   pins are visibly larger. Resource pins that sit outside any building render
+   smaller than in-building ones.
+3. `[Group B]` Icon set, one per category, driven by `Category.icon_key`.
+4. `[Group B]` Badge on a building pin showing the count of resource pins hidden
+   beneath it at the current zoom.
+5. `[Group B]` Tapping a building zooms the map to it and opens a scrollable
+   panel listing its resources and its events for the coming week.
+6. `[Group B]` Category filter chips and a free-text search bar.
+7. `[Group B]` Search results grouped under their building and expandable, with
+   resources that have no building in a separate section at the end.
+8. `[Group C]` Straight-line distance helper (Haversine), used for the "N min
+   walk" figures throughout.
+9. `[Group B]` PWA manifest and service worker so the site installs to a phone
+   home screen.
+10. `[Group E]` Deploy and verify on Render; confirm the seeded data renders on
+    the live URL, not just locally.
 
-**Acceptance criteria:**
-- Submitting registration creates a `Club` with `status=pending` and a
-  President `ClubRole` for the submitter; it is not visible to students yet.
-- Submitting registration with a name that matches an existing club
-  (case-insensitive, regardless of that club's status) is rejected with a
-  clear inline error and does not create a second `Club` record.
-- Admin approval flips the club to visible; rejection keeps it hidden and
-  stores a reason.
-- The president can create a custom-titled `ClubRole` with any subset of the
-  four permissions and assign a member to it.
-- A member without `can_post_events` cannot access the event-posting form.
-- The president can transfer ownership to another member; the previous
-  president's role reverts to a non-owner role.
-- An admin can force-transfer ownership on any club.
-
----
-
-### Phase 6: Should-have Extras
-**Deliverable:** Walking ETA and basic admin analytics.
-
-**Tasks:**
-1. `[Group C]` Add walking ETA (derived from the existing distance
-   calculation) to the resource detail view and the Near Me results.
-2. `[Group A]` Build an admin analytics view listing the 10 most-favorited and
-   10 most-viewed resources, with counts.
-
-**Acceptance criteria:**
-- Walking ETA in minutes appears on resource detail views and Near Me results.
-- The admin analytics page lists top-10 favorited and top-10 viewed resources
-  with accurate counts.
+**Acceptance criteria**
+- The live URL shows a map with at least 30 building pins and 25 resource pins.
+- Selecting a category chip hides every pin not in that category; clearing it
+  restores them.
+- Typing a building name into search returns that building with its resources
+  nested beneath it.
+- Tapping a building pin opens the panel and the panel lists that building's
+  resources.
+- At least one building pin shows a numeric badge when zoomed out far enough to
+  overlap its resources.
+- The site can be installed to an iOS or Android home screen and opens
+  full-screen.
 
 ---
 
-### Phase 7: Stretch (only if Phases 1–6 are complete and stable ahead of schedule)
-Offline caching via PWA service worker; edit history on resources. Not
-required for grading; do not start this phase while any acceptance criterion
-above Phase 6 is unmet.
+### Phase 4 — Near Me ranking
+**Deliverable:** the ranking function, reachable from the map, returning results
+ordered by a weighted score rather than raw distance.
 
-## 4. Risks, unknowns and decisions
+**Tasks**
+1. `[Group A]` Ranking function:
+   `score = (4 − rank_tier) × 10 − walk_minutes × 1.5 + availability_bonus − closed_penalty`.
+   `availability_bonus` is +5 for a recent `empty` report, 0 for `moderate`,
+   −8 for `full`, 0 when there is no recent report. `closed_penalty` applies when
+   the current time falls outside `typical_open_time`–`typical_close_time`, and
+   is skipped when those fields are blank. Weights live in one module-level
+   constants block so they can be retuned without hunting through logic.
+2. `[Group A]` Resources belonging to more than one category rank on their
+   best (lowest) `rank_tier`.
+3. `[Group B]` "Near me" control on the map — not a nav tab — that requests
+   browser geolocation and shows the ranked list.
+4. `[Group B]` Manual building selector shown when geolocation is denied or
+   unavailable, feeding the same ranking from that building's coordinates.
+5. `[Group A]` Buildings are excluded from ranking entirely; only resources rank.
+
+**Acceptance criteria**
+- With location granted, Near Me returns a ranked list and each entry displays
+  its score inputs (tier, distance, availability) when expanded.
+- A tier-2 resource one minute away ranks above a tier-1 resource nine minutes
+  away, matching the worked example in the design reference.
+- A tier-1 and a tier-2 resource at equal distance rank tier-1 first.
+- With location denied, the building selector appears and produces a ranked list.
+- No building ever appears in Near Me results.
+- Ranking over the full seeded dataset returns in under one second.
+
+---
+
+### Phase 5 — Accounts and student contributions
+**Deliverable:** students can sign in, leave availability reports, save
+favourites, report bad information, and see notifications.
+
+**Tasks**
+1. `[Group A]` Auth using Django's built-in system. Seed clearly fictional test
+   accounts — `test-0001`, "Jordan Testuser" — never real student data.
+2. `[Group A]` `Tip` model — `user`, `resource`, `text`, `availability_signal`
+   (`empty` / `moderate` / `full`), `created_at`. Tips attach to resources only,
+   not to buildings.
+3. `[Group A]` Wire the most recent tip's `availability_signal` into the Phase 4
+   ranking, replacing the neutral default.
+4. `[Group A]` `Favorite` model with `target_type` and `target_id`, supporting
+   resources, buildings and parking facilities.
+5. `[Group D]` `Report` model — one table with `target_type` (`building`,
+   `resource`, `parking`), `target_id`, `description`, `status`
+   (`open` / `in_progress` / `resolved` / `dismissed`) and `resolved_by`.
+6. `[Group D]` Admin report queue with filter tabs by target type. Conflicting
+   reports about the same thing are both kept and both shown; nothing is merged
+   or overwritten.
+7. `[Group D]` Rate limiting: a combined cap of 25 submissions per user per
+   rolling 7-day window across tips, reports and club registrations, computed by
+   counting existing rows rather than stored in a counter table.
+8. `[Group A]` `Notification` model — `user`, `type`, `message`, `link_url`,
+   `created_at`. Rolling list, no read state, no expiry.
+9. `[Group B]` Notification bell: one chronological list, type indicated by
+   icon, older entries loaded on scroll.
+10. `[Group B]` Favourites view.
+
+**Acceptance criteria**
+- A signed-in user can submit a tip with an availability signal, and it appears
+  on that resource immediately.
+- A resource with a recent `full` report ranks lower in Near Me than the same
+  resource with a recent `empty` report, all else equal.
+- A 26th submission within a rolling 7-day window is rejected with a clear
+  message naming when the user can submit again.
+- Favouriting a building, a resource and a parking facility each work and all
+  three appear in the favourites view.
+- Two contradictory reports on one resource both remain visible in the admin
+  queue as separate rows.
+- The notification bell lists notifications newest first and loads older ones on
+  scroll.
+
+---
+
+### Phase 6 — Clubs, roles and membership
+**Deliverable:** clubs register, get approved, and manage their members with
+ranked roles.
+
+**Tasks**
+1. `[Group D]` `Club` model with a case-insensitive unique constraint on `name`,
+   `status` (`pending` / `approved` / `rejected`) and `approved_by`. A
+   registration using an existing name, in any status, is rejected at the form
+   with a clear error and creates no row.
+2. `[Group D]` `ClubRole` — `club`, `title`, `rank` (1 president, 2 vice
+   president, 3 officer, 4 treasurer, higher numbers for plain members), and
+   four permission flags: `can_post_events`, `can_edit_club_info`,
+   `can_manage_members`, `can_approve_members`. Roles are seeded from a fixed set
+   per club; clubs do not invent their own titles.
+3. `[Group D]` `ClubMembership` — `user`, `club`, `role` (nullable),
+   `status` (`requested` / `active` / `removed`). One user may belong to many
+   clubs.
+4. `[Group D]` On club approval, a president role at rank 1 is created and
+   assigned to whoever submitted the registration.
+5. `[Group D]` Admin approval queue for pending clubs. Rejection records a reason
+   and the club stays hidden.
+6. `[Group D]` Officers may add members directly; students may also request to
+   join. Any member holding `can_approve_members` may approve a request. Until a
+   club has someone else with that permission, the president approves.
+7. `[Group D]` Members may leave voluntarily; officers holding
+   `can_manage_members` may remove them.
+8. `[Group D]` Ownership transfer. A voluntary hand-off drops the outgoing
+   president to plain member. A president who leaves the club has their role
+   removed entirely. When a president departs without transferring, the
+   next-lowest rank is nominated automatically and notified in-app to confirm or
+   pass it on; the club is flagged as awaiting confirmation. When no ranked
+   member remains, a site admin force-transfers.
+
+**Acceptance criteria**
+- Registering a club creates it as `pending`, invisible to students, with a rank-1
+  president role for the submitter.
+- Registering a second club whose name differs only in capitalisation is
+  rejected and creates no row.
+- Approval makes the club visible; rejection keeps it hidden and stores a reason.
+- A member without `can_post_events` cannot reach the event creation form.
+- A voluntary transfer leaves the outgoing president as a plain member; a
+  departing president's role is removed.
+- When a president departs, the next-ranked member receives a notification and
+  the club shows as awaiting confirmation.
+- A site admin can force-transfer ownership of any club.
+
+---
+
+### Phase 7 — Events and registration
+**Deliverable:** approved clubs post events; students find them, register, and
+join waitlists.
+
+**Tasks**
+1. `[Group A]` `Event` model — `club`, `created_by`, `title`, `description`,
+   nullable `building`, `location_detail` free text, `start_time`, `end_time`,
+   nullable `capacity` (null means no cap), `waitlist_cap`, `members_only`,
+   `status` (`active` / `archived` / `cancelled`). All fields remain editable
+   after creation.
+2. `[Group A]` `EventRegistration` — `user`, `event`, `status`
+   (`registered` / `waitlisted` / `completed` / `cancelled` /
+   `removed_by_officer`), `waitlist_position`, `created_at`.
+3. `[Group A]` Registration logic. When capacity is reached, further sign-ups go
+   to the waitlist. When the waitlist is also full, registration closes; there is
+   no escalation path. Officers may admit someone past the cap. Un-registering
+   frees a place and automatically promotes the first person on the waitlist,
+   notifying them in-app.
+4. `[Group A]` A student may hold registrations that overlap in time; the
+   overlap raises a warning at the point of registering, not a block.
+5. `[Group A]` Non-members may register for public events. Officers may remove
+   an attendee from an event; a removed attendee cannot register again for it.
+6. `[Group A]` Members-only events are hidden entirely from non-members — absent
+   from the map, the Events tab and search. When a student leaves a club, their
+   registrations for that club's members-only events are cancelled.
+7. `[Group A]` Cancelling an event notifies every registrant in-app. When a
+   club member who created events departs, those events archive with all their
+   data intact until someone with authority reactivates them.
+8. `[Group A]` After `end_time` passes, registrations still marked `registered`
+   flip to `completed`. This records that someone was signed up at the end, not
+   that they physically attended, and the status name says so.
+9. `[Group B]` Events tab — grouped by date, newest day first, with filter, sort
+   and search. No month grid.
+10. `[Group B]` Event pins on the map, limited to the coming week. Where several
+    events cluster, a single event icon carries a count.
+11. `[Group B]` Event creation and editing forms, gated by `can_post_events`.
+12. `[Group B]` A student's own view of what they are registered for, waitlisted
+    for, and have completed.
+
+**Acceptance criteria**
+- An officer with `can_post_events` can create an event; a member without it
+  cannot reach the form.
+- Registering for a full event places the student on the waitlist with a
+  position; when the waitlist is also full, registration is refused.
+- Un-registering promotes the first waitlisted student and sends them a
+  notification.
+- A members-only event does not appear anywhere for a non-member.
+- Leaving a club cancels that member's registrations for its members-only events.
+- Cancelling an event produces a notification for every registrant.
+- After an event's end time, its `registered` rows read `completed`.
+- Registering for an event overlapping an existing registration shows a warning
+  and still allows the registration.
+- The map shows only events within seven days; the Events tab shows all of them.
+
+---
+
+### Phase 8 — Parking simulation and analytics
+**Deliverable:** parking facilities show changing availability, and admins can
+see what students actually save.
+
+**Tasks**
+1. `[Group A]` Management command that steps `occupied_spaces` for tracked
+   facilities along a time-of-day curve with small random variation, so numbers
+   rise through class hours and fall in the evening.
+2. `[Group A]` The command runs in production against the live site, and every
+   view that displays a number labels it plainly as simulated.
+3. `[Group B]` Parking availability on the map and in the detail panel. Untracked
+   facilities show "availability not tracked" rather than a fabricated number.
+4. `[Group A]` Admin view listing the ten most-favourited resources and buildings.
+
+**Acceptance criteria**
+- Running the command twice ten minutes apart produces different occupancy for
+  at least one facility.
+- Every displayed availability figure carries a visible "simulated" label.
+- A facility with a null `total_spaces` shows "availability not tracked".
+- The admin analytics page lists the ten most-favourited items with accurate
+  counts.
+
+---
+
+### Phase 9 — Stretch, only once Phases 2–8 are complete and stable
+Offline caching through the service worker; walking ETA from a routing API in
+place of straight-line distance; edit history on resources; Web Push
+notifications; Center City campus. Do not begin any of this while an acceptance
+criterion above is unmet.
+
+---
+
+## 5. Milestones
+
+| When | What must be true |
+|---|---|
+| Midterm | Phase 3 complete. A live URL shows a real map, real seeded data, filters and search. Be ready to show the seed script and an ORM query running against Postgres — the professor asked specifically to see database interaction through Python. |
+| Interim release | Phases 4 and 5 complete. Ranking works and students can contribute. |
+| Final submission | Phases 6, 7 and 8 complete. Release tagged, README current, clean clone verified. |
+
+Confirm the exact interim release date with the professor; a date of 17 October
+was mentioned verbally and does not match the published course schedule.
+
+## 6. Risks, unknowns, decisions
 
 **Risks**
-- Mixed JS comfort across the team could slow Group B specifically. *Mitigation:* pair a less-JS-comfortable member with a more comfortable one on Group B tasks; keep Leaflet usage minimal and avoid introducing a build step.
-- Vending/charging-spot data coverage will start sparse (team-sourced only). *Mitigation:* explicitly scoped as "starts small, grows over time" — no acceptance criterion depends on exhaustive coverage.
+- *maps.charlotte.edu covers similar ground.* UNCC's own map has buildings,
+  parking layers, vending and dining. It is a directory: it cannot rank, holds no
+  student-reported data, and has no accounts, clubs or events. The differentiator
+  is the ranking engine and the contribution loop. Spend effort there, not on
+  out-collecting the people with facilities access. Expect the question at the
+  midterm and have the answer ready.
+- *Group B carries the most UI.* Mitigated by moving event backend logic to
+  Group A; revisit if Phase 7 slips.
+- *Mixed JavaScript experience.* Leaflet was chosen partly for this. Pair a
+  stronger and a weaker JS developer on Phase 3.
 
 **Unknowns**
-- Whether UNCC publishes any public parking-lot occupancy data. *Resolve by:* Group C researches during Phase 6; if none exists, ship static lot info only, no live availability.
-- Whether the Google Places API free tier covers demo-day traffic. *Resolve by:* verify during Phase 2 when it's first integrated.
+- Exact space counts per parking facility are not published. Resolve by leaving
+  `total_spaces` null where unknown and showing "not tracked".
+- Whether the interim release date is 17 October. Resolve before Phase 4 starts.
 
-**Decisions needed from the owner (resolved here, included for the record)**
-- *Rate limit scope:* combined cap of 25/week across tips, reports, and club-creation, rather than 25 each independently — simpler to implement and explain, and all three are the same class of abuse vector. **Decided: combined.**
-- *Duplicate club names:* `Club.name` is enforced unique (case-insensitive) at the database level — only one club may hold a given name at a time, checked at registration, not left for admin review to catch. **Decided: unique, system-enforced.**
+**Decisions already taken, recorded so they are not relitigated**
+- Seed data is hand-curated from the public campus map. The ArcGIS endpoints
+  behind that map are undocumented internal infrastructure; automating against
+  them would need permission from the mapping group first, and the project does
+  not depend on it.
+- Parking occupancy is simulated, not scraped, and labelled as such.
+- Student ID verification against university records is out of scope.
+- Buildings can be favourited and reported but not tipped or rated.
+- Notifications are in-app only.
+- No profanity filter on tips; the report queue is the mitigation.
 
-## 5. Out of scope
+## 7. Out of scope
 
-- Real student ID verification against UNCC's actual database (fake/test accounts only for this project)
-- Native iOS/Android apps (PWA only)
-- Automated profanity/content filtering on tips (explicitly declined by the team; the report-an-issue flow is the mitigation)
-- Push notifications
-- Multi-language support
-- Payment processing
-- Offline caching and edit history are Phase 7 stretch only — not guaranteed, not required
+Real student ID verification. Native iOS and Android apps. Automated content
+filtering. Email of any kind. Payment processing. Multi-language support. Center
+City campus. Live parking data from PaTS. Walking directions and turn-by-turn
+routing. Anything in Phase 9 unless Phases 2–8 are finished and stable.
 
-## Handoff to the coder
+## 8. Notes for the coder
 
-Start with **Phase 1, Group A, tasks 1–5** — they block every other group's
-work. Group E's tasks 6–7 can run in parallel once Group A's task 1 (Django
-project + Render deploy) lands. Read this whole plan before starting, not just
-your group's section, since your tasks depend on models other groups own.
+Start at Phase 2, Group A tasks 1–4 — the models block every other group.
+Group C's seeding can begin as soon as task 1 lands, using the plain admin while
+task 9's map widget is still being built.
 
-**The single most important thing not to get wrong:** the `Resource`↔`Category`
-relationship must be many-to-many from the very first migration, not a single
-category field. Retrofitting this after Phase 2's pins are seeded means
-re-seeding all data and reworking the ranking tiers in Phase 3. Get this right
-in task 2 of Phase 1 and everything downstream is straightforward.
+Read `docs/pipeline/shared/mockups/design-reference.html` before building
+anything with a user interface. It settles structure and behaviour; it does not
+settle colour, spacing or typography, which are Group B's to decide.
+
+The single most important thing not to get wrong in this phase: `Resource.building`
+must be **nullable**. A resource with no building is not an error state — it is an
+outdoor bench or a standalone lot, it keeps its own map pin, and it appears in its
+own section in search results. A non-null constraint here would force every
+standalone resource to be invented a fake parent building, and unpicking that
+after Group C has seeded data means re-seeding everything.
