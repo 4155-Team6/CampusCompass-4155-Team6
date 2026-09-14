@@ -1,0 +1,14 @@
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+force-exclude = "/migrations/"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+force-exclude = true
+exclude = ["migrations", "venv", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
