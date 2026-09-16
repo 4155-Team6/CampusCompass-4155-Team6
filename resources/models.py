@@ -1,4 +1,5 @@
-"""Core data models for campus resources.
+"""Core data models for campus places: buildings, resources, categories and
+parking.
 
 `Category` groups resources by type (rest, food, parking, quiet study, ...).
 `Resource` is a single physical spot on campus. A resource can belong to more
@@ -6,6 +7,10 @@ than one category, so `Resource.categories` is a ManyToManyField from the first
 migration on purpose: Phase 2 seeding and the Phase 3 "Near Me" ranking tiers
 both assume a resource can sit in several categories at once, and changing this
 later would mean re-seeding every resource.
+
+`Building` and `ParkingFacility` are Phase 2 additions. A `Resource` may
+optionally sit inside a `Building` (see `Resource.building`) — most do not,
+and that is by design, not a gap.
 """
 
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -16,18 +21,33 @@ from django.db.models.functions import Lower
 class Category(models.Model):
     """A resource type shown as a filter and a map icon group.
 
-    Kept intentionally minimal for Phase 1: just a unique display name. A
-    per-category map icon is a Phase 2 (Group B) concern and can be added as a
-    new field then without disturbing anything here.
-
     Uniqueness is enforced case-insensitively (the ``Lower("name")`` constraint)
     so "Food" and "food" cannot both exist — the category name is the canonical
     key for Phase 2 seed data and filter chips. ``unique=True`` is kept as well:
     it is a cheap exact-match index and a clearer error for the common
     exact-duplicate case.
+
+    ``icon_key`` and ``rank_tier`` are Phase 2 additions consumed by later
+    phases (Group B's map icons, the Phase 4 "Near Me" ranking formula). Both
+    are blank/nullable here rather than required: the model must allow a
+    category to exist before every seeded row has been assigned a tier and an
+    icon — Phase 2's acceptance criteria check that the *seeded* categories
+    carry both, not that the schema forbids a category without them.
     """
 
     name = models.CharField(max_length=100, unique=True)
+
+    # Short string naming a Leaflet marker / icon asset, e.g. "bench",
+    # "vending". Group B (Phase 3) owns the actual icon set; this just stores
+    # the key that selects one.
+    icon_key = models.CharField(max_length=50, blank=True)
+
+    # Priority tier used by the Phase 4 "Near Me" ranking formula
+    # (`score = (4 - rank_tier) * 10 - ...`): lower is higher priority. Not
+    # restricted to a fixed range in the schema — the ranking formula and the
+    # seed data (Phase 2 Task 7) are what currently define tiers 1-3, and nothing
+    # here should stop a later tier being added without a migration.
+    rank_tier = models.IntegerField(null=True, blank=True)
 
     class Meta:
         verbose_name_plural = "categories"
@@ -40,6 +60,61 @@ class Category(models.Model):
         return self.name
 
 
+class Building(models.Model):
+    """A physical campus building that can contain resources.
+
+    ``arcgis_objectid``, ``cafm_num`` and ``last_synced_at`` are external
+    identifiers/metadata for the campus map and facilities-management systems
+    this data is hand-curated from (see the plan's decisions log: the ArcGIS
+    endpoints themselves are not scraped automatically). They are optional
+    because a hand-entered building will not always have them at creation
+    time.
+    """
+
+    name = models.CharField(max_length=200)
+    campus_number = models.CharField(max_length=20)
+
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
+
+    # Free text, e.g. "academic", "administrative", "athletics" — deliberately
+    # not a choices field: the range of building types across campus is wide
+    # and open-ended, unlike ParkingFacility.facility_type below.
+    building_type = models.CharField(max_length=100)
+
+    # Free-form, e.g. "M-F 7am-11pm" — matches Resource.hours below.
+    hours = models.TextField(blank=True)
+
+    # Structured open/close times, used by the Phase 4 ranking's closed-hours
+    # penalty. Optional per the plan: many buildings' hours vary too much
+    # (holidays, event bookings) to reduce to one daily open/close pair, and a
+    # blank pair simply skips the penalty rather than being treated as "always
+    # closed".
+    typical_open_time = models.TimeField(null=True, blank=True)
+    typical_close_time = models.TimeField(null=True, blank=True)
+
+    description = models.TextField(blank=True)
+    photo = models.ImageField(upload_to="building_photos/", blank=True)
+
+    arcgis_objectid = models.IntegerField(null=True, blank=True)
+    cafm_num = models.CharField(max_length=50, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Resource(models.Model):
     """A single campus resource at a fixed location.
 
@@ -47,6 +122,13 @@ class Resource(models.Model):
     are exact (no binary-float drift) and compare predictably. six decimal
     places is roughly 0.11 m of precision, far finer than campus navigation
     needs.
+
+    ``building`` is nullable **on purpose** and must stay that way: null means
+    the resource stands alone (an outdoor bench, a standalone lot) and keeps
+    its own map pin and its own section in search results, rather than being
+    an error state or something that needs a fake parent building invented for
+    it. ``on_delete=SET_NULL`` means deleting a building demotes its resources
+    to standalone rather than deleting them.
     """
 
     name = models.CharField(max_length=200)
@@ -55,6 +137,23 @@ class Resource(models.Model):
     # entered resources and staged seed data are allowed; downstream code
     # (Phase 3 ranking) treats an uncategorised resource as "other" tier.
     categories = models.ManyToManyField(Category, related_name="resources", blank=True)
+
+    # Nullable — see the class docstring. related_name="resources" mirrors
+    # Category.resources above; the two do not collide because they are
+    # reverse accessors on two different models (Building vs Category).
+    building = models.ForeignKey(
+        Building,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resources",
+    )
+
+    # Structured open/close times for the Phase 4 ranking's closed-hours
+    # penalty — see Building.typical_open_time/typical_close_time above for
+    # why these are optional rather than required.
+    typical_open_time = models.TimeField(null=True, blank=True)
+    typical_close_time = models.TimeField(null=True, blank=True)
 
     latitude = models.DecimalField(
         max_digits=9,
@@ -77,6 +176,57 @@ class Resource(models.Model):
     photo = models.ImageField(upload_to="resource_photos/", blank=True)
 
     class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ParkingFacility(models.Model):
+    """A parking deck or surface lot.
+
+    ``total_spaces`` is nullable **on purpose** and must stay that way: the
+    plan's decisions log records that exact space counts are not published for
+    every facility, so null means "availability is not tracked" and views
+    should show that in plain language rather than fabricating a number —
+    it is not a placeholder for a default of 0 or any other count.
+    ``occupied_spaces`` defaults to 0 and is only meaningful once Phase 8's
+    occupancy simulation starts stepping it for tracked facilities.
+    """
+
+    class FacilityType(models.TextChoices):
+        DECK = "deck", "Deck"
+        LOT = "lot", "Lot"
+
+    name = models.CharField(max_length=200)
+    facility_type = models.CharField(max_length=10, choices=FacilityType.choices)
+
+    # Free text (e.g. "Faculty/Staff", "Visitor, Resident") — permit
+    # combinations vary per facility and are not a fixed enum like
+    # facility_type above.
+    permit_type = models.CharField(max_length=200, blank=True)
+
+    total_spaces = models.PositiveIntegerField(null=True, blank=True)
+    occupied_spaces = models.PositiveIntegerField(default=0)
+
+    rate_details = models.TextField(blank=True)
+
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
+
+    arcgis_objectid = models.IntegerField(null=True, blank=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name_plural = "parking facilities"
         ordering = ["name"]
 
     def __str__(self) -> str:
