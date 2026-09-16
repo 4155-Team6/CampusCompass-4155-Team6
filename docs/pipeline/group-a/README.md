@@ -11,14 +11,14 @@
   `docs/pipeline/shared/01-plan.md`.
 - Phase 2 Tasks 1–4 (`Building` model, nullable `Resource.building` FK +
   `Resource` time fields, `Category.icon_key`/`rank_tier`, `ParkingFacility`
-  model) are **built and verified against real local Postgres**, awaiting
-  tester/manager review. See `02-task1-4-build-notes.md`. This unblocks Group
-  C's seed-data tasks (5–8), which can now run via the ORM/shell/fixtures —
-  the new models are not yet registered in the admin (that's Task 9, still
+  model) are **built, tested (0 bugs — see `02-task1-4-bug-report.md`), and
+  merged to `main`** via PR #27 (`484b639`). This unblocks Group C's
+  seed-data tasks (5–8), which can run via the ORM/shell/fixtures — the new
+  models are not yet registered in the admin (that's Task 9, still
   outstanding).
 - Phase 2 Task 9 (admin registration + map-click widget) is Group A's but was
   explicitly out of scope for this round — still not started.
-- Awaiting: tester review of Phase 2 Tasks 1–4.
+- Awaiting: manager sign-off on Tasks 1–4, and assignment of Task 9.
 
 ## Files
 - `01-task1-2-build-notes.md` — Phase 1 build notes (Tasks 1–2, both rounds),

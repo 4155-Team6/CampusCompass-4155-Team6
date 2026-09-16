@@ -21,3 +21,13 @@ instead of repeating every phase. Append only.
   self-sufficient for a first `migrate` + `runserver` with no clicks into other
   files; put depth (Postgres roles, Render, env-var reference) in `docs/setup.md`,
   but never the one fact that makes the quick start runnable.
+- 2026-09-16 (Group A P2 R1, manager): **Coder** — when a plan flags a specific
+  field constraint as "the single most important thing not to get wrong" (here:
+  nullable `Resource.building`), a thorough one-off shell/ORM probe script is
+  good verification but is not enough on its own once pytest exists in the repo.
+  Convert that probe into a small committed test (e.g.
+  `test_resource_building_is_nullable`) before calling the round done, so a
+  later migration can't silently reintroduce the exact mistake the plan warned
+  about without a test failing. This is the same gap the Phase 1 review asked
+  to close "once pytest lands" (see the 2026-09-10 notes above) — pytest has
+  since landed and the gap recurred anyway.
