@@ -119,6 +119,10 @@ ParkingFacility.objects.values("name", "total_spaces", "occupied_spaces")
 from resources.models import Building
 Building.objects.all().values(
   "name", "campus_number", "latitude", "longitude", "building_type", "arcgis_objectid")
+
+#Ordered
+for b in Building.objects.all().order_by("name"):
+  print(f"{b.name:30} {b.latitude}, {b.longitude}   ({b.building_type})")
 ```
 
 ## If something doesn't work live
