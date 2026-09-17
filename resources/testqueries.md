@@ -109,8 +109,16 @@ Resource.objects.filter(building__isnull=True).values_list("name", flat=True)
 #listing users
 from django.contrib.auth.models import User
 User.objects.select_related("profile").values(
-  "username", "first_name", "last_name", "profile__student_id"
-)
+  "username", "first_name", "last_name", "profile__student_id")
+
+#listing parking facilities
+from resources.models import ParkingFacility
+ParkingFacility.objects.values("name", "total_spaces", "occupied_spaces")
+
+#listing buildings
+from resources.models import Building
+Building.objects.all().values(
+  "name", "campus_number", "latitude", "longitude", "building_type", "arcgis_objectid")
 ```
 
 ## If something doesn't work live
