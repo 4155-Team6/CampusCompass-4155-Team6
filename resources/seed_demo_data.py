@@ -258,6 +258,42 @@ RESOURCES = [
         "categories": ["Rest"],
         "description": "Outdoor seating between the library and the plaza.",
     },
+    # Demo-only / invented placeholders; not personally verified.
+    {
+        "name": "McEniry demo quiet study area",
+        "building": "McEniry",
+        "floor": "1",
+        "categories": ["Quiet Study"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
+    {
+        "name": "McEniry demo charging spot",
+        "building": "McEniry",
+        "floor": "1",
+        "categories": ["Charging"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
+    {
+        "name": "Smith demo rest area",
+        "building": "Smith",
+        "floor": "1",
+        "categories": ["Rest"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
+    {
+        "name": "Colvard demo quiet study area",
+        "building": "Colvard",
+        "floor": "1",
+        "categories": ["Quiet Study"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
+    {
+        "name": "Belk Gymnasium demo charging spot",
+        "building": "Belk Gymnasium",
+        "floor": "1",
+        "categories": ["Charging"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
     # --- Real vending machines (BL_ID -> campus_number match) ---
     {
         "name": "Vending near elevators",
