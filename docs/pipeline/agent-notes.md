@@ -31,3 +31,17 @@ instead of repeating every phase. Append only.
   about without a test failing. This is the same gap the Phase 1 review asked
   to close "once pytest lands" (see the 2026-09-10 notes above) — pytest has
   since landed and the gap recurred anyway.
+- 2026-09-17 (Group A P2 Task 9, manager): **Tester** — the "convert throwaway
+  verification into a committed test" gap is not coder-specific; it recurred
+  this round on the tester's own side. The tester wrote a real adversarial
+  pytest file (Category's add form correctly omitting the map widget; existing
+  Building/ParkingFacility rows pre-filling on edit; boundary/negative
+  coordinate round-trips; out-of-range latitude rejection; anonymous access
+  redirecting to login) and reported all of it as "confirmed non-issues," but
+  deleted the script rather than handing it to the coder to commit — even
+  though the tester's own report explicitly asked the coder to commit
+  equivalent tests for a different gap (`StudentProfile`) found the same round.
+  Standing rule going forward for the tester role specifically: any script
+  written during review to prove a claim, if it exercises a path the committed
+  suite doesn't already cover, gets flagged for commit before the round is
+  called done — not just the gaps the tester happens to label as gaps.

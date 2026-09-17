@@ -12,7 +12,7 @@ Usage:
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
-from resources.models import Building, Category, ParkingFacility, Resource
+from resources.models import Building, Category, ParkingFacility, Resource, StudentProfile
 from resources.seed_demo_data import (
     BUILDINGS,
     CATEGORIES,
@@ -126,6 +126,12 @@ class Command(BaseCommand):
             if created:
                 user.set_unusable_password()
                 user.save()
+
+            StudentProfile.objects.get_or_create(
+                user=user,
+                defaults={"student_id": row["student_id"]},
+            )
+
             result[row["username"]] = user
             self._log(created, "test user", user.username)
         return result
