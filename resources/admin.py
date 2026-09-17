@@ -4,8 +4,8 @@ Registers Category, Building, Resource and ParkingFacility so they can be
 viewed and edited at /admin/. All three models with coordinates (Building,
 Resource, ParkingFacility) use a custom ModelForm that swaps their `latitude`
 field to `LatLngMapWidget` (see `widgets.py`), a small hand-built Leaflet +
-OpenStreetMap widget: clicking the map sets the latitude/longitude fields
-that Django actually validates and saves.
+OpenStreetMap widget: clicking the map, or dragging the marker afterwards,
+sets the latitude/longitude fields that Django actually validates and saves.
 """
 
 from django import forms
@@ -59,6 +59,7 @@ class ResourceAdmin(admin.ModelAdmin):
     list_display = ("name", "building", "floor", "latitude", "longitude")
     list_filter = ("categories", "building")
     search_fields = ("name", "description")
+    filter_horizontal = ("categories",)
 
 
 @admin.register(ParkingFacility)

@@ -1,7 +1,7 @@
 {% comment %}
 Renders the plain latitude number input (unchanged, still what Django binds
-and validates) followed by the click-to-place Leaflet map container that
-static/resources/admin/map_widget.js wires up on page load.
+and validates) followed by the click-to-place, drag-to-adjust Leaflet map
+container that static/resources/admin/map_widget.js wires up on page load.
 {% endcomment %}
 {% include "django/forms/widgets/input.html" %}
 <div id="{{ widget.map_div_id }}"

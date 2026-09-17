@@ -17,13 +17,15 @@ _DEFAULT_CAMPUS_CENTER = (35.30580786, -80.73218387)
 
 
 class LatLngMapWidget(forms.NumberInput):
-    """Latitude number input paired with a click-to-place Leaflet map.
+    """Latitude number input paired with a click-to-place, drag-to-adjust
+    Leaflet map.
 
     Renders the ordinary latitude `<input>` (still the field Django validates
     and saves) plus a small Leaflet map below it. Clicking the map writes the
     clicked point's latitude and longitude into this field and into the
     sibling longitude input (found by DOM id via `longitude_field_id`), and
-    drops/moves a marker there. If the field already has a value (editing an
+    drops a draggable marker there; dragging the marker afterwards writes its
+    new position the same way. If the field already has a value (editing an
     existing row), the map opens centered on it with a marker already placed
     instead of the blank campus-wide default.
 

@@ -4,10 +4,10 @@
  *
  * Each container carries data attributes naming the DOM ids of the latitude
  * and longitude number inputs it controls, plus a default center to fall
- * back to when the fields are blank (the admin "add" form). Clicking the map
- * writes the clicked point's coordinates (6 decimal places) straight into
- * those inputs and drops/moves a marker — the inputs remain the only place
- * the coordinates live; this script never stores them anywhere else.
+ * back to when the fields are blank (the admin "add" form). Clicking the map,
+ * or dragging the marker once placed, writes the resulting coordinates (6
+ * decimal places) straight into those inputs — the inputs remain the only
+ * place the coordinates live; this script never stores them anywhere else.
  */
 document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll(".cc-latlng-map").forEach(function (mapContainer) {
@@ -33,18 +33,28 @@ document.addEventListener("DOMContentLoaded", function () {
       attribution: "&copy; OpenStreetMap contributors",
     }).addTo(map);
 
-    var marker = hasExistingPoint ? L.marker([startLat, startLng]).addTo(map) : null;
+    function setCoordinateFields(latlng) {
+      latInput.value = latlng.lat.toFixed(6);
+      lngInput.value = latlng.lng.toFixed(6);
+    }
+
+    function placeMarker(latlng) {
+      var newMarker = L.marker(latlng, { draggable: true }).addTo(map);
+      newMarker.on("dragend", function () {
+        setCoordinateFields(newMarker.getLatLng());
+      });
+      return newMarker;
+    }
+
+    var marker = hasExistingPoint ? placeMarker({ lat: startLat, lng: startLng }) : null;
 
     map.on("click", function (event) {
-      var lat = event.latlng.lat.toFixed(6);
-      var lng = event.latlng.lng.toFixed(6);
-      latInput.value = lat;
-      lngInput.value = lng;
+      setCoordinateFields(event.latlng);
 
       if (marker) {
         marker.setLatLng(event.latlng);
       } else {
-        marker = L.marker(event.latlng).addTo(map);
+        marker = placeMarker(event.latlng);
       }
     });
   });

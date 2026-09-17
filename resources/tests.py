@@ -119,6 +119,21 @@ def test_parking_facility_admin_add_form_renders_map_widget(admin_client):
     assert "leaflet" in content.lower()
 
 
+def test_map_widget_marker_is_draggable():
+    """The marker must stay adjustable by drag, not just click-to-place —
+    regression guard for the drag-to-adjust follow-up."""
+    from django.contrib.staticfiles.finders import find
+
+    widget_js_path = find("resources/admin/map_widget.js")
+    assert widget_js_path, "static/resources/admin/map_widget.js not found"
+
+    with open(widget_js_path) as widget_js_file:
+        content = widget_js_file.read()
+
+    assert "draggable: true" in content
+    assert "dragend" in content
+
+
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
 def test_admin_resource_create_saves_clicked_coordinates(admin_client):
