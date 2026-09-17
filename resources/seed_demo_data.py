@@ -118,8 +118,8 @@ BUILDINGS = [
 # (building-code, ADA space counts, and a named contact per facility). All
 # five facilities below are confirmed from that same source.
 #
-# PaTS facility contact for data-use permission: Nancy Smith, PaTS,
-# 704-687-0276, nmsmith@uncc.edu — listed as the contact on every record.
+# Data-use permission contact: PaTS — see team notes for the specific
+# contact, not recorded here in application source.
 # ---------------------------------------------------------------------------
 
 RATE_TEXT = (
@@ -420,9 +420,24 @@ RESOURCES = [
 # ---------------------------------------------------------------------------
 
 TEST_USERS = [
-    {"username": "test-0001", "first_name": "Jordan", "last_name": "Testuser"},
-    {"username": "test-0002", "first_name": "Alex", "last_name": "Testuser"},
-    {"username": "test-0003", "first_name": "Sam", "last_name": "Testuser"},
+    {
+        "username": "test-0001",
+        "first_name": "Jordan",
+        "last_name": "Testuser",
+        "student_id": "800000001",
+    },
+    {
+        "username": "test-0002",
+        "first_name": "Alex",
+        "last_name": "Testuser",
+        "student_id": "800000002",
+    },
+    {
+        "username": "test-0003",
+        "first_name": "Sam",
+        "last_name": "Testuser",
+        "student_id": "800000003",
+    },
 ]
 
 # ---------------------------------------------------------------------------

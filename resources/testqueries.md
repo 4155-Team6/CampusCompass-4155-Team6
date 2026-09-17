@@ -105,6 +105,12 @@ Resource.objects.filter(categories__name="Rest").count()
 
 # A resource with no building at all (the standalone path)
 Resource.objects.filter(building__isnull=True).values_list("name", flat=True)
+
+#listing users
+from django.contrib.auth.models import User
+User.objects.select_related("profile").values(
+  "username", "first_name", "last_name", "profile__student_id"
+)
 ```
 
 ## If something doesn't work live
