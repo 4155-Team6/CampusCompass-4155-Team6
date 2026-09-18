@@ -118,8 +118,8 @@ BUILDINGS = [
 # (building-code, ADA space counts, and a named contact per facility). All
 # five facilities below are confirmed from that same source.
 #
-# PaTS facility contact for data-use permission: Nancy Smith, PaTS,
-# 704-687-0276, nmsmith@uncc.edu — listed as the contact on every record.
+# Data-use permission contact: PaTS — see team notes for the specific
+# contact, not recorded here in application source.
 # ---------------------------------------------------------------------------
 
 RATE_TEXT = (
@@ -257,6 +257,42 @@ RESOURCES = [
         "floor": None,
         "categories": ["Rest"],
         "description": "Outdoor seating between the library and the plaza.",
+    },
+    # Demo-only / invented placeholders; not personally verified.
+    {
+        "name": "McEniry demo quiet study area",
+        "building": "McEniry",
+        "floor": "1",
+        "categories": ["Quiet Study"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
+    {
+        "name": "McEniry demo charging spot",
+        "building": "McEniry",
+        "floor": "1",
+        "categories": ["Charging"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
+    {
+        "name": "Smith demo rest area",
+        "building": "Smith",
+        "floor": "1",
+        "categories": ["Rest"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
+    {
+        "name": "Colvard demo quiet study area",
+        "building": "Colvard",
+        "floor": "1",
+        "categories": ["Quiet Study"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
+    {
+        "name": "Belk Gymnasium demo charging spot",
+        "building": "Belk Gymnasium",
+        "floor": "1",
+        "categories": ["Charging"],
+        "description": "Demo-only placeholder; not personally verified.",
     },
     # --- Real vending machines (BL_ID -> campus_number match) ---
     {
@@ -420,9 +456,24 @@ RESOURCES = [
 # ---------------------------------------------------------------------------
 
 TEST_USERS = [
-    {"username": "test-0001", "first_name": "Jordan", "last_name": "Testuser"},
-    {"username": "test-0002", "first_name": "Alex", "last_name": "Testuser"},
-    {"username": "test-0003", "first_name": "Sam", "last_name": "Testuser"},
+    {
+        "username": "test-0001",
+        "first_name": "Jordan",
+        "last_name": "Testuser",
+        "student_id": "800000001",
+    },
+    {
+        "username": "test-0002",
+        "first_name": "Alex",
+        "last_name": "Testuser",
+        "student_id": "800000002",
+    },
+    {
+        "username": "test-0003",
+        "first_name": "Sam",
+        "last_name": "Testuser",
+        "student_id": "800000003",
+    },
 ]
 
 # ---------------------------------------------------------------------------

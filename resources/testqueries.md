@@ -105,6 +105,24 @@ Resource.objects.filter(categories__name="Rest").count()
 
 # A resource with no building at all (the standalone path)
 Resource.objects.filter(building__isnull=True).values_list("name", flat=True)
+
+#listing users
+from django.contrib.auth.models import User
+User.objects.select_related("profile").values(
+  "username", "first_name", "last_name", "profile__student_id")
+
+#listing parking facilities
+from resources.models import ParkingFacility
+ParkingFacility.objects.values("name", "total_spaces", "occupied_spaces")
+
+#listing buildings
+from resources.models import Building
+Building.objects.all().values(
+  "name", "campus_number", "latitude", "longitude", "building_type", "arcgis_objectid")
+
+#Ordered
+for b in Building.objects.all().order_by("name"):
+  print(f"{b.name:30} {b.latitude}, {b.longitude}   ({b.building_type})")
 ```
 
 ## If something doesn't work live

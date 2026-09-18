@@ -278,3 +278,19 @@ class Report(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_target_type_display()} report #{self.target_id} ({self.status})"
+
+
+class StudentProfile(models.Model):
+    """Extra, UNCC-specific fields attached to a User account.
+
+    Only ever populated with fictional test data — see the plan's decision
+    that real student ID verification is out of scope. student_id values
+    here are fabricated to match the "test-000N" usernames, never real
+    student data.
+    """
+
+    user = models.OneToOneField("auth.User", on_delete=models.CASCADE, related_name="profile")
+    student_id = models.CharField(max_length=20, unique=True)
+
+    def __str__(self) -> str:
+        return f"{self.user.username} ({self.student_id})"

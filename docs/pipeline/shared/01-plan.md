@@ -96,9 +96,11 @@ starter set of resources, all visible and editable in the Django admin.
 8. `[Group C]` Seed an initial set of resources across several buildings,
    including vending and charging spots the team has personally seen, plus at
    least three resources with no building, to exercise the standalone path.
-9. `[Group A]` Register everything in the Django admin. Resource and building
-   creation forms use a click-on-a-map widget to capture latitude and longitude
-   rather than typed coordinates.
+9. `[Group A]` Register everything in the Django admin. Resource, building and
+   parking facility creation forms use a click-on-a-map widget to capture
+   latitude and longitude rather than typed coordinates (extended to parking
+   facilities by owner decision after the initial build, for consistency —
+   all three models share the same coordinate-entry problem).
 
 **Acceptance criteria**
 - `/admin/` lists Building, Resource, Category and ParkingFacility.
@@ -191,6 +193,12 @@ favourites, report bad information, and see notifications.
 **Tasks**
 1. `[Group A]` Auth using Django's built-in system. Seed clearly fictional test
    accounts — `test-0001`, "Jordan Testuser" — never real student data.
+   Each test account also gets a `StudentProfile` (one-to-one with User)
+   carrying a fabricated `student_id`, matching UNCC's real 9-digit format
+   (starting with 8) without corresponding to any real student. This is
+   separate from student ID *verification*, which stays out of scope per
+   the decisions log below. (The `StudentProfile` model and seed wiring
+   landed early, during Phase 2, ahead of the rest of this task.)
 2. `[Group A]` `Tip` model — `user`, `resource`, `text`, `availability_signal`
    (`empty` / `moderate` / `full`), `created_at`. Tips attach to resources only,
    not to buildings.
@@ -405,6 +413,9 @@ was mentioned verbally and does not match the published course schedule.
 - Buildings can be favourited and reported but not tipped or rated.
 - Notifications are in-app only.
 - No profanity filter on tips; the report queue is the mitigation.
+- Test accounts carry a fabricated `student_id` via `StudentProfile` for
+  realism in demos. This is not verification — no check against a real
+  university system exists or is planned.
 
 ## 7. Out of scope
 
