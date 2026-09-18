@@ -1,5 +1,5 @@
-"""Core data models for campus places: buildings, resources, categories and
-parking.
+"""Core data models for campus places: buildings, resources, categories,
+parking, and reports.
 
 `Category` groups resources by type (rest, food, parking, quiet study, ...).
 `Resource` is a single physical spot on campus. A resource can belong to more
@@ -13,6 +13,7 @@ optionally sit inside a `Building` (see `Resource.building`) — most do not,
 and that is by design, not a gap.
 """
 
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
@@ -231,6 +232,52 @@ class ParkingFacility(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Report(models.Model):
+    """A student's report that campus information needs correction.
+
+    Reports intentionally use a target type plus ID instead of three optional
+    foreign keys. This keeps one administrative queue for buildings, resources,
+    and parking facilities, while preserving every conflicting report as its
+    own record.
+    """
+
+    class TargetType(models.TextChoices):
+        BUILDING = "building", "Building"
+        RESOURCE = "resource", "Resource"
+        PARKING = "parking", "Parking facility"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        IN_PROGRESS = "in_progress", "In progress"
+        RESOLVED = "resolved", "Resolved"
+        DISMISSED = "dismissed", "Dismissed"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="submitted_reports",
+    )
+    target_type = models.CharField(max_length=20, choices=TargetType.choices)
+    target_id = models.PositiveBigIntegerField()
+    description = models.TextField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_reports",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["target_type", "target_id"])]
+
+    def __str__(self) -> str:
+        return f"{self.get_target_type_display()} report #{self.target_id} ({self.status})"
 
 
 class StudentProfile(models.Model):

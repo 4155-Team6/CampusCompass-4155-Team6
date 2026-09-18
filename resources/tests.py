@@ -12,7 +12,14 @@ from django.db import IntegrityError, transaction
 from django.test.utils import override_settings
 from django.urls import reverse
 
-from resources.models import Building, Category, ParkingFacility, Resource, StudentProfile
+from resources.models import (
+    Building,
+    Category,
+    ParkingFacility,
+    Report,
+    Resource,
+    StudentProfile,
+)
 
 # The Django admin's own change_form template and our LatLngMapWidget both use
 # {% static %}; whitenoise's manifest storage (the real STORAGES setting)
@@ -62,6 +69,46 @@ def test_category_name_is_case_insensitively_unique():
     Category.objects.create(name="Food")
     with pytest.raises(IntegrityError):
         Category.objects.create(name="food")
+
+
+# --- Report model -----------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_report_defaults_to_open_and_keeps_its_target():
+    """Reports retain their target information for the shared admin queue."""
+    user = get_user_model().objects.create_user(username="reporter")
+
+    report = Report.objects.create(
+        user=user,
+        target_type=Report.TargetType.BUILDING,
+        target_id=42,
+        description="The building hours are out of date.",
+    )
+
+    assert report.status == Report.Status.OPEN
+    assert report.target_type == Report.TargetType.BUILDING
+    assert report.target_id == 42
+    assert report.created_at is not None
+
+
+@pytest.mark.django_db
+def test_report_can_record_who_resolved_it():
+    """A resolver is optional until a report is actioned by an administrator."""
+    user_model = get_user_model()
+    reporter = user_model.objects.create_user(username="reporter")
+    resolver = user_model.objects.create_user(username="resolver")
+    report = Report.objects.create(
+        user=reporter,
+        target_type=Report.TargetType.PARKING,
+        target_id=7,
+        description="This parking lot is no longer visitor parking.",
+        status=Report.Status.RESOLVED,
+        resolved_by=resolver,
+    )
+
+    assert report.resolved_by == resolver
+    assert report.status == Report.Status.RESOLVED
 
 
 # --- Phase 2 Task 9: admin registration + click-on-a-map widget ------------
