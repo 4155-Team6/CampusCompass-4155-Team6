@@ -3,23 +3,22 @@ Demo seed data for the team meeting.
 
 Buildings and their coordinates are REAL, pulled directly from UNC Charlotte's
 own ArcGIS map data (maps.charlotte.edu/prodgis/1/query, Academic Buildings —
-Main Campus, captured 2026-09-16). Parking facilities and their rates are
-likewise real, from the Visitor Parking layer captured earlier in the same
-session.
+Main Campus, captured 2026-09-16, objectids corrected against a second pull of
+the same layer). Parking facilities and their rates/capacities are likewise
+real, from the Visitor Parking layer (rate text) and PaTS's own facilities
+data (coordinates, total_spaces) captured in the same session.
 
-Resources (the specific rest spots, study nooks, vending machines) are
-INVENTED and attached to these real buildings — this matches the plan's
-"team-sourced, grows over time" approach for resource data. Users and tips are
-fully fake, clearly labeled as test data.
+Resources (the specific rest spots, study nooks) are INVENTED and attached to
+real buildings — this matches the plan's "team-sourced, grows over time"
+approach for resource data. Vending and dining resources ARE real, sourced
+from UNCC's own Vending/Dining layers. Users and tips are fully fake, clearly
+labeled as test data.
 
-This is meant to run against Group A's Phase 2 models once they exist. It is
-NOT a Django management command yet — it's the data, shaped so it drops
-straight into one once tasks 1-4 land. Ask Group A to wire this into
-`resources/management/commands/seed_demo.py` (or similar) using
-`Category.objects.get_or_create`, etc., following the pattern already used in
-Phase 1.
+This is meant to run against Group A's Phase 2 models. It is NOT a Django
+management command itself — it's the data, consumed by
+`resources/management/commands/seed_demo.py`.
 
-Run idea, once the command exists:
+Run:
     python manage.py seed_demo
 """
 
@@ -38,8 +37,11 @@ CATEGORIES = [
 
 # ---------------------------------------------------------------------------
 # Buildings — REAL data. Source: maps.charlotte.edu ArcGIS FeatureServer,
-# Academic Buildings - Main Campus (layer 1). LATITUDE/LONGITUDE below are
-# UNCC's own centroid values for each building, not estimated.
+# Academic Buildings - Main Campus (layer 1) and the Student Services /
+# Administrative layer pulled 2026-09-17. LATITUDE/LONGITUDE are UNCC's own
+# centroid values, not estimated. arcgis_objectid values were corrected
+# against a direct re-pull of layer 1 — some earlier values in this file were
+# inferred and wrong; these are the confirmed OBJECTIDs.
 # ---------------------------------------------------------------------------
 
 BUILDINGS = [
@@ -109,17 +111,311 @@ BUILDINGS = [
         "building_type": "academic",
         "arcgis_objectid": 95,
     },
+    {
+        "name": "King",
+        "campus_number": "0011",
+        "latitude": 35.30508024,
+        "longitude": -80.73255449,
+        "building_type": "administrative",
+        "arcgis_objectid": 122,
+    },
+    {
+        "name": "Cato Hall",
+        "campus_number": "0048",
+        "latitude": 35.30545389,
+        "longitude": -80.72872443,
+        "building_type": "administrative",
+        "description": "Also known as the Chancellor's Office.",
+        "arcgis_objectid": 123,
+    },
+    {
+        "name": "Reese",
+        "campus_number": "0036",
+        "latitude": 35.30466035,
+        "longitude": -80.73252541,
+        "building_type": "administrative",
+        "arcgis_objectid": 124,
+    },
+    {
+        "name": "Harris Alumni Center",
+        "campus_number": "0064",
+        "latitude": 35.3027431,
+        "longitude": -80.73868053,
+        "building_type": "administrative",
+        "arcgis_objectid": 26,
+    },
+    {
+        "name": "Waddell Center for Student Health & Wellbeing",
+        "campus_number": "0065",
+        "latitude": 35.31057489,
+        "longitude": -80.7296493,
+        "building_type": "student services",
+        "arcgis_objectid": 52,
+    },
+    {
+        "name": "Gage Undergraduate Admissions Center",
+        "campus_number": "0095",
+        "latitude": 35.30110272,
+        "longitude": -80.73298949,
+        "building_type": "administrative",
+        "arcgis_objectid": 2373,
+    },
+    {
+        "name": "Jamil Niner Student Pantry",
+        "campus_number": "6001",
+        "latitude": 35.30994731,
+        "longitude": -80.72398409,
+        "building_type": "student services",
+        "arcgis_objectid": 3012,
+    },
+    {
+        "name": "Popp Martin Student Union",
+        "campus_number": "0069",
+        "latitude": 35.3086188,
+        "longitude": -80.73374546,
+        "building_type": "student services",
+        "arcgis_objectid": 103,
+    },
+    {
+        "name": "Cone University Center",
+        "campus_number": "0005",
+        "latitude": 35.3051493,
+        "longitude": -80.73319934,
+        "building_type": "student services",
+        "arcgis_objectid": 30,
+    },
+    {
+        "name": "Barnhardt Student Activity Center",
+        "campus_number": "0046",
+        "latitude": 35.30621087,
+        "longitude": -80.73438147,
+        "building_type": "student services",
+        "arcgis_objectid": 111,
+    },
+    {
+        "name": "University Recreation Center",
+        "campus_number": "0096",
+        "latitude": 35.30827738,
+        "longitude": -80.73515314,
+        "building_type": "student services",
+        "arcgis_objectid": 2374,
+    },
+    {
+        "name": "Prospector",
+        "campus_number": "0034",
+        "latitude": 35.30682218,
+        "longitude": -80.73088127,
+        "building_type": "student services",
+        "description": "Campus bookstore.",
+        "arcgis_objectid": 54,
+    },
+    {
+        "name": "Housing & Residence Life",
+        "campus_number": "0029",
+        "latitude": 35.30213225,
+        "longitude": -80.73360513,
+        "building_type": "student services",
+        "arcgis_objectid": 128,
+    },
+    {
+        "name": "South Village Crossing",
+        "campus_number": "0082",
+        "latitude": 35.30281377,
+        "longitude": -80.73481799,
+        "building_type": "student services",
+        "description": "Also known as SoVi.",
+        "arcgis_objectid": 50,
+    },
+    {
+        "name": "Kennedy",
+        "campus_number": "0001",
+        "latitude": 35.30598939,
+        "longitude": -80.73093725,
+        "building_type": "administrative",
+        "arcgis_objectid": 121,
+    },
+    {
+        "name": "Rowe",
+        "campus_number": "0019",
+        "latitude": 35.3044754,
+        "longitude": -80.73072352,
+        "building_type": "academic",
+        "arcgis_objectid": 84,
+    },
+    {
+        "name": "Robinson Hall",
+        "campus_number": "0051",
+        "latitude": 35.30381108,
+        "longitude": -80.72993837,
+        "building_type": "academic",
+        "arcgis_objectid": 86,
+    },
+    {
+        "name": "Storrs",
+        "campus_number": "0041",
+        "latitude": 35.30459394,
+        "longitude": -80.72911431,
+        "building_type": "academic",
+        "arcgis_objectid": 88,
+    },
+    {
+        "name": "Garinger",
+        "campus_number": "0009",
+        "latitude": 35.30504611,
+        "longitude": -80.73005559,
+        "building_type": "academic",
+        "arcgis_objectid": 89,
+    },
+    {
+        "name": "Denny",
+        "campus_number": "0008",
+        "latitude": 35.3054017,
+        "longitude": -80.72982479,
+        "building_type": "academic",
+        "arcgis_objectid": 91,
+    },
+    {
+        "name": "Macy",
+        "campus_number": "0002",
+        "latitude": 35.3056895,
+        "longitude": -80.73040861,
+        "building_type": "academic",
+        "arcgis_objectid": 92,
+    },
+    {
+        "name": "Friday",
+        "campus_number": "0035",
+        "latitude": 35.30632823,
+        "longitude": -80.72998469,
+        "building_type": "academic",
+        "arcgis_objectid": 93,
+    },
+    {
+        "name": "Barnard",
+        "campus_number": "0016",
+        "latitude": 35.30575878,
+        "longitude": -80.73005246,
+        "building_type": "academic",
+        "arcgis_objectid": 99,
+    },
+    {
+        "name": "College of Health and Human Services",
+        "campus_number": "0063",
+        "latitude": 35.30738864,
+        "longitude": -80.73331468,
+        "building_type": "academic",
+        "arcgis_objectid": 112,
+    },
+    {
+        "name": "Winningham",
+        "campus_number": "0010",
+        "latitude": 35.30511747,
+        "longitude": -80.73041009,
+        "building_type": "academic",
+        "arcgis_objectid": 120,
+    },
+    {
+        "name": "Johnson Band Center",
+        "campus_number": "0087",
+        "latitude": 35.3040621,
+        "longitude": -80.72876082,
+        "building_type": "academic",
+        "arcgis_objectid": 139,
+    },
+    {
+        "name": "Mebane Hall",
+        "campus_number": "0052",
+        "latitude": 35.30757076,
+        "longitude": -80.73410058,
+        "building_type": "academic",
+        "description": "College of Education.",
+        "arcgis_objectid": 118,
+    },
+    {
+        "name": "Klein Hall",
+        "campus_number": "0097",
+        "latitude": 35.30856999,
+        "longitude": -80.73003348,
+        "building_type": "academic",
+        "arcgis_objectid": 4612,
+    },
+    {
+        "name": "EPIC",
+        "campus_number": "0072",
+        "latitude": 35.30894972,
+        "longitude": -80.74170063,
+        "building_type": "academic",
+        "arcgis_objectid": 100,
+    },
+    {
+        "name": "PORTAL",
+        "campus_number": "0080",
+        "latitude": 35.31166821,
+        "longitude": -80.74300674,
+        "building_type": "academic",
+        "arcgis_objectid": 68,
+    },
+    {
+        "name": "Grigg",
+        "campus_number": "0058",
+        "latitude": 35.31117454,
+        "longitude": -80.74199889,
+        "building_type": "academic",
+        "arcgis_objectid": 113,
+    },
+    {
+        "name": "Bioinformatics",
+        "campus_number": "0068",
+        "latitude": 35.31267572,
+        "longitude": -80.74195999999999,
+        "building_type": "academic",
+        "arcgis_objectid": 114,
+    },
+    {
+        "name": "Duke Centennial Hall",
+        "campus_number": "0057",
+        "latitude": 35.3119377,
+        "longitude": -80.74118543,
+        "building_type": "academic",
+        "arcgis_objectid": 116,
+    },
+    {
+        "name": "Kulwicki Motorsports Laboratory",
+        "campus_number": "0062",
+        "latitude": 35.31230779,
+        "longitude": -80.74069144,
+        "building_type": "academic",
+        "arcgis_objectid": 117,
+    },
+    {
+        "name": "Charlotte Teacher Early College",
+        "campus_number": "3021",
+        "latitude": 35.3081363,
+        "longitude": -80.7259996,
+        "building_type": "academic",
+        "arcgis_objectid": 7492,
+    },
+    {
+        "name": "Charlotte Engineering Early College",
+        "campus_number": "0085",
+        "latitude": 35.30887769,
+        "longitude": -80.74404648,
+        "building_type": "academic",
+        "arcgis_objectid": 102,
+    },
 ]
 
 # ---------------------------------------------------------------------------
-# Parking — REAL data. Rate text from the Visitor Parking layer
-# (maps.charlotte.edu/prodgis/305/query). Coordinates and total_spaces from
-# PaTS's own facilities endpoint, which publishes real capacity per deck
-# (building-code, ADA space counts, and a named contact per facility). All
-# five facilities below are confirmed from that same source.
+# Parking — REAL data throughout. Rate text (visitor decks only) is from the
+# Visitor Parking layer (maps.charlotte.edu/prodgis/305/query). Coordinates
+# and total_spaces for every facility below are from PaTS's own facilities
+# data (contact/manager fields intentionally omitted from this file — not
+# needed for the app and not something to carry in source).
 #
-# Data-use permission contact: PaTS — see team notes for the specific
-# contact, not recorded here in application source.
+# rate_details is left blank ("") for every non-visitor facility: permit-based
+# lots and decks (resident, commuter, F&S, disability, special, additional)
+# use semester permits, not the per-visit hourly rate, and that pricing has
+# not been sourced. Only the five original visitor decks carry RATE_TEXT.
 # ---------------------------------------------------------------------------
 
 RATE_TEXT = (
@@ -128,6 +424,7 @@ RATE_TEXT = (
 )
 
 PARKING_FACILITIES = [
+    # --- Visitor decks (original five; only ones with sourced rate text) ---
     {
         "name": "Union Deck",
         "facility_type": "deck",
@@ -181,26 +478,282 @@ PARKING_FACILITIES = [
         "latitude": 35.300588,
         "longitude": -80.736159,
     },
+    # --- Resident, F&S lots ---
+    {
+        "name": "Lot 16",
+        "facility_type": "lot",
+        "permit_type": "resident_fs",
+        "total_spaces": 280,
+        "occupied_spaces": 150,
+        "rate_details": "",
+        "latitude": 35.30859778,
+        "longitude": -80.731365495,
+    },
+    {
+        "name": "Lot 21",
+        "facility_type": "lot",
+        "permit_type": "resident_fs",
+        "total_spaces": 139,
+        "occupied_spaces": 80,
+        "rate_details": "",
+        "latitude": 35.311265095,
+        "longitude": -80.731005877,
+    },
+    {
+        "name": "Lot 20",
+        "facility_type": "lot",
+        "permit_type": "resident_fs",
+        "total_spaces": 116,
+        "occupied_spaces": 60,
+        "rate_details": "",
+        "latitude": 35.310262643,
+        "longitude": -80.732569168,
+    },
+    {
+        "name": "Lot 13",
+        "facility_type": "lot",
+        "permit_type": "resident_fs",
+        "total_spaces": 146,
+        "occupied_spaces": 90,
+        "rate_details": "",
+        "latitude": 35.310868969,
+        "longitude": -80.727507047,
+    },
+    # --- Disability parking ---
+    {
+        "name": "Lot 16A",
+        "facility_type": "lot",
+        "permit_type": "disability",
+        "total_spaces": 40,
+        "occupied_spaces": 10,
+        "rate_details": "",
+        "latitude": 35.307758144,
+        "longitude": -80.730077183,
+    },
+    # --- Special parking ---
+    {
+        "name": "Lot 6A",
+        "facility_type": "lot",
+        "permit_type": "special",
+        "total_spaces": 111,
+        "occupied_spaces": 50,
+        "rate_details": "",
+        "latitude": 35.308794272,
+        "longitude": -80.724631696,
+    },
+    # --- Commuter decks and lots ---
+    {
+        "name": "East Deck 3",
+        "facility_type": "deck",
+        "permit_type": "commuter",
+        "total_spaces": 803,
+        "occupied_spaces": 500,
+        "rate_details": "",
+        "latitude": 35.305968655,
+        "longitude": -80.726084988,
+    },
+    {
+        "name": "Central Deck (West Deck)",
+        "facility_type": "deck",
+        "permit_type": "commuter",
+        "total_spaces": 767,
+        "occupied_spaces": 480,
+        "rate_details": "",
+        "latitude": 35.305462724,
+        "longitude": -80.73655715,
+    },
+    {
+        "name": "Lot 5",
+        "facility_type": "lot",
+        "permit_type": "commuter",
+        "total_spaces": 582,
+        "occupied_spaces": 350,
+        "rate_details": "",
+        "latitude": 35.307320088,
+        "longitude": -80.727063525,
+    },
+    {
+        "name": "Lot 5A",
+        "facility_type": "lot",
+        "permit_type": "commuter",
+        "total_spaces": 251,
+        "occupied_spaces": 140,
+        "rate_details": "",
+        "latitude": 35.307450883,
+        "longitude": -80.725529427,
+    },
+    {
+        "name": "Lot 4A",
+        "facility_type": "lot",
+        "permit_type": "commuter",
+        "total_spaces": 128,
+        "occupied_spaces": 70,
+        # PaTS's own data aliases this lot as "lot 5a" despite different
+        # coordinates from the actual Lot 5A above — kept as its own real
+        # entry under its real building-name rather than merged.
+        "rate_details": "",
+        "latitude": 35.306817994,
+        "longitude": -80.725248335,
+    },
+    {
+        "name": "Lot 7",
+        "facility_type": "lot",
+        "permit_type": "commuter",
+        "total_spaces": 125,
+        "occupied_spaces": 60,
+        "rate_details": "",
+        "latitude": 35.304441813,
+        "longitude": -80.73585448,
+    },
+    {
+        "name": "Lot 7A",
+        "facility_type": "lot",
+        "permit_type": "commuter",
+        "total_spaces": 42,
+        "occupied_spaces": 20,
+        "rate_details": "",
+        "latitude": 35.303927149,
+        "longitude": -80.736421414,
+    },
+    {
+        "name": "Lot 32 (Lot CRI 2)",
+        "facility_type": "lot",
+        "permit_type": "commuter",
+        "total_spaces": 133,
+        "occupied_spaces": 70,
+        "rate_details": "",
+        "latitude": 35.310712091,
+        "longitude": -80.74301019,
+    },
+    {
+        "name": "Lot 23",
+        "facility_type": "lot",
+        "permit_type": "commuter",
+        "total_spaces": 180,
+        "occupied_spaces": 90,
+        "rate_details": "",
+        "latitude": 35.309231952,
+        "longitude": -80.740621233,
+    },
+    {
+        "name": "Lot 26",
+        "facility_type": "lot",
+        "permit_type": "commuter",
+        "total_spaces": 114,
+        "occupied_spaces": 60,
+        "rate_details": "",
+        "latitude": 35.312842037,
+        "longitude": -80.731192642,
+    },
+    {
+        "name": "Lot 12",
+        "facility_type": "lot",
+        "permit_type": "commuter",
+        "total_spaces": 84,
+        "occupied_spaces": 40,
+        "rate_details": "",
+        "latitude": 35.311484005,
+        "longitude": -80.728793816,
+    },
+    # --- Additional parking lots ---
+    {
+        "name": "CARC Front Lot",
+        "facility_type": "lot",
+        "permit_type": "additional",
+        "total_spaces": 5,
+        "occupied_spaces": 2,
+        "rate_details": "",
+        "latitude": 35.307989681,
+        "longitude": -80.731323573,
+    },
+    {
+        "name": "Smith Rear Lot",
+        "facility_type": "lot",
+        "permit_type": "additional",
+        "total_spaces": 3,
+        "occupied_spaces": 1,
+        "rate_details": "",
+        "latitude": 35.307207194,
+        "longitude": -80.731553081,
+    },
+    {
+        "name": "Lot 4",
+        "facility_type": "lot",
+        "permit_type": "additional",
+        "total_spaces": 37,
+        "occupied_spaces": 15,
+        # PaTS's own data aliases this lot as "east deck 2" despite being a
+        # separate entry from the actual East Deck 2 above — kept as its own
+        # real entry rather than merged.
+        "rate_details": "",
+        "latitude": 35.306607699,
+        "longitude": -80.726012909,
+    },
+    {
+        "name": "Lot 30",
+        "facility_type": "lot",
+        "permit_type": "additional",
+        "total_spaces": 10,
+        "occupied_spaces": 4,
+        "rate_details": "",
+        "latitude": 35.304482252,
+        "longitude": -80.733130704,
+    },
+    {
+        "name": "Chancellor's Lot",
+        "facility_type": "lot",
+        "permit_type": "additional",
+        "total_spaces": 71,
+        "occupied_spaces": 30,
+        "rate_details": "",
+        "latitude": 35.30048229,
+        "longitude": -80.739560874,
+    },
+    {
+        "name": "Alumni Lot",
+        "facility_type": "lot",
+        "permit_type": "additional",
+        "total_spaces": 16,
+        "occupied_spaces": 6,
+        "rate_details": "",
+        "latitude": 35.30289966,
+        "longitude": -80.739228657,
+    },
+    {
+        "name": "Wells Fargo Lot",
+        "facility_type": "lot",
+        "permit_type": "additional",
+        "total_spaces": 13,
+        "occupied_spaces": 5,
+        "rate_details": "",
+        "latitude": 35.306865161,
+        "longitude": -80.740179543,
+    },
 ]
 
 # ---------------------------------------------------------------------------
 # Resources — mix of REAL (vending, dining) and INVENTED (rest/quiet spots).
 #
-# Vending entries below are REAL: maps.charlotte.edu/prodgis (Vending layer),
-# item counts are UNCC's own NOTES field verbatim. Dining entries are REAL:
-# same source (Dining layer), named restaurants with their actual location
-# within the building. Both matched to buildings above via BL_ID ==
-# campus_number.
+# Vending entries are REAL: maps.charlotte.edu/prodgis (Vending layer), item
+# counts are UNCC's own NOTES field verbatim. Dining entries are REAL: same
+# source (Dining layer), named restaurants with their actual location within
+# the building. Both matched to buildings above via BL_ID == campus_number.
 #
 # Rest and Quiet Study entries have no equivalent public data source and are
 # INVENTED, attached to real buildings — matches the plan's "team-sourced,
 # grows over time" approach.
+#
+# Resource names are unique across the whole list on purpose: the seed
+# command's get_or_create keys on name alone, so two resources sharing a name
+# (even in different buildings) would collide and only the first would ever
+# be created. Building name is folded into the resource name wherever a
+# generic label ("lobby seating", "2nd floor lounge") would otherwise repeat.
 # ---------------------------------------------------------------------------
 
 RESOURCES = [
     # --- Invented rest/quiet spots ---
     {
-        "name": "2nd floor lounge",
+        "name": "Woodward Hall — 2nd floor lounge",
         "building": "Woodward Hall",
         "floor": "2",
         "categories": ["Rest"],
@@ -226,7 +779,7 @@ RESOURCES = [
         "categories": ["Quiet Study", "Rest"],
     },
     {
-        "name": "Lobby seating",
+        "name": "Atkins — lobby seating",
         "building": "Atkins",
         "floor": "1",
         "categories": ["Rest"],
@@ -369,21 +922,21 @@ RESOURCES = [
     },
     {
         "name": "Wild Blue",
-        "building": None,  # BL_ID 0005 not among currently seeded buildings
+        "building": "Cone University Center",
         "latitude": 35.305444,
         "longitude": -80.73310910000001,
         "floor": "2",
         "categories": ["Food"],
-        "description": "Real UNCC dining location, BL_ID 0005 (not yet a seeded building).",
+        "description": "Real UNCC dining location, BL_ID 0005.",
     },
     {
         "name": "Subway",
-        "building": None,
+        "building": "Cone University Center",
         "latitude": 35.30547667,
         "longitude": -80.7331085,
         "floor": "2",
         "categories": ["Food"],
-        "description": "Real UNCC dining location, BL_ID 0005 (not yet a seeded building).",
+        "description": "Real UNCC dining location, BL_ID 0005.",
     },
     # --- Real outdoor common areas (quads, gardens) — standalone, no building ---
     {
@@ -449,6 +1002,79 @@ RESOURCES = [
         "categories": ["Rest"],
         "description": "Garden. Real UNCC data, CAFM 2126.",
     },
+    {
+        "name": "Popp Martin — 1st floor lounge",
+        "building": "Popp Martin Student Union",
+        "floor": "1",
+        "categories": ["Rest"],
+        "description": "Open seating near the entrance.",
+    },
+    {
+        "name": "Game room",
+        "building": "Popp Martin Student Union",
+        "floor": "1",
+        "categories": ["Rest"],
+    },
+    {
+        "name": "2nd floor study area",
+        "building": "Cone University Center",
+        "floor": "2",
+        "categories": ["Quiet Study"],
+    },
+    {
+        "name": "Charging station, main floor",
+        "building": "Barnhardt Student Activity Center",
+        "floor": "1",
+        "categories": ["Charging"],
+    },
+    {
+        "name": "University Rec Center — lobby seating",
+        "building": "University Recreation Center",
+        "floor": "1",
+        "categories": ["Rest"],
+    },
+    {
+        "name": "Study tables, 2nd floor",
+        "building": "Housing & Residence Life",
+        "floor": "2",
+        "categories": ["Quiet Study"],
+    },
+    {
+        "name": "Waiting area",
+        "building": "King",
+        "floor": "1",
+        "categories": ["Rest"],
+    },
+    {
+        "name": "Reese — 2nd floor lounge",
+        "building": "Reese",
+        "floor": "2",
+        "categories": ["Rest"],
+    },
+    {
+        "name": "Charging bar",
+        "building": "Waddell Center for Student Health & Wellbeing",
+        "floor": "1",
+        "categories": ["Charging"],
+    },
+    {
+        "name": "Barnard — 1st floor lounge",
+        "building": "Barnard",
+        "floor": "1",
+        "categories": ["Rest"],
+    },
+    {
+        "name": "Quiet study room",
+        "building": "Robinson Hall",
+        "floor": "1",
+        "categories": ["Quiet Study"],
+    },
+    {
+        "name": "Vending machines",
+        "building": "Denny",
+        "floor": "1",
+        "categories": ["Food"],
+    },
 ]
 
 # ---------------------------------------------------------------------------
@@ -482,7 +1108,7 @@ TEST_USERS = [
 
 SAMPLE_TIPS = [
     {
-        "resource": "2nd floor lounge",
+        "resource": "Woodward Hall — 2nd floor lounge",
         "user": "test-0001",
         "text": "Usually empty after 2pm.",
         "availability_signal": "empty",
