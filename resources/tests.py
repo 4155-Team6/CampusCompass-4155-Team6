@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test.utils import override_settings
@@ -109,6 +110,134 @@ def test_report_can_record_who_resolved_it():
 
     assert report.resolved_by == resolver
     assert report.status == Report.Status.RESOLVED
+
+
+@pytest.mark.django_db
+def test_report_survives_resolver_deletion_but_clears_resolved_by():
+    """Deleting the resolving admin's account must not delete the report or
+    change its status -- only resolved_by should clear, per SET_NULL."""
+    user_model = get_user_model()
+    reporter = user_model.objects.create_user(username="reporter")
+    resolver = user_model.objects.create_user(username="resolver")
+    report = Report.objects.create(
+        user=reporter,
+        target_type=Report.TargetType.BUILDING,
+        target_id=1,
+        description="Wrong hours listed.",
+        status=Report.Status.RESOLVED,
+        resolved_by=resolver,
+    )
+    report_id = report.id
+
+    resolver.delete()
+
+    # Refetch from the database rather than trusting the in-memory instance.
+    from_db = Report.objects.get(pk=report_id)
+    assert from_db.resolved_by_id is None
+    assert from_db.status == Report.Status.RESOLVED
+
+
+@pytest.mark.django_db
+def test_report_is_deleted_when_submitting_user_is_deleted():
+    """The submitting user's FK is CASCADE, unlike resolved_by's SET_NULL --
+    this is a real asymmetry the team should know is enforced, whether or not
+    it is the desired behavior long-term."""
+    reporter = get_user_model().objects.create_user(username="reporter")
+    report = Report.objects.create(
+        user=reporter,
+        target_type=Report.TargetType.PARKING,
+        target_id=5,
+        description="This lot is always full by 9am.",
+    )
+    report_id = report.id
+
+    reporter.delete()
+
+    assert not Report.objects.filter(pk=report_id).exists()
+
+
+@pytest.mark.django_db
+def test_contradictory_reports_on_same_target_both_persist():
+    """Two reports on the same target_type+target_id with different
+    descriptions must both remain -- nothing merges or overwrites."""
+    user_model = get_user_model()
+    reporter_1 = user_model.objects.create_user(username="reporter1")
+    reporter_2 = user_model.objects.create_user(username="reporter2")
+
+    Report.objects.create(
+        user=reporter_1,
+        target_type=Report.TargetType.RESOURCE,
+        target_id=42,
+        description="This vending machine is completely empty.",
+    )
+    Report.objects.create(
+        user=reporter_2,
+        target_type=Report.TargetType.RESOURCE,
+        target_id=42,
+        description="This vending machine is fully stocked.",
+    )
+
+    matching = Report.objects.filter(target_type=Report.TargetType.RESOURCE, target_id=42)
+    assert matching.count() == 2
+    descriptions = set(matching.values_list("description", flat=True))
+    assert descriptions == {
+        "This vending machine is completely empty.",
+        "This vending machine is fully stocked.",
+    }
+
+
+@pytest.mark.django_db
+def test_reports_are_ordered_newest_first():
+    """Meta.ordering = ['-created_at'] must actually hold across real rows."""
+    user = get_user_model().objects.create_user(username="reporter")
+    first = Report.objects.create(
+        user=user, target_type=Report.TargetType.BUILDING, target_id=1, description="first"
+    )
+    second = Report.objects.create(
+        user=user, target_type=Report.TargetType.BUILDING, target_id=1, description="second"
+    )
+    third = Report.objects.create(
+        user=user, target_type=Report.TargetType.BUILDING, target_id=1, description="third"
+    )
+
+    ids_in_order = list(Report.objects.filter(user=user).values_list("id", flat=True))
+    assert ids_in_order == [third.id, second.id, first.id]
+
+
+@pytest.mark.django_db
+def test_negative_target_id_rejected_at_database_level():
+    """PositiveBigIntegerField must reject negative values with a real
+    IntegrityError (a DB CHECK constraint), not only via full_clean()."""
+    user = get_user_model().objects.create_user(username="reporter")
+    with pytest.raises(IntegrityError):
+        with transaction.atomic():
+            Report.objects.create(
+                user=user,
+                target_type=Report.TargetType.RESOURCE,
+                target_id=-1,
+                description="negative id",
+            )
+
+
+@pytest.mark.django_db
+def test_invalid_choice_saves_but_full_clean_rejects_it():
+    """No DB-level CHECK restricts target_type/status to their choices
+    (same pattern as ParkingFacility.facility_type) -- .save() accepts an
+    invalid value, but full_clean() must still catch it."""
+    user = get_user_model().objects.create_user(username="reporter")
+    report = Report(
+        user=user,
+        target_type="weird_type",
+        target_id=1,
+        description="junk",
+        status="weird_status",
+    )
+    report.save()  # does not raise -- no DB-level CHECK on choices
+
+    with pytest.raises(ValidationError) as excinfo:
+        report.full_clean()
+    assert "target_type" in excinfo.value.message_dict
+    assert "status" in excinfo.value.message_dict
 
 
 # --- Phase 2 Task 9: admin registration + click-on-a-map widget ------------
