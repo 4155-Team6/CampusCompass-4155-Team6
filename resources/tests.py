@@ -497,3 +497,103 @@ def test_seed_demo_is_idempotent_for_student_profiles():
     second_count = StudentProfile.objects.count()
 
     assert first_count == second_count
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 (Group B): public campus map page and its embedded data payload.
+# ---------------------------------------------------------------------------
+
+
+def _map_payload_from(response):
+    """Pull the json_script payload the map page embeds for map.js."""
+    import json
+    import re
+
+    match = re.search(
+        r'<script id="cc-map-data" type="application/json">(.*?)</script>',
+        response.content.decode(),
+        re.S,
+    )
+    assert match, "map page is missing its embedded data"
+    return json.loads(match.group(1))
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_map_page_loads_leaflet_and_map_script(client):
+    response = client.get(reverse("map"))
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert 'id="cc-map"' in body
+    assert "leaflet@1.9.4/dist/leaflet.js" in body
+    assert "resources/map.js" in body
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_map_payload_includes_buildings_resources_and_standalone(client):
+    """Standalone resources (building null) are sent with building_id None,
+    not dropped, and coordinates arrive as plain numbers."""
+    rest = Category.objects.create(name="Rest", icon_key="armchair", rank_tier=1)
+    building = Building.objects.create(
+        name="Atkins",
+        campus_number="0004",
+        latitude=Decimal("35.305808"),
+        longitude=Decimal("-80.732184"),
+        building_type="academic",
+    )
+    inside = Resource.objects.create(
+        name="Lobby seating",
+        building=building,
+        latitude=building.latitude,
+        longitude=building.longitude,
+    )
+    inside.categories.add(rest)
+    outside = Resource.objects.create(
+        name="Belk Plaza benches",
+        latitude=Decimal("35.306500"),
+        longitude=Decimal("-80.733200"),
+    )
+    outside.categories.add(rest)
+
+    payload = _map_payload_from(client.get(reverse("map")))
+
+    assert payload["categories"] == [{"id": rest.id, "name": "Rest", "icon_key": "armchair"}]
+    assert [b["name"] for b in payload["buildings"]] == ["Atkins"]
+    assert payload["buildings"][0]["lat"] == pytest.approx(35.305808)
+
+    by_name = {r["name"]: r for r in payload["resources"]}
+    assert by_name["Lobby seating"]["building_id"] == building.id
+    assert by_name["Belk Plaza benches"]["building_id"] is None
+    assert by_name["Belk Plaza benches"]["category_ids"] == [rest.id]
+    assert by_name["Belk Plaza benches"]["lng"] == pytest.approx(-80.7332)
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_map_payload_escapes_script_breaking_names(client):
+    """Names come from the admin (and later from students), so a name that
+    tries to close the <script> tag must stay inert JSON."""
+    Resource.objects.create(
+        name="</script><script>alert(1)</script>",
+        latitude=Decimal("35.3"),
+        longitude=Decimal("-80.7"),
+    )
+    response = client.get(reverse("map"))
+    assert "<script>alert(1)</script>" not in response.content.decode()
+    payload = _map_payload_from(response)
+    assert payload["resources"][0]["name"] == "</script><script>alert(1)</script>"
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_map_page_query_count_does_not_grow_with_resources(client, django_assert_max_num_queries):
+    """Categories are prefetched, so the page costs a fixed number of queries."""
+    category = Category.objects.create(name="Food", icon_key="tools-kitchen-2")
+    for i in range(20):
+        resource = Resource.objects.create(
+            name=f"Vending {i}", latitude=Decimal("35.3"), longitude=Decimal("-80.7")
+        )
+        resource.categories.add(category)
+    with django_assert_max_num_queries(6):
+        assert client.get(reverse("map")).status_code == 200

@@ -6,10 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Campus Compass{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <main>
     {% block content %}{% endblock %}
   </main>
+  {% block extra_body %}{% endblock %}
 </body>
 </html>

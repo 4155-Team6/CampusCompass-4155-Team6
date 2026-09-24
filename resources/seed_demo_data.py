@@ -803,13 +803,13 @@ RESOURCES = [
         "categories": ["Rest"],
     },
     {
-        "name": "Belk Plaza benches",
+        "name": "CHHS rings",
         "building": None,
         "latitude": 35.3065,
         "longitude": -80.7332,
         "floor": None,
         "categories": ["Rest"],
-        "description": "Outdoor seating between the library and the plaza.",
+        "description": "Hammocks in the natural area.",
     },
     # Demo-only / invented placeholders; not personally verified.
     {
@@ -958,13 +958,13 @@ RESOURCES = [
         "description": "Open quad. Real UNCC data, CAFM 2129.",
     },
     {
-        "name": "North Main Quad",
+        "name": "Belk Plaza",
         "building": None,
         "latitude": 35.30525649,
         "longitude": -80.73092589,
         "floor": None,
         "categories": ["Rest"],
-        "description": "Open quad. Real UNCC data, CAFM 2127.",
+        "description": "Open plaza. Real UNCC data, CAFM 2127.",
     },
     {
         "name": "Arts Quad",
@@ -976,7 +976,7 @@ RESOURCES = [
         "description": "Open quad. Real UNCC data, CAFM 2128.",
     },
     {
-        "name": "Cauble Quad",
+        "name": "North Main Quad",
         "building": None,
         "latitude": 35.3074286,
         "longitude": -80.7337183,
