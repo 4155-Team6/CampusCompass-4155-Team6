@@ -847,6 +847,20 @@ RESOURCES = [
         "categories": ["Charging"],
         "description": "Demo-only placeholder; not personally verified.",
     },
+    {
+        "name": "King Building — reserved ADA parking",
+        "building": "King",
+        "floor": None,
+        "categories": ["Parking"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
+    {
+        "name": "Cato Hall — bike racks",
+        "building": "Cato Hall",
+        "floor": None,
+        "categories": ["Parking"],
+        "description": "Demo-only placeholder; not personally verified.",
+    },
     # --- Real vending machines (BL_ID -> campus_number match) ---
     {
         "name": "Vending near elevators",
