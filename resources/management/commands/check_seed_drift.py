@@ -1,12 +1,10 @@
 """
 Check whether the live database matches resources/seed_demo_data.py.
 
-get_or_create only applies `defaults` on first creation — if a row already
-exists, editing the source file has no effect on it until it's deleted and
-recreated. This command surfaces exactly that kind of drift: rows whose
-current database values disagree with what the file currently says, so
-mismatches can be found and fixed in one pass instead of one shell query
-at a time.
+get_or_create only applies `defaults` on first creation. `seed_demo` now
+writes the file's current values back onto existing rows as well. This
+command is the read-only check: it reports rows whose live values still
+disagree with `seed_demo_data.py`.
 
 This is read-only. It changes nothing — it only reports.
 
@@ -56,8 +54,7 @@ class Command(BaseCommand):
         else:
             self.stdout.write(self.style.WARNING(f"{total} field(s) out of sync with the file."))
             self.stdout.write(
-                "Fix by updating the row directly, or delete it and re-run "
-                "seed_demo so it picks up the current file."
+                "Fix by re-running `python manage.py seed_demo`, which now updates existing rows."
             )
 
     def _diff(self, label, db_obj, row, fields):

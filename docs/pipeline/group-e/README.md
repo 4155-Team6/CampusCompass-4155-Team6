@@ -2,13 +2,13 @@
 
 ## State
 - Current phase: —
-- Current round: —
-- Status: Phase 1 support complete — pre-commit (Black + Ruff), GitHub Actions
-  CI, pytest scaffold, Dependabot security updates, Render deployment, and
-  setup docs are all done and verified via a fresh clone.
-- Remaining: seed-reset management command, blocked on Group C having seed
-  data to reset. Nothing else outstanding.
+- Status: Phase 1 support complete — pre-commit (Black + Ruff), GitHub
+  Actions CI, pytest scaffold, Dependabot, Render, and setup docs.
+- Seed data exists on `main`. `build.sh` now runs `python manage.py seed_demo`
+  after migrate so a Render deploy is not an empty database. There is still
+  no separate seed-*reset* command (wipe then reseed); `seed_demo` updates
+  in place.
 
 ## Files
 See `docs/setup.md`, `.github/workflows/ci.yml`, `.pre-commit-config.yaml`,
-and `pyproject.toml` for what was built.
+`pyproject.toml`, `build.sh`, and `render.yaml`.

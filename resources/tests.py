@@ -4,6 +4,7 @@ Phase 2 Task 9 admin registration and click-on-a-map widget coverage.
 """
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -62,6 +63,25 @@ def test_resource_can_have_multiple_categories():
 
     assert lounge.categories.count() == 2
     assert rest.resources.first() == lounge
+
+
+@pytest.mark.django_db
+def test_resource_building_is_nullable():
+    """A resource with no building is a valid standalone pin, not an error.
+
+    The plan flags this as the Phase 2 constraint that must not be inverted:
+    outdoor benches and standalone lots keep their own coordinates rather than
+    being forced under a fake parent building.
+    """
+    resource = Resource.objects.create(
+        name="Outdoor bench by the union",
+        latitude="35.307000",
+        longitude="-80.735000",
+    )
+
+    assert resource.building is None
+    assert Resource._meta.get_field("building").null is True
+    assert Resource._meta.get_field("building").blank is True
 
 
 @pytest.mark.django_db
@@ -497,3 +517,126 @@ def test_seed_demo_is_idempotent_for_student_profiles():
     second_count = StudentProfile.objects.count()
 
     assert first_count == second_count
+
+
+@pytest.mark.django_db
+def test_seed_demo_repairs_existing_category_and_resource_rows():
+    """Re-running seed_demo must update drifted fields, not only skip duplicates.
+
+    get_or_create leaves existing rows untouched, so a category whose
+    rank_tier/icon_key were edited (or a resource missing its M2M categories)
+    would otherwise stay wrong forever unless someone deleted the row first.
+    """
+    Category.objects.create(name="Rest", rank_tier=99, icon_key="wrong-icon")
+    Resource.objects.create(
+        name="Woodward Hall — 2nd floor lounge",
+        latitude="35.307000",
+        longitude="-80.735000",
+    )
+
+    call_command("seed_demo")
+
+    rest = Category.objects.get(name="Rest")
+    assert Category.objects.filter(name="Rest").count() == 1
+    assert rest.rank_tier == 1
+    assert rest.icon_key == "armchair"
+
+    lounge = Resource.objects.get(name="Woodward Hall — 2nd floor lounge")
+    assert Resource.objects.filter(name="Woodward Hall — 2nd floor lounge").count() == 1
+    assert list(lounge.categories.values_list("name", flat=True)) == ["Rest"]
+
+
+def test_env_example_allows_zero_config_sqlite_start():
+    """A bare copy of .env.example must start Django locally without Postgres.
+
+    DEBUG=True plus a commented DATABASE_URL is the documented SQLite path.
+    The Postgres URL in the comment must match docs/setup.md's role name.
+    """
+    text = Path(".env.example").read_text(encoding="utf-8")
+    assignments = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        assignments[key] = value
+
+    assert assignments.get("DEBUG") == "True"
+    assert "DATABASE_URL" not in assignments
+    assert "postgres://campus_compass_user:" in text
+    assert "postgres://campus_compass:" not in text
+
+
+def test_render_build_seeds_demo_data():
+    """The Render build must load seed data; migrate alone leaves an empty map."""
+    text = Path("build.sh").read_text(encoding="utf-8")
+    assert "manage.py seed_demo" in text
+
+
+# --- Report admin queue (Phase 5 Task 6) -----------------------------------
+
+
+def test_report_is_registered_in_admin():
+    """Reports must appear in /admin/, not only exist as a model."""
+    from django.contrib import admin
+
+    assert Report in admin.site._registry
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_admin_report_queue_shows_contradictory_reports_as_separate_rows(admin_client):
+    """Two conflicting reports on one resource both stay visible as their own rows."""
+    user_model = get_user_model()
+    reporter = user_model.objects.create_user(username="reporter")
+    Report.objects.create(
+        user=reporter,
+        target_type=Report.TargetType.RESOURCE,
+        target_id=42,
+        description="This vending machine is completely empty.",
+    )
+    Report.objects.create(
+        user=reporter,
+        target_type=Report.TargetType.RESOURCE,
+        target_id=42,
+        description="This vending machine is fully stocked.",
+    )
+
+    response = admin_client.get(reverse("admin:resources_report_changelist"))
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "This vending machine is completely empty." in content
+    assert "This vending machine is fully stocked." in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_admin_report_queue_filters_by_target_type(admin_client):
+    """The report queue can be filtered by building / resource / parking."""
+    user_model = get_user_model()
+    reporter = user_model.objects.create_user(username="reporter")
+    Report.objects.create(
+        user=reporter,
+        target_type=Report.TargetType.RESOURCE,
+        target_id=1,
+        description="Resource report only.",
+    )
+    Report.objects.create(
+        user=reporter,
+        target_type=Report.TargetType.BUILDING,
+        target_id=1,
+        description="Building report only.",
+    )
+
+    response = admin_client.get(
+        reverse("admin:resources_report_changelist"),
+        {"target_type__exact": Report.TargetType.RESOURCE},
+    )
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Resource report only." in content
+    assert "Building report only." not in content
+    # Django admin renders list_filter choices as sidebar links / selects.
+    changelist_html = admin_client.get(reverse("admin:resources_report_changelist"))
+    filters = changelist_html.content.decode()
+    assert "By target type" in filters or "target_type" in filters

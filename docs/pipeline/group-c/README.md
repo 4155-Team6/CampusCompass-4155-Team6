@@ -1,18 +1,17 @@
 # Group C — Data & Seeding
 
 ## State
-- Current phase: 2
-- Current round: —
-- Status: unblocked. Group A Phase 2 tasks 1–4 landed on `main` (PR #27,
-  `484b639`) — `Building`, `Resource.building`, `Category.icon_key`/
-  `rank_tier` and `ParkingFacility` all exist and are seedable via the
-  ORM/shell/fixtures. They are not yet registered in Django admin (that's
-  Group A's Task 9, still outstanding), so seed via management command/
-  fixtures rather than hand-entry through `/admin/` for now.
-- Hand-curate building and parking coordinates from the public campus map
-  rather than scripting against UNCC's internal endpoints (see
-  `docs/pipeline/shared/01-plan.md`, risks section).
-- Awaiting: assignment of Phase 2 tasks 5–8.
+- Current phase: 2 closed on `main`; Phase 3 Task 8 in review.
+- Status: Phase 2 tasks 5–8 (buildings, parking, categories, resources seed)
+  are on `main` via PR #28 and follow-up seed commits. Admin registration
+  (Group A Task 9) is also on `main`, so `/admin/` is usable for hand edits.
+- `python manage.py seed_demo` is idempotent and **updates existing rows**
+  (categories, resource M2M, building/parking fields) rather than only
+  inserting. `python manage.py check_seed_drift` is the read-only comparison.
+- Phase 3 Task 8 (Haversine distance helper) is **open PR #31**
+  (`group-c/haversine-distance`) and is not on `main`.
 
 ## Files
-(none yet)
+- `resources/seed_demo_data.py` — the dataset.
+- `resources/management/commands/seed_demo.py` — load/update command.
+- `resources/management/commands/check_seed_drift.py` — drift report.
