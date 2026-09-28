@@ -1,5 +1,6 @@
-"""Core data models for campus places: buildings, resources, categories,
-parking, and reports.
+"""Core data models for campus places and clubs: buildings, resources,
+categories, parking, reports, and club registration.
+
 
 `Category` groups resources by type (rest, food, parking, quiet study, ...).
 `Resource` is a single physical spot on campus. A resource can belong to more
@@ -295,6 +296,134 @@ class Report(models.Model):
 
             assert_can_submit(self.user)
         super().save(*args, **kwargs)
+
+
+class ClubQuerySet(models.QuerySet):
+    def visible(self):
+        """Clubs students can see: approved only. Pending and rejected stay hidden."""
+        return self.filter(status=Club.Status.APPROVED)
+
+
+class Club(models.Model):
+    """A student organization. Invisible until a site admin approves it.
+
+    Uniqueness on ``name`` is case-insensitive (same ``Lower("name")`` pattern
+    as Category) so "Chess Club" and "chess club" cannot both exist, in any
+    status. ``submitted_by`` is who filed the registration — needed to assign
+    the rank-1 president on approval. ``approved_by`` is the admin who
+    approved; rejection stores ``rejection_reason`` and keeps the club hidden.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    name = models.CharField(max_length=200)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="submitted_clubs",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_clubs",
+    )
+    rejection_reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="club_name_ci_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def is_visible(self) -> bool:
+        return self.status == self.Status.APPROVED
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.submitted_by_id:
+            from resources.rate_limit import assert_can_submit
+
+            assert_can_submit(self.submitted_by)
+        super().save(*args, **kwargs)
+
+
+class ClubRole(models.Model):
+    """A ranked role on one club. Titles come from a fixed seeded set.
+
+    Rank 1 is president, 2 vice president, 3 officer, 4 treasurer; higher
+    numbers are plain members. Clubs do not invent their own titles.
+    """
+
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="roles")
+    title = models.CharField(max_length=100)
+    rank = models.PositiveSmallIntegerField()
+    can_post_events = models.BooleanField(default=False)
+    can_edit_club_info = models.BooleanField(default=False)
+    can_manage_members = models.BooleanField(default=False)
+    can_approve_members = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["club", "rank"]
+        constraints = [
+            models.UniqueConstraint(fields=["club", "rank"], name="clubrole_club_rank_unique"),
+            models.UniqueConstraint(fields=["club", "title"], name="clubrole_club_title_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.club.name})"
+
+
+class ClubMembership(models.Model):
+    """A user's relationship to a club. One row per user per club.
+
+    ``role`` is nullable so a join request can exist before a role is assigned.
+    Status is requested / active / removed. One user may belong to many clubs.
+    """
+
+    class Status(models.TextChoices):
+        REQUESTED = "requested", "Requested"
+        ACTIVE = "active", "Active"
+        REMOVED = "removed", "Removed"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="club_memberships",
+    )
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="memberships")
+    role = models.ForeignKey(
+        ClubRole,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="memberships",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.REQUESTED)
+
+    class Meta:
+        ordering = ["club", "user"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "club"], name="clubmembership_user_club_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} @ {self.club} ({self.status})"
 
 
 class StudentProfile(models.Model):

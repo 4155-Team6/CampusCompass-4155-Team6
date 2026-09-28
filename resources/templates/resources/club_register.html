@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Register a club — Campus Compass{% endblock %}
+
+{% block content %}
+<section class="club-register">
+  <h1>Register a club</h1>
+  <p>Approved clubs become visible to students. Names must be unique.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.as_p }}
+    <button type="submit">Submit for approval</button>
+  </form>
+</section>
+{% endblock %}

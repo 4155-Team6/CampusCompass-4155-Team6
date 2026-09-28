@@ -19,6 +19,8 @@ from django.utils import timezone
 from resources.models import (
     Building,
     Category,
+    Club,
+    ClubMembership,
     ParkingFacility,
     Report,
     Resource,
@@ -741,3 +743,215 @@ def test_rate_limit_sums_every_registered_source(monkeypatch):
     with pytest.raises(SubmissionLimitExceeded):
         _make_report(user, description="blocked by other source")
     assert Report.objects.filter(user=user).count() == 0
+
+
+# --- Phase 6 tasks 1-5: clubs, roles, membership, approval -----------------
+
+
+@pytest.mark.django_db
+def test_club_name_is_case_insensitively_unique():
+    """'Chess Club' and 'chess club' cannot both exist, in any status."""
+    Club.objects.create(name="Chess Club")
+    with pytest.raises(IntegrityError):
+        with transaction.atomic():
+            Club.objects.create(name="chess club")
+
+
+@pytest.mark.django_db
+def test_register_club_is_pending_hidden_and_submitter_is_president():
+    """Registration creates a pending, invisible club with a rank-1 president."""
+    from resources.clubs import register_club, user_can_post_events
+
+    user = get_user_model().objects.create_user(username="jordan")
+    club = register_club(user=user, name="Chess Club")
+
+    assert club.status == Club.Status.PENDING
+    assert club.is_visible is False
+    assert club not in Club.objects.visible()
+    president = club.roles.get(rank=1)
+    assert president.title == "President"
+    membership = club.memberships.get(user=user)
+    assert membership.role == president
+    assert membership.status == ClubMembership.Status.ACTIVE
+    assert user_can_post_events(user, club) is True
+    titles = list(club.roles.order_by("rank").values_list("title", flat=True))
+    assert titles == ["President", "Vice President", "Officer", "Treasurer", "Member"]
+
+
+@pytest.mark.django_db
+def test_duplicate_club_name_is_rejected_at_the_form_and_creates_no_row():
+    from resources.clubs import DUPLICATE_CLUB_NAME_MESSAGE, register_club
+    from resources.forms import ClubRegistrationForm
+
+    user = get_user_model().objects.create_user(username="jordan")
+    register_club(user=user, name="Chess Club")
+
+    form = ClubRegistrationForm(data={"name": "CHESS CLUB"})
+    assert form.is_valid() is False
+    assert DUPLICATE_CLUB_NAME_MESSAGE in form.errors["name"][0]
+
+    with pytest.raises(ValidationError):
+        register_club(user=user, name="chess club")
+    assert Club.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_one_user_can_belong_to_many_clubs_and_role_can_be_null():
+    from resources.clubs import register_club
+
+    user = get_user_model().objects.create_user(username="jordan")
+    chess = register_club(user=user, name="Chess Club")
+    hiking = register_club(user=user, name="Hiking Club")
+    assert chess.memberships.filter(user=user).exists()
+    assert hiking.memberships.filter(user=user).exists()
+
+    other = get_user_model().objects.create_user(username="alex")
+    membership = ClubMembership.objects.create(
+        user=other,
+        club=chess,
+        role=None,
+        status=ClubMembership.Status.REQUESTED,
+    )
+    assert membership.role_id is None
+
+
+@pytest.mark.django_db
+def test_approval_assigns_president_and_makes_club_visible():
+    """Task 4: approval creates/assigns rank-1 president to the submitter."""
+    from resources.clubs import approve_club, user_can_post_events
+
+    submitter = get_user_model().objects.create_user(username="jordan")
+    admin_user = get_user_model().objects.create_user(username="admin")
+    club = Club.objects.create(name="Robotics", submitted_by=submitter, status=Club.Status.PENDING)
+    assert club.roles.count() == 0
+    assert club.memberships.count() == 0
+
+    approve_club(club, approved_by=admin_user)
+
+    club.refresh_from_db()
+    assert club.status == Club.Status.APPROVED
+    assert club.is_visible is True
+    assert club in Club.objects.visible()
+    assert club.approved_by == admin_user
+    president = club.roles.get(rank=1)
+    membership = club.memberships.get(user=submitter)
+    assert membership.role == president
+    assert membership.status == ClubMembership.Status.ACTIVE
+    assert user_can_post_events(submitter, club) is True
+
+
+@pytest.mark.django_db
+def test_rejection_stays_hidden_and_requires_a_reason():
+    from resources.clubs import reject_club
+
+    submitter = get_user_model().objects.create_user(username="jordan")
+    club = Club.objects.create(name="Robotics", submitted_by=submitter)
+
+    with pytest.raises(ValidationError):
+        reject_club(club, reason="   ")
+
+    reject_club(club, reason="Too similar to an existing org.")
+    club.refresh_from_db()
+    assert club.status == Club.Status.REJECTED
+    assert club.is_visible is False
+    assert club not in Club.objects.visible()
+    assert club.rejection_reason == "Too similar to an existing org."
+
+
+@pytest.mark.django_db
+def test_member_without_can_post_events_is_denied():
+    """The helper Group B calls: plain members cannot post events."""
+    from resources.clubs import register_club, user_can_post_events
+
+    president = get_user_model().objects.create_user(username="jordan")
+    member = get_user_model().objects.create_user(username="alex")
+    club = register_club(user=president, name="Chess Club")
+    member_role = club.roles.get(title="Member")
+    ClubMembership.objects.create(
+        user=member,
+        club=club,
+        role=member_role,
+        status=ClubMembership.Status.ACTIVE,
+    )
+
+    assert user_can_post_events(president, club) is True
+    assert user_can_post_events(member, club) is False
+    assert user_can_post_events(None, club) is False
+
+
+@pytest.mark.django_db
+def test_club_registration_counts_toward_the_shared_rate_limit():
+    from resources.clubs import register_club
+    from resources.rate_limit import SUBMISSION_CAP, SubmissionLimitExceeded
+
+    user = get_user_model().objects.create_user(username="jordan")
+    for i in range(SUBMISSION_CAP):
+        _make_report(user, description=f"report {i}")
+
+    with pytest.raises(SubmissionLimitExceeded) as excinfo:
+        register_club(user=user, name="Chess Club")
+    assert "You can submit again" in str(excinfo.value)
+    assert Club.objects.count() == 0
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_admin_queue_lists_pending_clubs(admin_client):
+    submitter = get_user_model().objects.create_user(username="jordan")
+    pending = Club.objects.create(name="Pending Club", submitted_by=submitter)
+    Club.objects.create(
+        name="Approved Club",
+        submitted_by=submitter,
+        status=Club.Status.APPROVED,
+    )
+
+    response = admin_client.get(reverse("admin:resources_club_changelist"))
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Pending Club" in content
+    assert "Approved Club" in content
+
+    filtered = admin_client.get(
+        reverse("admin:resources_club_changelist"),
+        {"status__exact": Club.Status.PENDING},
+    )
+    filtered_html = filtered.content.decode()
+    assert pending.name in filtered_html
+    assert "Approved Club" not in filtered_html
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_register_view_requires_login_and_creates_pending_club(client):
+    response = client.get(reverse("club_register"))
+    assert response.status_code == 302
+
+    user = get_user_model().objects.create_user(username="jordan")
+    client.force_login(user)
+    get_ok = client.get(reverse("club_register"))
+    assert get_ok.status_code == 200
+
+    posted = client.post(reverse("club_register"), {"name": "Chess Club"})
+    assert posted.status_code == 302
+    club = Club.objects.get(name="Chess Club")
+    assert club.status == Club.Status.PENDING
+    assert club.submitted_by == user
+
+
+@pytest.mark.django_db
+def test_club_admin_form_requires_rejection_reason():
+    from resources.forms import ClubAdminForm
+
+    user = get_user_model().objects.create_user(username="jordan")
+    club = Club.objects.create(name="Robotics", submitted_by=user)
+    form = ClubAdminForm(
+        data={
+            "name": club.name,
+            "status": Club.Status.REJECTED,
+            "submitted_by": user.pk,
+            "rejection_reason": "",
+        },
+        instance=club,
+    )
+    assert form.is_valid() is False
+    assert "rejection_reason" in form.errors
