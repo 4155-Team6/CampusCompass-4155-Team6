@@ -241,6 +241,11 @@ class Report(models.Model):
     foreign keys. This keeps one administrative queue for buildings, resources,
     and parking facilities, while preserving every conflicting report as its
     own record.
+
+    ``user`` is SET_NULL (FINDING-1): deleting a student clears the reporter
+    but leaves the report in the queue. Open campus-info corrections must not
+    vanish because the submitter's account was removed. New submissions still
+    attach a user; null only happens after that user is deleted.
     """
 
     class TargetType(models.TextChoices):
@@ -256,7 +261,9 @@ class Report(models.Model):
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="submitted_reports",
     )
     target_type = models.CharField(max_length=20, choices=TargetType.choices)
@@ -278,6 +285,16 @@ class Report(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_target_type_display()} report #{self.target_id} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        # New submissions share the 25-per-7-days cap with tips and club
+        # registrations (Phase 5 Task 7). Updates (status changes in admin)
+        # do not consume a slot.
+        if self._state.adding and self.user_id:
+            from resources.rate_limit import assert_can_submit
+
+            assert_can_submit(self.user)
+        super().save(*args, **kwargs)
 
 
 class StudentProfile(models.Model):

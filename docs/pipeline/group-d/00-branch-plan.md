@@ -26,7 +26,8 @@ acceptance criteria in `01-plan.md` are met, not when the code is written.
 - [x] Phase 5 Task 5 — `Report` model (merged, PR #30)
 - [x] Phase 5 Task 5 follow-up — regression tests (merged, `ce8d15e`)
 - [x] Phase 5 Task 6 — admin report queue
-- [ ] Phase 5 Task 7 — rate limiting
+- [x] Phase 5 Task 7 — rate limiting
+- [x] FINDING-1 — reports survive submitter deletion (`SET_NULL`)
 - [ ] Phase 6 Task 1 — `Club` model
 - [ ] Phase 6 Task 2 — `ClubRole` with permission flags
 - [ ] Phase 6 Task 3 — `ClubMembership`
@@ -74,23 +75,20 @@ to already be on `main`, so this branch starts at Task 6.
   Conflicting reports on one target render as separate rows; description is
   in `list_display` so they are distinguishable.
 
-- [ ] **Task 7 — rate limiting.** A combined cap of 25 submissions per user
-  per rolling 7-day window across tips, reports and club registrations,
-  computed by counting existing rows rather than from a stored counter table.
-  Only one of the three sources exists today: `Tip` is Group A's Phase 5
-  Task 2 and is unbuilt, and club registrations are Group D's own Phase 6
-  Task 1. Build the limiter as a helper that sums across a registered list of
-  submission sources and ship it counting `Report` alone, so Phase 6 can add
-  itself as a source rather than forcing a rewrite. Acceptance criterion: a
-  26th submission inside the window is rejected with a clear message naming
-  when the user can submit again.
+- [x] **Task 7 — rate limiting.** Combined cap of 25 submissions per user
+  per rolling 7-day window, counted from existing rows. Implemented as
+  `resources/rate_limit.py`: `SUBMISSION_SOURCES` is a list of
+  `(user, since) -> timestamps` callables, currently
+  `report_submission_times` only. `Report.save` calls `assert_can_submit`
+  on create. Tips and club registrations append themselves to
+  `SUBMISSION_SOURCES` later. A 26th submission raises
+  `SubmissionLimitExceeded` naming when the user can submit again.
 
-- [ ] **Before opening the PR — resolve FINDING-1.** Get a team decision on
-  FINDING-1 from the tester report — whether deleting a
-  student's account should take their open reports with it (current CASCADE
-  behavior) or leave them with the reporter cleared. Either answer is
-  defensible; the point is to decide it deliberately. If the answer is "leave
-  them," the field change belongs on this branch, not a later one.
+- [x] **FINDING-1 — reports survive account deletion.** Decision: keep the
+  report, clear the reporter (`Report.user` is `SET_NULL`, nullable). Open
+  campus-info corrections must not vanish because a student deleted their
+  account. Matches `resolved_by` and the plan's rule that reports are never
+  silently discarded. Migration `0005_report_user_set_null`.
 
 ---
 
