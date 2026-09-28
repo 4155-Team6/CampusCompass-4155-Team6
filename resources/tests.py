@@ -3,6 +3,7 @@
 Phase 2 Task 9 admin registration and click-on-a-map widget coverage.
 """
 
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test.utils import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from resources.models import (
     Building,
@@ -158,10 +160,13 @@ def test_report_survives_resolver_deletion_but_clears_resolved_by():
 
 
 @pytest.mark.django_db
-def test_report_is_deleted_when_submitting_user_is_deleted():
-    """The submitting user's FK is CASCADE, unlike resolved_by's SET_NULL --
-    this is a real asymmetry the team should know is enforced, whether or not
-    it is the desired behavior long-term."""
+def test_report_survives_submitter_deletion_but_clears_user():
+    """FINDING-1: deleting a student must not take their reports with them.
+
+    Open campus-info corrections stay in the queue with the reporter cleared
+    (SET_NULL), matching resolved_by and the plan's rule that reports are
+    never silently discarded.
+    """
     reporter = get_user_model().objects.create_user(username="reporter")
     report = Report.objects.create(
         user=reporter,
@@ -173,7 +178,10 @@ def test_report_is_deleted_when_submitting_user_is_deleted():
 
     reporter.delete()
 
-    assert not Report.objects.filter(pk=report_id).exists()
+    from_db = Report.objects.get(pk=report_id)
+    assert from_db.user_id is None
+    assert from_db.description == "This lot is always full by 9am."
+    assert from_db.status == Report.Status.OPEN
 
 
 @pytest.mark.django_db
@@ -640,3 +648,96 @@ def test_admin_report_queue_filters_by_target_type(admin_client):
     changelist_html = admin_client.get(reverse("admin:resources_report_changelist"))
     filters = changelist_html.content.decode()
     assert "By target type" in filters or "target_type" in filters
+
+
+# --- Phase 5 Task 7: combined submission rate limit ------------------------
+
+
+def _make_report(user, description="report"):
+    return Report.objects.create(
+        user=user,
+        target_type=Report.TargetType.RESOURCE,
+        target_id=1,
+        description=description,
+    )
+
+
+@pytest.mark.django_db
+def test_twenty_sixth_submission_in_seven_days_is_rejected():
+    """A 26th report inside the rolling week is refused and names when to retry."""
+    from resources.rate_limit import SUBMISSION_CAP, SubmissionLimitExceeded
+
+    user = get_user_model().objects.create_user(username="reporter")
+    for i in range(SUBMISSION_CAP):
+        _make_report(user, description=f"report {i}")
+
+    with pytest.raises(SubmissionLimitExceeded) as excinfo:
+        _make_report(user, description="one too many")
+
+    err = excinfo.value
+    assert "25" in str(err)
+    assert "You can submit again" in str(err)
+    assert err.retry_at is not None
+    assert err.retry_at > timezone.now()
+    assert Report.objects.filter(user=user).count() == SUBMISSION_CAP
+
+
+@pytest.mark.django_db
+def test_submissions_older_than_seven_days_do_not_count_against_the_cap():
+    """The window is rolling: a report from 8 days ago frees a slot."""
+    from resources.rate_limit import SUBMISSION_CAP, SUBMISSION_WINDOW
+
+    user = get_user_model().objects.create_user(username="reporter")
+    for i in range(SUBMISSION_CAP):
+        _make_report(user, description=f"report {i}")
+
+    oldest = Report.objects.filter(user=user).order_by("created_at").first()
+    Report.objects.filter(pk=oldest.pk).update(
+        created_at=timezone.now() - SUBMISSION_WINDOW - timedelta(days=1)
+    )
+
+    extra = _make_report(user, description="now allowed")
+    assert extra.pk is not None
+    assert Report.objects.filter(user=user).count() == SUBMISSION_CAP + 1
+
+
+@pytest.mark.django_db
+def test_rate_limit_is_per_user():
+    """One student's 25 reports must not block a different student."""
+    from resources.rate_limit import SUBMISSION_CAP
+
+    user_model = get_user_model()
+    alice = user_model.objects.create_user(username="alice")
+    bob = user_model.objects.create_user(username="bob")
+    for i in range(SUBMISSION_CAP):
+        _make_report(alice, description=f"alice {i}")
+
+    bob_report = _make_report(bob, description="bob's first")
+    assert bob_report.pk is not None
+
+
+@pytest.mark.django_db
+def test_rate_limit_sums_every_registered_source(monkeypatch):
+    """The cap is a shared pool: extra sources (tips, club registrations later)
+    count toward the same 25, not a separate bucket."""
+    from resources import rate_limit
+
+    user = get_user_model().objects.create_user(username="reporter")
+    now = timezone.now()
+    fake_times = [now] * rate_limit.SUBMISSION_CAP
+
+    def fake_source(counted_user, since):
+        assert counted_user == user
+        return fake_times
+
+    monkeypatch.setattr(
+        rate_limit,
+        "SUBMISSION_SOURCES",
+        [*rate_limit.SUBMISSION_SOURCES, fake_source],
+    )
+
+    from resources.rate_limit import SubmissionLimitExceeded
+
+    with pytest.raises(SubmissionLimitExceeded):
+        _make_report(user, description="blocked by other source")
+    assert Report.objects.filter(user=user).count() == 0
