@@ -9,7 +9,19 @@ separate rows.
 from django import forms
 from django.contrib import admin
 
-from .models import Building, Category, ParkingFacility, Report, Resource, StudentProfile
+from .clubs import approve_club, ensure_president, seed_default_roles
+from .forms import ClubAdminForm
+from .models import (
+    Building,
+    Category,
+    Club,
+    ClubMembership,
+    ClubRole,
+    ParkingFacility,
+    Report,
+    Resource,
+    StudentProfile,
+)
 from .widgets import LatLngMapWidget
 
 admin.site.register(StudentProfile)
@@ -94,3 +106,56 @@ class ReportAdmin(admin.ModelAdmin):
     search_fields = ("description",)
     readonly_fields = ("created_at",)
     ordering = ("-created_at",)
+
+
+class ClubRoleInline(admin.TabularInline):
+    model = ClubRole
+    extra = 0
+
+
+class ClubMembershipInline(admin.TabularInline):
+    model = ClubMembership
+    extra = 0
+
+
+@admin.register(Club)
+class ClubAdmin(admin.ModelAdmin):
+    """Approval queue: filter by status to see pending clubs. Rejection
+    requires a reason; the club stays hidden. Approval assigns the submitter
+    as rank-1 president."""
+
+    form = ClubAdminForm
+    list_display = ("name", "status", "submitted_by", "approved_by", "created_at")
+    list_filter = ("status",)
+    search_fields = ("name", "rejection_reason")
+    inlines = (ClubRoleInline, ClubMembershipInline)
+    readonly_fields = ("created_at",)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        seed_default_roles(obj)
+        if obj.status == Club.Status.APPROVED:
+            if not obj.approved_by_id:
+                approve_club(obj, approved_by=request.user)
+            else:
+                ensure_president(obj)
+
+
+@admin.register(ClubRole)
+class ClubRoleAdmin(admin.ModelAdmin):
+    list_display = (
+        "title",
+        "club",
+        "rank",
+        "can_post_events",
+        "can_edit_club_info",
+        "can_manage_members",
+        "can_approve_members",
+    )
+    list_filter = ("club", "rank")
+
+
+@admin.register(ClubMembership)
+class ClubMembershipAdmin(admin.ModelAdmin):
+    list_display = ("user", "club", "role", "status")
+    list_filter = ("status", "club")

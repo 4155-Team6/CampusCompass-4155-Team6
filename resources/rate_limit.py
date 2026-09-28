@@ -42,9 +42,22 @@ def report_submission_times(user, since):
     )
 
 
-# Phase 6 (club registrations) and Group A's Tip model append callables here.
+def club_registration_times(user, since):
+    """Timestamps of this user's club registrations in the window."""
+    from resources.models import Club
+
+    if user is None:
+        return []
+    return list(
+        Club.objects.filter(submitted_by=user, created_at__gte=since).values_list(
+            "created_at", flat=True
+        )
+    )
+
+
+# Tips (Group A) append here when that model lands.
 # Each callable is (user, since) -> iterable of timezone-aware datetimes.
-SUBMISSION_SOURCES = [report_submission_times]
+SUBMISSION_SOURCES = [report_submission_times, club_registration_times]
 
 
 def collect_submission_times(user, now=None):

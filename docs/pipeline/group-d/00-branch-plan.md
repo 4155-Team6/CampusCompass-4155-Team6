@@ -28,11 +28,11 @@ acceptance criteria in `01-plan.md` are met, not when the code is written.
 - [x] Phase 5 Task 6 — admin report queue
 - [x] Phase 5 Task 7 — rate limiting
 - [x] FINDING-1 — reports survive submitter deletion (`SET_NULL`)
-- [ ] Phase 6 Task 1 — `Club` model
-- [ ] Phase 6 Task 2 — `ClubRole` with permission flags
-- [ ] Phase 6 Task 3 — `ClubMembership`
-- [ ] Phase 6 Task 4 — president role created on approval
-- [ ] Phase 6 Task 5 — admin approval queue
+- [x] Phase 6 Task 1 — `Club` model
+- [x] Phase 6 Task 2 — `ClubRole` with permission flags
+- [x] Phase 6 Task 3 — `ClubMembership`
+- [x] Phase 6 Task 4 — president role created on approval
+- [x] Phase 6 Task 5 — admin approval queue
 - [ ] Phase 6 Task 6 — officer-add and student-request join flows
 - [ ] Phase 6 Task 7 — voluntary leave and officer removal
 - [ ] Phase 6 Task 8 — ownership transfer and succession
@@ -42,8 +42,8 @@ acceptance criteria in `01-plan.md` are met, not when the code is written.
 | Branch | Base | Covers |
 |---|---|---|
 | `group-d/phase5` | `main` | Phase 5 tasks 6–7, plus Task 5 test follow-up |
-| `group-d/phase6` | `main`, after `group-d/phase5` merges | Phase 6 tasks 1–5 |
-| `group-d/phase6-membership` | `group-d/phase6` | Phase 6 tasks 6–8 |
+| `group-d/phase6-club-models` | `main`, after `group-d/phase5` merges | Phase 6 tasks 1–5 |
+| `group-d/phase6-membership` | `group-d/phase6-club-models` | Phase 6 tasks 6–8 |
 
 Phase 6 is split across two branches because eight tasks spanning three
 models, an admin queue, membership views and succession logic is too much for
@@ -92,37 +92,37 @@ to already be on `main`, so this branch starts at Task 6.
 
 ---
 
-## `group-d/phase6`
+## `group-d/phase6-club-models`
 
-Base: `main`, cut after `group-d/phase5` merges — the club registration form
-needs to call the Phase 5 rate limiter rather than duplicate it.
+Base: `main` (after `group-d/phase5` merged). Club registration calls the
+Phase 5 rate limiter rather than duplicating it.
 
 Covers Phase 6 tasks 1–5:
 
-- [ ] **Task 1 — `Club` model.** Case-insensitive unique constraint on
-  `name`, `status` (`pending` / `approved` / `rejected`), `approved_by`. A
-  registration using an existing name in any status is rejected at the form
-  with a clear error and creates no row. Follow the `Lower("name")`
-  constraint pattern already used by `Category`.
-- [ ] **Task 2 — `ClubRole`.** `club`, `title`, `rank` (1 president,
-  2 vice president, 3 officer, 4 treasurer, higher for plain members) and the
-  four permission flags `can_post_events`, `can_edit_club_info`,
-  `can_manage_members`, `can_approve_members`. Roles come from a fixed seeded
-  set per club; clubs do not invent titles.
-- [ ] **Task 3 — `ClubMembership`.** `user`, `club`, nullable `role`,
-  `status` (`requested` / `active` / `removed`). One user may belong to many
-  clubs.
-- [ ] **Task 4 — president role on approval.** Create a rank-1 president role
-  and assign it to whoever submitted the registration.
-- [ ] **Task 5 — admin approval queue** for pending clubs. Rejection records
-  a reason and the club stays hidden.
-- [ ] **Wire club registration into the Phase 5 rate limiter** as a
-  submission source.
-- [ ] **Expose a `can_post_events` permission helper** for Group B to call.
-  Their Phase 7 Task 11 gates the event creation form on it, so hand them the
-  function signature once it exists — the Phase 6 acceptance criterion "a
-  member without `can_post_events` cannot reach the event creation form" is
-  only satisfiable jointly.
+- [x] **Task 1 — `Club` model.** Case-insensitive unique constraint on
+  `name` (`club_name_ci_unique`, same `Lower("name")` pattern as Category),
+  `status` (`pending` / `approved` / `rejected`), `approved_by`, plus
+  `submitted_by` (needed to assign the president) and `rejection_reason`.
+  Duplicate names are rejected on `ClubRegistrationForm` with "A club with
+  this name already exists." and `register_club` creates no extra row.
+- [x] **Task 2 — `ClubRole`.** Fixed seeded set per club: President (1),
+  Vice President (2), Officer (3), Treasurer (4), Member (5), with the four
+  permission flags. `seed_default_roles` in `resources/clubs.py`.
+- [x] **Task 3 — `ClubMembership`.** `user`, `club`, nullable `role`,
+  `status` (`requested` / `active` / `removed`). Unique per user+club; one
+  user may belong to many clubs.
+- [x] **Task 4 — president role on approval.** `approve_club` / 
+  `ensure_president` create the rank-1 president role if needed and assign
+  the submitter as an active president. Registration also assigns this so a
+  pending club already has a president (plan acceptance criterion).
+- [x] **Task 5 — admin approval queue.** `ClubAdmin` is filtered by status;
+  `ClubAdminForm` requires `rejection_reason` when status is rejected;
+  rejected clubs stay out of `Club.objects.visible()`.
+- [x] **Wire club registration into the Phase 5 rate limiter.**
+  `club_registration_times` is in `SUBMISSION_SOURCES`. `Club.save` checks
+  the cap on create.
+- [x] **Expose `user_can_post_events(user, club)`** in `resources/clubs.py`
+  for Group B Phase 7 Task 11.
 
 ---
 
