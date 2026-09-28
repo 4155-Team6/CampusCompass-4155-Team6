@@ -2,8 +2,9 @@
 Seed the database with demo data for the team meeting.
 
 Loads the real-buildings/real-parking/mixed-resources dataset from
-seed_demo_data.py. Safe to run more than once — uses get_or_create throughout,
-so re-running just confirms everything is present rather than duplicating it.
+seed_demo_data.py. Safe to run more than once: existing rows are updated to
+match the file (including resource categories) rather than left drifted, and
+re-running does not create duplicates.
 
 Usage:
     python manage.py seed_demo
@@ -41,77 +42,86 @@ class Command(BaseCommand):
     def _seed_categories(self):
         result = {}
         for row in CATEGORIES:
+            fields = {
+                "rank_tier": row["rank_tier"],
+                "icon_key": row["icon_key"],
+            }
             category, created = Category.objects.get_or_create(
                 name=row["name"],
-                defaults={
-                    "rank_tier": row["rank_tier"],
-                    "icon_key": row["icon_key"],
-                },
+                defaults=fields,
             )
+            updated = False if created else self._apply_fields(category, fields)
             result[row["name"]] = category
-            self._log(created, "category", category.name)
+            self._log(created, "category", category.name, updated=updated)
         return result
 
     def _seed_buildings(self):
         result = {}
         for row in BUILDINGS:
+            fields = {
+                "campus_number": row.get("campus_number", ""),
+                "latitude": row["latitude"],
+                "longitude": row["longitude"],
+                "building_type": row.get("building_type", ""),
+                "description": row.get("description", ""),
+                "arcgis_objectid": row.get("arcgis_objectid"),
+            }
             building, created = Building.objects.get_or_create(
                 name=row["name"],
-                defaults={
-                    "campus_number": row.get("campus_number", ""),
-                    "latitude": row["latitude"],
-                    "longitude": row["longitude"],
-                    "building_type": row.get("building_type", ""),
-                    "description": row.get("description", ""),
-                    "arcgis_objectid": row.get("arcgis_objectid"),
-                },
+                defaults=fields,
             )
+            updated = False if created else self._apply_fields(building, fields)
             result[row["name"]] = building
-            self._log(created, "building", building.name)
+            self._log(created, "building", building.name, updated=updated)
         return result
 
     def _seed_parking(self):
         for row in PARKING_FACILITIES:
+            fields = {
+                "facility_type": row["facility_type"],
+                "permit_type": row["permit_type"],
+                "total_spaces": row["total_spaces"],
+                "occupied_spaces": row["occupied_spaces"],
+                "rate_details": row["rate_details"],
+                "latitude": row["latitude"],
+                "longitude": row["longitude"],
+            }
             facility, created = ParkingFacility.objects.get_or_create(
                 name=row["name"],
-                defaults={
-                    "facility_type": row["facility_type"],
-                    "permit_type": row["permit_type"],
-                    "total_spaces": row["total_spaces"],
-                    "occupied_spaces": row["occupied_spaces"],
-                    "rate_details": row["rate_details"],
-                    "latitude": row["latitude"],
-                    "longitude": row["longitude"],
-                },
+                defaults=fields,
             )
-            self._log(created, "parking facility", facility.name)
+            updated = False if created else self._apply_fields(facility, fields)
+            self._log(created, "parking facility", facility.name, updated=updated)
 
     def _seed_resources(self, buildings, categories):
         for row in RESOURCES:
             building = buildings.get(row["building"]) if row.get("building") else None
 
-            defaults = {
+            fields = {
                 "floor": row.get("floor") or "",
                 "description": row.get("description", ""),
                 "building": building,
             }
             # Standalone resources (no building) carry their own coordinates.
             if building is None:
-                defaults["latitude"] = row["latitude"]
-                defaults["longitude"] = row["longitude"]
+                fields["latitude"] = row["latitude"]
+                fields["longitude"] = row["longitude"]
             else:
                 # Attached resources default to the building's coordinates
                 # unless the row specifies its own.
-                defaults["latitude"] = row.get("latitude", building.latitude)
-                defaults["longitude"] = row.get("longitude", building.longitude)
+                fields["latitude"] = row.get("latitude", building.latitude)
+                fields["longitude"] = row.get("longitude", building.longitude)
 
             resource, created = Resource.objects.get_or_create(
                 name=row["name"],
-                defaults=defaults,
+                defaults=fields,
             )
-            if created:
-                resource.categories.set([categories[name] for name in row["categories"]])
-            self._log(created, "resource", resource.name)
+            updated = False if created else self._apply_fields(resource, fields)
+            wanted = [categories[name] for name in row["categories"]]
+            if created or set(resource.categories.all()) != set(wanted):
+                resource.categories.set(wanted)
+                updated = updated or not created
+            self._log(created, "resource", resource.name, updated=updated)
 
     def _seed_users(self):
         result = {}
@@ -172,6 +182,26 @@ class Command(BaseCommand):
             )
             self._log(True, "tip", f"on {resource.name}")
 
-    def _log(self, created, kind, name):
-        marker = "created" if created else "exists "
+    def _apply_fields(self, obj, fields):
+        """Copy seed-file values onto an existing row. Returns True if saved."""
+        changed = False
+        for key, value in fields.items():
+            current = getattr(obj, key)
+            if key in ("latitude", "longitude") and current is not None and value is not None:
+                if abs(float(current) - float(value)) < 0.00001:
+                    continue
+            if current != value:
+                setattr(obj, key, value)
+                changed = True
+        if changed:
+            obj.save()
+        return changed
+
+    def _log(self, created, kind, name, updated=False):
+        if created:
+            marker = "created"
+        elif updated:
+            marker = "updated"
+        else:
+            marker = "exists "
         self.stdout.write(f"  [{marker}] {kind}: {name}")

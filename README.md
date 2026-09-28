@@ -37,22 +37,22 @@ Implemented:
 
 - Campus resources with categories, coordinates and photos, editable in the
   Django admin
+- Buildings and parking facilities, with click-on-a-map coordinate entry in
+  admin
+- Hand-curated campus seed data (buildings, parking, resources, test accounts)
+- Student reports of incorrect information, queued in Django admin
 
 Planned, in roughly build order:
 
-- **Buildings on the map** — every major campus building as an icon, with a panel
-  listing the resources and events inside it
-- **Parking** — decks and surface lots with permit type and rate information
-- **Search and category filtering** — results grouped under the building that
-  contains them
+- **Map, search and category filtering** — buildings and resources as icons,
+  results grouped under the building that contains them (Group B, in progress
+  on `group-b/phase3-map`)
 - **Near Me ranked recommendations** — weighted by category tier, distance and
   recent availability reports, with a manual building selector when GPS is
   unavailable
 - **Tips and availability reports** — students report whether a spot is empty,
   moderate or full, which feeds the ranking
 - **Favourites** — save resources, buildings and parking facilities
-- **Report incorrect information** — one queue for admins covering buildings,
-  resources and parking; conflicting reports are all kept, never merged
 - **Club registration and approval** — unique club names, admin review before a
   club becomes visible
 - **Club roles and membership** — ranked roles with four permissions; officers
@@ -99,7 +99,7 @@ python3.12 -m venv venv
 source venv/bin/activate
 pip install -r requirements-dev.txt
 pre-commit install
-cp .env.example .env          # then set SECRET_KEY and DEBUG=True
+cp .env.example .env          # SECRET_KEY and DEBUG=True are already set for local
 python manage.py migrate
 pytest                        # all tests should pass
 python manage.py runserver

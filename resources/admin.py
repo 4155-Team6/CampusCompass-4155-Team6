@@ -1,17 +1,15 @@
-"""Django admin registration for the resources app (Phase 2 Task 9).
+"""Django admin registration for the resources app.
 
-Registers Category, Building, Resource and ParkingFacility so they can be
-viewed and edited at /admin/. All three models with coordinates (Building,
-Resource, ParkingFacility) use a custom ModelForm that swaps their `latitude`
-field to `LatLngMapWidget` (see `widgets.py`), a small hand-built Leaflet +
-OpenStreetMap widget: clicking the map, or dragging the marker afterwards,
-sets the latitude/longitude fields that Django actually validates and saves.
+Registers Category, Building, Resource, ParkingFacility, StudentProfile and
+Report. Coordinate-holding models use `LatLngMapWidget` (see `widgets.py`).
+Reports get a shared queue filtered by target type; conflicting reports remain
+separate rows.
 """
 
 from django import forms
 from django.contrib import admin
 
-from .models import Building, Category, ParkingFacility, Resource, StudentProfile
+from .models import Building, Category, ParkingFacility, Report, Resource, StudentProfile
 from .widgets import LatLngMapWidget
 
 admin.site.register(StudentProfile)
@@ -75,3 +73,24 @@ class ParkingFacilityAdmin(admin.ModelAdmin):
     )
     list_filter = ("facility_type",)
     search_fields = ("name",)
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    """Shared queue for campus-information reports. Conflicting reports stay
+    as separate rows — nothing is merged or overwritten."""
+
+    list_display = (
+        "id",
+        "target_type",
+        "target_id",
+        "status",
+        "description",
+        "user",
+        "resolved_by",
+        "created_at",
+    )
+    list_filter = ("target_type", "status")
+    search_fields = ("description",)
+    readonly_fields = ("created_at",)
+    ordering = ("-created_at",)

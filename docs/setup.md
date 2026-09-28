@@ -4,7 +4,8 @@
 
 - **Python 3.12 or newer.** Django 5.2 and Pillow 12 do not run on 3.11 or below.
   Check with `python3.12 --version`. On macOS, `brew install python@3.12` if you
-  do not have it.
+  do not have it. CI and Render pin **3.12**; a newer local interpreter (e.g.
+  3.14) may run, but it is not what the pipeline tests.
 - **PostgreSQL 15 or newer** running locally. A SQLite fallback exists for a
   zero-config start, but all real work targets Postgres — see "Database options".
 
@@ -23,12 +24,12 @@ pre-commit install
 
 # 4. Create your local env file
 cp .env.example .env
-#    Then edit .env:
+#    A bare copy is enough for a SQLite start (DEBUG=True, DATABASE_URL
+#    commented). Optionally edit:
 #      - SECRET_KEY: generate one with
 #          python -c "import secrets; print(secrets.token_urlsafe(50))"
-#      - DEBUG: set to True for local development
-#      - DATABASE_URL: leave commented for SQLite, or point it at local
-#        Postgres (see "Database options")
+#      - DATABASE_URL: uncomment and point it at local Postgres
+#        (see "Database options"). The role name is campus_compass_user.
 
 # 5. Apply migrations
 python manage.py migrate
