@@ -8,7 +8,7 @@ phases.
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 from django.views.generic import TemplateView
 
 from resources.views import campus_map
@@ -17,6 +17,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("map/", campus_map, name="map"),
     path("", TemplateView.as_view(template_name="landing.html"), name="landing"),
+    path("", include("resources.urls")),
 ]
 
 # Serve uploaded media through Django during local development only. In

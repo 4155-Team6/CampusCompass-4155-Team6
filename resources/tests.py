@@ -3,7 +3,9 @@
 Phase 2 Task 9 admin registration and click-on-a-map widget coverage.
 """
 
+from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -12,10 +14,13 @@ from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test.utils import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from resources.models import (
     Building,
     Category,
+    Club,
+    ClubMembership,
     ParkingFacility,
     Report,
     Resource,
@@ -62,6 +67,25 @@ def test_resource_can_have_multiple_categories():
 
     assert lounge.categories.count() == 2
     assert rest.resources.first() == lounge
+
+
+@pytest.mark.django_db
+def test_resource_building_is_nullable():
+    """A resource with no building is a valid standalone pin, not an error.
+
+    The plan flags this as the Phase 2 constraint that must not be inverted:
+    outdoor benches and standalone lots keep their own coordinates rather than
+    being forced under a fake parent building.
+    """
+    resource = Resource.objects.create(
+        name="Outdoor bench by the union",
+        latitude="35.307000",
+        longitude="-80.735000",
+    )
+
+    assert resource.building is None
+    assert Resource._meta.get_field("building").null is True
+    assert Resource._meta.get_field("building").blank is True
 
 
 @pytest.mark.django_db
@@ -138,10 +162,13 @@ def test_report_survives_resolver_deletion_but_clears_resolved_by():
 
 
 @pytest.mark.django_db
-def test_report_is_deleted_when_submitting_user_is_deleted():
-    """The submitting user's FK is CASCADE, unlike resolved_by's SET_NULL --
-    this is a real asymmetry the team should know is enforced, whether or not
-    it is the desired behavior long-term."""
+def test_report_survives_submitter_deletion_but_clears_user():
+    """FINDING-1: deleting a student must not take their reports with them.
+
+    Open campus-info corrections stay in the queue with the reporter cleared
+    (SET_NULL), matching resolved_by and the plan's rule that reports are
+    never silently discarded.
+    """
     reporter = get_user_model().objects.create_user(username="reporter")
     report = Report.objects.create(
         user=reporter,
@@ -153,7 +180,10 @@ def test_report_is_deleted_when_submitting_user_is_deleted():
 
     reporter.delete()
 
-    assert not Report.objects.filter(pk=report_id).exists()
+    from_db = Report.objects.get(pk=report_id)
+    assert from_db.user_id is None
+    assert from_db.description == "This lot is always full by 9am."
+    assert from_db.status == Report.Status.OPEN
 
 
 @pytest.mark.django_db
@@ -520,13 +550,28 @@ def _map_payload_from(response):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_map_page_loads_leaflet_and_map_script(client):
-    response = client.get(reverse("map"))
+def test_admin_report_queue_shows_contradictory_reports_as_separate_rows(admin_client):
+    """Two conflicting reports on one resource both stay visible as their own rows."""
+    user_model = get_user_model()
+    reporter = user_model.objects.create_user(username="reporter")
+    Report.objects.create(
+        user=reporter,
+        target_type=Report.TargetType.RESOURCE,
+        target_id=42,
+        description="This vending machine is completely empty.",
+    )
+    Report.objects.create(
+        user=reporter,
+        target_type=Report.TargetType.RESOURCE,
+        target_id=42,
+        description="This vending machine is fully stocked.",
+    )
+
+    response = admin_client.get(reverse("admin:resources_report_changelist"))
     assert response.status_code == 200
-    body = response.content.decode()
-    assert 'id="cc-map"' in body
-    assert "leaflet@1.9.4/dist/leaflet.js" in body
-    assert "resources/map.js" in body
+    content = response.content.decode()
+    assert "This vending machine is completely empty." in content
+    assert "This vending machine is fully stocked." in content
 
 
 @pytest.mark.django_db

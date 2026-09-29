@@ -10,6 +10,13 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <main>
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
   {% block extra_body %}{% endblock %}
