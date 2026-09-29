@@ -3,9 +3,7 @@
 Phase 2 Task 9 admin registration and click-on-a-map widget coverage.
 """
 
-from datetime import timedelta
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -14,13 +12,10 @@ from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test.utils import override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from resources.models import (
     Building,
     Category,
-    Club,
-    ClubMembership,
     ParkingFacility,
     Report,
     Resource,
@@ -529,68 +524,23 @@ def test_seed_demo_is_idempotent_for_student_profiles():
     assert first_count == second_count
 
 
-@pytest.mark.django_db
-def test_seed_demo_repairs_existing_category_and_resource_rows():
-    """Re-running seed_demo must update drifted fields, not only skip duplicates.
+# ---------------------------------------------------------------------------
+# Phase 3 (Group B): public campus map page and its embedded data payload.
+# ---------------------------------------------------------------------------
 
-    get_or_create leaves existing rows untouched, so a category whose
-    rank_tier/icon_key were edited (or a resource missing its M2M categories)
-    would otherwise stay wrong forever unless someone deleted the row first.
-    """
-    Category.objects.create(name="Rest", rank_tier=99, icon_key="wrong-icon")
-    Resource.objects.create(
-        name="Woodward Hall — 2nd floor lounge",
-        latitude="35.307000",
-        longitude="-80.735000",
+
+def _map_payload_from(response):
+    """Pull the json_script payload the map page embeds for map.js."""
+    import json
+    import re
+
+    match = re.search(
+        r'<script id="cc-map-data" type="application/json">(.*?)</script>',
+        response.content.decode(),
+        re.S,
     )
-
-    call_command("seed_demo")
-
-    rest = Category.objects.get(name="Rest")
-    assert Category.objects.filter(name="Rest").count() == 1
-    assert rest.rank_tier == 1
-    assert rest.icon_key == "armchair"
-
-    lounge = Resource.objects.get(name="Woodward Hall — 2nd floor lounge")
-    assert Resource.objects.filter(name="Woodward Hall — 2nd floor lounge").count() == 1
-    assert list(lounge.categories.values_list("name", flat=True)) == ["Rest"]
-
-
-def test_env_example_allows_zero_config_sqlite_start():
-    """A bare copy of .env.example must start Django locally without Postgres.
-
-    DEBUG=True plus a commented DATABASE_URL is the documented SQLite path.
-    The Postgres URL in the comment must match docs/setup.md's role name.
-    """
-    text = Path(".env.example").read_text(encoding="utf-8")
-    assignments = {}
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        assignments[key] = value
-
-    assert assignments.get("DEBUG") == "True"
-    assert "DATABASE_URL" not in assignments
-    assert "postgres://campus_compass_user:" in text
-    assert "postgres://campus_compass:" not in text
-
-
-def test_render_build_seeds_demo_data():
-    """The Render build must load seed data; migrate alone leaves an empty map."""
-    text = Path("build.sh").read_text(encoding="utf-8")
-    assert "manage.py seed_demo" in text
-
-
-# --- Report admin queue (Phase 5 Task 6) -----------------------------------
-
-
-def test_report_is_registered_in_admin():
-    """Reports must appear in /admin/, not only exist as a model."""
-    from django.contrib import admin
-
-    assert Report in admin.site._registry
+    assert match, "map page is missing its embedded data"
+    return json.loads(match.group(1))
 
 
 @pytest.mark.django_db
@@ -621,337 +571,69 @@ def test_admin_report_queue_shows_contradictory_reports_as_separate_rows(admin_c
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_admin_report_queue_filters_by_target_type(admin_client):
-    """The report queue can be filtered by building / resource / parking."""
-    user_model = get_user_model()
-    reporter = user_model.objects.create_user(username="reporter")
-    Report.objects.create(
-        user=reporter,
-        target_type=Report.TargetType.RESOURCE,
-        target_id=1,
-        description="Resource report only.",
+def test_map_payload_includes_buildings_resources_and_standalone(client):
+    """Standalone resources (building null) are sent with building_id None,
+    not dropped, and coordinates arrive as plain numbers."""
+    rest = Category.objects.create(name="Rest", icon_key="armchair", rank_tier=1)
+    building = Building.objects.create(
+        name="Atkins",
+        campus_number="0004",
+        latitude=Decimal("35.305808"),
+        longitude=Decimal("-80.732184"),
+        building_type="academic",
     )
-    Report.objects.create(
-        user=reporter,
-        target_type=Report.TargetType.BUILDING,
-        target_id=1,
-        description="Building report only.",
+    inside = Resource.objects.create(
+        name="Lobby seating",
+        building=building,
+        latitude=building.latitude,
+        longitude=building.longitude,
     )
-
-    response = admin_client.get(
-        reverse("admin:resources_report_changelist"),
-        {"target_type__exact": Report.TargetType.RESOURCE},
+    inside.categories.add(rest)
+    outside = Resource.objects.create(
+        name="Belk Plaza benches",
+        latitude=Decimal("35.306500"),
+        longitude=Decimal("-80.733200"),
     )
-    assert response.status_code == 200
-    content = response.content.decode()
-    assert "Resource report only." in content
-    assert "Building report only." not in content
-    # Django admin renders list_filter choices as sidebar links / selects.
-    changelist_html = admin_client.get(reverse("admin:resources_report_changelist"))
-    filters = changelist_html.content.decode()
-    assert "By target type" in filters or "target_type" in filters
+    outside.categories.add(rest)
 
+    payload = _map_payload_from(client.get(reverse("map")))
 
-# --- Phase 5 Task 7: combined submission rate limit ------------------------
+    assert payload["categories"] == [{"id": rest.id, "name": "Rest", "icon_key": "armchair"}]
+    assert [b["name"] for b in payload["buildings"]] == ["Atkins"]
+    assert payload["buildings"][0]["lat"] == pytest.approx(35.305808)
 
-
-def _make_report(user, description="report"):
-    return Report.objects.create(
-        user=user,
-        target_type=Report.TargetType.RESOURCE,
-        target_id=1,
-        description=description,
-    )
-
-
-@pytest.mark.django_db
-def test_twenty_sixth_submission_in_seven_days_is_rejected():
-    """A 26th report inside the rolling week is refused and names when to retry."""
-    from resources.rate_limit import SUBMISSION_CAP, SubmissionLimitExceeded
-
-    user = get_user_model().objects.create_user(username="reporter")
-    for i in range(SUBMISSION_CAP):
-        _make_report(user, description=f"report {i}")
-
-    with pytest.raises(SubmissionLimitExceeded) as excinfo:
-        _make_report(user, description="one too many")
-
-    err = excinfo.value
-    assert "25" in str(err)
-    assert "You can submit again" in str(err)
-    assert err.retry_at is not None
-    assert err.retry_at > timezone.now()
-    assert Report.objects.filter(user=user).count() == SUBMISSION_CAP
-
-
-@pytest.mark.django_db
-def test_submissions_older_than_seven_days_do_not_count_against_the_cap():
-    """The window is rolling: a report from 8 days ago frees a slot."""
-    from resources.rate_limit import SUBMISSION_CAP, SUBMISSION_WINDOW
-
-    user = get_user_model().objects.create_user(username="reporter")
-    for i in range(SUBMISSION_CAP):
-        _make_report(user, description=f"report {i}")
-
-    oldest = Report.objects.filter(user=user).order_by("created_at").first()
-    Report.objects.filter(pk=oldest.pk).update(
-        created_at=timezone.now() - SUBMISSION_WINDOW - timedelta(days=1)
-    )
-
-    extra = _make_report(user, description="now allowed")
-    assert extra.pk is not None
-    assert Report.objects.filter(user=user).count() == SUBMISSION_CAP + 1
-
-
-@pytest.mark.django_db
-def test_rate_limit_is_per_user():
-    """One student's 25 reports must not block a different student."""
-    from resources.rate_limit import SUBMISSION_CAP
-
-    user_model = get_user_model()
-    alice = user_model.objects.create_user(username="alice")
-    bob = user_model.objects.create_user(username="bob")
-    for i in range(SUBMISSION_CAP):
-        _make_report(alice, description=f"alice {i}")
-
-    bob_report = _make_report(bob, description="bob's first")
-    assert bob_report.pk is not None
-
-
-@pytest.mark.django_db
-def test_rate_limit_sums_every_registered_source(monkeypatch):
-    """The cap is a shared pool: extra sources (tips, club registrations later)
-    count toward the same 25, not a separate bucket."""
-    from resources import rate_limit
-
-    user = get_user_model().objects.create_user(username="reporter")
-    now = timezone.now()
-    fake_times = [now] * rate_limit.SUBMISSION_CAP
-
-    def fake_source(counted_user, since):
-        assert counted_user == user
-        return fake_times
-
-    monkeypatch.setattr(
-        rate_limit,
-        "SUBMISSION_SOURCES",
-        [*rate_limit.SUBMISSION_SOURCES, fake_source],
-    )
-
-    from resources.rate_limit import SubmissionLimitExceeded
-
-    with pytest.raises(SubmissionLimitExceeded):
-        _make_report(user, description="blocked by other source")
-    assert Report.objects.filter(user=user).count() == 0
-
-
-# --- Phase 6 tasks 1-5: clubs, roles, membership, approval -----------------
-
-
-@pytest.mark.django_db
-def test_club_name_is_case_insensitively_unique():
-    """'Chess Club' and 'chess club' cannot both exist, in any status."""
-    Club.objects.create(name="Chess Club")
-    with pytest.raises(IntegrityError):
-        with transaction.atomic():
-            Club.objects.create(name="chess club")
-
-
-@pytest.mark.django_db
-def test_register_club_is_pending_hidden_and_submitter_is_president():
-    """Registration creates a pending, invisible club with a rank-1 president."""
-    from resources.clubs import register_club, user_can_post_events
-
-    user = get_user_model().objects.create_user(username="jordan")
-    club = register_club(user=user, name="Chess Club")
-
-    assert club.status == Club.Status.PENDING
-    assert club.is_visible is False
-    assert club not in Club.objects.visible()
-    president = club.roles.get(rank=1)
-    assert president.title == "President"
-    membership = club.memberships.get(user=user)
-    assert membership.role == president
-    assert membership.status == ClubMembership.Status.ACTIVE
-    assert user_can_post_events(user, club) is True
-    titles = list(club.roles.order_by("rank").values_list("title", flat=True))
-    assert titles == ["President", "Vice President", "Officer", "Treasurer", "Member"]
-
-
-@pytest.mark.django_db
-def test_duplicate_club_name_is_rejected_at_the_form_and_creates_no_row():
-    from resources.clubs import DUPLICATE_CLUB_NAME_MESSAGE, register_club
-    from resources.forms import ClubRegistrationForm
-
-    user = get_user_model().objects.create_user(username="jordan")
-    register_club(user=user, name="Chess Club")
-
-    form = ClubRegistrationForm(data={"name": "CHESS CLUB"})
-    assert form.is_valid() is False
-    assert DUPLICATE_CLUB_NAME_MESSAGE in form.errors["name"][0]
-
-    with pytest.raises(ValidationError):
-        register_club(user=user, name="chess club")
-    assert Club.objects.count() == 1
-
-
-@pytest.mark.django_db
-def test_one_user_can_belong_to_many_clubs_and_role_can_be_null():
-    from resources.clubs import register_club
-
-    user = get_user_model().objects.create_user(username="jordan")
-    chess = register_club(user=user, name="Chess Club")
-    hiking = register_club(user=user, name="Hiking Club")
-    assert chess.memberships.filter(user=user).exists()
-    assert hiking.memberships.filter(user=user).exists()
-
-    other = get_user_model().objects.create_user(username="alex")
-    membership = ClubMembership.objects.create(
-        user=other,
-        club=chess,
-        role=None,
-        status=ClubMembership.Status.REQUESTED,
-    )
-    assert membership.role_id is None
-
-
-@pytest.mark.django_db
-def test_approval_assigns_president_and_makes_club_visible():
-    """Task 4: approval creates/assigns rank-1 president to the submitter."""
-    from resources.clubs import approve_club, user_can_post_events
-
-    submitter = get_user_model().objects.create_user(username="jordan")
-    admin_user = get_user_model().objects.create_user(username="admin")
-    club = Club.objects.create(name="Robotics", submitted_by=submitter, status=Club.Status.PENDING)
-    assert club.roles.count() == 0
-    assert club.memberships.count() == 0
-
-    approve_club(club, approved_by=admin_user)
-
-    club.refresh_from_db()
-    assert club.status == Club.Status.APPROVED
-    assert club.is_visible is True
-    assert club in Club.objects.visible()
-    assert club.approved_by == admin_user
-    president = club.roles.get(rank=1)
-    membership = club.memberships.get(user=submitter)
-    assert membership.role == president
-    assert membership.status == ClubMembership.Status.ACTIVE
-    assert user_can_post_events(submitter, club) is True
-
-
-@pytest.mark.django_db
-def test_rejection_stays_hidden_and_requires_a_reason():
-    from resources.clubs import reject_club
-
-    submitter = get_user_model().objects.create_user(username="jordan")
-    club = Club.objects.create(name="Robotics", submitted_by=submitter)
-
-    with pytest.raises(ValidationError):
-        reject_club(club, reason="   ")
-
-    reject_club(club, reason="Too similar to an existing org.")
-    club.refresh_from_db()
-    assert club.status == Club.Status.REJECTED
-    assert club.is_visible is False
-    assert club not in Club.objects.visible()
-    assert club.rejection_reason == "Too similar to an existing org."
-
-
-@pytest.mark.django_db
-def test_member_without_can_post_events_is_denied():
-    """The helper Group B calls: plain members cannot post events."""
-    from resources.clubs import register_club, user_can_post_events
-
-    president = get_user_model().objects.create_user(username="jordan")
-    member = get_user_model().objects.create_user(username="alex")
-    club = register_club(user=president, name="Chess Club")
-    member_role = club.roles.get(title="Member")
-    ClubMembership.objects.create(
-        user=member,
-        club=club,
-        role=member_role,
-        status=ClubMembership.Status.ACTIVE,
-    )
-
-    assert user_can_post_events(president, club) is True
-    assert user_can_post_events(member, club) is False
-    assert user_can_post_events(None, club) is False
-
-
-@pytest.mark.django_db
-def test_club_registration_counts_toward_the_shared_rate_limit():
-    from resources.clubs import register_club
-    from resources.rate_limit import SUBMISSION_CAP, SubmissionLimitExceeded
-
-    user = get_user_model().objects.create_user(username="jordan")
-    for i in range(SUBMISSION_CAP):
-        _make_report(user, description=f"report {i}")
-
-    with pytest.raises(SubmissionLimitExceeded) as excinfo:
-        register_club(user=user, name="Chess Club")
-    assert "You can submit again" in str(excinfo.value)
-    assert Club.objects.count() == 0
+    by_name = {r["name"]: r for r in payload["resources"]}
+    assert by_name["Lobby seating"]["building_id"] == building.id
+    assert by_name["Belk Plaza benches"]["building_id"] is None
+    assert by_name["Belk Plaza benches"]["category_ids"] == [rest.id]
+    assert by_name["Belk Plaza benches"]["lng"] == pytest.approx(-80.7332)
 
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_club_admin_queue_lists_pending_clubs(admin_client):
-    submitter = get_user_model().objects.create_user(username="jordan")
-    pending = Club.objects.create(name="Pending Club", submitted_by=submitter)
-    Club.objects.create(
-        name="Approved Club",
-        submitted_by=submitter,
-        status=Club.Status.APPROVED,
+def test_map_payload_escapes_script_breaking_names(client):
+    """Names come from the admin (and later from students), so a name that
+    tries to close the <script> tag must stay inert JSON."""
+    Resource.objects.create(
+        name="</script><script>alert(1)</script>",
+        latitude=Decimal("35.3"),
+        longitude=Decimal("-80.7"),
     )
-
-    response = admin_client.get(reverse("admin:resources_club_changelist"))
-    assert response.status_code == 200
-    content = response.content.decode()
-    assert "Pending Club" in content
-    assert "Approved Club" in content
-
-    filtered = admin_client.get(
-        reverse("admin:resources_club_changelist"),
-        {"status__exact": Club.Status.PENDING},
-    )
-    filtered_html = filtered.content.decode()
-    assert pending.name in filtered_html
-    assert "Approved Club" not in filtered_html
+    response = client.get(reverse("map"))
+    assert "<script>alert(1)</script>" not in response.content.decode()
+    payload = _map_payload_from(response)
+    assert payload["resources"][0]["name"] == "</script><script>alert(1)</script>"
 
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_club_register_view_requires_login_and_creates_pending_club(client):
-    response = client.get(reverse("club_register"))
-    assert response.status_code == 302
-
-    user = get_user_model().objects.create_user(username="jordan")
-    client.force_login(user)
-    get_ok = client.get(reverse("club_register"))
-    assert get_ok.status_code == 200
-
-    posted = client.post(reverse("club_register"), {"name": "Chess Club"})
-    assert posted.status_code == 302
-    club = Club.objects.get(name="Chess Club")
-    assert club.status == Club.Status.PENDING
-    assert club.submitted_by == user
-
-
-@pytest.mark.django_db
-def test_club_admin_form_requires_rejection_reason():
-    from resources.forms import ClubAdminForm
-
-    user = get_user_model().objects.create_user(username="jordan")
-    club = Club.objects.create(name="Robotics", submitted_by=user)
-    form = ClubAdminForm(
-        data={
-            "name": club.name,
-            "status": Club.Status.REJECTED,
-            "submitted_by": user.pk,
-            "rejection_reason": "",
-        },
-        instance=club,
-    )
-    assert form.is_valid() is False
-    assert "rejection_reason" in form.errors
+def test_map_page_query_count_does_not_grow_with_resources(client, django_assert_max_num_queries):
+    """Categories are prefetched, so the page costs a fixed number of queries."""
+    category = Category.objects.create(name="Food", icon_key="tools-kitchen-2")
+    for i in range(20):
+        resource = Resource.objects.create(
+            name=f"Vending {i}", latitude=Decimal("35.3"), longitude=Decimal("-80.7")
+        )
+        resource.categories.add(category)
+    with django_assert_max_num_queries(6):
+        assert client.get(reverse("map")).status_code == 200

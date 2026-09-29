@@ -1,7 +1,8 @@
 """Root URL configuration for Campus Compass.
 
-Phase 1 only wires the Django admin and a placeholder landing page. Feature
-routes (map, Near Me, clubs) are added by later phases.
+Wires the Django admin, the placeholder landing page, and the Phase 3 campus
+map (Group B). Further feature routes (Near Me, clubs) are added by later
+phases.
 """
 
 from django.conf import settings
@@ -10,8 +11,11 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import TemplateView
 
+from resources.views import campus_map
+
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("map/", campus_map, name="map"),
     path("", TemplateView.as_view(template_name="landing.html"), name="landing"),
     path("", include("resources.urls")),
 ]

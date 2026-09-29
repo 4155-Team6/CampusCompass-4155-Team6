@@ -1,0 +1,480 @@
+/* Campus map (Phase 3, Group B). Structure follows
+   docs/pipeline/shared/mockups/design-reference.html; the colour tokens start
+   from that file's palette and are Group B's to retune. */
+
+.map-page {
+  --surface: #ffffff;
+  --surface-2: #efefea;
+  --line: #deded7;
+  --line-strong: #c4c4bb;
+  --ink: #1b1c1a;
+  --ink-2: #55564f;
+  --ink-3: #85867e;
+  --accent: #005035;
+  --accent-bg: #e2ede8;
+  --accent-ink: #ffffff;
+  --rest: #2f7d4f;
+  --food: #b26a00;
+  --quiet: #2b5c9b;
+  --park: #6b6b63;
+  --charge: #7a4fb0;
+  --warn: #a4442b;
+  --side-width: 22rem;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  .map-page {
+    --bg: #131513;
+    --surface: #1c1f1d;
+    --surface-2: #252925;
+    --line: #333833;
+    --line-strong: #4a504a;
+    --ink: #e9eae5;
+    --ink-2: #a9aba3;
+    --ink-3: #7c7e76;
+    --accent: #5fbf8d;
+    --accent-bg: #1e3329;
+    --accent-ink: #0e1610;
+    --rest: #62bc85;
+    --food: #d99a3c;
+    --quiet: #6c9fd8;
+    --park: #9a9c92;
+    --charge: #b08ae0;
+    --warn: #d97a5c;
+    color-scheme: dark;
+    color: var(--ink);
+  }
+}
+
+.map-page main {
+  display: block;
+  min-height: 0;
+  padding: 0;
+}
+
+.cc-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- layout: sidebar + map on wide screens ---- */
+
+.cc-app {
+  display: grid;
+  grid-template-columns: var(--side-width) 1fr;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.cc-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  z-index: 2;
+}
+
+/* Mute OSM's busy default colours so the pins are the loudest thing on the map. */
+.map-page .leaflet-tile-pane {
+  filter: saturate(0.3) contrast(0.9) brightness(1.04);
+}
+
+/* OSM only ships light tiles; invert and mute them for dark mode. */
+@media (prefers-color-scheme: dark) {
+  .map-page .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) saturate(0.3) brightness(0.8) contrast(0.85);
+  }
+}
+
+.cc-map {
+  height: 100%;
+  background: var(--surface-2);
+  /* Contain Leaflet's high z-index panes so floating controls stay on top. */
+  isolation: isolate;
+  z-index: 0;
+}
+
+.cc-controls {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.cc-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  color: var(--ink-3);
+}
+
+.cc-search:focus-within {
+  border-color: var(--accent);
+}
+
+.cc-search svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.cc-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem; /* 16px keeps iOS Safari from zooming on focus */
+  outline: none;
+}
+
+.cc-chips {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+
+.cc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.cc-chip svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--chip-color, currentColor);
+}
+
+.cc-chip[aria-pressed="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.cc-chip--clear {
+  background: transparent;
+  color: var(--ink-3);
+  text-decoration: underline;
+}
+
+.cc-chip:focus-visible,
+.cc-link:focus-visible,
+.cc-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- sheet: search results or building panel ---- */
+
+.cc-sheet {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.25rem 1rem 1rem;
+}
+
+.cc-hint {
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  margin: 1rem 0;
+}
+
+.cc-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+}
+
+.cc-panel-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.cc-panel-head > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--accent);
+}
+
+.cc-close {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+}
+
+.cc-meta {
+  margin: 0.15rem 0 0;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.cc-meta--muted {
+  color: var(--ink-3);
+}
+
+.cc-group-label {
+  margin: 1.1rem 0 0.2rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cc-item {
+  display: flex;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.6rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cc-item:hover .cc-item-name {
+  color: var(--accent);
+}
+
+.cc-item > svg {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+}
+
+.cc-item-name {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+
+.cc-item-sub {
+  display: block;
+  color: var(--ink-3);
+  font-size: 0.78rem;
+}
+
+.cc-result {
+  border-top: 1px solid var(--line);
+}
+
+.cc-result summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.cc-result summary::-webkit-details-marker {
+  display: none;
+}
+
+.cc-chevron {
+  width: 0.85rem;
+  height: 0.85rem;
+  color: var(--ink-3);
+  transition: transform 0.15s;
+}
+
+.cc-result[open] .cc-chevron {
+  transform: rotate(90deg);
+}
+
+.cc-result summary > svg:not(.cc-chevron) {
+  width: 1.05rem;
+  height: 1.05rem;
+  color: var(--accent);
+}
+
+.cc-result-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.cc-result .cc-list {
+  margin-left: 1.9rem;
+  padding-bottom: 0.4rem;
+}
+
+.cc-link {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+/* ---- map pins ---- */
+
+.cc-marker {
+  background: none;
+  border: 0;
+}
+
+.cc-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--pin, var(--ink-2));
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--surface), 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+.cc-pin svg {
+  width: 58%;
+  height: 58%;
+}
+
+.cc-pin--building {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 3px var(--surface), 0 2px 6px rgb(0 0 0 / 40%);
+}
+
+.cc-marker--selected .cc-pin--building {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent);
+}
+
+.cc-badge {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.5rem;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--warn);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.leaflet-popup-content {
+  margin: 0.7rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.leaflet-popup-content strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.map-page .leaflet-popup-content-wrapper,
+.map-page .leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* ---- phones: full-screen map, floating controls, bottom sheet ---- */
+
+@media (max-width: 720px) {
+  .cc-app {
+    display: block;
+    position: relative;
+  }
+
+  .cc-map {
+    position: absolute;
+    inset: 0;
+  }
+
+  .cc-side {
+    position: absolute;
+    inset: 0;
+    background: transparent;
+    border: 0;
+    pointer-events: none; /* let taps fall through to the map... */
+  }
+
+  .cc-controls,
+  .cc-sheet {
+    pointer-events: auto; /* ...except on the controls themselves */
+  }
+
+  .cc-controls {
+    padding: max(0.6rem, env(safe-area-inset-top)) 0.6rem 0.4rem;
+    border: 0;
+  }
+
+  .cc-search {
+    background: var(--surface);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  }
+
+  .cc-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .cc-chip {
+    background: var(--surface);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+  }
+
+  .cc-sheet {
+    flex: none;
+    margin-top: auto;
+    max-height: 55%;
+    background: var(--surface);
+    border-radius: 1rem 1rem 0 0;
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 18%);
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+
+  .cc-sheet:empty,
+  .cc-sheet--idle {
+    display: none;
+  }
+}
