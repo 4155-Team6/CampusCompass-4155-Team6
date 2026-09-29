@@ -3,7 +3,11 @@
 Phase 2 Task 9 admin registration and click-on-a-map widget coverage.
 """
 
+import datetime
 import importlib
+import io
+import math
+import time
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -11,11 +15,13 @@ import pytest
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
 from django.test.utils import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
+from resources import ranking
 from resources.clubs import register_club
 from resources.models import (
     Building,
@@ -617,6 +623,14 @@ def test_map_payload_includes_buildings_resources_and_standalone(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
+def test_map_page_has_hidden_empty_filter_overlay(client):
+    """map.js fills and shows #cc-map-empty when a filter matches nothing."""
+    content = client.get(reverse("map")).content.decode()
+    assert '<div id="cc-map-empty" class="cc-map-empty" role="status" hidden></div>' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
 def test_map_payload_escapes_script_breaking_names(client):
     """Names come from the admin (and later from students), so a name that
     tries to close the <script> tag must stay inert JSON."""
@@ -772,3 +786,288 @@ def test_parking_category_migration_is_a_no_op_once_applied():
     _parking_rename.rename_or_merge_parking_category(django_apps, None)
 
     assert Category.objects.filter(name="Parking Amenity").count() == 1
+
+
+# resources/ranking.py — Phase 4 Near Me ranking. The acceptance criteria in
+# docs/pipeline/shared/01-plan.md (Phase 4) are each covered below.
+
+_ORIGIN = (Decimal("35.305808"), Decimal("-80.732184"))  # Atkins
+
+
+def _miles_north(miles):
+    """A latitude exactly ``miles`` north of the origin (Haversine-exact)."""
+    return _ORIGIN[0] + Decimal(repr(math.degrees(miles / 3958.8)))
+
+
+def _resource_minutes_away(name, category, minutes, **fields):
+    """A resource ``minutes`` of walking north of the origin."""
+    miles = minutes / 60 * ranking.WALKING_SPEED_MPH
+    resource = Resource.objects.create(
+        name=name, latitude=_miles_north(miles), longitude=_ORIGIN[1], **fields
+    )
+    resource.categories.add(category)
+    return resource
+
+
+def test_ranking_score_matches_the_design_reference_worked_example():
+    """Café, tier 2, 1 min, reported empty: 20 - 1.5 + 5 = 23.5.
+    Lounge, tier 1, 9 min, reported empty: 30 - 13.5 + 5 = 21.5."""
+    assert ranking.score(2, 1, "empty") == pytest.approx(23.5)
+    assert ranking.score(1, 9, "empty") == pytest.approx(21.5)
+    assert ranking.score(1, 0, "full") == pytest.approx(22)
+    assert ranking.score(1, 0, None, closed=True) == pytest.approx(30 - ranking.CLOSED_PENALTY)
+
+
+def test_walk_minutes_uses_two_and_a_half_mph():
+    assert ranking.walk_minutes(2.5) == pytest.approx(60)
+    assert ranking.walk_minutes(0) == 0
+
+
+@pytest.mark.django_db
+def test_nearby_tier_two_outranks_distant_tier_one():
+    """A tier-2 resource one minute away beats a tier-1 resource nine away."""
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    food = Category.objects.create(name="Food", rank_tier=2)
+    _resource_minutes_away("Lounge", rest, 9)
+    _resource_minutes_away("Café", food, 1)
+
+    ranked = ranking.rank_resources(*_ORIGIN)
+
+    assert [r.resource.name for r in ranked] == ["Café", "Lounge"]
+    assert ranked[0].walk_minutes == pytest.approx(1, abs=0.01)
+    assert ranked[0].score == pytest.approx(18.5, abs=0.02)
+
+
+@pytest.mark.django_db
+def test_equal_distance_ranks_tier_one_first():
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    food = Category.objects.create(name="Food", rank_tier=2)
+    _resource_minutes_away("A vending machine", food, 3)
+    _resource_minutes_away("Z bench", rest, 3)
+
+    ranked = ranking.rank_resources(*_ORIGIN)
+
+    assert [r.resource.name for r in ranked] == ["Z bench", "A vending machine"]
+
+
+@pytest.mark.django_db
+def test_multi_category_resource_ranks_on_its_best_tier():
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    study = Category.objects.create(name="Quiet Study", rank_tier=3)
+    lounge = _resource_minutes_away("Study lounge", study, 2)
+    lounge.categories.add(rest)
+
+    [result] = ranking.rank_resources(*_ORIGIN)
+
+    assert result.tier == 1
+
+
+@pytest.mark.django_db
+def test_uncategorised_resource_ranks_as_lowest_tier():
+    Resource.objects.create(name="Mystery spot", latitude=_ORIGIN[0], longitude=_ORIGIN[1])
+    [result] = ranking.rank_resources(*_ORIGIN)
+    assert result.tier == ranking.DEFAULT_TIER
+
+
+@pytest.mark.django_db
+def test_buildings_never_appear_in_ranking():
+    Building.objects.create(
+        name="Atkins", campus_number="0004", latitude=_ORIGIN[0], longitude=_ORIGIN[1]
+    )
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    _resource_minutes_away("Lobby seating", rest, 0)
+
+    ranked = ranking.rank_resources(*_ORIGIN)
+
+    assert all(isinstance(r.resource, Resource) for r in ranked)
+    assert [r.resource.name for r in ranked] == ["Lobby seating"]
+
+
+@pytest.mark.django_db
+def test_closed_resource_is_penalised_and_blank_hours_are_not():
+    food = Category.objects.create(name="Food", rank_tier=2)
+    _resource_minutes_away(
+        "Café",
+        food,
+        1,
+        typical_open_time=datetime.time(7),
+        typical_close_time=datetime.time(15),
+    )
+    _resource_minutes_away("Vending machine", food, 5)  # no hours: never closed
+    evening = timezone.make_aware(datetime.datetime(2026, 10, 1, 20, 0))
+    morning = timezone.make_aware(datetime.datetime(2026, 10, 1, 9, 0))
+
+    at_night = {r.resource.name: r for r in ranking.rank_resources(*_ORIGIN, now=evening)}
+    in_morning = {r.resource.name: r for r in ranking.rank_resources(*_ORIGIN, now=morning)}
+
+    assert at_night["Café"].is_closed
+    assert not at_night["Vending machine"].is_closed
+    assert not in_morning["Café"].is_closed
+    assert in_morning["Café"].score - at_night["Café"].score == pytest.approx(
+        ranking.CLOSED_PENALTY
+    )
+    assert [r.resource.name for r in ranking.rank_resources(*_ORIGIN, now=evening)][0] == (
+        "Vending machine"
+    )
+
+
+def test_hours_that_run_past_midnight():
+    late = Resource(typical_open_time=datetime.time(18), typical_close_time=datetime.time(2))
+    assert not ranking.is_closed(late, datetime.time(23))
+    assert not ranking.is_closed(late, datetime.time(1))
+    assert ranking.is_closed(late, datetime.time(12))
+
+
+def test_equal_open_and_close_times_mean_open_all_day():
+    always = Resource(typical_open_time=datetime.time(0), typical_close_time=datetime.time(0))
+    assert not ranking.is_closed(always, datetime.time(3))
+    assert not ranking.is_closed(always, datetime.time(15))
+
+
+def test_hours_boundaries_open_at_opening_closed_at_closing():
+    cafe = Resource(typical_open_time=datetime.time(7), typical_close_time=datetime.time(15))
+    assert not ranking.is_closed(cafe, datetime.time(7))
+    assert ranking.is_closed(cafe, datetime.time(15))
+    assert ranking.is_closed(cafe, datetime.time(6, 59))
+
+
+@pytest.mark.django_db
+def test_ranking_full_seed_dataset_under_one_second(django_assert_max_num_queries):
+    call_command("seed_demo", stdout=io.StringIO())
+    started = time.perf_counter()
+    with django_assert_max_num_queries(3):
+        ranked = ranking.rank_resources(*_ORIGIN)
+    assert time.perf_counter() - started < 1
+    assert len(ranked) == Resource.objects.count()
+    scores = [r.score for r in ranked]
+    assert scores == sorted(scores, reverse=True)
+
+
+@pytest.mark.django_db
+def test_rank_nearby_command_prints_a_ranked_list():
+    Building.objects.create(
+        name="Atkins", campus_number="0004", latitude=_ORIGIN[0], longitude=_ORIGIN[1]
+    )
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    _resource_minutes_away("Lobby seating", rest, 0)
+    out = io.StringIO()
+
+    call_command("rank_nearby", "atkins", stdout=out)
+
+    assert "Near Me from Atkins" in out.getvalue()
+    assert "Lobby seating" in out.getvalue()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        (["Nowhere"], "No building matches"),
+        (["Atkins", "--limit", "0"], "--limit must be at least 1"),
+    ],
+)
+def test_rank_nearby_command_rejects_bad_input(args, message):
+    Building.objects.create(
+        name="Atkins", campus_number="0004", latitude=_ORIGIN[0], longitude=_ORIGIN[1]
+    )
+    with pytest.raises(CommandError, match=message):
+        call_command("rank_nearby", *args)
+
+
+@pytest.mark.django_db
+def test_rank_nearby_command_asks_to_narrow_an_ambiguous_name():
+    for name in ("Cato Hall", "Cameron Hall"):
+        Building.objects.create(name=name, latitude=_ORIGIN[0], longitude=_ORIGIN[1])
+    with pytest.raises(CommandError, match="matches several buildings"):
+        call_command("rank_nearby", "hall")
+
+
+# /api/near-me/ — Phase 4 Tasks 3-4: the map's Near Me control fetches this
+# with the browser's location, or with a building when location is denied.
+
+
+@pytest.mark.django_db
+def test_near_me_ranks_from_a_location(client):
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    food = Category.objects.create(name="Food", rank_tier=2)
+    _resource_minutes_away("Lounge", rest, 9)
+    cafe = _resource_minutes_away("Café", food, 1)
+
+    response = client.get(reverse("near_me"), {"lat": _ORIGIN[0], "lng": _ORIGIN[1]})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["origin"] == {"type": "location"}
+    assert [r["name"] for r in body["results"]] == ["Café", "Lounge"]
+    first = body["results"][0]
+    assert first["id"] == cafe.id
+    assert first["tier"] == 2
+    assert first["walk_minutes"] == pytest.approx(1, abs=0.1)
+    assert first["score"] == pytest.approx(18.5, abs=0.1)
+    assert first["availability"] is None
+    assert first["is_closed"] is False
+
+
+@pytest.mark.django_db
+def test_near_me_ranks_from_a_building_when_location_is_unavailable(client):
+    atkins = Building.objects.create(
+        name="Atkins", campus_number="0004", latitude=_ORIGIN[0], longitude=_ORIGIN[1]
+    )
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    _resource_minutes_away("Lobby seating", rest, 0)
+
+    response = client.get(reverse("near_me"), {"building": atkins.id})
+
+    body = response.json()
+    assert body["origin"] == {"type": "building", "id": atkins.id, "name": "Atkins"}
+    assert [r["name"] for r in body["results"]] == ["Lobby seating"]
+    assert all("campus_number" not in r for r in body["results"])  # no buildings ranked
+
+
+@pytest.mark.django_db
+def test_near_me_follows_the_category_filter(client):
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    food = Category.objects.create(name="Food", rank_tier=2)
+    _resource_minutes_away("Bench", rest, 1)
+    both = _resource_minutes_away("Food court seating", food, 2)
+    both.categories.add(rest)
+    _resource_minutes_away("Vending", food, 3)
+
+    response = client.get(
+        reverse("near_me"), {"lat": _ORIGIN[0], "lng": _ORIGIN[1], "category": [food.id]}
+    )
+
+    assert [r["name"] for r in response.json()["results"]] == ["Food court seating", "Vending"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "params, status",
+    [
+        ({}, 400),
+        ({"lat": "35.3"}, 400),
+        ({"lat": "abc", "lng": "-80.7"}, 400),
+        ({"lat": "95", "lng": "-80.7"}, 400),
+        ({"lat": "nan", "lng": "-80.7"}, 400),
+        ({"lat": "35.3", "lng": "-80.7", "category": "food"}, 400),
+        ({"building": "999999"}, 404),
+        ({"building": "abc"}, 404),
+    ],
+)
+def test_near_me_rejects_bad_input_with_a_json_error(client, params, status):
+    response = client.get(reverse("near_me"), params)
+    assert response.status_code == status
+    assert "error" in response.json()
+
+
+@pytest.mark.django_db
+def test_near_me_is_read_only(client):
+    assert client.post(reverse("near_me"), {"lat": "35.3", "lng": "-80.7"}).status_code == 405
+    assert client.head(reverse("near_me"), {"lat": "35.3", "lng": "-80.7"}).status_code == 200
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_map_page_points_near_me_control_at_the_endpoint(client):
+    content = client.get(reverse("map")).content.decode()
+    assert f'data-near-me-url="{reverse("near_me")}"' in content

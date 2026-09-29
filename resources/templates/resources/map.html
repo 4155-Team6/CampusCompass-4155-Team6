@@ -23,7 +23,8 @@
     </div>
     <section id="cc-sheet" class="cc-sheet" aria-live="polite"></section>
   </aside>
-  <div id="cc-map" class="cc-map" role="application" aria-label="Campus map"></div>
+  <div id="cc-map" class="cc-map" role="application" aria-label="Campus map" data-near-me-url="{% url 'near_me' %}"></div>
+  <div id="cc-map-empty" class="cc-map-empty" role="status" hidden></div>
 </div>
 {{ map_data|json_script:"cc-map-data" }}
 {% endblock %}
