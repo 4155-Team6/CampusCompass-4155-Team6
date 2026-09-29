@@ -574,3 +574,302 @@ Plus one named process/documentation finding (event-backend ownership
 misunderstanding in Group B's README) and two explicit working-as-intended
 determinations (Parking chip vs. `ParkingFacility`; sidebar count text),
 both above.
+
+---
+
+## Final verification pass — 2026-09-29 (go/no-go for manual PR to `main`)
+
+- **Scope:** Re-verification of this branch (`group-b/phase3-map`) at commit
+  `c7b25b7` (pushed to `origin/group-b/phase3-map`), specifically the two
+  commits since the report above (`251eaad..c7b25b7`): the report file itself
+  being committed (`e476f48`, no code change), and the addition of two
+  demo-only `Resource` rows tagged `Parking` (`c7b25b7`). A coder agent was
+  assigned to build a general empty-state UI message for BUG-1 but stalled
+  before making any change — working tree was clean at the start of this
+  pass, confirmed via `git status`. This section does not repeat the full
+  adversarial pass above; it re-runs the regression suite for real, confirms
+  the new seed data, and re-confirms BUG-1/2/3's status.
+
+### 1. Regression suite — re-run for real, full output
+
+```
+$ python manage.py check
+System check identified no issues (0 silenced).
+
+$ python manage.py migrate
+Operations to perform:
+  Apply all migrations: admin, auth, contenttypes, resources, sessions
+Running migrations:
+  No migrations to apply.
+
+$ python manage.py makemigrations --check --dry-run
+No changes detected
+(exit 0)
+
+$ python manage.py check_seed_drift
+Checking buildings...
+Checking categories...
+Checking parking facilities...
+Checking resources...
+Checking test users...
+
+No drift found.
+
+$ python -m pytest -v
+...30 passed, 13 warnings in 3.84s
+(same 30 tests, same pass count, same pre-existing "no staticfiles/
+directory" warning as the prior pass — no new tests, no new failures)
+
+$ black --check .
+All done! (17 files would be left unchanged.)
+
+$ ruff check .
+All checks passed!
+```
+
+All clean, identical outcome to the original pass. No regression introduced
+by either of the two new commits.
+
+### 2. New seed data — confirmed against the live DB, not just the file
+
+Queried the real ORM directly (`manage.py shell`), not `seed_demo_data.py`'s
+text:
+
+```
+>>> Resource.objects.filter(categories__name="Parking").count()
+2
+>>> for r in Resource.objects.filter(categories__name="Parking"):
+...     print(r.name, "|", r.building.name, "|", r.description)
+Cato Hall — bike racks | Cato Hall | Demo-only placeholder; not personally verified.
+King Building — reserved ADA parking | King | Demo-only placeholder; not personally verified.
+
+>>> Building.objects.filter(name="King").exists()
+True
+>>> Building.objects.filter(name="Cato Hall").exists()
+True
+
+>>> Building.objects.count(), Resource.objects.count()
+(44, 49)
+```
+
+Both new resources exist, are correctly tagged `Parking`, are attached to
+real, pre-existing buildings ("King" and "Cato Hall," both confirmed to
+exist), and both carry the file's existing "Demo-only placeholder; not
+personally verified" convention. Building count is unchanged (44); resource
+count went from 47 to 49, exactly matching two additions.
+
+### 3. Original BUG-1 repro (empty "Parking" category) — confirmed closed
+
+`Resource.objects.filter(categories__name="Parking").count()` is now `2`,
+not `0`. Selecting the "Parking" chip today will show two real pins (Cato
+Hall and King), not a blank map. The **specific** repro documented in BUG-1's
+"Steps to reproduce" step 2 no longer reproduces via that exact chip.
+
+### 4. BUG-1's general problem — still present, confirmed by both code reading and a live (rolled-back) reconstruction
+
+`static/resources/map.js` is byte-for-byte unchanged since the original pass
+(`git diff 251eaad c7b25b7 -- static/resources/map.js` produces no output).
+`refreshPins()`, `matchesFilter()`, and `onFilterChange()` still have no
+empty-state branch: a category filter that matches zero pins anywhere in the
+dataset still hides every building pin (`showBuilding = !hasFilter() ||
+matching.length > 0 || b === openBuilding` is false for all 44 buildings) and
+every resource pin, with no overlay, toast, or sidebar update — exactly as
+documented.
+
+Checked all 5 seeded categories directly to see whether *any* single-chip
+route to zero is still reachable today:
+
+```
+>>> for c in Category.objects.all():
+...     print(c.id, c.name, Resource.objects.filter(categories=c).count())
+20 Charging 5
+17 Food 13
+19 Parking 2
+18 Quiet Study 9
+16 Rest 22
+```
+
+All five now have members. Since chip selection is OR across categories
+(`r.category_ids.some(id => selectedCategoryIds[id])` in `matchesFilter`),
+selecting any non-empty combination of today's five chips can only ever grow
+the visible set, never shrink it to zero — so **the single-Parking-chip
+route, and in fact every current category-only route, is now closed given
+this dataset.** This is a real, if incidental, side effect of the fix: it
+didn't just patch the one repro, it currently leaves no category-chip-only
+way to hit zero at all, for as long as all 5 categories stay populated.
+
+However, the underlying mechanism is not fixed, only its one current
+trigger is gone, and the mechanism is trivially re-triggerable through an
+ordinary, already-supported admin action. `resources/views.py`'s
+`map_payload()` builds the chip list from `Category.objects.all()` — every
+category becomes a chip regardless of whether any `Resource` references it.
+I confirmed this concretely, without leaving any state behind, by creating a
+throwaway category inside a DB transaction and rolling it back:
+
+```
+>>> from django.db import transaction
+>>> with transaction.atomic():
+...     new_cat = Category.objects.create(name="ZZZ-Test-Empty", rank_tier=9, icon_key="default")
+...     from resources.views import map_payload
+...     payload = map_payload()
+...     [cat for cat in payload["categories"] if cat["name"] == "ZZZ-Test-Empty"]
+...     Resource.objects.filter(categories=new_cat).count()
+...     transaction.set_rollback(True)
+[{'id': 21, 'name': 'ZZZ-Test-Empty', 'icon_key': 'default'}]
+0
+>>> Category.objects.filter(name="ZZZ-Test-Empty").count()
+0   # confirmed rolled back, no residual state left in the dev DB
+```
+
+The new, zero-resource category appeared in the live payload (i.e., it would
+render as a selectable chip) exactly like "Parking" did before this round.
+Selecting it would reproduce the identical blank-map, zero-feedback bug,
+because `refreshPins()`'s logic is untouched. Any admin creating a new
+`Category` from the Django admin (a normal, already-tested admin action —
+see `test_admin_index_lists_all_four_models` etc.) before resources exist
+for it — which is a completely ordinary sequencing of "add the category,
+backfill resources for it later" — reproduces BUG-1 immediately. This is not
+a contrived edge case; it is the standard way new categories would be rolled
+out.
+
+I also checked the two other plausible zero-match paths and confirmed they
+are **not** instances of this bug, both before and after this round:
+- A nonsense search string (query set, no matches) already renders "No
+  places match \"...\"" via the existing `renderResults()` branch — this was
+  true before this round and is unrelated to BUG-1, which is specifically
+  about the *idle-state, chip-only* case where no such branch exists.
+- A building whose name matches the search text but whose resources are all
+  filtered out by an active chip still renders as a group with "0 matches"
+  under an expandable building entry — an explicit zero, not a blank void —
+  so this path was already fine and remains fine.
+
+**Conclusion: BUG-1 (general) is still open.** It is currently unreachable
+via the five fixed, always-populated seeded categories, but it is not fixed
+in code, and it is one ordinary admin action (adding a Category before any
+Resource references it) away from reproducing exactly as before. The bug
+report should stay open and be understood by a PR reviewer as "temporarily
+non-triggerable given current data," not "resolved."
+
+### 5. Seed data diff — confirmed clean and additive-only
+
+```
+$ git diff 251eaad c7b25b7 -- resources/seed_demo_data.py
+```
+shows exactly a 14-line addition (two new dict entries in `RESOURCES`,
+"King Building — reserved ADA parking" and "Cato Hall — bike racks", both
+`categories: ["Parking"]`, both with the existing
+"Demo-only placeholder; not personally verified" description) — no other
+line in the file changed, no renames, no removals.
+
+```
+$ git diff --stat 251eaad c7b25b7
+ docs/pipeline/group-b/03-task1-7-bug-report.md | 576 +++++++++++++++++++++++
+ resources/seed_demo_data.py                    |  14 +
+ 2 files changed, 590 insertions(+)
+```
+
+Confirms the only code change across both commits is the additive 14-line
+seed-data diff; the other file is the test report itself (documentation,
+not code). No other seed data (buildings, categories, parking facilities,
+test users) was touched. `resources/tests.py` has no hardcoded resource/
+building counts (`grep -n "47\|44\b" resources/tests.py` returns nothing),
+so the 47→49 resource-count bump carries no risk of a silent test-count
+mismatch.
+
+### 6. BUG-2 and BUG-3 — confirmed untouched and still present exactly as documented
+
+`git diff 251eaad c7b25b7 -- static/resources/map.js resources/widgets.py`
+produces no output — neither file changed in this round, as expected (this
+round only addressed seed data).
+
+- **BUG-2** (static, non-reactive "N buildings and M resources" hint):
+  `renderIdle()` (`static/resources/map.js:369-379`) still interpolates the
+  raw, unfiltered `data.buildings.length`/`data.resources.length`, and
+  `onFilterChange()` (`:546-554`) still has no `else` branch that touches the
+  idle hint when neither a building panel is open nor a search query is
+  active. Still present, unchanged, exactly as originally documented. (Note
+  the absolute numbers in the hint text are now "44 buildings and 49
+  resources on the map" rather than "...47 resources...", purely because two
+  more resources were seeded — the underlying non-reactivity bug is
+  identical.)
+- **BUG-3** (stale coordinate comment): `static/resources/map.js:21` still
+  reads `// UNC Charlotte main campus. Matches resources/widgets.py.` with
+  `CAMPUS_CENTER = [35.3071, -80.7338]`, and `resources/widgets.py:16` still
+  defines `_DEFAULT_CAMPUS_CENTER = (35.30580786, -80.73218387)` — the same
+  ~140-150 m discrepancy as before, untouched.
+
+Also re-noted for the record (not re-tested in depth, since it is a
+documentation issue outside this round's diff, and unchanged since the
+original pass): `docs/pipeline/group-b/README.md` still contains the
+event-backend-ownership claim flagged as a process finding above (line 8-11
+of that file), unchanged by this round's commits. Still worth correcting
+before Phase 7, per the original finding.
+
+### Verdict: GO — recommend merging this branch as-is via the manual PR
+
+No critical or major bugs exist, before or after this round's two commits.
+The regression suite (`check`, `migrate`, `makemigrations --check
+--dry-run`, `check_seed_drift`, full `pytest -v` at 30/30, `black --check
+.`, `ruff check .`) is fully clean and identical in outcome to the original
+pass — this round introduced zero regressions. The two new demo resources
+are correctly seeded, correctly categorized, correctly attached to real
+buildings, and the seed-data diff is small, clean, and purely additive.
+
+The one substantive thing to flag to the PR reviewer, clearly and by name,
+is that **BUG-1 was not fixed** — the assigned empty-state UI work stalled
+before any code was written. The two new resources happen to close off the
+one concrete way anyone had found to trigger it today (an always-empty
+"Parking" chip), but the underlying gap in `map.js` is untouched, and I
+reconstructed (via a rolled-back transaction, leaving no residual state) a
+still-live, ordinary path back to the identical failure: any new `Category`
+added before it has resources will produce the same silent, blank-map
+result. This should be merged as a **known, accepted, tracked gap**, not
+represented as resolved — the commit message "Add two demo-only resources
+tagged Parking" is accurate about what it did (it does not claim to fix
+BUG-1), but a reviewer skimming only the diff and not this report could
+reasonably assume the Parking-chip problem is "handled" when it is only
+incidentally hidden.
+
+BUG-2 (static count text) and BUG-3 (stale comment) remain open, minor, and
+non-blocking, exactly as before — untouched by this round, correctly so
+since this round's scope was seed data only. The `Category` "Parking" vs.
+`ParkingFacility` model naming-overlap question remains an open,
+deliberately-unresolved design question for the team (Phase 8 concern), not
+a code defect and not something this round attempted to resolve.
+
+None of the findings in this pass change the recommendation: **merge now**,
+with BUG-1 (general), BUG-2, and BUG-3 explicitly carried forward as tracked
+follow-up items, and BUG-1 specifically flagged in the PR description as
+"mitigated by data today, not fixed in code" so it isn't lost track of
+before Phase 7/8 when new categories are more likely to be added.
+
+### Acceptance criteria — re-confirmed
+
+No acceptance criterion changed status. All Phase 3 tasks 1-7 criteria
+previously marked **Pass** remain **Pass** (re-run against the same live
+payload, now 44 buildings / 49 resources, both still comfortably over the
+30/25 floor). Task 9 (PWA) remains **N/A**, still not started, confirmed
+again via the same `grep` checks (no `manifest.json`, no service worker, no
+registration script).
+
+### What I could not test in this pass
+
+Same limitations as the original pass: no browser tool available in this
+environment, so the literal on-screen zero-match blank state (and the new
+Parking pins actually rendering as expected map markers) were confirmed via
+the Django ORM/test-client and code reading, not by clicking. Also did not
+re-verify mobile-viewport rendering (unchanged CSS, not in this round's
+diff, not re-tested).
+
+### What held up well in this pass
+
+- The full regression suite, migrations, drift checker, and lint/format
+  checks are all still clean with zero deltas from the original pass.
+- The new seed data is a textbook-clean, minimal, additive change that does
+  exactly what it claims and nothing more — no collateral edits anywhere
+  else in the seed file or in `map.js`/`widgets.py`.
+- The team correctly did not represent this round as "BUG-1 fixed" in the
+  commit message or anywhere in the diff — the gap between what was
+  requested (a general empty-state fix) and what shipped (seed data that
+  happens to route around the one known trigger) is honestly reflected in
+  the commit history, which made this pass straightforward to verify.
