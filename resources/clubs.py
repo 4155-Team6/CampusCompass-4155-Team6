@@ -11,7 +11,7 @@ Roles are a fixed set per club. Clubs do not invent titles.
 """
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from resources.models import Club, ClubMembership, ClubRole
 from resources.rate_limit import assert_can_submit
@@ -102,13 +102,26 @@ def ensure_president(club: Club) -> ClubMembership | None:
 
 @transaction.atomic
 def register_club(*, user, name: str) -> Club:
-    """Create a pending, hidden club. Duplicate names create no row."""
+    """Create a pending, hidden club. Duplicate names create no row.
+
+    The existence check above races with a concurrent insert of the same
+    name (e.g. a double-clicked submit button): both requests can pass it
+    before either has inserted. ``club.save()`` runs in its own savepoint so
+    that when the database's case-insensitive unique constraint rejects the
+    loser, only that savepoint rolls back — not the whole transaction — and
+    the loser gets the same friendly duplicate-name error as the normal
+    path, instead of an unhandled ``IntegrityError``.
+    """
     name = name.strip()
     if Club.objects.filter(name__iexact=name).exists():
         raise ValidationError({"name": DUPLICATE_CLUB_NAME_MESSAGE})
     assert_can_submit(user)
     club = Club(name=name, status=Club.Status.PENDING, submitted_by=user)
-    club.save()
+    try:
+        with transaction.atomic():
+            club.save()
+    except IntegrityError as error:
+        raise ValidationError({"name": DUPLICATE_CLUB_NAME_MESSAGE}) from error
     seed_default_roles(club)
     ensure_president(club)
     return club

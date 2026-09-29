@@ -75,18 +75,27 @@ def campus_map(request):
 def register_club_view(request):
     """Show the club registration form and create a pending club on submit.
 
-    Anonymous submissions are allowed (``submitted_by`` is nullable) but get
-    no president assigned, since ``ensure_president`` no-ops without a
-    submitter. The rate limit and duplicate-name check both raise
-    ``ValidationError`` from ``register_club``/``assert_can_submit``; either
-    is surfaced as a form error rather than a 500.
+    Registration requires a signed-in user: ``register_club`` needs a
+    ``submitted_by`` to seed the rank-1 president (``ensure_president`` is a
+    permanent no-op without one, even after approval), and the submission
+    rate limiter only throttles per-user, so a ``None`` submitter would both
+    leave a club permanently unmanageable and bypass the 25-per-7-days cap
+    entirely. There is no login page yet (Phase 5 Task 1 auth is unbuilt), so
+    anonymous visitors are turned away with a plain-language message rather
+    than redirected to a URL that doesn't exist.
+
+    The duplicate-name check raises ``ValidationError`` from
+    ``register_club``, surfaced as a form error rather than a 500.
     """
+    if not request.user.is_authenticated:
+        messages.error(request, "You need to be signed in to register a club.")
+        return redirect("landing")
+
     if request.method == "POST":
         form = ClubRegistrationForm(request.POST)
         if form.is_valid():
-            user = request.user if request.user.is_authenticated else None
             try:
-                register_club(user=user, name=form.cleaned_data["name"])
+                register_club(user=request.user, name=form.cleaned_data["name"])
             except ValidationError as error:
                 form.add_error(None, error)
             else:

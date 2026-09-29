@@ -4,6 +4,7 @@ Phase 2 Task 9 admin registration and click-on-a-map widget coverage.
 """
 
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -13,9 +14,12 @@ from django.db import IntegrityError, transaction
 from django.test.utils import override_settings
 from django.urls import reverse
 
+from resources.clubs import register_club
 from resources.models import (
     Building,
     Category,
+    Club,
+    ClubMembership,
     ParkingFacility,
     Report,
     Resource,
@@ -637,3 +641,78 @@ def test_map_page_query_count_does_not_grow_with_resources(client, django_assert
         resource.categories.add(category)
     with django_assert_max_num_queries(6):
         assert client.get(reverse("map")).status_code == 200
+
+
+# register_club_view / register_club — regression coverage for the post-merge
+# tester's findings: anonymous submission bypassed the rate limiter and left
+# clubs with no president forever (BUG-1/BUG-2), and a same-name race crashed
+# with an unhandled IntegrityError instead of the usual friendly error
+# (BUG-3). See docs/pipeline/group-b-plus-d/04-post-merge-bug-report.md.
+
+
+@pytest.mark.django_db
+def test_register_club_view_rejects_anonymous_get(client):
+    """An anonymous visitor is turned away with a message, not the form."""
+    response = client.get(reverse("club_register"))
+    assert response.status_code == 302
+    assert response.url == reverse("landing")
+
+
+@pytest.mark.django_db
+def test_register_club_view_rejects_anonymous_post(client):
+    """An anonymous POST never reaches register_club, so it can neither
+    create an unmanageable, president-less club nor bypass the rate limit."""
+    response = client.post(reverse("club_register"), {"name": "Anon Club"})
+    assert response.status_code == 302
+    assert not Club.objects.filter(name="Anon Club").exists()
+
+
+@pytest.mark.django_db
+def test_register_club_view_authenticated_creates_pending_club_with_president(client):
+    """The happy path: a signed-in submitter gets a pending club with an
+    active rank-1 president membership, matching the Phase 6 acceptance
+    criterion — previously untested, since the view had zero coverage."""
+    user = get_user_model().objects.create_user(username="clubfounder")
+    client.force_login(user)
+
+    response = client.post(reverse("club_register"), {"name": "Robotics Club"})
+
+    assert response.status_code == 302
+    club = Club.objects.get(name="Robotics Club")
+    assert club.status == Club.Status.PENDING
+    assert club.submitted_by_id == user.id
+    membership = ClubMembership.objects.get(club=club, user=user)
+    assert membership.status == ClubMembership.Status.ACTIVE
+    assert membership.role.rank == 1
+
+
+@pytest.mark.django_db
+def test_register_club_view_duplicate_name_shows_friendly_error_not_500(client):
+    """A duplicate name reached through the view re-renders the form with a
+    clear message, not a crash."""
+    Club.objects.create(name="Chess Club")
+    user = get_user_model().objects.create_user(username="latecomer")
+    client.force_login(user)
+
+    response = client.post(reverse("club_register"), {"name": "Chess Club"})
+
+    assert response.status_code == 200
+    assert b"already exists" in response.content
+    assert Club.objects.filter(name="Chess Club").count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_register_club_same_name_race_is_reported_as_duplicate_not_a_crash():
+    """Simulates two requests racing the pre-save existence check: the
+    database's unique constraint still blocks the second insert, and
+    register_club must report it the same friendly way as a normal
+    duplicate rather than let IntegrityError escape uncaught."""
+    Club.objects.create(name="Race Club")
+    user = get_user_model().objects.create_user(username="racer")
+
+    with patch("resources.clubs.Club.objects.filter") as mock_filter:
+        mock_filter.return_value.exists.return_value = False
+        with pytest.raises(ValidationError, match="already exists"):
+            register_club(user=user, name="Race Club")
+
+    assert Club.objects.filter(name="Race Club").count() == 1
