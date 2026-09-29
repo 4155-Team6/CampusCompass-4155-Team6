@@ -8,8 +8,12 @@ is simpler and faster than a separate endpoint; if the dataset outgrows that,
 ``map_payload`` can be served from a JSON view unchanged.
 """
 
-from django.shortcuts import render
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.shortcuts import redirect, render
 
+from .clubs import register_club
+from .forms import ClubRegistrationForm
 from .models import Building, Category, Resource
 
 
@@ -66,3 +70,28 @@ def map_payload() -> dict:
 def campus_map(request):
     """Render the campus map with its data embedded."""
     return render(request, "resources/map.html", {"map_data": map_payload()})
+
+
+def register_club_view(request):
+    """Show the club registration form and create a pending club on submit.
+
+    Anonymous submissions are allowed (``submitted_by`` is nullable) but get
+    no president assigned, since ``ensure_president`` no-ops without a
+    submitter. The rate limit and duplicate-name check both raise
+    ``ValidationError`` from ``register_club``/``assert_can_submit``; either
+    is surfaced as a form error rather than a 500.
+    """
+    if request.method == "POST":
+        form = ClubRegistrationForm(request.POST)
+        if form.is_valid():
+            user = request.user if request.user.is_authenticated else None
+            try:
+                register_club(user=user, name=form.cleaned_data["name"])
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                messages.success(request, "Club submitted for approval.")
+                return redirect("landing")
+    else:
+        form = ClubRegistrationForm()
+    return render(request, "resources/club_register.html", {"form": form})

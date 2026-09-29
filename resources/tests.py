@@ -3,9 +3,7 @@
 Phase 2 Task 9 admin registration and click-on-a-map widget coverage.
 """
 
-from datetime import timedelta
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -14,13 +12,10 @@ from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test.utils import override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from resources.models import (
     Building,
     Category,
-    Club,
-    ClubMembership,
     ParkingFacility,
     Report,
     Resource,
