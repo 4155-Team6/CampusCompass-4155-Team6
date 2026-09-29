@@ -3,10 +3,12 @@
 Phase 2 Task 9 admin registration and click-on-a-map widget coverage.
 """
 
+import importlib
 from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
@@ -716,3 +718,57 @@ def test_register_club_same_name_race_is_reported_as_duplicate_not_a_crash():
             register_club(user=user, name="Race Club")
 
     assert Club.objects.filter(name="Race Club").count() == 1
+
+
+# resources/migrations/0007_rename_parking_category.py — regression coverage
+# for the production bug this rename caused: seed_demo's get_or_create
+# matches categories by name, so any environment where seed_demo had already
+# run against the old "Parking" data before this migration existed got a
+# *new* "Parking Amenity" row instead of a rename, leaving the old row
+# behind as an orphaned, empty, duplicate filter chip.
+_parking_rename = importlib.import_module("resources.migrations.0007_rename_parking_category")
+
+
+@pytest.mark.django_db
+def test_parking_category_migration_renames_in_place_when_no_duplicate():
+    """The clean case: only the old name exists, so it's renamed in place
+    (same row, same id), not replaced."""
+    old = Category.objects.create(name="Parking", icon_key="parking", rank_tier=3)
+
+    _parking_rename.rename_or_merge_parking_category(django_apps, None)
+
+    old.refresh_from_db()
+    assert old.name == "Parking Amenity"
+    assert old.icon_key == "parking-amenity"
+
+
+@pytest.mark.django_db
+def test_parking_category_migration_merges_leftover_duplicate():
+    """Reproduces the exact production bug: seed_demo already created a new
+    "Parking Amenity" row (matching by name) before this migration ran,
+    leaving the old "Parking" row behind, orphaned. The migration must fold
+    it into the new row — reassigning any straggling resources — not error
+    or leave a duplicate empty chip."""
+    old = Category.objects.create(name="Parking", icon_key="parking", rank_tier=3)
+    Category.objects.create(name="Parking Amenity", icon_key="parking-amenity", rank_tier=3)
+    resource = Resource.objects.create(
+        name="Leftover spot", latitude=Decimal("35.3"), longitude=Decimal("-80.7")
+    )
+    resource.categories.add(old)
+
+    _parking_rename.rename_or_merge_parking_category(django_apps, None)
+
+    assert not Category.objects.filter(name="Parking").exists()
+    assert Category.objects.filter(name="Parking Amenity").count() == 1
+    resource.refresh_from_db()
+    assert list(resource.categories.values_list("name", flat=True)) == ["Parking Amenity"]
+
+
+@pytest.mark.django_db
+def test_parking_category_migration_is_a_no_op_once_applied():
+    """Nothing left to fix: safe to call without erroring or duplicating."""
+    Category.objects.create(name="Parking Amenity", icon_key="parking-amenity", rank_tier=3)
+
+    _parking_rename.rename_or_merge_parking_category(django_apps, None)
+
+    assert Category.objects.filter(name="Parking Amenity").count() == 1
