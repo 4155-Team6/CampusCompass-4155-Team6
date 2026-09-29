@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% comment %}
+  Club page (Phase 5A, Group B; resources.club_pages.club_detail).
+  No member list: joining, leaving and managing members come in Phase 6.
+{% endcomment %}
+
+{% block title %}{{ club.name }} — Campus Compass{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page">
+  <h1>{{ club.name }}</h1>
+  <p class="cc-sub">{{ club.active_member_count }} member{{ club.active_member_count|pluralize }}</p>
+  {% if membership.status == "active" %}
+    <p class="cc-card">You're {% if membership.role %}{{ membership.role.title }}{% else %}a member{% endif %}</p>
+  {% elif membership.status == "requested" %}
+    <p class="cc-card">Join request pending</p>
+  {% endif %}
+  <div class="cc-actions">
+    <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">All clubs</a>
+  </div>
+</section>
+{% endblock %}

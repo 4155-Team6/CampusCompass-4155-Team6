@@ -64,11 +64,12 @@
 
 /* ---- layout: sidebar + map on wide screens ---- */
 
+/* The map fills the screen below the site nav (templates/base.html). */
 .cc-app {
   display: grid;
   grid-template-columns: var(--side-width) 1fr;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - var(--cc-nav-height));
+  height: calc(100dvh - var(--cc-nav-height));
 }
 
 .cc-side {
@@ -380,6 +381,26 @@
   padding: 0.25rem;
 }
 
+/* "Details" links to the building and resource pages. Leaflet colours
+   every link in the map, so the accent is restated for popups. */
+a.cc-link {
+  text-decoration: none;
+}
+
+a.cc-link:hover {
+  text-decoration: underline;
+}
+
+.map-page .leaflet-container a.cc-link {
+  color: var(--accent);
+}
+
+.cc-popup-link {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0;
+}
+
 /* ---- Near Me ---- */
 
 .cc-near-me {
@@ -542,9 +563,14 @@
 /* ---- phones: full-screen map, floating controls, bottom sheet ---- */
 
 @media (max-width: 720px) {
+  /* The site nav is a fixed bottom tab bar here, so the map stops above it
+     and the bottom sheet and Near me button (both inside .cc-app) are never
+     covered. site.css pads the body by the same amount. */
   .cc-app {
     display: block;
     position: relative;
+    height: calc(100vh - var(--cc-nav-height) - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--cc-nav-height) - env(safe-area-inset-bottom));
   }
 
   .cc-map {
@@ -601,7 +627,7 @@
     background: var(--surface);
     border-radius: 1rem 1rem 0 0;
     box-shadow: 0 -4px 16px rgb(0 0 0 / 18%);
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-bottom: 1rem; /* the tab bar below it takes the safe-area inset */
   }
 
   .cc-sheet:empty,

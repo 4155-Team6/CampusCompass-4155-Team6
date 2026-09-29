@@ -23,7 +23,11 @@
     </div>
     <section id="cc-sheet" class="cc-sheet" aria-live="polite"></section>
   </aside>
-  <div id="cc-map" class="cc-map" role="application" aria-label="Campus map" data-near-me-url="{% url 'near_me' %}"></div>
+  {% comment %}
+    Detail-page URLs are passed as patterns with a 0 placeholder id, so
+    map.js never hard-codes a path; it swaps the "/0/" for the real id.
+  {% endcomment %}
+  <div id="cc-map" class="cc-map" role="application" aria-label="Campus map" data-near-me-url="{% url 'near_me' %}" data-building-url="{% url 'building_detail' 0 %}" data-resource-url="{% url 'resource_detail' 0 %}"></div>
   <div id="cc-map-empty" class="cc-map-empty" role="status" hidden></div>
 </div>
 {{ map_data|json_script:"cc-map-data" }}

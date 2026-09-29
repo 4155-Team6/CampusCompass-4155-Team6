@@ -103,6 +103,13 @@
 
   var data = JSON.parse(document.getElementById("cc-map-data").textContent);
 
+  // Detail-page URL patterns from map.html, with 0 standing in for the id.
+  var mapDataset = document.getElementById("cc-map").dataset;
+
+  function detailUrl(pattern, id) {
+    return pattern.replace("/0/", "/" + id + "/");
+  }
+
   var categoriesById = {};
   data.categories.forEach(function (c) {
     categoriesById[c.id] = c;
@@ -238,6 +245,9 @@
         el("strong", {}, [r.name]),
         el("span", {}, [details]),
         r.description ? el("p", { className: "cc-meta cc-meta--muted" }, [r.description]) : null,
+        el("a", { className: "cc-link cc-popup-link", href: detailUrl(mapDataset.resourceUrl, r.id) }, [
+          "Details",
+        ]),
       ]);
     });
   });
@@ -437,6 +447,7 @@
       el("div", { className: "cc-panel-head" }, [
         iconNode("building"),
         el("h2", {}, [b.name]),
+        el("a", { className: "cc-link", href: detailUrl(mapDataset.buildingUrl, b.id) }, ["Details"]),
         el("button", { type: "button", className: "cc-close", "aria-label": "Close panel", onclick: closeBuildingPanel }, ["×"]),
       ]),
       el("p", { className: "cc-meta" }, [meta]),

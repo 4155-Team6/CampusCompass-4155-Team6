@@ -14,6 +14,51 @@
   (Note: `shared/01-plan.md` §3 still says event backend sits with Group A —
   one of the two needs correcting.)
 
+## Phase 5A — on `group-b/phase-5a` (built, not yet committed)
+Plan: `05-06-plan.md`, "Phase 5A". Tester notes: `05a-build-notes.md`.
+Parking is on hold (owner), so only buildings and resources get pages and
+reports.
+
+What exists:
+- **Nav** on every page: the four tabs Map, Events, Saved, Profile, and
+  nothing else. Signing in and out lives on the Profile page, not in the nav
+  (owner decision). It is a top bar
+  above 720px and a bottom tab bar below. `--cc-nav-height` in `site.css` is
+  the one height the map layout subtracts, so the bottom sheet and the Near
+  me button sit above the tab bar.
+- **Sign in / out** at `/accounts/login/` and `/accounts/logout/` (Django's
+  views; both go to `/map/`). No signup or reset. Seeded accounts can't sign
+  in until Group A's seed sets passwords (request A0).
+- **`/events/`** and **`/saved/`** placeholders (Phase 7 and 5B replace them).
+- **`/profile/`**: signed out, a Sign in button. Signed in: name, "Test
+  account", submissions this week (Group D's `collect_submission_times`), My
+  clubs (approved clubs only, so a pending club isn't listed twice), Clubs I
+  registered, and a Sign out button.
+- **`/buildings/<id>/`** and **`/resources/<id>/`** detail pages, linked by a
+  "Details" link in the map's building panel and resource popups.
+- **`/report/<building|resource>/<id>/`**: report a problem. The 25-per-week
+  limit comes from `Report.save`; the page shows its message.
+- **`/clubs/`** and **`/clubs/<id>/`**: approved clubs only
+  (`Club.objects.visible()`), with a "Register a club" link that goes through
+  sign-in when anonymous (BUG-4).
+
+375px check: done in headless Chrome at 375×812 (map idle, building panel
+open, profile, building page). The tab bar covers nothing. Still to repeat on
+a real phone.
+
+Files: `resources/student_views.py`, `resources/student_forms.py`,
+`resources/club_pages.py` (new); routes added to `resources/urls.py`;
+templates `templates/registration/login.html`, and in
+`resources/templates/resources/`: `events.html`, `saved.html`,
+`profile.html`, `building_detail.html`, `resource_detail.html`,
+`report_form.html`, `club_list.html`, `club_detail.html`,
+`_register_club_link.html` (new), `club_register.html` (restyled only),
+`map.html` (detail URL patterns); `templates/base.html` (nav),
+`templates/landing.html`; `static/css/site.css` (light-only tokens, nav,
+page styles), `static/css/map.css` (map height below the nav, Details
+links), `static/resources/map.js` (Details links); tests at the end of
+`resources/tests.py`.
+
 ## Added on `group-b/phase-4`
 
 ### Phase 4 — Near Me ranking

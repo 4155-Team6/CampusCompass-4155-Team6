@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% comment %}
+  Profile page (Phase 5A, Group B; resources.student_views.profile).
+  The submission count comes from Group D's rate_limit helper, so it always
+  agrees with the limit Report.save and register_club enforce.
+{% endcomment %}
+
+{% block title %}Profile — Campus Compass{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+{% if not user.is_authenticated %}
+<section class="cc-page">
+  <h1>Profile</h1>
+  <p class="cc-sub">Sign in to see your clubs and submissions.</p>
+  <div class="cc-actions"><a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a></div>
+</section>
+{% else %}
+<section class="cc-page">
+  <h1>{{ user.get_full_name|default:user.username }}</h1>
+  <p class="cc-sub">{{ user.username }} · Test account</p>
+
+  <div class="cc-card">
+    <p>Submissions this week: {{ submissions_used }} of {{ submission_cap }}</p>
+    <p class="cc-muted">Reports and club registrations count toward a limit of {{ submission_cap }} every 7 days.</p>
+  </div>
+
+  <h2>My clubs</h2>
+  {% if memberships %}
+    <ul class="cc-rows">
+      {% for membership in memberships %}
+        <li>
+          <span>{{ membership.club.name }}</span>
+          <span class="cc-muted">
+            {% if membership.status == "requested" %}Request pending{% else %}{% if membership.role %}{{ membership.role.title }} · {% endif %}{{ membership.get_status_display }}{% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="cc-muted">You're not in any clubs yet.</p>
+  {% endif %}
+
+  <h2>Clubs I registered</h2>
+  {% if registered_clubs %}
+    <ul class="cc-rows">
+      {% for club in registered_clubs %}
+        <li>
+          {% if club.status == "approved" %}
+            <a href="{% url 'club_detail' club.pk %}">{{ club.name }}</a>
+            <span class="cc-muted">Approved</span>
+          {% elif club.status == "rejected" %}
+            <span>{{ club.name }}</span>
+            <span class="cc-muted">Not approved: {{ club.rejection_reason }}</span>
+          {% else %}
+            <span>{{ club.name }}</span>
+            <span class="cc-muted">Waiting for approval</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="cc-muted">You haven't registered a club.</p>
+  {% endif %}
+
+  <div class="cc-actions">
+    {% include "resources/_register_club_link.html" with link_class="cc-button" %}
+    <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
+    <form method="post" action="{% url 'logout' %}" class="cc-inline-form">
+      {% csrf_token %}
+      <button type="submit" class="cc-button cc-button--quiet">Sign out</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

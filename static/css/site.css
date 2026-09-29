@@ -1,11 +1,31 @@
-/* Global styles for Campus Compass. Phase 1 only needs the placeholder
-   landing page to look intentional rather than broken. */
+/* Global styles for Campus Compass: colour tokens, the site nav, and the
+   plain content pages (landing, profile, place details, forms, clubs).
+   The map page adds static/css/map.css on top of this. */
 
+/* Colour tokens follow docs/pipeline/shared/mockups/design-reference.html,
+   the same palette map.css uses on the map page. Light only: dark mode stays
+   on the map page (map.css), not site-wide (owner decision). */
 :root {
   --uncc-green: #005035;
   --uncc-gold: #a49665;
-  --text: #1b1b1b;
   --bg: #f7f7f4;
+  --surface: #ffffff;
+  --surface-2: #efefea;
+  --line: #deded7;
+  --line-strong: #c4c4bb;
+  --ink: #1b1c1a;
+  --ink-2: #55564f;
+  --ink-3: #85867e;
+  --accent: #005035;
+  --accent-bg: #e2ede8;
+  --accent-ink: #ffffff;
+  --warn: #a4442b;
+  --text: var(--ink);
+  /* Height of the site nav: the top bar on wide screens and the bottom tab
+     bar on phones (plus the phone's safe-area inset). map.css sizes the map
+     from this, so the tab bar never covers the bottom sheet or map controls. */
+  --cc-nav-height: 3.5rem;
+  color-scheme: light;
 }
 
 * {
@@ -20,13 +40,132 @@ body {
   background: var(--bg);
 }
 
+a {
+  color: var(--accent);
+}
+
 main {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--cc-nav-height));
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 2rem;
 }
+
+/* ---- site nav: top bar on wide screens ---- */
+
+.cc-nav {
+  position: sticky;
+  top: 0;
+  z-index: 1000; /* above Leaflet's panes and controls */
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: var(--cc-nav-height);
+  padding: 0 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.cc-nav-brand {
+  margin-right: auto;
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cc-tab svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cc-tab:hover {
+  color: var(--accent);
+}
+
+.cc-tab[aria-current="page"] {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.cc-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- site nav: bottom tab bar on phones ---- */
+
+@media (max-width: 720px) {
+  body {
+    padding-bottom: calc(var(--cc-nav-height) + env(safe-area-inset-bottom));
+  }
+
+  main {
+    min-height: calc(100vh - var(--cc-nav-height) - env(safe-area-inset-bottom));
+  }
+
+  .cc-nav {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: calc(var(--cc-nav-height) + env(safe-area-inset-bottom));
+    padding: 0 0 env(safe-area-inset-bottom);
+    gap: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  .cc-nav-brand {
+    display: none;
+  }
+
+  .cc-nav > .cc-tab {
+    flex: 1;
+    height: 100%;
+  }
+
+  .cc-tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 0;
+    font-size: 0.7rem;
+  }
+
+  .cc-tab[aria-current="page"] {
+    background: transparent;
+  }
+}
+
+/* ---- landing ---- */
 
 .landing {
   max-width: 32rem;
@@ -36,7 +175,7 @@ main {
 .landing h1 {
   margin: 0 0 0.5rem;
   font-size: 2.5rem;
-  color: var(--uncc-green);
+  color: var(--accent);
 }
 
 .landing .tagline {
@@ -45,9 +184,162 @@ main {
 }
 
 .landing .status {
-  color: #555;
+  color: var(--ink-2);
   border-top: 3px solid var(--uncc-gold);
   padding-top: 1.5rem;
+}
+
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+
+.landing .cc-actions {
+  justify-content: center;
+}
+
+/* ---- content pages: profile, place details, forms, clubs ---- */
+
+.cc-content main {
+  justify-content: flex-start;
+}
+
+.cc-page {
+  width: 100%;
+  max-width: 40rem;
+}
+
+.cc-page--narrow {
+  max-width: 26rem;
+}
+
+.cc-page h1 {
+  margin: 0 0 0.25rem;
+  color: var(--accent);
+  font-size: 1.75rem;
+}
+
+.cc-page h2 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.cc-sub {
+  margin: 0 0 1rem;
+  color: var(--ink-2);
+}
+
+.cc-muted {
+  color: var(--ink-3);
+}
+
+.cc-card {
+  margin: 1rem 0;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.cc-card p {
+  margin: 0.35rem 0;
+}
+
+.cc-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.cc-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.7rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.cc-rows li:first-child {
+  border-top: 0;
+}
+
+.cc-rows .cc-muted {
+  font-size: 0.9rem;
+}
+
+.cc-button {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cc-button--quiet {
+  background: transparent;
+  color: var(--accent);
+}
+
+.cc-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.cc-inline-form {
+  display: inline;
+  margin: 0;
+}
+
+/* Django form output: labels, fields and errors. */
+.cc-form p {
+  margin: 0 0 1rem;
+}
+
+.cc-form label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.cc-form input[type="text"],
+.cc-form input[type="password"],
+.cc-form textarea {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem; /* 16px keeps iOS Safari from zooming on focus */
+}
+
+.cc-form input:focus,
+.cc-form textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.errorlist {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  list-style: none;
+  border-left: 3px solid var(--warn);
+  background: var(--surface);
+  color: var(--warn);
 }
 
 .club-register {
@@ -55,11 +347,25 @@ main {
 }
 
 .club-register h1 {
-  color: var(--uncc-green);
+  color: var(--accent);
 }
 
 .messages {
+  width: 100%;
+  max-width: 40rem;
   list-style: none;
   padding: 0;
   margin: 0 0 1rem;
+}
+
+.messages li {
+  padding: 0.7rem 1rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 0.25rem;
+  background: var(--accent-bg);
+  color: var(--ink);
+}
+
+.messages li.error {
+  border-left-color: var(--warn);
 }

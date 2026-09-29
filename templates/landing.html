@@ -1,12 +1,16 @@
 {% extends "base.html" %}
 
-{% block title %}Campus Compass — coming soon{% endblock %}
+{% block title %}Campus Compass{% endblock %}
 
 {% block content %}
 <section class="landing">
   <h1>Campus Compass</h1>
   <p class="tagline">Find campus resources at UNC Charlotte — fast.</p>
-  <p class="status">The map, Near Me recommendations, and club events are on the way.</p>
-  <p><a class="map-link" href="{% url 'map' %}">Preview the campus map</a></p>
+  <p class="status">Find places to rest, eat and study, see what's nearest to you, and browse student clubs.</p>
+  <div class="cc-actions">
+    <a class="cc-button" href="{% url 'map' %}">Open the campus map</a>
+    <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
+    {% include "resources/_register_club_link.html" with link_class="cc-button cc-button--quiet" %}
+  </div>
 </section>
 {% endblock %}

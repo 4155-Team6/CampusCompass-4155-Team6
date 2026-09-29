@@ -1071,3 +1071,616 @@ def test_near_me_is_read_only(client):
 def test_map_page_points_near_me_control_at_the_endpoint(client):
     content = client.get(reverse("map")).content.decode()
     assert f'data-near-me-url="{reverse("near_me")}"' in content
+
+
+# ---------------------------------------------------------------------------
+# Phase 5A (Group B): nav shell, sign in / out, profile, place detail pages,
+# the report-a-problem form, and clubs browse. See
+# docs/pipeline/group-b/05-06-plan.md, "Phase 5A". Seeded test accounts have
+# no usable password until Group A's seed change (request A0), so these tests
+# create their own users with a known password.
+# ---------------------------------------------------------------------------
+
+_TEST_PASSWORD = "compass-test-pw-5a"
+
+
+def _student(username="test-5a", first_name="Jordan", last_name="Testuser"):
+    """A user who can sign in with ``_TEST_PASSWORD``."""
+    return get_user_model().objects.create_user(
+        username=username,
+        password=_TEST_PASSWORD,
+        first_name=first_name,
+        last_name=last_name,
+    )
+
+
+def _building(name="Atkins Library", **extra):
+    return Building.objects.create(
+        name=name,
+        campus_number="0004",
+        latitude=Decimal("35.305808"),
+        longitude=Decimal("-80.732184"),
+        building_type="academic",
+        **extra,
+    )
+
+
+def _resource(name="Vending machine", building=None, **extra):
+    return Resource.objects.create(
+        name=name,
+        building=building,
+        latitude=Decimal("35.306000"),
+        longitude=Decimal("-80.733000"),
+        **extra,
+    )
+
+
+def _report_url(target_type, target_id):
+    return reverse("report_problem", args=[target_type, target_id])
+
+
+def _fill_submissions(user, reports, clubs=0):
+    """Give ``user`` this many reports and club registrations, all made now."""
+    for i in range(reports):
+        Report.objects.create(
+            user=user, target_type=Report.TargetType.RESOURCE, target_id=1, description=f"r{i}"
+        )
+    for i in range(clubs):
+        Club.objects.create(name=f"Quota club {i}", submitted_by=user)
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("url", ["/", "/map/", "/events/", "/clubs/", "/saved/"])
+def test_public_pages_load_with_all_four_nav_tabs(client, url):
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    for tab in ("/map/", "/events/", "/saved/", "/profile/"):
+        assert f'href="{tab}"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_nav_marks_only_the_current_tab(client):
+    content = client.get("/events/").content.decode()
+    assert content.count('aria-current="page"') == 1
+    assert 'href="/events/" aria-current="page"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("signed_in", [False, True])
+def test_nav_has_no_sign_in_or_sign_out_they_live_on_profile(client, signed_in):
+    """Owner decision: four tabs only; signing in and out is on the Profile page."""
+    if signed_in:
+        client.force_login(_student())
+    content = client.get("/events/").content.decode()
+    nav = content[content.index('<nav class="cc-nav"') : content.index("</nav>")]
+    assert "/accounts/login/" not in nav
+    assert "/accounts/logout/" not in nav
+    assert nav.count('class="cc-tab"') == 4
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_profile_tab_prompts_anonymous_visitors_to_sign_in_without_redirecting(client):
+    response = client.get("/profile/")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert 'href="/accounts/login/?next=/profile/"' in content
+    assert "Sign out" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_profile_offers_a_post_sign_out_form_when_signed_in(client):
+    client.force_login(_student())
+    content = client.get("/profile/").content.decode()
+    assert '<form method="post" action="/accounts/logout/"' in content
+    assert "csrfmiddlewaretoken" in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_events_placeholder_links_to_clubs(client):
+    content = client.get("/events/").content.decode()
+    assert "Club events are coming soon." in content
+    assert 'href="/clubs/"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_saved_tab_prompts_anonymous_visitors_to_sign_in_without_redirecting(client):
+    response = client.get("/saved/")
+    assert response.status_code == 200
+    assert 'href="/accounts/login/?next=/saved/"' in response.content.decode()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_saved_tab_says_nothing_saved_yet_when_signed_in(client):
+    client.force_login(_student())
+    assert "Nothing saved yet" in client.get("/saved/").content.decode()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_landing_page_links_to_map_and_clubs_without_coming_soon_copy(client):
+    content = client.get("/").content.decode()
+    assert 'href="/map/"' in content
+    assert 'href="/clubs/"' in content
+    assert "coming soon" not in content.lower()
+
+
+@pytest.mark.django_db
+def test_report_form_sends_anonymous_visitors_to_login(client):
+    resource = _resource()
+    url = _report_url("resource", resource.pk)
+    response = client.get(url)
+    assert response.status_code == 302
+    assert response.url == f"/accounts/login/?next={url}"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "next_url, expected",
+    [(None, "/map/"), ("/profile/", "/profile/"), ("https://evil.example/", "/map/")],
+)
+def test_login_redirects_to_map_or_a_safe_next(client, next_url, expected):
+    _student()
+    data = {"username": "test-5a", "password": _TEST_PASSWORD}
+    if next_url:
+        data["next"] = next_url
+    response = client.post(reverse("login"), data)
+    assert response.status_code == 302
+    assert response.url == expected
+    assert "_auth_user_id" in client.session
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_login_with_a_wrong_password_shows_an_error_and_stays_signed_out(client):
+    _student()
+    response = client.post(reverse("login"), {"username": "test-5a", "password": "wrong"})
+    assert response.status_code == 200
+    assert "Please enter a correct username and password" in response.content.decode()
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_login_page_has_class_project_copy_and_no_signup_or_reset(client):
+    content = client.get(reverse("login")).content.decode()
+    assert (
+        "Campus Compass is a class project. Sign in with a test account provided by the team."
+        in content
+    )
+    assert "password_reset" not in content
+    assert "Sign up" not in content
+
+
+@pytest.mark.django_db
+def test_login_page_sends_a_signed_in_user_to_the_map(client):
+    client.force_login(_student())
+    response = client.get(reverse("login"))
+    assert response.status_code == 302
+    assert response.url == "/map/"
+
+
+@pytest.mark.django_db
+def test_logout_is_post_only_and_ends_the_session(client):
+    client.force_login(_student())
+
+    # A GET (e.g. a prefetched link) must not sign the user out.
+    assert client.get(reverse("logout")).status_code == 405
+    assert client.get(reverse("profile")).status_code == 200
+
+    response = client.post(reverse("logout"))
+    assert response.status_code == 302
+    assert response.url == "/map/"
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_profile_shows_account_and_submissions_this_week(client):
+    user = _student()
+    _fill_submissions(user, reports=3)
+    client.force_login(user)
+    content = client.get(reverse("profile")).content.decode()
+    assert "Jordan Testuser" in content
+    assert "test-5a" in content
+    assert "Test account" in content
+    assert "Submissions this week: 3 of 25" in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_profile_submission_count_ignores_reports_older_than_a_week(client):
+    user = _student()
+    _fill_submissions(user, reports=2)
+    Report.objects.filter(user=user).update(created_at=timezone.now() - datetime.timedelta(days=8))
+    client.force_login(user)
+    assert "Submissions this week: 0 of 25" in client.get(reverse("profile")).content.decode()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_profile_lists_registered_clubs_with_their_approval_state(client):
+    from resources.clubs import approve_club, reject_club
+
+    user = _student()
+    register_club(user=user, name="Pending Club")
+    rejected = register_club(user=user, name="Rejected Club")
+    reject_club(rejected, reason="Duplicate of the Chess Club.")
+    approved = register_club(user=user, name="Approved Club")
+    approve_club(approved, approved_by=None)
+    client.force_login(user)
+
+    content = client.get(reverse("profile")).content.decode()
+
+    assert "Waiting for approval" in content
+    assert "Not approved: Duplicate of the Chess Club." in content
+    assert f'<a href="/clubs/{approved.pk}/">Approved Club</a>' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_profile_my_clubs_shows_role_and_pending_requests(client):
+    from resources.clubs import seed_default_roles
+
+    user = _student()
+    active_club = Club.objects.create(name="Robotics", status=Club.Status.APPROVED)
+    seed_default_roles(active_club)
+    ClubMembership.objects.create(
+        user=user,
+        club=active_club,
+        role=active_club.roles.get(rank=3),
+        status=ClubMembership.Status.ACTIVE,
+    )
+    requested_club = Club.objects.create(name="Chess", status=Club.Status.APPROVED)
+    ClubMembership.objects.create(user=user, club=requested_club)
+    client.force_login(user)
+
+    content = client.get(reverse("profile")).content.decode()
+
+    assert "Robotics" in content
+    assert "Officer · Active" in content
+    assert "Chess" in content
+    assert "Request pending" in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_profile_links_to_register_browse_and_sign_out(client):
+    client.force_login(_student())
+    content = client.get(reverse("profile")).content.decode()
+    assert 'href="/clubs/register/"' in content
+    assert 'href="/clubs/"' in content
+    assert content.count('action="/accounts/logout/"') == 1  # on the page, not in the nav
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_building_detail_shows_building_and_links_its_resources(client):
+    building = _building(hours="M-F 7am-11pm", description="The main library.")
+    inside = _resource("Quiet room", building=building, floor="3")
+    content = client.get(reverse("building_detail", args=[building.pk])).content.decode()
+    assert "Atkins Library" in content
+    assert "Building 0004 · academic" in content
+    assert "M-F 7am-11pm" in content
+    assert "The main library." in content
+    assert f'href="/resources/{inside.pk}/"' in content
+    assert f'href="/report/building/{building.pk}/"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_resource_detail_shows_categories_building_floor_and_hours(client):
+    food = Category.objects.create(name="Food", icon_key="tools-kitchen-2", rank_tier=2)
+    building = _building()
+    resource = _resource(building=building, floor="2", hours="Always open", description="Snacks.")
+    resource.categories.add(food)
+    content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
+    assert "Vending machine" in content
+    assert "Food" in content
+    assert f'<a href="/buildings/{building.pk}/">Atkins Library</a>' in content
+    assert "Floor:</strong> 2" in content
+    assert "Always open" in content
+    assert "Snacks." in content
+    assert f'href="/report/resource/{resource.pk}/"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_standalone_resource_page_says_not_inside_a_building(client):
+    resource = _resource()
+    content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
+    assert "Not inside a building" in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url_name", ["building_detail", "resource_detail"])
+def test_detail_pages_404_for_an_unknown_id(client, url_name):
+    assert client.get(reverse(url_name, args=[999999])).status_code == 404
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_detail_pages_never_show_structured_open_close_times_or_scores(client):
+    hours = {
+        "typical_open_time": datetime.time(7, 17),
+        "typical_close_time": datetime.time(22, 43),
+    }
+    building = _building(**hours)
+    resource = _resource(building=building, **hours)
+    for url in (
+        reverse("building_detail", args=[building.pk]),
+        reverse("resource_detail", args=[resource.pk]),
+    ):
+        content = client.get(url).content.decode()
+        for fragment in ("7:17", "07:17", "22:43", "10:43", "score", "Score"):
+            assert fragment not in content, (url, fragment)
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_map_page_passes_detail_url_patterns_for_map_js(client):
+    content = client.get(reverse("map")).content.decode()
+    assert 'data-building-url="/buildings/0/"' in content
+    assert 'data-resource-url="/resources/0/"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_report_form_shows_the_target_name(client):
+    resource = _resource()
+    client.force_login(_student())
+    response = client.get(_report_url("resource", resource.pk))
+    assert response.status_code == 200
+    assert "Vending machine" in response.content.decode()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("target_type", ["building", "resource"])
+def test_report_creates_a_row_and_thanks_the_user_on_the_detail_page(client, target_type):
+    target = _building() if target_type == "building" else _resource()
+    user = _student()
+    client.force_login(user)
+
+    response = client.post(
+        _report_url(target_type, target.pk), {"description": "  The hours are wrong.  "}
+    )
+
+    detail = reverse(f"{target_type}_detail", args=[target.pk])
+    assert response.status_code == 302
+    assert response.url == detail
+    report = Report.objects.get()
+    assert (report.user, report.target_type, report.target_id) == (user, target_type, target.pk)
+    assert report.description == "The hours are wrong."
+    assert report.status == Report.Status.OPEN
+    followed = client.get(detail).content.decode()
+    assert "Thanks, your report was sent to the site team." in followed
+
+
+@pytest.mark.django_db
+def test_parking_reports_are_off_while_parking_is_on_hold(client):
+    parking = ParkingFacility.objects.create(
+        name="Union Deck",
+        facility_type=ParkingFacility.FacilityType.DECK,
+        latitude=Decimal("35.3"),
+        longitude=Decimal("-80.7"),
+    )
+    client.force_login(_student())
+    assert client.get(_report_url("parking", parking.pk)).status_code == 404
+    assert client.post(_report_url("parking", parking.pk), {"description": "x"}).status_code == 404
+    assert Report.objects.count() == 0
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_report_at_the_combined_limit_is_refused_with_the_retry_date(client):
+    """Phase 5: a 26th submission in 7 days is rejected with a date. The
+    count spans reports and club registrations (Group D's rate limit)."""
+    resource = _resource()
+    user = _student()
+    _fill_submissions(user, reports=20, clubs=5)
+    client.force_login(user)
+    before = Report.objects.count()
+
+    response = client.post(_report_url("resource", resource.pk), {"description": "Broken."})
+
+    assert response.status_code == 200
+    assert "You can submit again on" in response.content.decode()
+    assert Report.objects.count() == before
+
+
+@pytest.mark.django_db
+def test_report_just_under_the_limit_succeeds(client):
+    resource = _resource()
+    user = _student()
+    _fill_submissions(user, reports=19, clubs=5)
+    client.force_login(user)
+    before = Report.objects.count()
+
+    response = client.post(_report_url("resource", resource.pk), {"description": "Broken."})
+
+    assert response.status_code == 302
+    assert Report.objects.count() == before + 1
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_contradictory_reports_from_the_form_stay_separate_in_the_admin_queue(client, admin_client):
+    resource = _resource()
+    for username, text in (("alice", "It is completely empty."), ("bob", "It is fully stocked.")):
+        client.force_login(_student(username=username))
+        response = client.post(_report_url("resource", resource.pk), {"description": text})
+        assert response.status_code == 302
+
+    assert Report.objects.filter(target_type="resource", target_id=resource.pk).count() == 2
+    response = admin_client.get("/admin/resources/report/?target_type=resource")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "It is completely empty." in content
+    assert "It is fully stocked." in content
+    assert "2 reports" in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/report/resource/999999/", "/report/banana/1/"])
+def test_report_to_an_unknown_target_is_404_and_saves_nothing(client, path):
+    _resource()
+    client.force_login(_student())
+    assert client.post(path, {"description": "Broken."}).status_code == 404
+    assert Report.objects.count() == 0
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("description", ["", "    \n  "])
+def test_blank_report_shows_a_form_error_and_saves_nothing(client, description):
+    resource = _resource()
+    client.force_login(_student())
+    response = client.post(_report_url("resource", resource.pk), {"description": description})
+    assert response.status_code == 200
+    assert "This field is required." in response.content.decode()
+    assert Report.objects.count() == 0
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_report_longer_than_2000_characters_is_refused(client):
+    resource = _resource()
+    client.force_login(_student())
+    response = client.post(_report_url("resource", resource.pk), {"description": "x" * 2001})
+    assert response.status_code == 200
+    assert Report.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_report_without_a_csrf_token_is_forbidden():
+    from django.test import Client
+
+    resource = _resource()
+    csrf_client = Client(enforce_csrf_checks=True)
+    csrf_client.force_login(_student())
+    response = csrf_client.post(_report_url("resource", resource.pk), {"description": "Broken."})
+    assert response.status_code == 403
+    assert Report.objects.count() == 0
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_script_in_a_report_is_stored_as_is_and_rendered_escaped(client, admin_client):
+    resource = _resource()
+    user = _student()
+    client.force_login(user)
+    payload = "<script>alert(1)</script>"
+
+    client.post(_report_url("resource", resource.pk), {"description": payload})
+    assert Report.objects.get().description == payload
+
+    admin_content = admin_client.get("/admin/resources/report/").content.decode()
+    assert payload not in admin_content
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in admin_content
+
+    # The form echoes the text back when Report.save refuses it at the cap.
+    _fill_submissions(user, reports=24)
+    form_content = client.post(
+        _report_url("resource", resource.pk), {"description": payload}
+    ).content.decode()
+    assert "You can submit again on" in form_content
+    assert payload not in form_content
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in form_content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_list_shows_only_approved_clubs_with_active_member_counts(client):
+    approved = Club.objects.create(name="Approved Club", status=Club.Status.APPROVED)
+    Club.objects.create(name="Pending Club", status=Club.Status.PENDING)
+    Club.objects.create(name="Rejected Club", status=Club.Status.REJECTED, rejection_reason="No.")
+    for i, status in enumerate(("active", "active", "requested", "removed")):
+        ClubMembership.objects.create(user=_student(username=f"m{i}"), club=approved, status=status)
+
+    content = client.get(reverse("club_list")).content.decode()
+
+    assert "Approved Club" in content
+    assert "2 members" in content
+    assert "Pending Club" not in content
+    assert "Rejected Club" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_list_empty_state(client):
+    Club.objects.create(name="Pending Club")
+    assert "No clubs have been approved yet." in client.get(reverse("club_list")).content.decode()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_register_a_club_link_goes_through_sign_in_when_anonymous(client):
+    """BUG-4: registration is reachable without typing a URL."""
+    content = client.get(reverse("club_list")).content.decode()
+    assert 'href="/accounts/login/?next=/clubs/register/"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_register_a_club_link_goes_straight_to_the_form_when_signed_in(client):
+    client.force_login(_student())
+    content = client.get(reverse("club_list")).content.decode()
+    assert 'href="/clubs/register/"' in content
+    assert "?next=/clubs/register/" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("url", ["/", "/events/"])
+def test_landing_and_events_link_to_club_registration(client, url):
+    assert "/clubs/register/" in client.get(url).content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("status", [Club.Status.PENDING, Club.Status.REJECTED])
+def test_club_detail_is_404_unless_approved(client, status):
+    club = Club.objects.create(name="Hidden Club", status=status)
+    assert client.get(reverse("club_detail", args=[club.pk])).status_code == 404
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_detail_shows_member_count_and_the_viewers_own_status(client):
+    from resources.clubs import seed_default_roles
+
+    club = Club.objects.create(name="Robotics", status=Club.Status.APPROVED)
+    seed_default_roles(club)
+    president = _student(username="zelda-quux", first_name="Zelda")
+    ClubMembership.objects.create(
+        user=president, club=club, role=club.roles.get(rank=1), status="active"
+    )
+    requester = _student(username="req", first_name="Riley")
+    ClubMembership.objects.create(user=requester, club=club)
+    url = reverse("club_detail", args=[club.pk])
+
+    anonymous = client.get(url).content.decode()
+    assert "Robotics" in anonymous
+    assert "1 member" in anonymous
+    assert "You're" not in anonymous
+    assert "Join request pending" not in anonymous
+    # No member list: other members' names never appear.
+    assert "quux" not in anonymous
+    assert "Zelda" not in anonymous
+
+    client.force_login(president)
+    assert "You're President" in client.get(url).content.decode()
+
+    client.force_login(requester)
+    content = client.get(url).content.decode()
+    assert "Join request pending" in content
+    assert "quux" not in content
+    assert "Zelda" not in content
