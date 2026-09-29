@@ -32,9 +32,10 @@
     <ul class="cc-rows">
       {% for membership in memberships %}
         <li>
-          <span>{{ membership.club.name }}</span>
+          <a href="{% url 'club_detail' membership.club_id %}">{{ membership.club.name }}</a>
           <span class="cc-muted">
             {% if membership.status == "requested" %}Request pending{% else %}{% if membership.role %}{{ membership.role.title }} · {% endif %}{{ membership.get_status_display }}{% endif %}
+            {% if membership.club_id in members_link_club_ids %} · <a href="{% url 'club_members' membership.club_id %}">Members</a>{% endif %}
           </span>
         </li>
       {% endfor %}

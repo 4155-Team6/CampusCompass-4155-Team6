@@ -19,6 +19,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
+from .club_pages import is_president_or_staff
 from .models import Building, Club, ClubMembership, Report, Resource
 from .rate_limit import SUBMISSION_CAP, SubmissionLimitExceeded, collect_submission_times
 from .student_forms import ReportForm
@@ -60,6 +61,9 @@ def profile(request):
     ``register_club``), so without this filter a pending or rejected club
     would show up twice, once here and once under "Clubs I registered",
     which is where its approval state is explained.
+
+    Each club name links to its club page, and clubs where the user passes
+    ``club_pages.is_president_or_staff`` also get a "Members" link.
     """
     user = request.user
     if not user.is_authenticated:
@@ -69,12 +73,16 @@ def profile(request):
         .select_related("club", "role")
         .order_by("club__name")
     )
+    # Phase 6 shell: which clubs get a "Members" link. is_president_or_staff
+    # is the placeholder for Group D's permission helpers (see club_pages).
+    members_link_club_ids = {m.club_id for m in memberships if is_president_or_staff(user, m.club)}
     registered_clubs = Club.objects.filter(submitted_by=user).order_by("name")
     return render(
         request,
         "resources/profile.html",
         {
             "memberships": memberships,
+            "members_link_club_ids": members_link_club_ids,
             "registered_clubs": registered_clubs,
             "submissions_used": len(collect_submission_times(user)),
             "submission_cap": SUBMISSION_CAP,

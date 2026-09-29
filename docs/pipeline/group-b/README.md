@@ -1,11 +1,13 @@
 # Group B — Frontend, Map & Events
 
 ## State
-- Current phase: 4 (Near Me ranking). Phase 3 map is merged to `main`.
-- Branch: `group-b/phase-4`, cut from `main` at `8c3779a`.
-- Status: Phase 4 tasks 1–5 built, and the three Phase 3 map bugs are fixed
-  (see "Added on `group-b/phase-4`" below). Not yet committed. Real-phone
-  testing of Near Me is still to do.
+- Current phases: 5 and 6. Phase 3 map is merged to `main`.
+- Branches, each built on the one before:
+  - `group-b/phase-4` (commit `4883c6f`, pushed): Near Me ranking and the
+    Phase 3 bug fixes. Its PR to `main`, live check and real-phone test are
+    on hold (owner).
+  - `group-b/phase-5a` (local, not pushed): Phase 5A.
+  - `group-b/phase-6` (local, not pushed): Phase 6 page shells.
 - Owns the Phase 4 ranking as well as the Near Me UI, by owner decision
   (2026-09-29). `shared/01-plan.md` still lists ranking tasks 1, 2 and 5
   under Group A.
@@ -14,7 +16,7 @@
   (Note: `shared/01-plan.md` §3 still says event backend sits with Group A —
   one of the two needs correcting.)
 
-## Phase 5A — on `group-b/phase-5a` (built, not yet committed)
+## Phase 5A — on `group-b/phase-5a`
 Plan: `05-06-plan.md`, "Phase 5A". Tester notes: `05a-build-notes.md`.
 Parking is on hold (owner), so only buildings and resources get pages and
 reports.
@@ -58,6 +60,35 @@ templates `templates/registration/login.html`, and in
 page styles), `static/css/map.css` (map height below the nav, Details
 links), `static/resources/map.js` (Details links); tests at the end of
 `resources/tests.py`.
+
+## Phase 6 shells — on `group-b/phase-6`
+Plan: `05-06-plan.md`, "Phase 6-UI", built as **page shells only** (owner
+decision, 2026-09-29): Group D's membership functions and permission helpers
+(§4 D2–D3) don't exist yet. Tester notes: `06-shell-build-notes.md`.
+
+- `/clubs/<id>/`: disabled "Request to join" (signed-in non-member) or
+  "Leave club" (active member), each with a "Coming soon" note; signed-out
+  visitors get "Sign in to join". A "Members" link for the president or staff.
+- `/clubs/<id>/members/`, `/clubs/<id>/transfer/`: read-only; active
+  members, pending requests, and a transfer choice, with every action disabled.
+  President-or-staff only (403 otherwise).
+- `/clubs/<id>/leave/`: confirm page with a disabled button for an active
+  member. Anyone else signed in is redirected to the club page.
+- Profile "My clubs": club names link to the club page, plus a "Members"
+  link where the check passes.
+- The "Awaiting a new president" banner partial exists, but its flag is
+  always False until Group D adds `Club.awaiting_president_confirmation`.
+- No view accepts POST (405), and nothing writes to the database. No role
+  picker (role changes stay admin-only).
+- The access check is one placeholder, `club_pages.is_president_or_staff`
+  (active rank-1 membership or `is_staff`), to be replaced by D's helpers.
+
+Files: `resources/club_pages.py` (new views + placeholder check),
+`resources/student_views.py` (profile Members links), routes appended to
+`resources/urls.py`; templates `club_detail.html` (updated), `profile.html`
+(updated), `club_members.html`, `club_transfer.html`, `club_leave.html`,
+`_succession_banner.html` (new); `static/css/site.css` (disabled-control
+styles appended); tests at the end of `resources/tests.py`.
 
 ## Added on `group-b/phase-4`
 

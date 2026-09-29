@@ -32,4 +32,9 @@ urlpatterns = [
     ),
     path("clubs/", club_pages.club_list, name="club_list"),
     path("clubs/<int:pk>/", club_pages.club_detail, name="club_detail"),
+    # Phase 6-UI shells (Group B): read-only pages with every membership
+    # action disabled until Group D's functions exist. GET/HEAD only.
+    path("clubs/<int:pk>/members/", club_pages.club_members, name="club_members"),
+    path("clubs/<int:pk>/transfer/", club_pages.club_transfer, name="club_transfer"),
+    path("clubs/<int:pk>/leave/", club_pages.club_leave, name="club_leave"),
 ]

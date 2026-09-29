@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 
 {% comment %}
-  Club page (Phase 5A, Group B; resources.club_pages.club_detail).
-  No member list: joining, leaving and managing members come in Phase 6.
+  Club page (Group B; resources.club_pages.club_detail).
+  No member list: that is only on the members page, for people who pass the
+  placeholder check (Phase 6 shell). "Request to join" and "Leave club" are
+  disabled until Group D's request_to_join / leave_club exist.
 {% endcomment %}
 
 {% block title %}{{ club.name }} — Campus Compass{% endblock %}
@@ -13,12 +15,33 @@
 <section class="cc-page">
   <h1>{{ club.name }}</h1>
   <p class="cc-sub">{{ club.active_member_count }} member{{ club.active_member_count|pluralize }}</p>
+  {% include "resources/_succession_banner.html" %}
   {% if membership.status == "active" %}
     <p class="cc-card">You're {% if membership.role %}{{ membership.role.title }}{% else %}a member{% endif %}</p>
   {% elif membership.status == "requested" %}
     <p class="cc-card">Join request pending</p>
   {% endif %}
+
+  {% if not user.is_authenticated %}
+    <div class="cc-actions">
+      <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to join</a>
+    </div>
+  {% elif membership.status == "active" %}
+    <div class="cc-actions">
+      <button type="button" class="cc-button cc-button--quiet" disabled>Leave club</button>
+    </div>
+    <p class="cc-muted cc-coming-soon">Coming soon: leaving a club opens once club membership is switched on.</p>
+  {% elif membership.status != "requested" %}
+    <div class="cc-actions">
+      <button type="button" class="cc-button" disabled>Request to join</button>
+    </div>
+    <p class="cc-muted cc-coming-soon">Coming soon: joining clubs opens once club membership is switched on.</p>
+  {% endif %}
+
   <div class="cc-actions">
+    {% if can_see_members %}
+      <a class="cc-button cc-button--quiet" href="{% url 'club_members' club.pk %}">Members</a>
+    {% endif %}
     <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">All clubs</a>
   </div>
 </section>

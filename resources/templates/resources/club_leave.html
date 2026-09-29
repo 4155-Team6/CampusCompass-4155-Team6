@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% comment %}
+  Leave-club confirm page (Phase 6-UI task 1, shell only; resources.club_pages.club_leave).
+  Only an active member reaches it. The confirm button is disabled and there
+  is no <form>. When Group D lands, it becomes a POST form calling
+  leave_club(user, club) (plan §4 D2).
+{% endcomment %}
+
+{% block title %}Leave {{ club.name }} — Campus Compass{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-page--narrow">
+  <h1>Leave {{ club.name }}?</h1>
+  <p class="cc-sub">You're {% if membership.role %}{{ membership.role.title }}{% else %}a member{% endif %}.</p>
+  <p class="cc-muted cc-coming-soon">Coming soon: leaving a club opens once club membership is switched on.</p>
+  <div class="cc-actions">
+    <button type="button" class="cc-button" disabled>Leave club</button>
+    <a class="cc-button cc-button--quiet" href="{% url 'club_detail' club.pk %}">Stay in the club</a>
+  </div>
+</section>
+{% endblock %}

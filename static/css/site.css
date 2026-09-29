@@ -369,3 +369,56 @@ main {
 .messages li.error {
   border-left-color: var(--warn);
 }
+
+/* ---- Phase 6 club membership shells: disabled "Coming soon" controls ---- */
+
+.cc-button:disabled {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+.cc-button--small {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.cc-coming-soon {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+}
+
+.cc-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cc-form input:disabled {
+  background: var(--surface-2);
+  cursor: not-allowed;
+}
+
+.cc-choices {
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.cc-choices legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.cc-choices label {
+  display: block;
+  padding: 0.45rem 0;
+  color: var(--ink-2);
+}
+
+.cc-succession {
+  border-left: 3px solid var(--uncc-gold);
+}

@@ -1684,3 +1684,394 @@ def test_club_detail_shows_member_count_and_the_viewers_own_status(client):
     assert "Join request pending" in content
     assert "quux" not in content
     assert "Zelda" not in content
+
+
+# ---------------------------------------------------------------------------
+# Phase 6-UI shells (Group B): club page join/leave controls, and the members,
+# transfer and leave pages, all read-only with every action disabled until
+# Group D's membership functions exist (owner decision, 2026-09-29). The
+# members/transfer access check is club_pages.is_president_or_staff, a
+# placeholder for Group D's permission helpers.
+# ---------------------------------------------------------------------------
+
+
+def _p6_club(status=Club.Status.APPROVED, name="Robotics"):
+    """A club with the default roles and one person in each standing.
+
+    Returns ``(club, people)`` where ``people`` maps president, vice,
+    member, requester, outsider and staff to users. The staff user has no
+    membership.
+    """
+    from resources.clubs import seed_default_roles
+
+    club = Club.objects.create(name=name, status=status)
+    seed_default_roles(club)
+    # No passwords: these tests sign in with force_login, and hashing a
+    # password for six users per test made the suite ten times slower.
+    User = get_user_model()
+    people = {}
+    for key, rank, member_status in (
+        ("president", 1, ClubMembership.Status.ACTIVE),
+        ("vice", 2, ClubMembership.Status.ACTIVE),
+        ("member", 5, ClubMembership.Status.ACTIVE),
+        ("requester", None, ClubMembership.Status.REQUESTED),
+    ):
+        user = User.objects.create_user(
+            username=f"{key}-{club.pk}", first_name=f"{key.title()}name"
+        )
+        ClubMembership.objects.create(
+            user=user,
+            club=club,
+            role=club.roles.get(rank=rank) if rank else None,
+            status=member_status,
+        )
+        people[key] = user
+    people["outsider"] = User.objects.create_user(
+        username=f"outsider-{club.pk}", first_name="Outsidername"
+    )
+    people["staff"] = User.objects.create_user(username=f"staff-{club.pk}", is_staff=True)
+    return club, people
+
+
+def _p6_rows():
+    """A snapshot of every club and membership row, to prove nothing changed."""
+    return (
+        list(Club.objects.order_by("pk").values_list("pk", "name", "status")),
+        list(
+            ClubMembership.objects.order_by("pk").values_list(
+                "pk", "user", "club", "role", "status"
+            )
+        ),
+    )
+
+
+def _p6_buttons(content):
+    """Every <button ...> opening tag inside <main>."""
+    import re
+
+    main = content[content.index("<main>") : content.index("</main>")]
+    return re.findall(r"<button\b[^>]*>", main)
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("page", ["club_members", "club_transfer"])
+@pytest.mark.parametrize(
+    "viewer, expected",
+    [
+        ("outsider", 403),
+        ("requester", 403),
+        ("member", 403),
+        ("vice", 403),  # placeholder is president-or-staff only
+        ("president", 200),
+        ("staff", 200),
+    ],
+)
+def test_members_and_transfer_pages_are_president_or_staff_only(client, page, viewer, expected):
+    club, people = _p6_club()
+    client.force_login(people[viewer])
+    assert client.get(reverse(page, args=[club.pk])).status_code == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", ["club_members", "club_transfer", "club_leave"])
+def test_membership_shell_pages_send_anonymous_visitors_to_sign_in(client, page):
+    club, _people = _p6_club()
+    url = reverse(page, args=[club.pk])
+    response = client.get(url)
+    assert response.status_code == 302
+    assert response["Location"] == f"/accounts/login/?next={url}"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", ["club_members", "club_transfer", "club_leave"])
+@pytest.mark.parametrize("status", [Club.Status.PENDING, Club.Status.REJECTED])
+@pytest.mark.parametrize("viewer", ["president", "staff"])
+def test_membership_shell_pages_are_404_for_a_club_that_is_not_approved(
+    client, page, status, viewer
+):
+    club, people = _p6_club(status=status)
+    client.force_login(people[viewer])
+    assert client.get(reverse(page, args=[club.pk])).status_code == 404
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("viewer", ["member", "president"])
+def test_leave_page_shows_a_disabled_confirm_to_an_active_member(client, viewer):
+    club, people = _p6_club()
+    client.force_login(people[viewer])
+    response = client.get(reverse("club_leave", args=[club.pk]))
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Leave Robotics?" in content
+    assert "Coming soon" in content
+    buttons = _p6_buttons(content)
+    assert buttons and all("disabled" in b for b in buttons)
+    assert "<form" not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("viewer", ["outsider", "requester", "staff"])
+def test_leave_page_redirects_anyone_who_is_not_an_active_member_to_the_club(client, viewer):
+    club, people = _p6_club()
+    client.force_login(people[viewer])
+    response = client.get(reverse("club_leave", args=[club.pk]))
+    assert response.status_code == 302
+    assert response["Location"] == reverse("club_detail", args=[club.pk])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "page", ["club_list", "club_detail", "club_members", "club_transfer", "club_leave"]
+)
+@pytest.mark.parametrize("viewer", [None, "member", "president", "staff"])
+def test_club_pages_refuse_posts_and_change_no_rows(client, page, viewer):
+    club, people = _p6_club()
+    if viewer:
+        client.force_login(people[viewer])
+    args = [] if page == "club_list" else [club.pk]
+    before = _p6_rows()
+    response = client.post(
+        reverse(page, args=args),
+        {"username": people["outsider"].username, "new_president": people["member"].pk},
+    )
+    assert response.status_code == 405
+    assert _p6_rows() == before
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_page_offers_anonymous_visitors_sign_in_instead_of_join(client):
+    club, _people = _p6_club()
+    url = reverse("club_detail", args=[club.pk])
+    content = client.get(url).content.decode()
+    assert f'href="/accounts/login/?next={url}"' in content
+    assert "Request to join" not in content
+    assert "Leave club" not in content
+    assert reverse("club_members", args=[club.pk]) not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_page_shows_a_disabled_request_to_join_to_a_signed_in_non_member(client):
+    club, people = _p6_club()
+    client.force_login(people["outsider"])
+    content = client.get(reverse("club_detail", args=[club.pk])).content.decode()
+    assert '<button type="button" class="cc-button" disabled>Request to join</button>' in content
+    assert "Coming soon: joining clubs opens once club membership is switched on." in content
+    assert "Leave club" not in content
+    assert all("disabled" in b for b in _p6_buttons(content))
+    assert "<form" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_page_shows_a_disabled_leave_button_to_an_active_member(client):
+    club, people = _p6_club()
+    client.force_login(people["member"])
+    content = client.get(reverse("club_detail", args=[club.pk])).content.decode()
+    assert "You're Member" in content
+    assert "disabled>Leave club</button>" in content
+    assert "leaving a club opens once club membership is switched on." in content
+    assert "Request to join" not in content
+    assert all("disabled" in b for b in _p6_buttons(content))
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_page_shows_neither_button_while_a_request_is_pending(client):
+    club, people = _p6_club()
+    client.force_login(people["requester"])
+    content = client.get(reverse("club_detail", args=[club.pk])).content.decode()
+    assert "Join request pending" in content
+    assert "Request to join" not in content
+    assert "Leave club" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize(
+    "viewer, has_link",
+    [
+        ("outsider", False),
+        ("requester", False),
+        ("member", False),
+        ("vice", False),
+        ("president", True),
+        ("staff", True),
+    ],
+)
+def test_club_page_links_to_members_only_for_the_president_or_staff(client, viewer, has_link):
+    club, people = _p6_club()
+    client.force_login(people[viewer])
+    content = client.get(reverse("club_detail", args=[club.pk])).content.decode()
+    assert (f'href="{reverse("club_members", args=[club.pk])}"' in content) is has_link
+    # The club page itself never lists members, whoever is looking.
+    for key in ("president", "vice", "member", "requester"):
+        if key != viewer:
+            assert f"{key.title()}name" not in content
+            assert people[key].username not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_members_page_lists_members_and_requests_with_every_action_disabled(client):
+    club, people = _p6_club()
+    client.force_login(people["president"])
+    content = client.get(reverse("club_members", args=[club.pk])).content.decode()
+
+    for key, title in (
+        ("president", "President"),
+        ("vice", "Vice President"),
+        ("member", "Member"),
+    ):
+        assert f"{key.title()}name" in content
+        assert f'<span class="cc-muted">{title}</span>' in content
+    assert "Requestername" in content
+    assert content.index("Pending requests") < content.index("Requestername")
+    assert "disabled>Approve</button>" in content
+    assert "disabled>Decline</button>" in content
+    assert '<input type="text" id="add-member-username" disabled>' in content
+    assert "disabled>Add member</button>" in content
+    assert "Coming soon" in content
+
+    buttons = _p6_buttons(content)
+    assert buttons and all("disabled" in b for b in buttons)
+    assert "<form" not in content
+    # Role changes are admin-only: no role picker.
+    assert "<select" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize(
+    "viewer, member_of_club, expected_removes",
+    [
+        ("president", True, 2),  # vice + member; never the president's own row
+        ("staff", False, 2),  # vice + member; never the president's row
+        ("staff", True, 2),  # vice + member; not the staff member's own row
+    ],
+)
+def test_members_page_never_offers_remove_on_the_president_or_the_viewer(
+    client, viewer, member_of_club, expected_removes
+):
+    club, people = _p6_club()
+    if viewer == "staff" and member_of_club:
+        ClubMembership.objects.create(
+            user=people["staff"], club=club, role=club.roles.get(rank=5), status="active"
+        )
+    client.force_login(people[viewer])
+    content = client.get(reverse("club_members", args=[club.pk])).content.decode()
+    assert content.count(">Remove</button>") == expected_removes
+    president_row = content[content.index("Presidentname") :]
+    president_row = president_row[: president_row.index("</li>")]
+    assert "Remove" not in president_row
+    if member_of_club:
+        own_row = content[content.index(f"{people[viewer].username}</span>") :]
+        assert "Remove" not in own_row[: own_row.index("</li>")]
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("page", ["club_members", "club_transfer"])
+@pytest.mark.parametrize("viewer", ["outsider", "requester", "member", "vice"])
+def test_member_data_is_never_shown_to_someone_who_fails_the_check(client, page, viewer):
+    club, people = _p6_club()
+    client.force_login(people[viewer])
+    response = client.get(reverse(page, args=[club.pk]))
+    assert response.status_code == 403
+    content = response.content.decode()
+    for key in ("president", "vice", "member", "requester"):
+        assert f"{key.title()}name" not in content
+        assert people[key].username not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("viewer", ["president", "staff"])
+def test_transfer_page_lists_other_active_members_as_a_disabled_choice(client, viewer):
+    club, people = _p6_club()
+    client.force_login(people[viewer])
+    content = client.get(reverse("club_transfer", args=[club.pk])).content.decode()
+    assert "Vicename" in content
+    assert "Membername" in content
+    assert "Presidentname" not in content  # can't hand it to the current president
+    assert "Requestername" not in content  # not an active member
+    assert '<fieldset class="cc-choices" disabled>' in content
+    assert content.count('type="radio"') == 2
+    radios = [line for line in content.splitlines() if 'type="radio"' in line]
+    assert radios and all("disabled" in radio for radio in radios)
+    assert "Coming soon" in content
+    assert all("disabled" in b for b in _p6_buttons(content))
+    assert "<form" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("viewer", [None, "outsider", "member", "president", "staff"])
+def test_succession_banner_stays_hidden_until_group_d_adds_the_flag(client, viewer):
+    club, people = _p6_club()
+    if viewer:
+        client.force_login(people[viewer])
+    content = client.get(reverse("club_detail", args=[club.pk])).content.decode()
+    assert "Awaiting a new president" not in content
+    assert ">Accept</button>" not in content
+    assert "Pass it on" not in content
+
+
+def test_succession_partial_renders_disabled_nominee_controls_when_flagged():
+    """The partial itself works once the flags are real; today the view always
+    passes False (see test_succession_banner_stays_hidden_until_group_d_adds_the_flag)."""
+    from django.template.loader import render_to_string
+
+    shown = render_to_string(
+        "resources/_succession_banner.html",
+        {"awaiting_president_confirmation": True, "is_nominee": True},
+    )
+    assert "Awaiting a new president" in shown
+    assert "disabled>Accept</button>" in shown
+    assert "disabled>Pass it on</button>" in shown
+    assert "<form" not in shown
+    banner_only = render_to_string(
+        "resources/_succession_banner.html",
+        {"awaiting_president_confirmation": True, "is_nominee": False},
+    )
+    assert "Awaiting a new president" in banner_only
+    assert "Accept" not in banner_only
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("page", ["club_detail", "club_members", "club_transfer", "club_leave"])
+def test_club_and_member_names_are_escaped_on_the_shell_pages(client, page):
+    club, people = _p6_club(name="<script>alert(1)</script>")
+    member = people["member"]
+    member.first_name = "<b>x</b>"
+    member.save()
+    viewer = "member" if page == "club_leave" else "president"
+    client.force_login(people[viewer])
+    content = client.get(reverse(page, args=[club.pk])).content.decode()
+    assert "<script>alert(1)</script>" not in content
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in content
+    assert "<b>x</b>" not in content
+    if page in ("club_members", "club_transfer"):
+        assert "&lt;b&gt;x&lt;/b&gt;" in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_profile_my_clubs_links_to_club_pages_and_members_where_allowed(client):
+    led, people = _p6_club(name="Robotics")
+    joined, _others = _p6_club(name="Chess")
+    president = people["president"]
+    ClubMembership.objects.create(
+        user=president, club=joined, role=joined.roles.get(rank=5), status="active"
+    )
+    client.force_login(president)
+    content = client.get(reverse("profile")).content.decode()
+    assert f'<a href="/clubs/{led.pk}/">Robotics</a>' in content
+    assert f'<a href="/clubs/{joined.pk}/">Chess</a>' in content
+    assert f'href="/clubs/{led.pk}/members/"' in content
+    assert f'href="/clubs/{joined.pk}/members/"' not in content
+    assert "<select" not in content
