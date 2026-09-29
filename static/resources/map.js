@@ -43,7 +43,8 @@
       '<path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 3c-1.5 2-2 4-2 6h4c0-2-.5-4-2-6zM17 9v12"/>',
     books:
       '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 1 4 18.5"/>',
-    parking: '<path d="M8 19V5h4.5a4 4 0 0 1 0 8H8"/>',
+    "parking-amenity":
+      '<path d="M8 4a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M9 5l0 7l6 0l4 4"/><path d="M9 8l5 0"/><path d="M12 12l0 -5.5a.5 .5 0 0 1 .5 -.5h0a.5 .5 0 0 1 .5 .5"/><path d="M17.732 15.833a4 4 0 1 1 -4.732 -6.833"/>',
     plug: '<path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
     default: '<circle cx="12" cy="12" r="4"/>',
@@ -54,7 +55,7 @@
     armchair: "var(--rest)",
     "tools-kitchen-2": "var(--food)",
     books: "var(--quiet)",
-    parking: "var(--park)",
+    "parking-amenity": "var(--park)",
     plug: "var(--charge)",
   };
 

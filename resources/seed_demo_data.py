@@ -31,7 +31,7 @@ CATEGORIES = [
     {"name": "Rest", "rank_tier": 1, "icon_key": "armchair"},
     {"name": "Food", "rank_tier": 2, "icon_key": "tools-kitchen-2"},
     {"name": "Quiet Study", "rank_tier": 3, "icon_key": "books"},
-    {"name": "Parking", "rank_tier": 3, "icon_key": "parking"},
+    {"name": "Parking Amenity", "rank_tier": 3, "icon_key": "parking-amenity"},
     {"name": "Charging", "rank_tier": 3, "icon_key": "plug"},
 ]
 
@@ -851,14 +851,14 @@ RESOURCES = [
         "name": "King Building — reserved ADA parking",
         "building": "King",
         "floor": None,
-        "categories": ["Parking"],
+        "categories": ["Parking Amenity"],
         "description": "Demo-only placeholder; not personally verified.",
     },
     {
         "name": "Cato Hall — bike racks",
         "building": "Cato Hall",
         "floor": None,
-        "categories": ["Parking"],
+        "categories": ["Parking Amenity"],
         "description": "Demo-only placeholder; not personally verified.",
     },
     # --- Real vending machines (BL_ID -> campus_number match) ---

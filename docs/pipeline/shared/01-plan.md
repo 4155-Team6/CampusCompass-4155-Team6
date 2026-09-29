@@ -416,6 +416,11 @@ was mentioned verbally and does not match the published course schedule.
 - Test accounts carry a fabricated `student_id` via `StudentProfile` for
   realism in demos. This is not verification — no check against a real
   university system exists or is planned.
+- The Resource-level "Parking" Category was renamed to "Parking Amenity" to
+  avoid confusion with the ParkingFacility model. It's scoped to small
+  point-of-interest features within or near a facility (ADA spots, bike
+  racks, EV chargers) — never whole decks or lots, which remain
+  ParkingFacility's job (Phase 8, pins not yet rendered).
 
 ## 7. Out of scope
 
