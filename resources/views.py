@@ -38,7 +38,6 @@ from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
 from .models import Building, Category, Club, ClubMembership, ParkingFacility, Report, Resource
 from .ranking import rank_resources
 from .rate_limit import SubmissionLimitExceeded
-from .seed_demo_data import TEST_ACCOUNT_PASSWORD
 
 
 def map_payload() -> dict:
@@ -119,15 +118,11 @@ def campus_map(request):
 
 
 class StudentLoginView(LoginView):
-    """Student sign-in. Demo account names and the shared seed password are
-    shown on the form so a midterm demo does not depend on reading setup.md.
+    """Student sign-in. Demo account credentials are documented in setup.md,
+    not shown on this public, unauthenticated form.
     """
 
     template_name = "registration/login.html"
-    extra_context = {
-        "demo_usernames": "test-0001, test-0002, test-0003",
-        "demo_password": TEST_ACCOUNT_PASSWORD,
-    }
 
 
 NEAR_ME_LIMIT = 20
