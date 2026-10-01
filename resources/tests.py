@@ -530,6 +530,24 @@ def test_seed_demo_is_idempotent_for_student_profiles():
     assert first_count == second_count
 
 
+@pytest.mark.django_db
+def test_seed_demo_lists_student_union_dining_under_food():
+    """The Food chip hid Popp Martin because the union only had rest spots
+    in seed data. Real dining (Bojangles, Wendy's, and the rest of the
+    food court) belongs on that building under Food."""
+    call_command("seed_demo")
+    union = Building.objects.get(name="Popp Martin Student Union")
+    names = set(
+        Resource.objects.filter(building=union, categories__name="Food").values_list(
+            "name", flat=True
+        )
+    )
+    assert "Bojangles" in names
+    assert "Wendy's" in names
+    assert "Shake Smart" in names
+    assert "Starbucks (Student Union)" in names
+
+
 # ---------------------------------------------------------------------------
 # Phase 3 (Group B): public campus map page and its embedded data payload.
 # ---------------------------------------------------------------------------
@@ -641,7 +659,7 @@ def test_map_page_query_count_does_not_grow_with_resources(client, django_assert
             name=f"Vending {i}", latitude=Decimal("35.3"), longitude=Decimal("-80.7")
         )
         resource.categories.add(category)
-    with django_assert_max_num_queries(6):
+    with django_assert_max_num_queries(7):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -654,10 +672,10 @@ def test_map_page_query_count_does_not_grow_with_resources(client, django_assert
 
 @pytest.mark.django_db
 def test_register_club_view_rejects_anonymous_get(client):
-    """An anonymous visitor is turned away with a message, not the form."""
+    """An anonymous visitor is sent to sign in, then back to the form."""
     response = client.get(reverse("club_register"))
     assert response.status_code == 302
-    assert response.url == reverse("landing")
+    assert response.url == f"{reverse('login')}?next={reverse('club_register')}"
 
 
 @pytest.mark.django_db

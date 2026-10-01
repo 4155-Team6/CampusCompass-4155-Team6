@@ -18,4 +18,5 @@ urlpatterns = [
         views.club_remove_member,
         name="club_remove_member",
     ),
+    path("reports/new/", views.submit_report, name="report_new"),
 ]

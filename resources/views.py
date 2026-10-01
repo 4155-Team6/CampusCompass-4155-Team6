@@ -1,17 +1,21 @@
 """Views for the public campus map (Phase 3, Group B).
 
 The map page is a single server-rendered template. Everything the map needs —
-categories, buildings, resources — is serialised once here and embedded in the
-page with ``json_script``, so the browser makes no follow-up API calls. At
-campus scale (tens of buildings, low hundreds of resources) one inline payload
-is simpler and faster than a separate endpoint; if the dataset outgrows that,
-``map_payload`` can be served from a JSON view unchanged.
+categories, buildings, resources, parking facilities — is serialised once here
+and embedded in the page with ``json_script``, so the browser makes no
+follow-up API calls. At campus scale (tens of buildings, low hundreds of
+resources) one inline payload is simpler and faster than a separate endpoint;
+if the dataset outgrows that, ``map_payload`` can be served from a JSON view
+unchanged.
 """
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView, redirect_to_login
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from .clubs import (
     add_member,
@@ -22,8 +26,10 @@ from .clubs import (
     request_to_join,
     user_has_club_permission,
 )
-from .forms import AddMemberForm, ClubRegistrationForm
-from .models import Building, Category, Club, ClubMembership, Resource
+from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
+from .models import Building, Category, Club, ClubMembership, ParkingFacility, Report, Resource
+from .rate_limit import SubmissionLimitExceeded
+from .seed_demo_data import TEST_ACCOUNT_PASSWORD
 
 
 def map_payload() -> dict:
@@ -73,12 +79,46 @@ def map_payload() -> dict:
         for resource in Resource.objects.prefetch_related("categories")
     ]
 
-    return {"categories": categories, "buildings": buildings, "resources": resources}
+    parking = [
+        {
+            "id": facility.id,
+            "name": facility.name,
+            "facility_type": facility.facility_type,
+            "permit_type": facility.permit_type,
+            "total_spaces": facility.total_spaces,
+            "occupied_spaces": facility.occupied_spaces,
+            "rate_details": facility.rate_details,
+            "lat": float(facility.latitude),
+            "lng": float(facility.longitude),
+        }
+        for facility in ParkingFacility.objects.all()
+    ]
+
+    return {
+        "categories": categories,
+        "buildings": buildings,
+        "resources": resources,
+        "parking": parking,
+    }
 
 
 def campus_map(request):
     """Render the campus map with its data embedded."""
-    return render(request, "resources/map.html", {"map_data": map_payload()})
+    payload = map_payload()
+    payload["report_new_url"] = reverse("report_new")
+    return render(request, "resources/map.html", {"map_data": payload})
+
+
+class StudentLoginView(LoginView):
+    """Student sign-in. Demo account names and the shared seed password are
+    shown on the form so a midterm demo does not depend on reading setup.md.
+    """
+
+    template_name = "registration/login.html"
+    extra_context = {
+        "demo_usernames": "test-0001, test-0002, test-0003",
+        "demo_password": TEST_ACCOUNT_PASSWORD,
+    }
 
 
 def register_club_view(request):
@@ -89,16 +129,15 @@ def register_club_view(request):
     permanent no-op without one, even after approval), and the submission
     rate limiter only throttles per-user, so a ``None`` submitter would both
     leave a club permanently unmanageable and bypass the 25-per-7-days cap
-    entirely. There is no login page yet (Phase 5 Task 1 auth is unbuilt), so
-    anonymous visitors are turned away with a plain-language message rather
-    than redirected to a URL that doesn't exist.
+    entirely. Anonymous visitors are sent to the student login page with
+    ``next`` pointing back here.
 
     The duplicate-name check raises ``ValidationError`` from
     ``register_club``, surfaced as a form error rather than a 500.
     """
     if not request.user.is_authenticated:
         messages.error(request, "You need to be signed in to register a club.")
-        return redirect("landing")
+        return redirect_to_login(request.get_full_path())
 
     if request.method == "POST":
         form = ClubRegistrationForm(request.POST)
@@ -119,7 +158,43 @@ def _require_signed_in(request):
     if request.user.is_authenticated:
         return None
     messages.error(request, "You need to be signed in to do that.")
-    return redirect("landing")
+    return redirect_to_login(request.get_full_path())
+
+
+@login_required
+def submit_report(request):
+    """Student form that creates a ``Report`` for the admin queue.
+
+    ``target`` is encoded as ``type:id`` so one dropdown can cover buildings,
+    resources, and parking facilities. Query-string ``target_type`` +
+    ``target_id`` (from map "Report incorrect information" links) preselect
+    the matching option.
+    """
+    initial = {}
+    target_type = request.GET.get("target_type")
+    target_id = request.GET.get("target_id")
+    if target_type and target_id:
+        initial["target"] = f"{target_type}:{target_id}"
+
+    if request.method == "POST":
+        form = ReportForm(request.POST)
+        if form.is_valid():
+            kind, pk = form.cleaned_data["target"]
+            try:
+                Report.objects.create(
+                    user=request.user,
+                    target_type=kind,
+                    target_id=pk,
+                    description=form.cleaned_data["description"],
+                )
+            except SubmissionLimitExceeded as error:
+                form.add_error(None, error)
+            else:
+                messages.success(request, "Thanks — your report is in the admin queue.")
+                return redirect("map")
+    else:
+        form = ReportForm(initial=initial)
+    return render(request, "resources/report_form.html", {"form": form})
 
 
 def club_detail(request, club_id):

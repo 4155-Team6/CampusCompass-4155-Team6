@@ -9,6 +9,23 @@
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
+  <header class="site-nav">
+    <a class="site-nav-brand" href="{% url 'landing' %}">Campus Compass</a>
+    <nav class="site-nav-links" aria-label="Site">
+      <a href="{% url 'map' %}">Map</a>
+      <a href="{% url 'club_register' %}">Register a club</a>
+      <a href="{% url 'report_new' %}">Report</a>
+      {% if user.is_authenticated %}
+        <span class="site-nav-user">{{ user.username }}</span>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button type="submit">Sign out</button>
+        </form>
+      {% else %}
+        <a href="{% url 'login' %}">Sign in</a>
+      {% endif %}
+    </nav>
+  </header>
   <main>
     {% if messages %}
       <ul class="messages">

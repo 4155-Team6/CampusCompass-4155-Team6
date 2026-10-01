@@ -58,8 +58,81 @@ main {
   color: var(--uncc-green);
 }
 
+.login-demo {
+  color: #555;
+  font-size: 0.95rem;
+}
+
+.login-demo code {
+  font-size: 0.95em;
+}
+
 .messages {
   list-style: none;
   padding: 0;
   margin: 0 0 1rem;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--uncc-green);
+  color: #fff;
+}
+
+.site-nav a,
+.site-nav button {
+  color: #fff;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.site-nav a:hover,
+.site-nav button:hover {
+  text-decoration: underline;
+}
+
+.site-nav-brand {
+  font-weight: 700;
+}
+
+.site-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem 1.1rem;
+}
+
+.site-nav-user {
+  opacity: 0.85;
+}
+
+.site-nav form {
+  margin: 0;
+}
+
+.map-page {
+  --nav-h: 2.75rem;
+}
+
+.map-page .site-nav {
+  min-height: var(--nav-h);
+}
+
+.map-page .cc-app {
+  height: calc(100vh - var(--nav-h));
+  height: calc(100dvh - var(--nav-h));
+}
+
+.map-link {
+  color: var(--uncc-green);
+  font-weight: 600;
 }

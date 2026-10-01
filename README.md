@@ -40,13 +40,15 @@ Implemented:
 - Buildings and parking facilities, with click-on-a-map coordinate entry in
   admin
 - Hand-curated campus seed data (buildings, parking, resources, test accounts)
-- Student reports of incorrect information, queued in Django admin
+- Student reports of incorrect information, queued in Django admin, submitted
+  from `/reports/new/` or from "Report incorrect information" on the map
+- Student sign-in at `/accounts/login/` (seeded demo accounts after `seed_demo`)
+- Campus map with building, resource, and parking-facility pins
 
 Planned, in roughly build order:
 
-- **Map, search and category filtering** — buildings and resources as icons,
-  results grouped under the building that contains them (Group B, in progress
-  on `group-b/phase3-map`)
+- **Map, search and category filtering** — buildings, resources, and parking
+  facility pins, with search grouped under buildings
 - **Near Me ranked recommendations** — weighted by category tier, distance and
   recent availability reports, with a manual building selector when GPS is
   unavailable
