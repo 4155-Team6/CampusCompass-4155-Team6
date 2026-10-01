@@ -12,6 +12,12 @@ later would mean re-seeding every resource.
 `Building` and `ParkingFacility` are Phase 2 additions. A `Resource` may
 optionally sit inside a `Building` (see `Resource.building`) — most do not,
 and that is by design, not a gap.
+
+`Tip`, `Favorite`, and `Notification` are Phase 5 additions.
+- `Tip` lets a signed-in student report the current availability of a resource.
+- `Favorite` lets a student bookmark any building, resource, or parking facility.
+- `Notification` is a rolling in-app message list for a user (no read state,
+  no expiry — the plan's Phase 5 Task 8 spec).
 """
 
 from django.conf import settings
@@ -440,3 +446,130 @@ class StudentProfile(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user.username} ({self.student_id})"
+
+
+# ---------------------------------------------------------------------------
+# Phase 5 models
+# ---------------------------------------------------------------------------
+
+
+class Tip(models.Model):
+    """A student's availability report for a resource.
+
+    Tips attach to resources only, not buildings or parking (per the plan).
+    The most recent tip's ``availability_signal`` is wired into the Phase 4
+    Near Me ranking in a later task, replacing the neutral default.
+
+    ``resource`` deliberately keeps Django's default reverse accessor
+    (``resource.tip_set``) rather than a custom ``related_name``:
+    ``seed_demo``'s ``_seed_tips`` already checks ``hasattr(Resource,
+    "tip_set")`` to detect whether this model exists, written ahead of this
+    model landing.
+
+    Ordering by ``-created_at`` means ``resource.tip_set.first()`` always
+    gives the latest tip without an extra query.
+    """
+
+    class AvailabilitySignal(models.TextChoices):
+        EMPTY = "empty", "Empty — plenty of space"
+        MODERATE = "moderate", "Moderate — some space"
+        FULL = "full", "Full — no space available"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="tips",
+    )
+    resource = models.ForeignKey(
+        Resource,
+        on_delete=models.CASCADE,
+    )
+    text = models.TextField(blank=True)
+    availability_signal = models.CharField(
+        max_length=10,
+        choices=AvailabilitySignal.choices,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return (
+            f"{self.user.username} on {self.resource.name}: "
+            f"{self.get_availability_signal_display()}"
+        )
+
+    def save(self, *args, **kwargs):
+        # New tips share the 25-per-7-days cap with reports and club
+        # registrations (Phase 5 Task 7), the same way Report.save does.
+        if self._state.adding and self.user_id:
+            from resources.rate_limit import assert_can_submit
+
+            assert_can_submit(self.user)
+        super().save(*args, **kwargs)
+
+
+class Favorite(models.Model):
+    """A student's saved bookmark for a building, resource, or parking facility.
+
+    Uses a target_type + target_id pattern (same as Report) so one table
+    serves all three target kinds without three nullable FKs. The combination
+    of (user, target_type, target_id) is unique — a student can only favourite
+    the same thing once.
+    """
+
+    class TargetType(models.TextChoices):
+        BUILDING = "building", "Building"
+        RESOURCE = "resource", "Resource"
+        PARKING = "parking", "Parking facility"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="favorites",
+    )
+    target_type = models.CharField(max_length=20, choices=TargetType.choices)
+    target_id = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "target_type", "target_id"],
+                name="favorite_unique_per_user",
+            )
+        ]
+        indexes = [models.Index(fields=["target_type", "target_id"])]
+
+    def __str__(self) -> str:
+        return f"{self.user.username} → {self.target_type} #{self.target_id}"
+
+
+class Notification(models.Model):
+    """An in-app notification delivered to one user.
+
+    Rolling list with no read state and no expiry — the notification bell
+    renders these newest first, loading older entries on scroll. ``link_url``
+    is optional: some notifications point somewhere actionable (a club
+    approval, a waitlist promotion), others are informational.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    # Short label for the bell icon, e.g. "tip", "waitlist", "club", "report".
+    # The notification bell UI uses this to pick the right icon per type.
+    type = models.CharField(max_length=50)
+    message = models.TextField()
+    link_url = models.URLField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.user.username} — {self.type}: {self.message[:60]}"

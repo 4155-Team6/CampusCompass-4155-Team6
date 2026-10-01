@@ -2347,8 +2347,10 @@ def test_map_popups_never_show_parking_space_counts():
 
 # ---------------------------------------------------------------------------
 # Phase 5 shells (Group B): disabled tip form and favourite stars, empty Saved
-# sections and the notification bell's placeholder page. Group A's Tip,
-# Favorite and Notification models don't exist yet; nothing here writes data.
+# sections and the notification bell's placeholder page. The Tip, Favorite
+# and Notification models exist, but Group A hasn't built create_tip,
+# favorites_for or notify yet, so these pages stay disabled placeholders and
+# nothing here writes data.
 # ---------------------------------------------------------------------------
 
 

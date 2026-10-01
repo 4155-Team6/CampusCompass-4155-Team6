@@ -2,11 +2,11 @@
 
 Phase 5 Task 7: a cap of 25 submissions per user per rolling 7-day window,
 counted from existing rows rather than a stored counter. Sources are a
-registered list so tips and club registrations can join later without
-rewriting the quota logic.
+registered list so a new submission type can join without rewriting the
+quota logic.
 
-Call ``assert_can_submit(user)`` before inserting a new submission. Report
-creation does this automatically in ``Report.save``.
+Call ``assert_can_submit(user)`` before inserting a new submission. Report,
+Club and Tip creation do this automatically in their own ``save``.
 """
 
 from datetime import timedelta
@@ -55,9 +55,19 @@ def club_registration_times(user, since):
     )
 
 
-# Tips (Group A) append here when that model lands.
+def tip_submission_times(user, since):
+    """Timestamps of this user's tips in the window."""
+    from resources.models import Tip
+
+    if user is None:
+        return []
+    return list(
+        Tip.objects.filter(user=user, created_at__gte=since).values_list("created_at", flat=True)
+    )
+
+
 # Each callable is (user, since) -> iterable of timezone-aware datetimes.
-SUBMISSION_SOURCES = [report_submission_times, club_registration_times]
+SUBMISSION_SOURCES = [report_submission_times, club_registration_times, tip_submission_times]
 
 
 def collect_submission_times(user, now=None):

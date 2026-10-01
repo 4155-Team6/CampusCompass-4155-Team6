@@ -1,9 +1,10 @@
 """Django admin registration for the resources app.
 
-Registers Category, Building, Resource, ParkingFacility, StudentProfile and
-Report. Coordinate-holding models use `LatLngMapWidget` (see `widgets.py`).
-Reports get a shared queue filtered by target type; conflicting reports remain
-separate rows.
+Registers Category, Building, Resource, ParkingFacility, StudentProfile,
+Report, the club models, and the Phase 5 models (Tip, Favorite,
+Notification). Coordinate-holding models use `LatLngMapWidget` (see
+`widgets.py`). Reports get a shared queue filtered by target type;
+conflicting reports remain separate rows.
 """
 
 from django import forms
@@ -17,10 +18,13 @@ from .models import (
     Club,
     ClubMembership,
     ClubRole,
+    Favorite,
+    Notification,
     ParkingFacility,
     Report,
     Resource,
     StudentProfile,
+    Tip,
 )
 from .widgets import LatLngMapWidget
 
@@ -159,3 +163,27 @@ class ClubRoleAdmin(admin.ModelAdmin):
 class ClubMembershipAdmin(admin.ModelAdmin):
     list_display = ("user", "club", "role", "status")
     list_filter = ("status", "club")
+
+
+@admin.register(Tip)
+class TipAdmin(admin.ModelAdmin):
+    list_display = ("user", "resource", "availability_signal", "created_at")
+    list_filter = ("availability_signal",)
+    search_fields = ("user__username", "resource__name", "text")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(Favorite)
+class FavoriteAdmin(admin.ModelAdmin):
+    list_display = ("user", "target_type", "target_id", "created_at")
+    list_filter = ("target_type",)
+    search_fields = ("user__username",)
+    readonly_fields = ("created_at",)
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ("user", "type", "message", "link_url", "created_at")
+    list_filter = ("type",)
+    search_fields = ("user__username", "message")
+    readonly_fields = ("created_at",)
