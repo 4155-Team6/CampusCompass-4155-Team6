@@ -10,7 +10,7 @@ conflicting reports remain separate rows.
 from django import forms
 from django.contrib import admin
 
-from .clubs import approve_club, ensure_president, seed_default_roles
+from .clubs import approve_club, ensure_president, force_transfer_presidency, seed_default_roles
 from .forms import ClubAdminForm
 from .models import (
     Building,
@@ -129,8 +129,15 @@ class ClubAdmin(admin.ModelAdmin):
     as rank-1 president."""
 
     form = ClubAdminForm
-    list_display = ("name", "status", "submitted_by", "approved_by", "created_at")
-    list_filter = ("status",)
+    list_display = (
+        "name",
+        "status",
+        "submitted_by",
+        "approved_by",
+        "awaiting_president_confirmation",
+        "created_at",
+    )
+    list_filter = ("status", "awaiting_president_confirmation")
     search_fields = ("name", "rejection_reason")
     inlines = (ClubRoleInline, ClubMembershipInline)
     readonly_fields = ("created_at",)
@@ -143,6 +150,9 @@ class ClubAdmin(admin.ModelAdmin):
                 approve_club(obj, approved_by=request.user)
             else:
                 ensure_president(obj)
+        force_to = form.cleaned_data.get("force_transfer_to")
+        if force_to:
+            force_transfer_presidency(club=obj, user=force_to, actor=request.user)
 
 
 @admin.register(ClubRole)

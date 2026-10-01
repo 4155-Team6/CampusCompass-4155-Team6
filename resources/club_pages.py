@@ -9,8 +9,8 @@ membership views. The pages here only read rows and never accept a POST
 
 - ``club_members``: the old members page, now a redirect to the club page's
   Manage section, kept so existing links keep working.
-- ``club_transfer``: a disabled "Coming soon" shell until Group D adds
-  ``transfer_presidency`` (07-pwa-and-phase6-plan.md §4.3 D-2).
+- ``club_transfer``: GET page listing other active members. The form posts
+  to Group D's ``club_transfer_submit``.
 - ``club_leave_confirm``: a confirm step whose form posts to Group D's
   ``club_leave``.
 
@@ -59,12 +59,7 @@ def can_see_members(user, club):
 
 
 def _transfer_shell_allowed(user, club):
-    """Who may open the transfer-presidency shell: the club's active rank-1 member.
-
-    Group D has no transfer function or permission flag yet (D-2), so this
-    is a display gate only, read from existing rows. Replace it with the
-    check Group D names alongside ``transfer_presidency``.
-    """
+    """Who may open the transfer-presidency page: the club's active rank-1 member."""
     return ClubMembership.objects.filter(
         user=user, club=club, status=ClubMembership.Status.ACTIVE, role__rank=1
     ).exists()
@@ -97,13 +92,10 @@ def club_members(request, club_id):
 @require_safe
 @login_required
 def club_transfer(request, club_id):
-    """Transfer-presidency page shell: the club's other active members as a
-    disabled choice.
+    """Transfer-presidency page: other active members as the choice list.
 
-    404 unless approved; 403 unless ``_transfer_shell_allowed``. Rank-1 rows
-    and the viewer are left out of the list because the presidency can't be
-    handed to the current president. That is display only; the real rules
-    will be Group D's ``transfer_presidency``.
+    404 unless approved; 403 unless ``_transfer_shell_allowed``. The form
+    posts to Group D's ``club_transfer_submit``.
     """
     club = _visible_club_or_404(club_id)
     if not _transfer_shell_allowed(request.user, club):
@@ -124,7 +116,7 @@ def club_leave_confirm(request, club_id):
     """ "Leave <club>?" confirm page for an active member.
 
     Its form posts to Group D's ``club_leave``, which applies the rules
-    (a president can't leave yet; D's message says so on the club page).
+    (a president who leaves starts succession).
     404 unless approved. A signed-in viewer who isn't an active member is
     redirected to the club page, which shows their real standing.
     """

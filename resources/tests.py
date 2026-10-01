@@ -32,6 +32,7 @@ from resources.models import (
     Report,
     Resource,
     StudentProfile,
+    Tip,
 )
 
 # The Django admin's own change_form template and our LatLngMapWidget both use
@@ -889,6 +890,39 @@ def test_ranking_score_matches_the_design_reference_worked_example():
 def test_walk_minutes_uses_two_and_a_half_mph():
     assert ranking.walk_minutes(2.5) == pytest.approx(60)
     assert ranking.walk_minutes(0) == 0
+
+
+@pytest.mark.django_db
+def test_latest_availability_uses_the_most_recent_tip():
+    """Phase 5 Task 3: ranking reads Tip.availability_signal, not a hardcoded None."""
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    resource = _resource_minutes_away("Lounge", rest, 0)
+    user = get_user_model().objects.create_user(username="tipper")
+    Tip.objects.create(user=user, resource=resource, availability_signal="moderate")
+    Tip.objects.create(user=user, resource=resource, availability_signal="empty")
+
+    assert ranking.latest_availability(resource) == "empty"
+
+
+@pytest.mark.django_db
+def test_full_tip_ranks_below_empty_tip_all_else_equal():
+    """Acceptance: a recent `full` report ranks lower than `empty`, same place and tier."""
+    rest = Category.objects.create(name="Rest", rank_tier=1)
+    empty_spot = _resource_minutes_away("Empty lounge", rest, 2)
+    full_spot = _resource_minutes_away("Full lounge", rest, 2)
+    user = get_user_model().objects.create_user(username="tipper")
+    Tip.objects.create(user=user, resource=empty_spot, availability_signal="empty")
+    Tip.objects.create(user=user, resource=full_spot, availability_signal="full")
+
+    ranked = ranking.rank_resources(*_ORIGIN)
+
+    assert [r.resource.name for r in ranked] == ["Empty lounge", "Full lounge"]
+    by_name = {r.resource.name: r for r in ranked}
+    assert by_name["Empty lounge"].availability == "empty"
+    assert by_name["Full lounge"].availability == "full"
+    assert by_name["Empty lounge"].score - by_name["Full lounge"].score == pytest.approx(
+        ranking.AVAILABILITY_BONUS["empty"] - ranking.AVAILABILITY_BONUS["full"]
+    )
 
 
 @pytest.mark.django_db
@@ -2071,14 +2105,17 @@ def test_member_leaves_through_the_confirm_page(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_president_leaving_sees_group_ds_message_and_stays(client):
+def test_president_leaving_starts_succession(client):
     club, people = _p6_club()
     president = people["president"]
     client.force_login(president)
     assert client.get(reverse("club_leave_confirm", args=[club.pk])).status_code == 200
     followed = client.post(reverse("club_leave", args=[club.pk]), follow=True)
-    assert "transfer ownership before leaving" in followed.content.decode()
-    assert _p6_status(president, club) == ClubMembership.Status.ACTIVE
+    assert _p6_status(president, club) == ClubMembership.Status.REMOVED
+    club.refresh_from_db()
+    assert club.awaiting_president_confirmation
+    assert club.nominated_president_id == people["vice"].id
+    assert "Awaiting a new president" in followed.content.decode()
 
 
 @pytest.mark.django_db
@@ -2176,8 +2213,7 @@ def test_transfer_shell_is_for_the_president_only(client, viewer, expected):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_transfer_page_lists_other_active_members_as_a_disabled_choice(client):
-    import re
+def test_transfer_page_lists_other_active_members_as_a_choice(client):
 
     club, people = _p6_club()
     client.force_login(people["president"])
@@ -2186,12 +2222,9 @@ def test_transfer_page_lists_other_active_members_as_a_disabled_choice(client):
     assert "Membername" in content
     assert "Presidentname" not in content  # can't hand it to the current president
     assert "Requestername" not in content  # not an active member
-    assert '<fieldset class="cc-choices" disabled>' in content
+    assert f'action="{reverse("club_transfer_submit", args=[club.pk])}"' in content
     assert content.count('type="radio"') == 2
-    assert "Coming soon" in content
-    buttons = re.findall(r"<button\b[^>]*>", _p6_main(content))
-    assert buttons and all("disabled" in b for b in buttons)
-    assert "<form" not in content
+    assert "Coming soon" not in content
     assert f'href="/clubs/{club.pk}/#manage"' in content
 
 
@@ -2208,21 +2241,34 @@ def test_club_pages_have_no_role_picker_and_no_succession_banner(client, viewer)
     assert "Pass it on" not in content
 
 
-def test_succession_partial_renders_disabled_nominee_controls_when_flagged():
-    """The partial works once Group D adds the flags; today D's view doesn't pass them."""
+@pytest.mark.django_db
+def test_succession_partial_renders_nominee_controls_when_flagged():
     from django.template.loader import render_to_string
 
+    from resources.clubs import register_club
+
+    president = get_user_model().objects.create_user(username="pres")
+    club = register_club(user=president, name="Chess Club")
     shown = render_to_string(
         "resources/_succession_banner.html",
-        {"awaiting_president_confirmation": True, "is_nominee": True},
+        {
+            "club": club,
+            "awaiting_president_confirmation": True,
+            "is_nominee": True,
+            "pass_candidates": [],
+        },
     )
     assert "Awaiting a new president" in shown
-    assert "disabled>Accept</button>" in shown
-    assert "disabled>Pass it on</button>" in shown
-    assert "<form" not in shown
+    assert reverse("club_accept_nomination", args=[club.pk]) in shown
+    assert "Accept" in shown
     banner_only = render_to_string(
         "resources/_succession_banner.html",
-        {"awaiting_president_confirmation": True, "is_nominee": False},
+        {
+            "club": club,
+            "awaiting_president_confirmation": True,
+            "is_nominee": False,
+            "pass_candidates": [],
+        },
     )
     assert "Awaiting a new president" in banner_only
     assert "Accept" not in banner_only

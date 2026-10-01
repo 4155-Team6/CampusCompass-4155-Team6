@@ -26,6 +26,16 @@ class ClubRegistrationForm(forms.ModelForm):
 
 
 class ClubAdminForm(forms.ModelForm):
+    force_transfer_to = forms.ModelChoiceField(
+        queryset=get_user_model().objects.none(),
+        required=False,
+        help_text="Make this user president (site-admin force-transfer).",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["force_transfer_to"].queryset = get_user_model().objects.order_by("username")
+
     class Meta:
         model = Club
         fields = "__all__"

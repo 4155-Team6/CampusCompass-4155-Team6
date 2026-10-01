@@ -14,6 +14,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
 from resources.models import Club, ClubMembership, ClubRole
+from resources.notifications import notify
 from resources.rate_limit import assert_can_submit
 
 # Rank 1 president, 2 vice president, 3 officer, 4 treasurer, 5 plain member.
@@ -171,13 +172,15 @@ ALREADY_A_MEMBER = "That student is already a member of this club."
 ALREADY_REQUESTED = "You already have a pending request to join this club."
 CANNOT_APPROVE_MEMBERS = "You cannot approve join requests for this club."
 CANNOT_MANAGE_MEMBERS = "You cannot manage members for this club."
-PRESIDENT_MUST_TRANSFER = (
-    "The president must transfer ownership before leaving. That is a later task."
-)
 CANNOT_REMOVE_PRESIDENT = "The president cannot be removed this way. Transfer ownership first."
 NOT_A_MEMBER = "You are not a member of this club, or have no pending request."
 NO_PENDING_REQUEST = "That student does not have a pending join request."
 USER_NOT_IN_CLUB = "That student is not in this club."
+NOT_THE_PRESIDENT = "Only the president can transfer ownership."
+NOT_THE_NOMINEE = "Only the nominated member can accept or pass on the presidency."
+NOT_AN_ACTIVE_MEMBER = "That student is not an active member of this club."
+CANNOT_TRANSFER_TO_SELF = "Pick a different member."
+ONLY_SITE_ADMIN_CAN_FORCE_TRANSFER = "Only a site admin can force-transfer ownership."
 
 
 def _active_membership(user, club: Club) -> ClubMembership | None:
@@ -336,7 +339,8 @@ def decline_join_request(*, actor, club: Club, user) -> ClubMembership:
 def leave_club(*, user, club: Club) -> ClubMembership:
     """Voluntary leave, or withdrawal of a still-pending join request.
 
-    Presidents cannot leave here — that is succession (task 8).
+    A president who leaves is removed (role cleared) and the next-ranked
+    active member is nominated — Phase 6 task 8 succession.
     """
     membership = (
         ClubMembership.objects.filter(
@@ -350,7 +354,7 @@ def leave_club(*, user, club: Club) -> ClubMembership:
     if membership is None:
         raise ValidationError(NOT_A_MEMBER)
     if membership.role_id and membership.role.rank == 1:
-        raise ValidationError(PRESIDENT_MUST_TRANSFER)
+        _begin_succession(club, excluding=user)
     membership.status = ClubMembership.Status.REMOVED
     membership.role = None
     membership.save()
@@ -371,4 +375,120 @@ def remove_member(*, actor, club: Club, user) -> ClubMembership:
     membership.status = ClubMembership.Status.REMOVED
     membership.role = None
     membership.save()
+    return membership
+
+
+def _assign_rank(membership: ClubMembership, rank: int) -> ClubMembership:
+    seed_default_roles(membership.club)
+    membership.role = membership.club.roles.get(rank=rank)
+    membership.status = ClubMembership.Status.ACTIVE
+    membership.save()
+    return membership
+
+
+def _clear_succession(club: Club) -> None:
+    club.awaiting_president_confirmation = False
+    club.nominated_president = None
+    club.save(update_fields=["awaiting_president_confirmation", "nominated_president"])
+
+
+def _next_ranked_membership(club: Club, *, excluding) -> ClubMembership | None:
+    return (
+        ClubMembership.objects.filter(
+            club=club,
+            status=ClubMembership.Status.ACTIVE,
+            role__isnull=False,
+        )
+        .exclude(user=excluding)
+        .select_related("user", "role")
+        .order_by("role__rank", "user__username")
+        .first()
+    )
+
+
+def _notify_nomination(club: Club, user) -> None:
+    notify(
+        user=user,
+        type="club",
+        message=(f"You've been nominated as president of {club.name}. Confirm or pass it on."),
+    )
+
+
+def _begin_succession(club: Club, *, excluding) -> None:
+    next_member = _next_ranked_membership(club, excluding=excluding)
+    club.awaiting_president_confirmation = True
+    club.nominated_president = next_member.user if next_member else None
+    club.save(update_fields=["awaiting_president_confirmation", "nominated_president"])
+    if next_member:
+        _notify_nomination(club, next_member.user)
+
+
+def _require_active_member(club: Club, user) -> ClubMembership:
+    membership = _active_membership(user, club)
+    if membership is None:
+        raise ValidationError(NOT_AN_ACTIVE_MEMBER)
+    return membership
+
+
+def transfer_presidency(*, actor, club: Club, user) -> ClubMembership:
+    """Voluntary hand-off: actor (rank 1) becomes a plain member; user becomes president."""
+    actor_membership = _active_membership(actor, club)
+    if not (actor_membership and actor_membership.role_id and actor_membership.role.rank == 1):
+        raise ValidationError(NOT_THE_PRESIDENT)
+    if actor == user:
+        raise ValidationError(CANNOT_TRANSFER_TO_SELF)
+    incoming = _require_active_member(club, user)
+    _assign_rank(actor_membership, 5)
+    incoming = _assign_rank(incoming, 1)
+    _clear_succession(club)
+    return incoming
+
+
+def accept_nomination(*, user, club: Club) -> ClubMembership:
+    """Nominee confirms and becomes rank-1 president."""
+    if not club.awaiting_president_confirmation or club.nominated_president_id != getattr(
+        user, "id", None
+    ):
+        raise ValidationError(NOT_THE_NOMINEE)
+    membership = _require_active_member(club, user)
+    membership = _assign_rank(membership, 1)
+    _clear_succession(club)
+    return membership
+
+
+def pass_nomination(*, user, club: Club, to_user) -> Club:
+    """Nominee hands the nomination to another active member."""
+    if not club.awaiting_president_confirmation or club.nominated_president_id != getattr(
+        user, "id", None
+    ):
+        raise ValidationError(NOT_THE_NOMINEE)
+    if user == to_user:
+        raise ValidationError(CANNOT_TRANSFER_TO_SELF)
+    _require_active_member(club, to_user)
+    club.nominated_president = to_user
+    club.save(update_fields=["nominated_president"])
+    _notify_nomination(club, to_user)
+    return club
+
+
+def force_transfer_presidency(*, club: Club, user, actor) -> ClubMembership:
+    """Site admin installs ``user`` as president of any club, even if empty."""
+    if actor is None or not getattr(actor, "is_staff", False):
+        raise ValidationError(ONLY_SITE_ADMIN_CAN_FORCE_TRANSFER)
+    for sitting in ClubMembership.objects.filter(
+        club=club, status=ClubMembership.Status.ACTIVE, role__rank=1
+    ).select_related("role"):
+        _assign_rank(sitting, 5)
+    membership = ClubMembership.objects.filter(user=user, club=club).first()
+    if membership is None:
+        seed_default_roles(club)
+        membership = ClubMembership.objects.create(
+            user=user,
+            club=club,
+            role=club.roles.get(rank=1),
+            status=ClubMembership.Status.ACTIVE,
+        )
+    else:
+        membership = _assign_rank(membership, 1)
+    _clear_succession(club)
     return membership

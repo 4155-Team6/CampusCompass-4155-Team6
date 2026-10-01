@@ -87,10 +87,15 @@ def is_closed(resource: Resource, now: datetime.time) -> bool:
 def latest_availability(resource: Resource) -> str | None:
     """The most recent tip's availability_signal for this resource.
 
-    Tips are Phase 5 (Group A, Task 3 wires them in here). Until then there
-    are no reports, which scores as neutral.
+    No tip scores as neutral (None → bonus 0). ``tip_set`` is ordered
+    newest-first on the model, so the first row is the latest report.
+    ``list(...all())`` uses a prefetch cache when ``rank_resources`` has
+    already loaded tips, instead of issuing one query per resource.
     """
-    return None
+    tips = list(resource.tip_set.all())
+    if not tips:
+        return None
+    return tips[0].availability_signal
 
 
 def score(
@@ -117,7 +122,7 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
     current_time = now.time()
 
     ranked = []
-    for resource in resources.select_related("building").prefetch_related("categories"):
+    for resource in resources.select_related("building").prefetch_related("categories", "tip_set"):
         miles = distance_miles(lat, lng, resource.latitude, resource.longitude)
         minutes = walk_minutes(miles)
         tier = best_tier(resource)

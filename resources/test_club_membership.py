@@ -14,7 +14,6 @@ from resources.clubs import (
     CANNOT_REMOVE_PRESIDENT,
     NO_PENDING_REQUEST,
     NOT_ACCEPTING_MEMBERS,
-    PRESIDENT_MUST_TRANSFER,
     add_member,
     approve_club,
     approve_join_request,
@@ -134,15 +133,10 @@ def test_officer_with_manage_flag_can_remove_a_member():
 
 
 @pytest.mark.django_db
-def test_president_cannot_leave_or_be_removed_on_this_branch():
+def test_president_cannot_be_removed_by_an_officer():
     club, president = _approved_club()
-    with pytest.raises(ValidationError) as leave_err:
-        leave_club(user=president, club=club)
-    assert PRESIDENT_MUST_TRANSFER in leave_err.value.messages
-
     other = get_user_model().objects.create_user(username="alex")
     add_member(actor=president, club=club, user=other)
-    # Giving the other user manage permission shouldn't let them dump the president.
     member = ClubMembership.objects.get(user=other, club=club)
     member.role = club.roles.get(rank=2)
     member.save()

@@ -318,6 +318,8 @@ class Club(models.Model):
     status. ``submitted_by`` is who filed the registration — needed to assign
     the rank-1 president on approval. ``approved_by`` is the admin who
     approved; rejection stores ``rejection_reason`` and keeps the club hidden.
+    ``awaiting_president_confirmation`` and ``nominated_president`` flag
+    automatic succession after a president leaves without transferring.
     """
 
     class Status(models.TextChoices):
@@ -342,6 +344,14 @@ class Club(models.Model):
         related_name="approved_clubs",
     )
     rejection_reason = models.TextField(blank=True)
+    awaiting_president_confirmation = models.BooleanField(default=False)
+    nominated_president = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="nominated_clubs",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = ClubQuerySet.as_manager()
@@ -458,7 +468,7 @@ class Tip(models.Model):
 
     Tips attach to resources only, not buildings or parking (per the plan).
     The most recent tip's ``availability_signal`` is wired into the Phase 4
-    Near Me ranking in a later task, replacing the neutral default.
+    Near Me ranking via ``ranking.latest_availability``.
 
     ``resource`` deliberately keeps Django's default reverse accessor
     (``resource.tip_set``) rather than a custom ``related_name``:

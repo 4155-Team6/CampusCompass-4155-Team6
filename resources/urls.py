@@ -44,6 +44,21 @@ urlpatterns = [
     path("clubs/<int:club_id>/members/", club_pages.club_members, name="club_members"),
     path("clubs/<int:club_id>/transfer/", club_pages.club_transfer, name="club_transfer"),
     path(
+        "clubs/<int:club_id>/transfer/submit/",
+        views.club_transfer_submit,
+        name="club_transfer_submit",
+    ),
+    path(
+        "clubs/<int:club_id>/nomination/accept/",
+        views.club_accept_nomination,
+        name="club_accept_nomination",
+    ),
+    path(
+        "clubs/<int:club_id>/nomination/pass/",
+        views.club_pass_nomination,
+        name="club_pass_nomination",
+    ),
+    path(
         "clubs/<int:club_id>/leave/confirm/",
         club_pages.club_leave_confirm,
         name="club_leave_confirm",

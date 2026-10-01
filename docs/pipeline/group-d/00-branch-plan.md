@@ -35,7 +35,7 @@ acceptance criteria in `01-plan.md` are met, not when the code is written.
 - [x] Phase 6 Task 5 — admin approval queue
 - [x] Phase 6 Task 6 — officer-add and student-request join flows
 - [x] Phase 6 Task 7 — voluntary leave and officer removal
-- [ ] Phase 6 Task 8 — ownership transfer and succession
+- [x] Phase 6 Task 8 — ownership transfer and succession
 
 ## Branches
 
@@ -130,7 +130,7 @@ Covers Phase 6 tasks 1–5:
 ## `group-d/phase6-join-leave`
 
 Base: `main` (club models already merged). Tasks 6–7 only. Task 8 stays
-on `group-d/phase6-succession` until Group A's `Notification` model exists.
+on `group-d/phase6-succession`.
 
 - [x] **Task 6 — joining.** `request_to_join`, `add_member`,
   `approve_join_request` in `resources/clubs.py`. Add/remove require
@@ -139,10 +139,14 @@ on `group-d/phase6-succession` until Group A's `Notification` model exists.
   Officer cannot add/approve with the default flags. Pending clubs do not
   accept join requests. `/clubs/<id>/` is the approved-club page.
 - [x] **Task 7 — leaving and removal.** `leave_club` and `remove_member`.
-  Presidents cannot leave or be removed here — that is task 8. A removed
-  row is reused if the student requests again (unique user+club).
-- [ ] **Task 8 — ownership transfer and succession.** Still blocked on
-  Group A's `Notification` model.
+  A removed row is reused if the student requests again (unique user+club).
+  Officers still cannot remove the sitting president.
+- [x] **Task 8 — ownership transfer and succession.** On
+  `group-d/phase6-succession`. Voluntary `transfer_presidency` demotes the
+  outgoing president to Member. A departing president nominates the
+  next-ranked member, writes a `Notification`, and sets
+  `awaiting_president_confirmation`. The nominee accepts or passes; a site
+  admin can `force_transfer_presidency`.
 
 ---
 
