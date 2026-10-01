@@ -8,9 +8,9 @@ the same layer). Parking facilities and their rates/capacities are likewise
 real, from the Visitor Parking layer (rate text) and PaTS's own facilities
 data (coordinates, total_spaces) captured in the same session.
 
-Resources (the specific rest spots, study nooks) are INVENTED and attached to
-real buildings — this matches the plan's "team-sourced, grows over time"
-approach for resource data. Vending and dining resources ARE real, sourced
+The resource list explicitly marks an initial block as invented/demo-only.
+Those entries do not establish the personal observation required by the plan.
+Vending and dining resources ARE real, sourced
 from UNCC's own Vending/Dining layers. Users and tips are fully fake, clearly
 labeled as test data.
 
@@ -415,7 +415,7 @@ BUILDINGS = [
 # rate_details is left blank ("") for every non-visitor facility: permit-based
 # lots and decks (resident, commuter, F&S, disability, special, additional)
 # use semester permits, not the per-visit hourly rate, and that pricing has
-# not been sourced. Only the five original visitor decks carry RATE_TEXT.
+# not been sourced. Only the four visitor facilities below carry RATE_TEXT.
 # ---------------------------------------------------------------------------
 
 RATE_TEXT = (
@@ -424,7 +424,7 @@ RATE_TEXT = (
 )
 
 PARKING_FACILITIES = [
-    # --- Visitor decks (original five; only ones with sourced rate text) ---
+    # --- Decks (only visitor facilities carry sourced rate text) ---
     {
         "name": "Union Deck",
         "facility_type": "deck",
@@ -740,8 +740,7 @@ PARKING_FACILITIES = [
 # the building. Both matched to buildings above via BL_ID == campus_number.
 #
 # Rest and Quiet Study entries have no equivalent public data source and are
-# INVENTED, attached to real buildings — matches the plan's "team-sourced,
-# grows over time" approach.
+# INVENTED, attached to real buildings; they do not establish personal observation.
 #
 # Resource names are unique across the whole list on purpose: the seed
 # command's get_or_create keys on name alone, so two resources sharing a name
@@ -757,50 +756,56 @@ RESOURCES = [
         "building": "Woodward Hall",
         "floor": "2",
         "categories": ["Rest"],
-        "description": "Couches near the east stairwell.",
+        "description": "Demo-only placeholder; not personally verified. Couches near the east stairwell.",
     },
     {
         "name": "4th floor study nook",
         "building": "Woodward Hall",
         "floor": "4",
         "categories": ["Quiet Study"],
-        "description": "Small enclosed room, seats about 4.",
+        "description": "Demo-only placeholder; not personally verified. Small enclosed room, seats about 4.",
     },
     {
         "name": "3rd floor silent zone",
         "building": "Atkins",
         "floor": "3",
         "categories": ["Quiet Study"],
+        "description": "Demo-only placeholder; not personally verified.",
     },
     {
         "name": "Halton Reading Room",
         "building": "Atkins",
         "floor": "1",
         "categories": ["Quiet Study", "Rest"],
+        "description": "Demo-only placeholder; not personally verified.",
     },
     {
         "name": "Atkins — lobby seating",
         "building": "Atkins",
         "floor": "1",
         "categories": ["Rest"],
+        "description": "Demo-only placeholder; not personally verified.",
     },
     {
         "name": "Charging bar, main lobby",
         "building": "Fretwell",
         "floor": "1",
         "categories": ["Charging"],
+        "description": "Demo-only placeholder; not personally verified.",
     },
     {
         "name": "Quiet corner near west entrance",
         "building": "Cameron Hall",
         "floor": "1",
         "categories": ["Quiet Study", "Rest"],
+        "description": "Demo-only placeholder; not personally verified.",
     },
     {
         "name": "Bench seating outside gym",
         "building": "Belk Gymnasium",
         "floor": None,
         "categories": ["Rest"],
+        "description": "Demo-only placeholder; not personally verified.",
     },
     {
         "name": "CHHS rings",
@@ -809,7 +814,7 @@ RESOURCES = [
         "longitude": -80.7332,
         "floor": None,
         "categories": ["Rest"],
-        "description": "Hammocks in the natural area.",
+        "description": "Demo-only placeholder; not personally verified. Hammocks in the natural area.",
     },
     # Demo-only / invented placeholders; not personally verified.
     {
@@ -864,8 +869,8 @@ RESOURCES = [
     # --- Real vending machines (BL_ID -> campus_number match) ---
     {
         "name": "Vending near elevators",
-        "building": "Cameron Hall",  # BL_ID 0096 is on Cameron's addr block; if this
-        # doesn't match Group A's numbering exactly, re-home by BL_ID 0096.
+        # Recorded BL_ID 0096 matches this building's campus_number.
+        "building": "University Recreation Center",
         "floor": "1",
         "categories": ["Food"],
         "description": "2 Beverage, 1 Snack, 1 Vengo. (real UNCC data, BL_ID 0096)",
