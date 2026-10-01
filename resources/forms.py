@@ -1,6 +1,7 @@
 """Forms for student-facing club registration and admin club approval."""
 
 from django import forms
+from django.contrib.auth import get_user_model
 
 from resources.clubs import DUPLICATE_CLUB_NAME_MESSAGE
 from resources.models import Club
@@ -32,3 +33,15 @@ class ClubAdminForm(forms.ModelForm):
                 {"rejection_reason": "A reason is required when rejecting a club."}
             )
         return cleaned
+
+
+class AddMemberForm(forms.Form):
+    username = forms.CharField(max_length=150, label="Student username")
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        user_model = get_user_model()
+        try:
+            return user_model.objects.get(username=username)
+        except user_model.DoesNotExist as error:
+            raise forms.ValidationError("No student with that username.") from error

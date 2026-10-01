@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}{{ club.name }} — Campus Compass{% endblock %}
+
+{% block content %}
+<section class="club-register">
+  <h1>{{ club.name }}</h1>
+  <p>Approved club.</p>
+
+  {% if user.is_authenticated %}
+    {% if membership and membership.status == member_status.ACTIVE %}
+      {% if membership.role and membership.role.rank != 1 %}
+        <form method="post" action="{% url 'club_leave' club.id %}">
+          {% csrf_token %}
+          <button type="submit">Leave club</button>
+        </form>
+      {% endif %}
+    {% elif membership and membership.status == member_status.REQUESTED %}
+      <p>Your join request is pending.</p>
+    {% else %}
+      <form method="post" action="{% url 'club_join' club.id %}">
+        {% csrf_token %}
+        <button type="submit">Request to join</button>
+      </form>
+    {% endif %}
+  {% else %}
+    <p>Sign in to request to join.</p>
+  {% endif %}
+
+  {% if can_approve %}
+    <h2>Pending requests</h2>
+    {% for pending in pending_requests %}
+      <p>
+        {{ pending.user.username }}
+        <form method="post" action="{% url 'club_approve_member' club.id pending.user_id %}">
+          {% csrf_token %}
+          <button type="submit">Approve</button>
+        </form>
+      </p>
+    {% empty %}
+      <p>No pending requests.</p>
+    {% endfor %}
+  {% endif %}
+
+  {% if can_manage %}
+    <h2>Add a member</h2>
+    <form method="post" action="{% url 'club_add_member' club.id %}">
+      {% csrf_token %}
+      {{ add_form.as_p }}
+      <button type="submit">Add</button>
+    </form>
+    <h2>Members</h2>
+    {% for member in active_members %}
+      <p>
+        {{ member.user.username }}
+        {% if member.role %}({{ member.role.title }}){% endif %}
+        {% if not member.role or member.role.rank != 1 %}
+          <form method="post" action="{% url 'club_remove_member' club.id member.user_id %}">
+            {% csrf_token %}
+            <button type="submit">Remove</button>
+          </form>
+        {% endif %}
+      </p>
+    {% endfor %}
+  {% endif %}
+</section>
+{% endblock %}
