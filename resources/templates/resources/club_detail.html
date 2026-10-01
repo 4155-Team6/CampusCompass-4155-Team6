@@ -11,9 +11,10 @@
   report back through Django messages on this page.
   The Manage section (id="manage") shows only to viewers who can approve
   or manage members. There is no role picker: role changes are admin-only.
-  Decline and Transfer presidency are "Coming soon" until Group D adds
-  them (07-pwa-and-phase6-plan.md §4.3 D-1, D-2). The succession banner's
-  flags aren't in D's context yet, so it never renders (D-3).
+  Decline now posts to D's club_decline_member (D-1 landed). Transfer
+  presidency is still "Coming soon" until Group D adds it
+  (07-pwa-and-phase6-plan.md §4.3 D-2). The succession banner's flags
+  aren't in D's context yet, so it never renders (D-3).
 {% endcomment %}
 
 {% block title %}{{ club.name }} — Campus Compass{% endblock %}
@@ -40,7 +41,12 @@
     <div class="cc-actions">
       <a class="cc-button cc-button--quiet" href="{% url 'club_leave_confirm' club.pk %}">Leave club</a>
     </div>
-  {% elif membership.status != member_status.REQUESTED %}
+  {% elif membership.status == member_status.REQUESTED %}
+    <form method="post" action="{% url 'club_leave' club.pk %}" class="cc-actions">
+      {% csrf_token %}
+      <button type="submit" class="cc-button cc-button--quiet">Withdraw request</button>
+    </form>
+  {% else %}
     <form method="post" action="{% url 'club_join' club.pk %}" class="cc-actions">
       {% csrf_token %}
       <button type="submit" class="cc-button">Request to join</button>
@@ -63,12 +69,14 @@
                   {% csrf_token %}
                   <button type="submit" class="cc-button cc-button--small">Approve</button>
                 </form>
-                <button type="button" class="cc-button cc-button--quiet cc-button--small" disabled>Decline</button>
+                <form method="post" action="{% url 'club_decline_member' club.pk pending.user_id %}" class="cc-inline-form">
+                  {% csrf_token %}
+                  <button type="submit" class="cc-button cc-button--quiet cc-button--small">Decline</button>
+                </form>
               </span>
             </li>
           {% endfor %}
         </ul>
-        <p class="cc-muted cc-coming-soon">Coming soon: declining a request isn't available yet.</p>
       {% else %}
         <p class="cc-muted">No pending requests.</p>
       {% endif %}

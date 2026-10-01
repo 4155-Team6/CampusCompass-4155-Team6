@@ -26,6 +26,11 @@ urlpatterns = [
         name="club_approve_member",
     ),
     path(
+        "clubs/<int:club_id>/members/<int:user_id>/decline/",
+        views.club_decline_member,
+        name="club_decline_member",
+    ),
+    path(
         "clubs/<int:club_id>/members/<int:user_id>/remove/",
         views.club_remove_member,
         name="club_remove_member",

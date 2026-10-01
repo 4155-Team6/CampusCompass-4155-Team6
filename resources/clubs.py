@@ -175,7 +175,7 @@ PRESIDENT_MUST_TRANSFER = (
     "The president must transfer ownership before leaving. That is a later task."
 )
 CANNOT_REMOVE_PRESIDENT = "The president cannot be removed this way. Transfer ownership first."
-NOT_A_MEMBER = "You are not an active member of this club."
+NOT_A_MEMBER = "You are not a member of this club, or have no pending request."
 NO_PENDING_REQUEST = "That student does not have a pending join request."
 USER_NOT_IN_CLUB = "That student is not in this club."
 
@@ -240,16 +240,29 @@ def _plain_member_role(club: Club) -> ClubRole:
 
 
 def request_to_join(*, user, club: Club) -> ClubMembership:
-    """Student join request. Reuses a removed row instead of inserting a duplicate."""
+    """Student join request. Reuses a removed row instead of inserting a duplicate.
+
+    The existence check races with a concurrent request for the same
+    (user, club) pair — two near-simultaneous requests (e.g. a double-tapped
+    button) can both pass it before either has inserted. The create() runs
+    in its own savepoint so a losing IntegrityError against the unique
+    (user, club) constraint rolls back only that savepoint, not the caller's
+    transaction, and falls through to the same handling an already-existing
+    row gets, instead of an unhandled 500.
+    """
     _require_approved(club)
     existing = ClubMembership.objects.filter(user=user, club=club).first()
     if existing is None:
-        return ClubMembership.objects.create(
-            user=user,
-            club=club,
-            role=None,
-            status=ClubMembership.Status.REQUESTED,
-        )
+        try:
+            with transaction.atomic():
+                return ClubMembership.objects.create(
+                    user=user,
+                    club=club,
+                    role=None,
+                    status=ClubMembership.Status.REQUESTED,
+                )
+        except IntegrityError:
+            existing = ClubMembership.objects.get(user=user, club=club)
     if existing.status == ClubMembership.Status.ACTIVE:
         raise ValidationError(ALREADY_A_MEMBER)
     if existing.status == ClubMembership.Status.REQUESTED:
@@ -261,19 +274,29 @@ def request_to_join(*, user, club: Club) -> ClubMembership:
 
 
 def add_member(*, actor, club: Club, user, role: ClubRole | None = None) -> ClubMembership:
-    """Officer with can_manage_members adds a student as an active member."""
+    """Officer with can_manage_members adds a student as an active member.
+
+    Same race as ``request_to_join``: the existence check can lose to a
+    concurrent insert for the same (user, club) pair (e.g. two officers
+    adding the same student at once). The create() runs in its own
+    savepoint so the loser is reported the normal way, not a 500.
+    """
     _require_approved(club)
     if not user_has_club_permission(actor, club, "can_manage_members"):
         raise ValidationError(CANNOT_MANAGE_MEMBERS)
     assigned_role = role or _plain_member_role(club)
     existing = ClubMembership.objects.filter(user=user, club=club).first()
     if existing is None:
-        return ClubMembership.objects.create(
-            user=user,
-            club=club,
-            role=assigned_role,
-            status=ClubMembership.Status.ACTIVE,
-        )
+        try:
+            with transaction.atomic():
+                return ClubMembership.objects.create(
+                    user=user,
+                    club=club,
+                    role=assigned_role,
+                    status=ClubMembership.Status.ACTIVE,
+                )
+        except IntegrityError:
+            existing = ClubMembership.objects.get(user=user, club=club)
     if existing.status == ClubMembership.Status.ACTIVE:
         raise ValidationError(ALREADY_A_MEMBER)
     existing.status = ClubMembership.Status.ACTIVE
@@ -296,9 +319,34 @@ def approve_join_request(*, actor, club: Club, user) -> ClubMembership:
     return existing
 
 
+def decline_join_request(*, actor, club: Club, user) -> ClubMembership:
+    """Anyone with can_approve_members (or the president fallback) declines a
+    request, the same permission ``approve_join_request`` checks. Unlike
+    ``remove_member``, this only ever touches a still-pending request."""
+    if not user_has_club_permission(actor, club, "can_approve_members"):
+        raise ValidationError(CANNOT_APPROVE_MEMBERS)
+    existing = ClubMembership.objects.filter(user=user, club=club).first()
+    if existing is None or existing.status != ClubMembership.Status.REQUESTED:
+        raise ValidationError(NO_PENDING_REQUEST)
+    existing.status = ClubMembership.Status.REMOVED
+    existing.save()
+    return existing
+
+
 def leave_club(*, user, club: Club) -> ClubMembership:
-    """Voluntary leave. Presidents cannot leave here — that is succession (task 8)."""
-    membership = _active_membership(user, club)
+    """Voluntary leave, or withdrawal of a still-pending join request.
+
+    Presidents cannot leave here — that is succession (task 8).
+    """
+    membership = (
+        ClubMembership.objects.filter(
+            user=user,
+            club=club,
+            status__in=[ClubMembership.Status.REQUESTED, ClubMembership.Status.ACTIVE],
+        )
+        .select_related("role")
+        .first()
+    )
     if membership is None:
         raise ValidationError(NOT_A_MEMBER)
     if membership.role_id and membership.role.rank == 1:

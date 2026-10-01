@@ -2043,20 +2043,52 @@ def test_leave_confirm_redirects_anyone_who_is_not_an_active_member(client, view
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_decline_is_a_disabled_button_outside_any_form(client):
-    import re
-
+def test_president_can_decline_a_pending_join_request(client):
     club, people = _p6_club()
+    requester = people["requester"]
     client.force_login(people["president"])
-    manage = _p6_manage(client.get(reverse("club_detail", args=[club.pk])).content.decode())
+    url = reverse("club_detail", args=[club.pk])
+    decline_url = reverse("club_decline_member", args=[club.pk, requester.pk])
+
+    manage = _p6_manage(client.get(url).content.decode())
+    assert f'<form method="post" action="{decline_url}"' in manage
+    assert manage.count(">Decline</button>") == 1
+
+    response = client.post(decline_url)
+    assert response.status_code == 302
+    assert _p6_status(requester, club) == ClubMembership.Status.REMOVED
+
+    manage = _p6_manage(client.get(url).content.decode())
+    assert "No pending requests." in manage
+
+    # A declined requester isn't stuck: they can ask again.
+    client.force_login(requester)
+    content = client.get(url).content.decode()
+    assert f'action="{reverse("club_join", args=[club.pk])}"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_requester_can_withdraw_their_own_pending_request(client):
+    club, people = _p6_club()
+    requester = people["requester"]
+    client.force_login(requester)
+    url = reverse("club_detail", args=[club.pk])
+    leave_url = reverse("club_leave", args=[club.pk])
+
+    content = client.get(url).content.decode()
+    assert f'<form method="post" action="{leave_url}"' in content
     assert (
-        '<button type="button" class="cc-button cc-button--quiet cc-button--small" disabled>'
-        "Decline</button>" in manage
+        '<button type="submit" class="cc-button cc-button--quiet">Withdraw request</button>'
+        in content
     )
-    # Every <form> closes before the Decline button starts.
-    for form in re.findall(r"<form\b.*?</form>", manage, flags=re.S):
-        assert "Decline" not in form
-    assert "Coming soon" in manage
+
+    response = client.post(leave_url)
+    assert response.status_code == 302
+    assert _p6_status(requester, club) == ClubMembership.Status.REMOVED
+
+    content = client.get(url).content.decode()
+    assert f'action="{reverse("club_join", args=[club.pk])}"' in content
 
 
 @pytest.mark.django_db

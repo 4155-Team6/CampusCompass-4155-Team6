@@ -1,5 +1,7 @@
 """Phase 6 tasks 6–7: join requests, officer add, leave, and removal."""
 
+from unittest.mock import patch
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -10,11 +12,13 @@ from resources.clubs import (
     CANNOT_APPROVE_MEMBERS,
     CANNOT_MANAGE_MEMBERS,
     CANNOT_REMOVE_PRESIDENT,
+    NO_PENDING_REQUEST,
     NOT_ACCEPTING_MEMBERS,
     PRESIDENT_MUST_TRANSFER,
     add_member,
     approve_club,
     approve_join_request,
+    decline_join_request,
     leave_club,
     register_club,
     remove_member,
@@ -218,3 +222,114 @@ def test_pending_club_has_no_public_detail_page(client):
     club = register_club(user=president, name="Hidden Org")
     response = client.get(reverse("club_detail", args=[club.pk]))
     assert response.status_code == 404
+
+
+# --- Regression coverage: race conditions and the decline/withdraw paths
+# flagged in docs/pipeline/group-b-plus-d/05-phase6-join-leave-and-login-bug-report.md
+
+
+@pytest.mark.django_db
+def test_request_to_join_race_is_reported_as_already_a_member_not_a_crash():
+    """Simulates two requests racing the pre-insert existence check: the
+    unique (user, club) constraint still blocks the second insert, and
+    request_to_join must report it the normal way, not let an
+    IntegrityError escape uncaught."""
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    add_member(actor=president, club=club, user=student)
+
+    with patch("resources.clubs.ClubMembership.objects.filter") as mock_filter:
+        mock_filter.return_value.first.return_value = None
+        with pytest.raises(ValidationError) as err:
+            request_to_join(user=student, club=club)
+
+    assert ALREADY_A_MEMBER in err.value.messages
+    assert ClubMembership.objects.filter(user=student, club=club).count() == 1
+
+
+@pytest.mark.django_db
+def test_add_member_race_is_reported_as_already_a_member_not_a_crash():
+    """Same race, triggered from the officer side: two officers adding the
+    same student at once."""
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    add_member(actor=president, club=club, user=student)
+
+    with patch("resources.clubs.ClubMembership.objects.filter") as mock_filter:
+        mock_filter.return_value.first.return_value = None
+        with pytest.raises(ValidationError) as err:
+            add_member(actor=president, club=club, user=student)
+
+    assert ALREADY_A_MEMBER in err.value.messages
+    assert ClubMembership.objects.filter(user=student, club=club).count() == 1
+
+
+@pytest.mark.django_db
+def test_member_can_withdraw_a_pending_join_request():
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    request_to_join(user=student, club=club)
+
+    withdrawn = leave_club(user=student, club=club)
+
+    assert withdrawn.status == ClubMembership.Status.REMOVED
+    assert withdrawn.role_id is None
+    assert ClubMembership.objects.filter(user=student, club=club).count() == 1
+
+
+@pytest.mark.django_db
+def test_officer_can_decline_a_pending_join_request():
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    request_to_join(user=student, club=club)
+
+    declined = decline_join_request(actor=president, club=club, user=student)
+
+    assert declined.status == ClubMembership.Status.REMOVED
+    # A declined student can request again rather than being stuck forever.
+    again = request_to_join(user=student, club=club)
+    assert again.status == ClubMembership.Status.REQUESTED
+
+
+@pytest.mark.django_db
+def test_decline_requires_can_approve_members_permission():
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    bystander = get_user_model().objects.create_user(username="bystander")
+    request_to_join(user=student, club=club)
+
+    with pytest.raises(ValidationError) as err:
+        decline_join_request(actor=bystander, club=club, user=student)
+    assert CANNOT_APPROVE_MEMBERS in err.value.messages
+
+
+@pytest.mark.django_db
+def test_decline_with_no_pending_request_is_refused():
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+
+    with pytest.raises(ValidationError) as err:
+        decline_join_request(actor=president, club=club, user=student)
+    assert NO_PENDING_REQUEST in err.value.messages
+
+
+@pytest.mark.django_db
+def test_club_detail_withdraw_and_reject_views(client):
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+
+    client.force_login(student)
+    client.post(reverse("club_join", args=[club.pk]))
+    withdraw = client.post(reverse("club_leave", args=[club.pk]))
+    assert withdraw.status_code == 302
+    assert (
+        ClubMembership.objects.get(user=student, club=club).status == ClubMembership.Status.REMOVED
+    )
+
+    client.post(reverse("club_join", args=[club.pk]))
+    client.force_login(president)
+    reject = client.post(reverse("club_decline_member", args=[club.pk, student.pk]))
+    assert reject.status_code == 302
+    assert (
+        ClubMembership.objects.get(user=student, club=club).status == ClubMembership.Status.REMOVED
+    )

@@ -27,6 +27,7 @@ from django.views.decorators.http import require_safe
 from .clubs import (
     add_member,
     approve_join_request,
+    decline_join_request,
     leave_club,
     register_club,
     remove_member,
@@ -360,6 +361,21 @@ def club_approve_member(request, club_id, user_id):
         try:
             approve_join_request(actor=request.user, club=club, user=target)
             messages.success(request, "Join request approved.")
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+    return redirect("club_detail", club_id=club.pk)
+
+
+def club_decline_member(request, club_id, user_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        target = get_object_or_404(get_user_model(), pk=user_id)
+        try:
+            decline_join_request(actor=request.user, club=club, user=target)
+            messages.success(request, "Join request declined.")
         except ValidationError as error:
             messages.error(request, error.messages[0] if error.messages else str(error))
     return redirect("club_detail", club_id=club.pk)
