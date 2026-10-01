@@ -9,12 +9,21 @@ is simpler and faster than a separate endpoint; if the dataset outgrows that,
 """
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 
-from .clubs import register_club
-from .forms import ClubRegistrationForm
-from .models import Building, Category, Resource
+from .clubs import (
+    add_member,
+    approve_join_request,
+    leave_club,
+    register_club,
+    remove_member,
+    request_to_join,
+    user_has_club_permission,
+)
+from .forms import AddMemberForm, ClubRegistrationForm
+from .models import Building, Category, Club, ClubMembership, Resource
 
 
 def map_payload() -> dict:
@@ -104,3 +113,119 @@ def register_club_view(request):
     else:
         form = ClubRegistrationForm()
     return render(request, "resources/club_register.html", {"form": form})
+
+
+def _require_signed_in(request):
+    if request.user.is_authenticated:
+        return None
+    messages.error(request, "You need to be signed in to do that.")
+    return redirect("landing")
+
+
+def club_detail(request, club_id):
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    membership = None
+    if request.user.is_authenticated:
+        membership = ClubMembership.objects.filter(user=request.user, club=club).first()
+    can_approve = user_has_club_permission(request.user, club, "can_approve_members")
+    can_manage = user_has_club_permission(request.user, club, "can_manage_members")
+    pending = (
+        club.memberships.filter(status=ClubMembership.Status.REQUESTED).select_related("user")
+        if can_approve
+        else []
+    )
+    active = (
+        club.memberships.filter(status=ClubMembership.Status.ACTIVE).select_related("user", "role")
+        if can_manage or can_approve
+        else []
+    )
+    return render(
+        request,
+        "resources/club_detail.html",
+        {
+            "club": club,
+            "membership": membership,
+            "can_approve": can_approve,
+            "can_manage": can_manage,
+            "pending_requests": pending,
+            "active_members": active,
+            "add_form": AddMemberForm() if can_manage else None,
+            "member_status": ClubMembership.Status,
+        },
+    )
+
+
+def club_join(request, club_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        try:
+            request_to_join(user=request.user, club=club)
+            messages.success(request, "Join request sent.")
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+    return redirect("club_detail", club_id=club.pk)
+
+
+def club_leave(request, club_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        try:
+            leave_club(user=request.user, club=club)
+            messages.success(request, "You left the club.")
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+    return redirect("club_detail", club_id=club.pk)
+
+
+def club_add_member(request, club_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        form = AddMemberForm(request.POST)
+        if form.is_valid():
+            try:
+                add_member(actor=request.user, club=club, user=form.cleaned_data["username"])
+                messages.success(request, "Member added.")
+            except ValidationError as error:
+                messages.error(request, error.messages[0] if error.messages else str(error))
+        else:
+            messages.error(request, form.errors.as_text())
+    return redirect("club_detail", club_id=club.pk)
+
+
+def club_approve_member(request, club_id, user_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        target = get_object_or_404(get_user_model(), pk=user_id)
+        try:
+            approve_join_request(actor=request.user, club=club, user=target)
+            messages.success(request, "Join request approved.")
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+    return redirect("club_detail", club_id=club.pk)
+
+
+def club_remove_member(request, club_id, user_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        target = get_object_or_404(get_user_model(), pk=user_id)
+        try:
+            remove_member(actor=request.user, club=club, user=target)
+            messages.success(request, "Member removed.")
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+    return redirect("club_detail", club_id=club.pk)

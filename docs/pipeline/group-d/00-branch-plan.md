@@ -33,8 +33,8 @@ acceptance criteria in `01-plan.md` are met, not when the code is written.
 - [x] Phase 6 Task 3 — `ClubMembership`
 - [x] Phase 6 Task 4 — president role created on approval
 - [x] Phase 6 Task 5 — admin approval queue
-- [ ] Phase 6 Task 6 — officer-add and student-request join flows
-- [ ] Phase 6 Task 7 — voluntary leave and officer removal
+- [x] Phase 6 Task 6 — officer-add and student-request join flows
+- [x] Phase 6 Task 7 — voluntary leave and officer removal
 - [ ] Phase 6 Task 8 — ownership transfer and succession
 
 ## Branches
@@ -43,7 +43,8 @@ acceptance criteria in `01-plan.md` are met, not when the code is written.
 |---|---|---|
 | `group-d/phase5` | `main` | Phase 5 tasks 6–7, plus Task 5 test follow-up |
 | `group-d/phase6-club-models` | `main`, after `group-d/phase5` merges | Phase 6 tasks 1–5 |
-| `group-d/phase6-membership` | `group-d/phase6-club-models` | Phase 6 tasks 6–8 |
+| `group-d/phase6-join-leave` | `main` | Phase 6 tasks 6–7 |
+| `group-d/phase6-succession` | `main`, after Notifications exist | Phase 6 task 8 |
 
 Phase 6 is split across two branches because eight tasks spanning three
 models, an admin queue, membership views and succession logic is too much for
@@ -126,30 +127,22 @@ Covers Phase 6 tasks 1–5:
 
 ---
 
-## `group-d/phase6-membership`
+## `group-d/phase6-join-leave`
 
-Base: `group-d/phase6`.
+Base: `main` (club models already merged). Tasks 6–7 only. Task 8 stays
+on `group-d/phase6-succession` until Group A's `Notification` model exists.
 
-Covers Phase 6 tasks 6–8:
-
-- [ ] **Task 6 — joining.** Officers may add members directly; students may
-  request to join. Anyone holding `can_approve_members` may approve. Until a
-  club has someone else with that permission, the president approves.
-- [ ] **Task 7 — leaving and removal.** Members may leave voluntarily;
-  officers holding `can_manage_members` may remove them.
-- [ ] **Task 8 — ownership transfer and succession.** A voluntary hand-off
-  drops the outgoing president to plain member. A president who leaves has
-  their role removed entirely. A president departing without transferring
-  triggers automatic nomination of the next-lowest rank, notified in-app to
-  confirm or pass it on, with the club flagged as awaiting confirmation. When
-  no ranked member remains, a site admin force-transfers.
-
-### Dependency to resolve before starting
-
-Task 8 requires notifying the nominated member, and the `Notification` model
-is Group A's Phase 5 Task 8, which does not exist yet. Confirm a timeline with
-Group A before this branch starts. This is the reason the Phase 6 split falls
-where it does — tasks 1–5 can proceed regardless.
+- [x] **Task 6 — joining.** `request_to_join`, `add_member`,
+  `approve_join_request` in `resources/clubs.py`. Add/remove require
+  `can_manage_members`; approving a request requires `can_approve_members`.
+  If nobody holds that flag, the rank-1 president may still act. Rank-3
+  Officer cannot add/approve with the default flags. Pending clubs do not
+  accept join requests. `/clubs/<id>/` is the approved-club page.
+- [x] **Task 7 — leaving and removal.** `leave_club` and `remove_member`.
+  Presidents cannot leave or be removed here — that is task 8. A removed
+  row is reused if the student requests again (unique user+club).
+- [ ] **Task 8 — ownership transfer and succession.** Still blocked on
+  Group A's `Notification` model.
 
 ---
 
