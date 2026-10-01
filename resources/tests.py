@@ -2282,7 +2282,11 @@ def test_nav_is_four_tabs_and_no_sign_in_register_or_report_links(client, url):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_login_page_never_shows_the_demo_usernames_or_password(client):
+def test_login_page_shows_the_demo_usernames_and_password(client):
+    """Deliberate, documented tradeoff (see StudentLoginView's docstring and
+    docs/pipeline/group-b-plus-d/05-phase6-join-leave-and-login-bug-report.md,
+    BUG-3): a midterm demo shouldn't depend on reading setup.md, so the
+    shared demo credentials are shown on this public, unauthenticated page."""
     from resources.seed_demo_data import TEST_ACCOUNT_PASSWORD
 
     call_command("seed_demo")
@@ -2291,15 +2295,15 @@ def test_login_page_never_shows_the_demo_usernames_or_password(client):
         .objects.filter(username__startswith="test-")
         .values_list("username", flat=True)
     )
-    assert usernames  # the seed made test accounts to leave out
+    assert usernames  # the seed made test accounts to show
     content = client.get(reverse("login")).content.decode()
     assert (
         "Campus Compass is a class project. Sign in with a test account provided by the team."
         in content
     )
-    assert TEST_ACCOUNT_PASSWORD not in content
+    assert TEST_ACCOUNT_PASSWORD in content
     for username in usernames:
-        assert username not in content
+        assert username in content
 
 
 @pytest.mark.django_db

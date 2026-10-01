@@ -38,6 +38,7 @@ from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
 from .models import Building, Category, Club, ClubMembership, ParkingFacility, Report, Resource
 from .ranking import rank_resources
 from .rate_limit import SubmissionLimitExceeded
+from .seed_demo_data import TEST_ACCOUNT_PASSWORD
 
 
 def map_payload() -> dict:
@@ -118,11 +119,23 @@ def campus_map(request):
 
 
 class StudentLoginView(LoginView):
-    """Student sign-in. Demo account credentials are documented in setup.md,
-    not shown on this public, unauthenticated form.
+    """Student sign-in. Demo account names and the shared seed password are
+    shown on the form so a midterm demo does not depend on reading setup.md.
+
+    This is a deliberate, known tradeoff: it lets anyone who reaches the
+    public site sign in as a demo account and consume its rate limit or
+    churn its club memberships (flagged in
+    docs/pipeline/group-b-plus-d/05-phase6-join-leave-and-login-bug-report.md,
+    BUG-3). Kept anyway because the accounts are fictional, demo
+    convenience outweighs it for this class project, and the team has
+    chosen not to revisit it.
     """
 
     template_name = "registration/login.html"
+    extra_context = {
+        "demo_usernames": "test-0001, test-0002, test-0003",
+        "demo_password": TEST_ACCOUNT_PASSWORD,
+    }
 
 
 NEAR_ME_LIMIT = 20
