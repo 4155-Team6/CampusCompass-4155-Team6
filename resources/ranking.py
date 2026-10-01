@@ -88,13 +88,15 @@ def latest_availability(resource: Resource) -> str | None:
     """The most recent tip's availability_signal for this resource, or None
     if it has none, which scores as neutral.
 
-    Tip.Meta.ordering is already ``-created_at``, so ``.first()`` is the
-    latest tip with no extra sorting logic needed here. Callers that rank
-    many resources should ``prefetch_related("tip_set")`` first (as
-    ``rank_resources`` does below) so this doesn't add a query per resource.
+    Tip.Meta.ordering is already ``-created_at``, so the first cached row is
+    the latest report. ``list(...all())`` uses the prefetch cache when
+    ``rank_resources`` has loaded ``tip_set``; ``.first()`` would issue a new
+    query per resource and break the ranking query-count test.
     """
-    latest = resource.tip_set.first()
-    return latest.availability_signal if latest else None
+    tips = list(resource.tip_set.all())
+    if not tips:
+        return None
+    return tips[0].availability_signal
 
 
 def score(

@@ -11,10 +11,8 @@
   report back through Django messages on this page.
   The Manage section (id="manage") shows only to viewers who can approve
   or manage members. There is no role picker: role changes are admin-only.
-  Decline now posts to D's club_decline_member (D-1 landed). Transfer
-  presidency is still "Coming soon" until Group D adds it
-  (07-pwa-and-phase6-plan.md §4.3 D-2). The succession banner's flags
-  aren't in D's context yet, so it never renders (D-3).
+  Decline posts to D's club_decline_member. Transfer presidency posts to
+  D's club_transfer_submit. Succession flags come from D's club_detail.
 {% endcomment %}
 
 {% block title %}{{ club.name }} — Campus Compass{% endblock %}

@@ -25,13 +25,16 @@ from django.urls import reverse
 from django.views.decorators.http import require_safe
 
 from .clubs import (
+    accept_nomination,
     add_member,
     approve_join_request,
     decline_join_request,
     leave_club,
+    pass_nomination,
     register_club,
     remove_member,
     request_to_join,
+    transfer_presidency,
     user_has_club_permission,
 )
 from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
@@ -309,6 +312,19 @@ def club_detail(request, club_id):
             "active_members": active,
             "add_form": AddMemberForm() if can_manage else None,
             "member_status": ClubMembership.Status,
+            "awaiting_president_confirmation": club.awaiting_president_confirmation,
+            "is_nominee": bool(
+                request.user.is_authenticated and club.nominated_president_id == request.user.id
+            ),
+            "pass_candidates": (
+                club.memberships.filter(status=ClubMembership.Status.ACTIVE)
+                .exclude(user=request.user)
+                .select_related("user", "role")
+                if (
+                    request.user.is_authenticated and club.nominated_president_id == request.user.id
+                )
+                else []
+            ),
         },
     )
 
@@ -399,6 +415,50 @@ def club_remove_member(request, club_id, user_id):
         try:
             remove_member(actor=request.user, club=club, user=target)
             messages.success(request, "Member removed.")
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+    return redirect("club_detail", club_id=club.pk)
+
+
+def club_transfer_submit(request, club_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        target = get_object_or_404(get_user_model(), pk=request.POST.get("new_president") or 0)
+        try:
+            transfer_presidency(actor=request.user, club=club, user=target)
+            messages.success(request, "Presidency transferred.")
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+    return redirect("club_detail", club_id=club.pk)
+
+
+def club_accept_nomination(request, club_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        try:
+            accept_nomination(user=request.user, club=club)
+            messages.success(request, "You are now president.")
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+    return redirect("club_detail", club_id=club.pk)
+
+
+def club_pass_nomination(request, club_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        target = get_object_or_404(get_user_model(), pk=request.POST.get("to_user") or 0)
+        try:
+            pass_nomination(user=request.user, club=club, to_user=target)
+            messages.success(request, "Nomination passed on.")
         except ValidationError as error:
             messages.error(request, error.messages[0] if error.messages else str(error))
     return redirect("club_detail", club_id=club.pk)

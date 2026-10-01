@@ -8,7 +8,7 @@
   - Phase 6 tasks 6–7 (join / add / leave / remove) are on `main` (PR #37).
   - Student login, ParkingFacility map pins, and the report form are on
     `complete-issues-6-17-20`.
-  - Phase 6 task 8 (succession) waits on Group A's `Notification` model.
+  - Phase 6 task 8 (succession) is on `group-d/phase6-succession`.
 - Events (posting, registration, waitlists) are Group A backend / Group B
   UI — do not build event logic here.
 

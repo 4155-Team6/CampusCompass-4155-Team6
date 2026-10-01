@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 
 {% comment %}
-  Transfer presidency (Phase 6-UI task 3, shell only; resources.club_pages.club_transfer).
-  The member choice and the button are disabled and there is no <form>.
-  When Group D adds transfer_presidency and its view (07 plan §4.3 D-2),
-  this becomes a POST form to D's route.
+  Transfer presidency. GET is Group B's page; the form posts to Group D's
+  club_transfer_submit, which calls transfer_presidency.
 {% endcomment %}
 
 {% block title %}Transfer presidency — {{ club.name }} — Campus Compass{% endblock %}
@@ -15,26 +13,30 @@
 <section class="cc-page cc-page--narrow">
   <h1>{{ club.name }}</h1>
   <p class="cc-sub">Hand the presidency to another active member.</p>
-  <p class="cc-muted cc-coming-soon">Coming soon: handing over the presidency isn't available yet.</p>
 
   {% if candidates %}
-    <fieldset class="cc-choices" disabled>
-      <legend>New president</legend>
-      {% for candidate in candidates %}
-        <label>
-          <input type="radio" name="new_president" value="{{ candidate.user_id }}" disabled>
-          {{ candidate.user.get_full_name|default:candidate.user.username }}
-          <span class="cc-muted">{% if candidate.role %}{{ candidate.role.title }}{% else %}Member{% endif %}</span>
-        </label>
-      {% endfor %}
-    </fieldset>
+    <form method="post" action="{% url 'club_transfer_submit' club.pk %}">
+      {% csrf_token %}
+      <fieldset class="cc-choices">
+        <legend>New president</legend>
+        {% for candidate in candidates %}
+          <label>
+            <input type="radio" name="new_president" value="{{ candidate.user_id }}" required>
+            {{ candidate.user.get_full_name|default:candidate.user.username }}
+            <span class="cc-muted">{% if candidate.role %}{{ candidate.role.title }}{% else %}Member{% endif %}</span>
+          </label>
+        {% endfor %}
+      </fieldset>
+      <div class="cc-actions">
+        <button type="submit" class="cc-button">Transfer presidency</button>
+        <a class="cc-button cc-button--quiet" href="{% url 'club_detail' club.pk %}#manage">Back to the club</a>
+      </div>
+    </form>
   {% else %}
     <p class="cc-muted">There are no other active members to hand the presidency to.</p>
+    <div class="cc-actions">
+      <a class="cc-button cc-button--quiet" href="{% url 'club_detail' club.pk %}#manage">Back to the club</a>
+    </div>
   {% endif %}
-
-  <div class="cc-actions">
-    <button type="button" class="cc-button" disabled>Transfer presidency</button>
-    <a class="cc-button cc-button--quiet" href="{% url 'club_detail' club.pk %}#manage">Back to the club</a>
-  </div>
 </section>
 {% endblock %}
