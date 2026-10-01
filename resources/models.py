@@ -293,10 +293,21 @@ class Report(models.Model):
     def __str__(self) -> str:
         return f"{self.get_target_type_display()} report #{self.target_id} ({self.status})"
 
+    def clean(self):
+        # Mirrors save()'s check so Django admin's "Add" form surfaces the
+        # cap as a normal validation error (full_clean runs before save())
+        # instead of an unhandled SubmissionLimitExceeded escaping save().
+        super().clean()
+        if self._state.adding and self.user_id:
+            from resources.rate_limit import assert_can_submit
+
+            assert_can_submit(self.user)
+
     def save(self, *args, **kwargs):
         # New submissions share the 25-per-7-days cap with tips and club
         # registrations (Phase 5 Task 7). Updates (status changes in admin)
-        # do not consume a slot.
+        # do not consume a slot. Also enforced in clean() (see above) so the
+        # admin's "Add" form rejects this before save() is ever called.
         if self._state.adding and self.user_id:
             from resources.rate_limit import assert_can_submit
 
@@ -368,6 +379,16 @@ class Club(models.Model):
     @property
     def is_visible(self) -> bool:
         return self.status == self.Status.APPROVED
+
+    def clean(self):
+        # Mirrors save()'s check so Django admin's "Add" form surfaces the
+        # cap as a normal validation error instead of an unhandled
+        # SubmissionLimitExceeded escaping save().
+        super().clean()
+        if self._state.adding and self.submitted_by_id:
+            from resources.rate_limit import assert_can_submit
+
+            assert_can_submit(self.submitted_by)
 
     def save(self, *args, **kwargs):
         if self._state.adding and self.submitted_by_id:
@@ -510,9 +531,20 @@ class Tip(models.Model):
             f"{self.get_availability_signal_display()}"
         )
 
+    def clean(self):
+        # Mirrors save()'s check so Django admin's "Add" form surfaces the
+        # cap as a normal validation error instead of an unhandled
+        # SubmissionLimitExceeded escaping save().
+        super().clean()
+        if self._state.adding and self.user_id:
+            from resources.rate_limit import assert_can_submit
+
+            assert_can_submit(self.user)
+
     def save(self, *args, **kwargs):
         # New tips share the 25-per-7-days cap with reports and club
         # registrations (Phase 5 Task 7), the same way Report.save does.
+        # Also enforced in clean() (see above) for the admin's "Add" form.
         if self._state.adding and self.user_id:
             from resources.rate_limit import assert_can_submit
 

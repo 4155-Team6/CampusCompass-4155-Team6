@@ -85,12 +85,13 @@ def is_closed(resource: Resource, now: datetime.time) -> bool:
 
 
 def latest_availability(resource: Resource) -> str | None:
-    """The most recent tip's availability_signal for this resource.
+    """The most recent tip's availability_signal for this resource, or None
+    if it has none, which scores as neutral.
 
-    No tip scores as neutral (None → bonus 0). ``tip_set`` is ordered
-    newest-first on the model, so the first row is the latest report.
-    ``list(...all())`` uses a prefetch cache when ``rank_resources`` has
-    already loaded tips, instead of issuing one query per resource.
+    Tip.Meta.ordering is already ``-created_at``, so the first cached row is
+    the latest report. ``list(...all())`` uses the prefetch cache when
+    ``rank_resources`` has loaded ``tip_set``; ``.first()`` would issue a new
+    query per resource and break the ranking query-count test.
     """
     tips = list(resource.tip_set.all())
     if not tips:
