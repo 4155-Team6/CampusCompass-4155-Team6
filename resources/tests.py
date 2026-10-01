@@ -32,6 +32,7 @@ from resources.models import (
     Report,
     Resource,
     StudentProfile,
+    Tip,
 )
 
 # The Django admin's own change_form template and our LatLngMapWidget both use
@@ -649,6 +650,96 @@ def test_admin_report_queue_shows_contradictory_reports_as_separate_rows(admin_c
     assert "This vending machine is fully stocked." in content
 
 
+def _user_at_the_submission_cap(username):
+    """A user with exactly SUBMISSION_CAP existing reports, so their next
+    submission of any kind should be rejected."""
+    from resources.rate_limit import SUBMISSION_CAP
+
+    user = get_user_model().objects.create_user(username=username)
+    for i in range(SUBMISSION_CAP):
+        Report.objects.create(
+            user=user, target_type=Report.TargetType.RESOURCE, target_id=1, description=f"r{i}"
+        )
+    return user
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_admin_report_add_rejects_a_capped_user_without_crashing(admin_client):
+    """BUG-11: Report.save() raising SubmissionLimitExceeded used to escape
+    ModelAdmin.save_model as an unhandled 500. clean() now catches it during
+    the admin's own form validation, same as any other model error."""
+    capped = _user_at_the_submission_cap("capped-report")
+
+    response = admin_client.post(
+        reverse("admin:resources_report_add"),
+        {
+            "user": capped.pk,
+            "target_type": Report.TargetType.RESOURCE,
+            "target_id": 1,
+            "description": "overflow via admin",
+            "status": Report.Status.OPEN,
+        },
+    )
+
+    assert response.status_code == 200  # re-rendered form, not a crash
+    assert b"Submission limit of 25 per 7 days reached" in response.content
+    assert Report.objects.filter(user=capped).count() == 25
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_admin_tip_add_rejects_a_capped_user_without_crashing(admin_client):
+    """Same fix as above, for Tip."""
+    capped = _user_at_the_submission_cap("capped-tip")
+    resource = Resource.objects.create(
+        name="Vending machine", latitude=Decimal("35.3"), longitude=Decimal("-80.7")
+    )
+
+    response = admin_client.post(
+        reverse("admin:resources_tip_add"),
+        {
+            "user": capped.pk,
+            "resource": resource.pk,
+            "text": "overflow via admin",
+            "availability_signal": "empty",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Submission limit of 25 per 7 days reached" in response.content
+    assert not Tip.objects.filter(user=capped).exists()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_admin_club_add_rejects_a_capped_user_without_crashing(admin_client):
+    """Same fix as above, for Club."""
+    capped = _user_at_the_submission_cap("capped-club")
+
+    response = admin_client.post(
+        reverse("admin:resources_club_add"),
+        {
+            "name": "Overflow Club",
+            "status": Club.Status.PENDING,
+            "submitted_by": capped.pk,
+            "rejection_reason": "",
+            "roles-TOTAL_FORMS": "0",
+            "roles-INITIAL_FORMS": "0",
+            "roles-MIN_NUM_FORMS": "0",
+            "roles-MAX_NUM_FORMS": "1000",
+            "memberships-TOTAL_FORMS": "0",
+            "memberships-INITIAL_FORMS": "0",
+            "memberships-MIN_NUM_FORMS": "0",
+            "memberships-MAX_NUM_FORMS": "1000",
+        },
+    )
+
+    assert response.status_code == 200
+    assert b"Submission limit of 25 per 7 days reached" in response.content
+    assert not Club.objects.filter(name="Overflow Club").exists()
+
+
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
 def test_map_payload_includes_buildings_resources_and_standalone(client):
@@ -977,6 +1068,43 @@ def test_closed_resource_is_penalised_and_blank_hours_are_not():
     assert [r.resource.name for r in ranking.rank_resources(*_ORIGIN, now=evening)][0] == (
         "Vending machine"
     )
+
+
+@pytest.mark.django_db
+def test_latest_availability_reads_the_most_recent_tip():
+    """BUG-9: latest_availability was a hardcoded stub that always returned
+    None, so a resource's most recent tip never affected its Near Me score.
+    Tip.Meta.ordering is -created_at, so the latest tip should win even when
+    an older, different-signal tip exists."""
+    food = Category.objects.create(name="Food", rank_tier=2)
+    cafe = _resource_minutes_away("Café", food, 1)
+    user = get_user_model().objects.create_user(username="tipper")
+
+    assert ranking.latest_availability(cafe) is None
+
+    Tip.objects.create(user=user, resource=cafe, availability_signal="full")
+    assert ranking.latest_availability(cafe) == "full"
+
+    Tip.objects.create(user=user, resource=cafe, availability_signal="empty")
+    assert ranking.latest_availability(cafe) == "empty"
+
+
+@pytest.mark.django_db
+def test_a_resource_with_a_recent_full_tip_ranks_lower_than_one_reported_empty():
+    """Plan's Phase 5 acceptance criterion, worked end to end through
+    rank_resources rather than just the score() formula in isolation."""
+    food = Category.objects.create(name="Food", rank_tier=2)
+    full_cafe = _resource_minutes_away("Packed café", food, 1)
+    empty_cafe = _resource_minutes_away("Open café", food, 1)
+    user = get_user_model().objects.create_user(username="tipper")
+    Tip.objects.create(user=user, resource=full_cafe, availability_signal="full")
+    Tip.objects.create(user=user, resource=empty_cafe, availability_signal="empty")
+
+    ranked = {r.resource.name: r for r in ranking.rank_resources(*_ORIGIN)}
+
+    assert ranked["Packed café"].availability == "full"
+    assert ranked["Open café"].availability == "empty"
+    assert ranked["Open café"].score > ranked["Packed café"].score
 
 
 def test_hours_that_run_past_midnight():

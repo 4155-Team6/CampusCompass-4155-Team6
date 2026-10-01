@@ -85,12 +85,16 @@ def is_closed(resource: Resource, now: datetime.time) -> bool:
 
 
 def latest_availability(resource: Resource) -> str | None:
-    """The most recent tip's availability_signal for this resource.
+    """The most recent tip's availability_signal for this resource, or None
+    if it has none, which scores as neutral.
 
-    Tips are Phase 5 (Group A, Task 3 wires them in here). Until then there
-    are no reports, which scores as neutral.
+    Tip.Meta.ordering is already ``-created_at``, so ``.first()`` is the
+    latest tip with no extra sorting logic needed here. Callers that rank
+    many resources should ``prefetch_related("tip_set")`` first (as
+    ``rank_resources`` does below) so this doesn't add a query per resource.
     """
-    return None
+    latest = resource.tip_set.first()
+    return latest.availability_signal if latest else None
 
 
 def score(
@@ -117,7 +121,7 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
     current_time = now.time()
 
     ranked = []
-    for resource in resources.select_related("building").prefetch_related("categories"):
+    for resource in resources.select_related("building").prefetch_related("categories", "tip_set"):
         miles = distance_miles(lat, lng, resource.latitude, resource.longitude)
         minutes = walk_minutes(miles)
         tier = best_tier(resource)
