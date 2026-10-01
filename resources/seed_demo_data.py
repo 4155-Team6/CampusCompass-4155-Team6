@@ -1262,3 +1262,66 @@ SAMPLE_TIPS = [
         "availability_signal": "empty",
     },
 ]
+
+# ---------------------------------------------------------------------------
+# Clubs — fake, illustrating registration, approval, and roles. The first
+# member listed with role "President" is who seed_demo registers the club
+# as (Club.submitted_by), matching register_club's real rules.
+#
+# "description" and "contact" are not yet fields on the Club model, so
+# seed_demo doesn't write them anywhere — kept here so they're ready to use
+# once/if the model grows them, rather than losing this data now.
+# ---------------------------------------------------------------------------
+
+CLUBS = [
+    {
+        "name": "Charlotte Robotics Club",
+        "description": "Builds and competes with student-designed robots; open to all majors.",
+        "contact": "robotics-club-demo@example.edu",
+        "status": "approved",
+        "members": [
+            {"user": "test-0001", "role": "President"},
+            {"user": "test-0002", "role": "Treasurer"},
+            {"user": "test-0003", "role": "Member"},
+        ],
+    },
+    {
+        "name": "Charlotte Hiking Society",
+        "description": "Weekend hikes and outdoor trips around the Charlotte area.",
+        "contact": "hiking-society-demo@example.edu",
+        "status": "approved",
+        "members": [
+            {"user": "test-0002", "role": "President"},
+            {"user": "test-0003", "role": "Vice President"},
+        ],
+    },
+    {
+        "name": "Culinary Creators Club",
+        "description": "Cooking demos, recipe swaps, and a monthly potluck.",
+        "contact": "culinary-club-demo@example.edu",
+        "status": "pending",
+        "members": [
+            {"user": "test-0003", "role": "President"},
+        ],
+    },
+    {
+        "name": "Debate & Discourse Society",
+        "description": "Weekly debates on current topics, open format.",
+        "contact": "debate-society-demo@example.edu",
+        "status": "approved",
+        "members": [
+            {"user": "test-0001", "role": "President"},
+            {"user": "test-0003", "role": "Officer"},
+            {"user": "test-0002", "role": "Member"},
+        ],
+    },
+    {
+        "name": "Sustainability Action Group",
+        "description": "Campus sustainability projects and awareness events.",
+        "contact": "sustainability-group-demo@example.edu",
+        "status": "pending",
+        "members": [
+            {"user": "test-0002", "role": "President"},
+        ],
+    },
+]

@@ -13,10 +13,19 @@ Usage:
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
-from resources.models import Building, Category, ParkingFacility, Resource, StudentProfile
+from resources.models import (
+    Building,
+    Category,
+    Club,
+    ClubMembership,
+    ParkingFacility,
+    Resource,
+    StudentProfile,
+)
 from resources.seed_demo_data import (
     BUILDINGS,
     CATEGORIES,
+    CLUBS,
     PARKING_FACILITIES,
     RESOURCES,
     SAMPLE_TIPS,
@@ -37,6 +46,7 @@ class Command(BaseCommand):
         self._seed_resources(buildings, categories)
         users = self._seed_users()
         self._seed_tips(users)
+        self._seed_clubs(users)
 
         self.stdout.write(self.style.SUCCESS("Demo data seeded."))
 
@@ -185,6 +195,51 @@ class Command(BaseCommand):
                 availability_signal=row["availability_signal"],
             )
             self._log(True, "tip", f"on {resource.name}")
+
+    def _seed_clubs(self, users):
+        """Register, approve and staff the demo clubs via the real business
+        logic in resources.clubs (register_club/approve_club/add_member),
+        not raw ORM writes — so roles, the rank-1 president and the
+        rate limiter all behave exactly as they would for a real submission.
+        "description" and "contact" aren't Club model fields yet; see the
+        comment above CLUBS in seed_demo_data.py.
+        """
+        from resources.clubs import add_member, approve_club, register_club
+
+        for row in CLUBS:
+            president_username = next(m["user"] for m in row["members"] if m["role"] == "President")
+            president = users.get(president_username)
+            if president is None:
+                self.stdout.write(
+                    self.style.WARNING(f"  skip club: president '{president_username}' not found")
+                )
+                continue
+
+            club = Club.objects.filter(name__iexact=row["name"]).first()
+            created = False
+            if club is None:
+                club = register_club(user=president, name=row["name"])
+                created = True
+
+            status_changed = False
+            if row["status"] == "approved" and club.status != Club.Status.APPROVED:
+                club = approve_club(club, approved_by=None)
+                status_changed = True
+
+            members_added = False
+            if club.status == Club.Status.APPROVED:
+                for member in row["members"]:
+                    user = users.get(member["user"])
+                    if user is None or user == president:
+                        continue
+                    existing = ClubMembership.objects.filter(user=user, club=club).first()
+                    if existing is not None and existing.status == ClubMembership.Status.ACTIVE:
+                        continue
+                    role = club.roles.get(title=member["role"])
+                    add_member(actor=president, club=club, user=user, role=role)
+                    members_added = True
+
+            self._log(created, "club", club.name, updated=status_changed or members_added)
 
     def _apply_fields(self, obj, fields):
         """Copy seed-file values onto an existing row. Returns True if saved."""

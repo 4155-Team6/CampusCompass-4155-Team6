@@ -554,6 +554,56 @@ def test_seed_demo_lists_student_union_dining_under_food():
     assert "Starbucks (Student Union)" in names
 
 
+@pytest.mark.django_db
+def test_seed_demo_creates_clubs_with_correct_statuses_and_roles():
+    """CLUBS in seed_demo_data.py goes through real register_club/approve_club/
+    add_member, not raw ORM writes, so this also exercises those functions
+    against realistic multi-member data."""
+    call_command("seed_demo")
+
+    assert Club.objects.count() == 5
+    approved = set(Club.objects.filter(status=Club.Status.APPROVED).values_list("name", flat=True))
+    pending = set(Club.objects.filter(status=Club.Status.PENDING).values_list("name", flat=True))
+    assert approved == {
+        "Charlotte Robotics Club",
+        "Charlotte Hiking Society",
+        "Debate & Discourse Society",
+    }
+    assert pending == {"Culinary Creators Club", "Sustainability Action Group"}
+
+    robotics = Club.objects.get(name="Charlotte Robotics Club")
+    roles = {
+        m.user.username: m.role.title
+        for m in ClubMembership.objects.filter(
+            club=robotics, status=ClubMembership.Status.ACTIVE
+        ).select_related("user", "role")
+    }
+    assert roles == {
+        "test-0001": "President",
+        "test-0002": "Treasurer",
+        "test-0003": "Member",
+    }
+    assert robotics.submitted_by.username == "test-0001"
+
+    # A pending club with only its president: add_member requires an
+    # approved club, so no other members get added, matching real rules.
+    culinary = Club.objects.get(name="Culinary Creators Club")
+    assert ClubMembership.objects.filter(club=culinary).count() == 1
+
+
+@pytest.mark.django_db
+def test_seed_demo_is_idempotent_for_clubs():
+    """Running the seed command twice must not duplicate clubs or memberships."""
+    call_command("seed_demo")
+    first_clubs = Club.objects.count()
+    first_memberships = ClubMembership.objects.count()
+
+    call_command("seed_demo")
+
+    assert Club.objects.count() == first_clubs
+    assert ClubMembership.objects.count() == first_memberships
+
+
 # ---------------------------------------------------------------------------
 # Phase 3 (Group B): public campus map page and its embedded data payload.
 # ---------------------------------------------------------------------------
