@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 
 {% comment %}
-  Leave-club confirm page (Phase 6-UI task 1, shell only; resources.club_pages.club_leave).
-  Only an active member reaches it. The confirm button is disabled and there
-  is no <form>. When Group D lands, it becomes a POST form calling
-  leave_club(user, club) (plan §4 D2).
+  Leave-club confirm page (Group B; resources.club_pages.club_leave_confirm).
+  Only an active member reaches it. The form posts to Group D's club_leave,
+  which applies the rules: a president can't leave yet, and D's message
+  says so on the club page.
 {% endcomment %}
 
 {% block title %}Leave {{ club.name }} — Campus Compass{% endblock %}
@@ -14,11 +14,11 @@
 {% block content %}
 <section class="cc-page cc-page--narrow">
   <h1>Leave {{ club.name }}?</h1>
-  <p class="cc-sub">You're {% if membership.role %}{{ membership.role.title }}{% else %}a member{% endif %}.</p>
-  <p class="cc-muted cc-coming-soon">Coming soon: leaving a club opens once club membership is switched on.</p>
-  <div class="cc-actions">
-    <button type="button" class="cc-button" disabled>Leave club</button>
+  <p class="cc-sub">You're {% if membership.role %}{{ membership.role.title }}{% else %}a member{% endif %}. You can ask to join again later.</p>
+  <form method="post" action="{% url 'club_leave' club.pk %}" class="cc-actions">
+    {% csrf_token %}
+    <button type="submit" class="cc-button">Leave club</button>
     <a class="cc-button cc-button--quiet" href="{% url 'club_detail' club.pk %}">Stay in the club</a>
-  </div>
+  </form>
 </section>
 {% endblock %}

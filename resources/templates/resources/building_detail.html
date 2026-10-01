@@ -4,6 +4,8 @@
   Building page (Phase 5A, Group B; resources.student_views.building_detail).
   Shows the free-text hours only: the structured open/close times feed the
   Near Me ranking and are never shown to students.
+  Phase 5 shell: the favourite star is disabled until Group A's Favorite
+  model exists. Buildings get no tip form (design reference decision).
 {% endcomment %}
 
 {% block title %}{{ building.name }} — Campus Compass{% endblock %}
@@ -12,7 +14,10 @@
 
 {% block content %}
 <section class="cc-page">
-  <h1>{{ building.name }}</h1>
+  <div class="cc-title-row">
+    <h1>{{ building.name }}</h1>
+    {% include "resources/_star_shell.html" %}
+  </div>
   <p class="cc-sub">Building {{ building.campus_number }}{% if building.building_type %} · {{ building.building_type }}{% endif %}</p>
 
   {% if building.hours or building.description %}
@@ -37,7 +42,7 @@
   {% endif %}
 
   <div class="cc-actions">
-    <a class="cc-button cc-button--quiet" href="{% url 'report_problem' 'building' building.pk %}">Report a problem</a>
+    <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type=building&amp;target_id={{ building.pk }}">Report a problem</a>
     <a class="cc-button cc-button--quiet" href="{% url 'map' %}">Back to map</a>
   </div>
 </section>

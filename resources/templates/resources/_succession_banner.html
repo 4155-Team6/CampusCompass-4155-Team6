@@ -1,9 +1,9 @@
 {% comment %}
   Succession banner and nominee controls (Phase 6-UI task 4, shell only).
-  Driven by two context flags that club_pages.club_detail always sets to
-  False, because Group D's Club.awaiting_president_confirmation and
-  Club.nominated_president don't exist yet (plan §4 D3). So nothing here
-  renders today. When D lands, the flags come from the club, and the
+  Driven by two context flags, awaiting_president_confirmation and
+  is_nominee, that Group D's club_detail view doesn't pass yet, because
+  Club.awaiting_president_confirmation and a nominee field don't exist
+  (07 plan §4.3 D-3). So nothing here renders today. When D lands, the flags come from the club, and the
   buttons become POST forms calling D's accept_nomination /
   pass_nomination (plan §4 D2).
 {% endcomment %}
@@ -16,7 +16,7 @@
         <button type="button" class="cc-button" disabled>Accept</button>
         <button type="button" class="cc-button cc-button--quiet" disabled>Pass it on</button>
       </div>
-      <p class="cc-muted cc-coming-soon">Coming soon: accepting or passing on the presidency opens once club membership is switched on.</p>
+      <p class="cc-muted cc-coming-soon">Coming soon: accepting or passing on the presidency isn't available yet.</p>
     {% endif %}
   </div>
 {% endif %}

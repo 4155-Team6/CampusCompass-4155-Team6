@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 
 {% comment %}
-  Saved tab placeholder (Phase 5A, Group B). Favourites arrive in Phase 5B,
-  once Group A's Favorite model lands. This is a nav tab, so anonymous
-  visitors get a sign-in prompt here rather than a redirect.
+  Saved tab (Group B). Phase 5 shell: the Buildings, Resources and Parking
+  sections are empty placeholders until Group A's Favorite model exists.
+  Then each section lists favorites_for(user)[<type>], newest first, each
+  linking to its page with a Remove button (07 plan §4.2 B-5B task 5).
+  This is a nav tab, so anonymous visitors get a sign-in prompt here rather
+  than a redirect.
 {% endcomment %}
 
 {% block title %}Saved — Campus Compass{% endblock %}
@@ -14,7 +17,13 @@
 <section class="cc-page">
   <h1>Saved</h1>
   {% if user.is_authenticated %}
-    <p class="cc-sub">Nothing saved yet. Favourites are coming soon: you'll be able to star buildings and resources and find them here.</p>
+    <p class="cc-sub">Nothing saved yet. Favourites are coming soon: you'll be able to star buildings, resources and parking and find them here.</p>
+    <h2>Buildings</h2>
+    <p class="cc-muted">No saved buildings.</p>
+    <h2>Resources</h2>
+    <p class="cc-muted">No saved resources.</p>
+    <h2>Parking</h2>
+    <p class="cc-muted">No saved parking.</p>
     <div class="cc-actions"><a class="cc-button" href="{% url 'map' %}">Open the campus map</a></div>
   {% else %}
     <p class="cc-sub">Sign in to see the places you've saved.</p>

@@ -3,7 +3,8 @@
 {% comment %}
   Profile page (Phase 5A, Group B; resources.student_views.profile).
   The submission count comes from Group D's rate_limit helper, so it always
-  agrees with the limit Report.save and register_club enforce.
+  agrees with the limit Report.save and register_club enforce. Sign out
+  posts to Group D's logout route, which lands on the landing page.
 {% endcomment %}
 
 {% block title %}Profile — Campus Compass{% endblock %}
@@ -35,7 +36,7 @@
           <a href="{% url 'club_detail' membership.club_id %}">{{ membership.club.name }}</a>
           <span class="cc-muted">
             {% if membership.status == "requested" %}Request pending{% else %}{% if membership.role %}{{ membership.role.title }} · {% endif %}{{ membership.get_status_display }}{% endif %}
-            {% if membership.club_id in members_link_club_ids %} · <a href="{% url 'club_members' membership.club_id %}">Members</a>{% endif %}
+            {% if membership.club_id in manage_link_club_ids %} · <a href="{% url 'club_detail' membership.club_id %}#manage">Manage</a>{% endif %}
           </span>
         </li>
       {% endfor %}
@@ -69,6 +70,7 @@
   <div class="cc-actions">
     {% include "resources/_register_club_link.html" with link_class="cc-button" %}
     <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
+    <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}">Report a problem</a>
     <form method="post" action="{% url 'logout' %}" class="cc-inline-form">
       {% csrf_token %}
       <button type="submit" class="cc-button cc-button--quiet">Sign out</button>

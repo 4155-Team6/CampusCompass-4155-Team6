@@ -1,26 +1,32 @@
-"""Club screens for students (Group B): browse and club detail (Phase 5A),
-plus the Phase 6-UI membership screens as page shells.
+"""Club screens for students (Group B): the clubs list, plus the helper pages
+around Group D's club page.
+
+The club page itself (``/clubs/<club_id>/``) is Group D's ``club_detail``
+view in ``resources/views.py``, rendered with Group B's
+``resources/club_detail.html``; its Manage section posts to Group D's
+membership views. The pages here only read rows and never accept a POST
+(``require_safe``: anything but GET/HEAD is a 405):
+
+- ``club_members``: the old members page, now a redirect to the club page's
+  Manage section, kept so existing links keep working.
+- ``club_transfer``: a disabled "Coming soon" shell until Group D adds
+  ``transfer_presidency`` (07-pwa-and-phase6-plan.md §4.3 D-2).
+- ``club_leave_confirm``: a confirm step whose form posts to Group D's
+  ``club_leave``.
 
 Which clubs students may see is Group D's rule, so every query here starts
-from ``Club.objects.visible()`` rather than filtering on status itself.
-Registration (``register_club_view``) is Group D's view; these pages only
-link to it.
-
-Phase 6-UI shells (owner decision, 2026-09-29): Group D's membership
-functions (``request_to_join``, ``approve_request``, ``leave_club``,
-``transfer_presidency`` and the rest, plan §4 D2) and permission helpers
-(§4 D3) don't exist yet. So the members, transfer and leave pages only read
-existing rows, every membership action is a disabled "Coming soon" control,
-and no view here accepts a POST (``require_safe``: anything but GET/HEAD is
-a 405). Nothing on these pages creates, changes or deletes a row.
+from ``Club.objects.visible()``, and who may see member data is decided by
+Group D's ``user_has_club_permission``.
 """
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_safe
 
+from .clubs import user_has_club_permission
 from .models import Club, ClubMembership
 
 _ACTIVE_MEMBERS = Count("memberships", filter=Q(memberships__status=ClubMembership.Status.ACTIVE))
@@ -36,38 +42,37 @@ def _viewer_membership(user, club):
     return ClubMembership.objects.filter(user=user, club=club).select_related("role").first()
 
 
-def is_president_or_staff(user, club):
-    """PLACEHOLDER permission check for the Phase 6 shells. Swap it out later.
+def can_see_members(user, club):
+    """True when ``user`` may see ``club``'s member list (the Manage section).
 
-    True for site staff, and for a user whose membership on ``club`` is
-    ``active`` with a rank-1 role (the president), read straight from the
-    existing ``ClubMembership`` / ``ClubRole`` rows. Everyone else, including
-    anonymous visitors, gets False.
-
-    This is deliberately narrower than the real rules, so it never shows a
-    member list to someone who shouldn't see it. It knows nothing about vice
-    presidents, ``can_approve_members`` / ``can_manage_members``, or the
-    "president approves until someone else can" fallback; those are Group
-    D's rules. When Group D's helpers land (plan §4 D3), replace this:
-
-    - members page and the Profile "Members" link:
-      ``user_can_approve_members(user, club) or user_can_manage_members(user, club)``
-    - transfer page: the president check that goes with ``transfer_presidency``
+    A thin wrapper over Group D's ``user_has_club_permission``: anyone whose
+    active role can approve or manage members, including D's "president acts
+    until someone else holds the flag" fallback. Anonymous visitors get
+    False. Used for the Profile "Manage" links; the club page itself uses
+    the ``can_approve`` / ``can_manage`` flags Group D's view computes.
     """
     if not user.is_authenticated:
         return False
-    if user.is_staff:
-        return True
+    return user_has_club_permission(user, club, "can_approve_members") or (
+        user_has_club_permission(user, club, "can_manage_members")
+    )
+
+
+def _transfer_shell_allowed(user, club):
+    """Who may open the transfer-presidency shell: the club's active rank-1 member.
+
+    Group D has no transfer function or permission flag yet (D-2), so this
+    is a display gate only, read from existing rows. Replace it with the
+    check Group D names alongside ``transfer_presidency``.
+    """
     return ClubMembership.objects.filter(
         user=user, club=club, status=ClubMembership.Status.ACTIVE, role__rank=1
     ).exists()
 
 
-def _visible_club_or_404(pk):
-    """An approved club with its active member count; pending or rejected is a 404."""
-    return get_object_or_404(
-        Club.objects.visible().annotate(active_member_count=_ACTIVE_MEMBERS), pk=pk
-    )
+def _visible_club_or_404(club_id):
+    """An approved club; pending or rejected is a 404."""
+    return get_object_or_404(Club.objects.visible(), pk=club_id)
 
 
 @require_safe
@@ -78,80 +83,30 @@ def club_list(request):
 
 
 @require_safe
-def club_detail(request, pk):
-    """An approved club's page. Pending and rejected clubs are a 404.
+def club_members(request, club_id):
+    """Old members-page URL: a 302 to the club page's Manage section.
 
-    Shows the active member count and the viewer's own standing. There is
-    deliberately no member list here: who belongs to a club is only shown on
-    the members page, to people who pass ``is_president_or_staff``.
-
-    Phase 6 shell: "Request to join" (signed in, not active or requested)
-    and "Leave club" (active member) are disabled until Group D's
-    ``request_to_join`` / ``leave_club`` exist. Anonymous visitors get a
-    Sign in link instead. ``awaiting_president_confirmation`` and
-    ``is_nominee`` are always False until Group D adds
-    ``Club.awaiting_president_confirmation`` and ``Club.nominated_president``
-    (plan §4 D3), so the succession banner never shows yet.
+    Member management moved onto the club page (owner decision, Q10), where
+    Group D's view supplies the lists and decides who sees them. A pending
+    or rejected club is still a 404.
     """
-    club = _visible_club_or_404(pk)
-    return render(
-        request,
-        "resources/club_detail.html",
-        {
-            "club": club,
-            "membership": _viewer_membership(request.user, club),
-            "can_see_members": is_president_or_staff(request.user, club),
-            # Always False: waiting on Group D's Club.awaiting_president_confirmation.
-            "awaiting_president_confirmation": False,
-            # Always False: waiting on Group D's Club.nominated_president.
-            "is_nominee": False,
-        },
-    )
+    club = _visible_club_or_404(club_id)
+    return redirect(reverse("club_detail", args=[club.pk]) + "#manage")
 
 
 @require_safe
 @login_required
-def club_members(request, pk):
-    """Members page shell: active members, pending requests, disabled actions.
-
-    404 unless the club is approved; 403 unless ``is_president_or_staff``
-    (the placeholder for Group D's ``user_can_approve_members`` /
-    ``user_can_manage_members``). Approve, Decline, Add member and Remove
-    are all disabled. Remove is never offered on a rank-1 (president) row or
-    on the viewer's own row.
-    """
-    club = _visible_club_or_404(pk)
-    if not is_president_or_staff(request.user, club):
-        raise PermissionDenied
-    memberships = ClubMembership.objects.filter(club=club).select_related("user", "role")
-    return render(
-        request,
-        "resources/club_members.html",
-        {
-            "club": club,
-            "members": memberships.filter(status=ClubMembership.Status.ACTIVE).order_by(
-                *_MEMBER_ORDER
-            ),
-            "join_requests": memberships.filter(status=ClubMembership.Status.REQUESTED).order_by(
-                "user__username"
-            ),
-        },
-    )
-
-
-@require_safe
-@login_required
-def club_transfer(request, pk):
+def club_transfer(request, club_id):
     """Transfer-presidency page shell: the club's other active members as a
     disabled choice.
 
-    404 unless approved; 403 unless ``is_president_or_staff``. Rank-1 rows
+    404 unless approved; 403 unless ``_transfer_shell_allowed``. Rank-1 rows
     and the viewer are left out of the list because the presidency can't be
     handed to the current president. That is display only; the real rules
-    stay in Group D's ``transfer_presidency``.
+    will be Group D's ``transfer_presidency``.
     """
-    club = _visible_club_or_404(pk)
-    if not is_president_or_staff(request.user, club):
+    club = _visible_club_or_404(club_id)
+    if not _transfer_shell_allowed(request.user, club):
         raise PermissionDenied
     candidates = (
         ClubMembership.objects.filter(club=club, status=ClubMembership.Status.ACTIVE)
@@ -165,16 +120,16 @@ def club_transfer(request, pk):
 
 @require_safe
 @login_required
-def club_leave(request, pk):
-    """Leave-club confirm page shell for an active member, with a disabled button.
+def club_leave_confirm(request, club_id):
+    """ "Leave <club>?" confirm page for an active member.
 
+    Its form posts to Group D's ``club_leave``, which applies the rules
+    (a president can't leave yet; D's message says so on the club page).
     404 unless approved. A signed-in viewer who isn't an active member is
-    redirected to the club page, which shows their real standing: there is
-    nothing for them to leave, and the redirect reveals nothing the club
-    page doesn't.
+    redirected to the club page, which shows their real standing.
     """
-    club = _visible_club_or_404(pk)
+    club = _visible_club_or_404(club_id)
     membership = _viewer_membership(request.user, club)
     if membership is None or membership.status != ClubMembership.Status.ACTIVE:
-        return redirect("club_detail", pk=club.pk)
+        return redirect("club_detail", club_id=club.pk)
     return render(request, "resources/club_leave.html", {"club": club, "membership": membership})

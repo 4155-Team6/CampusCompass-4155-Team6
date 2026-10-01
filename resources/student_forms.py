@@ -1,30 +1,8 @@
-"""Forms for student-facing pages (Phase 5A, Group B).
+"""Forms for Group B's student-facing pages.
 
-Group D's club forms stay in ``resources/forms.py``; these are the forms for
-the pages Group B owns (reports now, tips in Phase 5B). They only validate
-the input shape. The rules behind a submission, such as the 25-per-7-days
-cap, live in the models and helpers these forms feed, not here.
+Empty for now. Group B's own "Report a problem" form was retired when Group
+D's ``ReportForm`` (``resources/forms.py``) and ``submit_report`` view took
+over reports (owner decision, 2026-09-30). Phase 5B's ``TipForm`` goes here
+once Group A's ``Tip`` model and ``create_tip`` exist
+(07-pwa-and-phase6-plan.md §4.2 B-5B).
 """
-
-from django import forms
-
-REPORT_DESCRIPTION_MAX_LENGTH = 2000
-
-
-class ReportForm(forms.Form):
-    """The single text box of the "Report a problem" page.
-
-    ``CharField`` strips surrounding whitespace by default, so a
-    whitespace-only description fails the required check like a blank one.
-    """
-
-    description = forms.CharField(
-        label="What's wrong?",
-        max_length=REPORT_DESCRIPTION_MAX_LENGTH,
-        widget=forms.Textarea(
-            attrs={
-                "rows": 6,
-                "placeholder": "For example: the hours are out of date, or this spot has moved.",
-            }
-        ),
-    )

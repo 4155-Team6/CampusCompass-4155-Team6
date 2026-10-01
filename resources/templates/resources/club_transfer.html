@@ -3,8 +3,8 @@
 {% comment %}
   Transfer presidency (Phase 6-UI task 3, shell only; resources.club_pages.club_transfer).
   The member choice and the button are disabled and there is no <form>.
-  When Group D lands, this becomes a POST form calling
-  transfer_presidency(president, club, new_president) (plan §4 D2).
+  When Group D adds transfer_presidency and its view (07 plan §4.3 D-2),
+  this becomes a POST form to D's route.
 {% endcomment %}
 
 {% block title %}Transfer presidency — {{ club.name }} — Campus Compass{% endblock %}
@@ -15,7 +15,7 @@
 <section class="cc-page cc-page--narrow">
   <h1>{{ club.name }}</h1>
   <p class="cc-sub">Hand the presidency to another active member.</p>
-  <p class="cc-muted cc-coming-soon">Coming soon: handing over the presidency opens once club membership is switched on.</p>
+  <p class="cc-muted cc-coming-soon">Coming soon: handing over the presidency isn't available yet.</p>
 
   {% if candidates %}
     <fieldset class="cc-choices" disabled>
@@ -34,7 +34,7 @@
 
   <div class="cc-actions">
     <button type="button" class="cc-button" disabled>Transfer presidency</button>
-    <a class="cc-button cc-button--quiet" href="{% url 'club_members' club.pk %}">Back to members</a>
+    <a class="cc-button cc-button--quiet" href="{% url 'club_detail' club.pk %}#manage">Back to the club</a>
   </div>
 </section>
 {% endblock %}
