@@ -1,10 +1,19 @@
 {% extends "base.html" %}
+{% load club_extras %}
 
 {% comment %}
-  Club page (Group B; resources.club_pages.club_detail).
-  No member list: that is only on the members page, for people who pass the
-  placeholder check (Phase 6 shell). "Request to join" and "Leave club" are
-  disabled until Group D's request_to_join / leave_club exist.
+  Club page (Group B's design, rendered by Group D's resources.views.club_detail).
+  Uses only D's context: club, membership (the viewer's row or None),
+  can_approve / can_manage (D's user_has_club_permission), pending_requests
+  and active_members (filled only for permitted viewers), add_form (D's
+  AddMemberForm, only when can_manage) and member_status.
+  Every form posts to one of Group D's views, which apply the rules and
+  report back through Django messages on this page.
+  The Manage section (id="manage") shows only to viewers who can approve
+  or manage members. There is no role picker: role changes are admin-only.
+  Decline and Transfer presidency are "Coming soon" until Group D adds
+  them (07-pwa-and-phase6-plan.md §4.3 D-1, D-2). The succession banner's
+  flags aren't in D's context yet, so it never renders (D-3).
 {% endcomment %}
 
 {% block title %}{{ club.name }} — Campus Compass{% endblock %}
@@ -12,13 +21,14 @@
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
+{% with count=club|active_member_count %}
 <section class="cc-page">
   <h1>{{ club.name }}</h1>
-  <p class="cc-sub">{{ club.active_member_count }} member{{ club.active_member_count|pluralize }}</p>
+  <p class="cc-sub">{{ count }} member{{ count|pluralize }}</p>
   {% include "resources/_succession_banner.html" %}
-  {% if membership.status == "active" %}
+  {% if membership.status == member_status.ACTIVE %}
     <p class="cc-card">You're {% if membership.role %}{{ membership.role.title }}{% else %}a member{% endif %}</p>
-  {% elif membership.status == "requested" %}
+  {% elif membership.status == member_status.REQUESTED %}
     <p class="cc-card">Join request pending</p>
   {% endif %}
 
@@ -26,23 +36,89 @@
     <div class="cc-actions">
       <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to join</a>
     </div>
-  {% elif membership.status == "active" %}
+  {% elif membership.status == member_status.ACTIVE %}
     <div class="cc-actions">
-      <button type="button" class="cc-button cc-button--quiet" disabled>Leave club</button>
+      <a class="cc-button cc-button--quiet" href="{% url 'club_leave_confirm' club.pk %}">Leave club</a>
     </div>
-    <p class="cc-muted cc-coming-soon">Coming soon: leaving a club opens once club membership is switched on.</p>
-  {% elif membership.status != "requested" %}
-    <div class="cc-actions">
-      <button type="button" class="cc-button" disabled>Request to join</button>
-    </div>
-    <p class="cc-muted cc-coming-soon">Coming soon: joining clubs opens once club membership is switched on.</p>
+  {% elif membership.status != member_status.REQUESTED %}
+    <form method="post" action="{% url 'club_join' club.pk %}" class="cc-actions">
+      {% csrf_token %}
+      <button type="submit" class="cc-button">Request to join</button>
+    </form>
+  {% endif %}
+
+  {% if can_approve or can_manage %}
+  <section id="manage" class="cc-manage" aria-labelledby="manage-heading">
+    <h2 id="manage-heading">Manage</h2>
+
+    {% if can_approve %}
+      <h3>Pending requests</h3>
+      {% if pending_requests %}
+        <ul class="cc-rows">
+          {% for pending in pending_requests %}
+            <li>
+              <span>{{ pending.user.get_full_name|default:pending.user.username }} <span class="cc-muted">{{ pending.user.username }}</span></span>
+              <span class="cc-row-end">
+                <form method="post" action="{% url 'club_approve_member' club.pk pending.user_id %}" class="cc-inline-form">
+                  {% csrf_token %}
+                  <button type="submit" class="cc-button cc-button--small">Approve</button>
+                </form>
+                <button type="button" class="cc-button cc-button--quiet cc-button--small" disabled>Decline</button>
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+        <p class="cc-muted cc-coming-soon">Coming soon: declining a request isn't available yet.</p>
+      {% else %}
+        <p class="cc-muted">No pending requests.</p>
+      {% endif %}
+    {% endif %}
+
+    <h3>Active members</h3>
+    {% if active_members %}
+      <ul class="cc-rows">
+        {% for member in active_members %}
+          <li>
+            <span>{{ member.user.get_full_name|default:member.user.username }} <span class="cc-muted">{{ member.user.username }}</span></span>
+            <span class="cc-row-end">
+              <span class="cc-muted">{% if member.role %}{{ member.role.title }}{% else %}Member{% endif %}</span>
+              {% if can_manage and member.role.rank != 1 and member.user_id != user.pk %}
+                <form method="post" action="{% url 'club_remove_member' club.pk member.user_id %}" class="cc-inline-form">
+                  {% csrf_token %}
+                  <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
+                </form>
+              {% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="cc-muted">No active members.</p>
+    {% endif %}
+
+    {% if can_manage and add_form %}
+      <h3>Add member</h3>
+      <form method="post" action="{% url 'club_add_member' club.pk %}" class="cc-form cc-card">
+        {% csrf_token %}
+        <p>
+          <label for="{{ add_form.username.id_for_label }}">{{ add_form.username.label }}</label>
+          {{ add_form.username }}
+        </p>
+        <button type="submit" class="cc-button">Add member</button>
+      </form>
+    {% endif %}
+
+    {% if membership.status == member_status.ACTIVE and membership.role.rank == 1 %}
+      <div class="cc-actions">
+        <a class="cc-button cc-button--quiet" href="{% url 'club_transfer' club.pk %}">Transfer presidency</a>
+      </div>
+    {% endif %}
+  </section>
   {% endif %}
 
   <div class="cc-actions">
-    {% if can_see_members %}
-      <a class="cc-button cc-button--quiet" href="{% url 'club_members' club.pk %}">Members</a>
-    {% endif %}
     <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">All clubs</a>
   </div>
 </section>
+{% endwith %}
 {% endblock %}

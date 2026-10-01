@@ -2,9 +2,11 @@
  * Campus map (Phase 3, Group B): pins, category filters, search, building panel.
  *
  * All data arrives embedded in the page (resources/views.py::map_payload), so
- * this script only renders. There are three pin sizes, largest first:
- * buildings, resources inside a building, and standalone resources (building
- * null). Standalone resources are an expected state, not a data gap.
+ * this script only renders. There are four pin sizes, largest first:
+ * buildings, parking facilities, resources inside a building, and standalone
+ * resources (building null). Standalone resources are an expected state, not a
+ * data gap. ParkingFacility pins are distinct from the "Parking Amenity"
+ * resource category.
  *
  * Resources inside a building usually share the building's coordinates (the
  * seed command defaults them to it). Those are fanned out on a small ring
@@ -24,6 +26,7 @@
 
   // Pin diameters in pixels.
   var SIZE_BUILDING = 40;
+  var SIZE_PARKING = 34;
   var SIZE_IN_BUILDING = 28;
   var SIZE_STANDALONE = 22;
 
@@ -45,9 +48,12 @@
       '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 1 4 18.5"/>',
     "parking-amenity":
       '<path d="M8 4a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M9 5l0 7l6 0l4 4"/><path d="M9 8l5 0"/><path d="M12 12l0 -5.5a.5 .5 0 0 1 .5 -.5h0a.5 .5 0 0 1 .5 .5"/><path d="M17.732 15.833a4 4 0 1 1 -4.732 -6.833"/>',
+    "parking-facility":
+      '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 16V8h4a2.5 2.5 0 0 1 0 5H9"/>',
     plug: '<path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
     navigation: '<path d="M12 3 5 20l7-3.5 7 3.5z"/>',
+    star: '<path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/>',
     default: '<circle cx="12" cy="12" r="4"/>',
   };
 
@@ -57,6 +63,7 @@
     "tools-kitchen-2": "var(--food)",
     books: "var(--quiet)",
     "parking-amenity": "var(--park)",
+    "parking-facility": "var(--park)",
     plug: "var(--charge)",
   };
 
@@ -102,6 +109,7 @@
   // ---------------------------------------------------------------------------
 
   var data = JSON.parse(document.getElementById("cc-map-data").textContent);
+  data.parking = data.parking || [];
 
   // Detail-page URL patterns from map.html, with 0 standing in for the id.
   var mapDataset = document.getElementById("cc-map").dataset;
@@ -174,9 +182,59 @@
   var selectedCategoryIds = {}; // id -> true; empty means "show everything"
   var query = "";
   var openBuilding = null;
+  var openParking = null;
+
+  /** "Report a problem" link to Group D's report form, with the target preselected. */
+  function reportLink(type, id) {
+    var base = data.report_new_url || "/reports/new/";
+    var sep = base.indexOf("?") >= 0 ? "&" : "?";
+    return el(
+      "a",
+      {
+        className: "cc-link cc-report-link",
+        href: base + sep + "target_type=" + encodeURIComponent(type) + "&target_id=" + encodeURIComponent(id),
+      },
+      ["Report a problem"]
+    );
+  }
+
+  function parkingTypeLabel(facility) {
+    if (facility.facility_type === "deck") return "Deck";
+    if (facility.facility_type === "lot") return "Lot";
+    return facility.facility_type || "Parking";
+  }
+
+  /**
+   * Phase 5 shell: a disabled favourite star. Saving places waits on Group
+   * A's Favorite model and toggle_favorite(); until then the star is greyed
+   * out and says so. When it lands this becomes a button that POSTs
+   * target_type / target_id to /favorites/toggle/ (05-06-plan §3 Phase 5B).
+   */
+  function starShell() {
+    return el(
+      "button",
+      {
+        type: "button",
+        className: "cc-star",
+        disabled: "",
+        "aria-disabled": "true",
+        title: "Saving places is coming soon",
+      },
+      [iconNode("star"), el("span", { className: "cc-visually-hidden" }, ["Save (coming soon)"])]
+    );
+  }
 
   function hasFilter() {
     return Object.keys(selectedCategoryIds).length > 0;
+  }
+
+  /** True when the Parking Amenity chip is on. Decks and lots are
+   * ParkingFacility pins, not that resource category, but students tap
+   * this chip expecting parking areas — so those pins stay visible. */
+  function parkingAmenityFilterOn() {
+    return data.categories.some(function (c) {
+      return selectedCategoryIds[c.id] && c.icon_key === "parking-amenity";
+    });
   }
 
   function matchesFilter(r) {
@@ -199,9 +257,12 @@
   // ---------------------------------------------------------------------------
 
   var map = L.map("cc-map", { zoomControl: false }).setView(CAMPUS_CENTER, CAMPUS_ZOOM);
-  var allPoints = data.buildings.concat(data.resources).map(function (p) {
-    return [p.lat, p.lng];
-  });
+  var allPoints = data.buildings
+    .concat(data.resources)
+    .concat(data.parking)
+    .map(function (p) {
+      return [p.lat, p.lng];
+    });
   if (allPoints.length > 1) {
     map.fitBounds(allPoints, { padding: [40, 40], maxZoom: 17 });
   }
@@ -245,9 +306,13 @@
         el("strong", {}, [r.name]),
         el("span", {}, [details]),
         r.description ? el("p", { className: "cc-meta cc-meta--muted" }, [r.description]) : null,
-        el("a", { className: "cc-link cc-popup-link", href: detailUrl(mapDataset.resourceUrl, r.id) }, [
-          "Details",
+        el("span", { className: "cc-popup-actions" }, [
+          el("a", { className: "cc-link cc-popup-link", href: detailUrl(mapDataset.resourceUrl, r.id) }, [
+            "Details",
+          ]),
+          starShell(),
         ]),
+        reportLink("resource", r.id),
       ]);
     });
   });
@@ -269,6 +334,24 @@
     });
     b.marker.on("click", function () {
       openBuildingPanel(b);
+    });
+  });
+
+  data.parking.forEach(function (p) {
+    p.marker = L.marker([p.lat, p.lng], {
+      title: p.name,
+      alt: p.name,
+      zIndexOffset: 500,
+      riseOnHover: true,
+      icon: L.divIcon({
+        className: "cc-marker cc-marker--parking",
+        html: '<span class="cc-pin cc-pin--parking">' + svg("parking-facility") + "</span>",
+        iconSize: [SIZE_PARKING, SIZE_PARKING],
+        iconAnchor: [SIZE_PARKING / 2, SIZE_PARKING / 2],
+      }),
+    });
+    p.marker.on("click", function () {
+      openParkingPanel(p);
     });
   });
 
@@ -311,6 +394,11 @@
         }
       }
       setVisible(r.marker, visible);
+    });
+
+    data.parking.forEach(function (p) {
+      var showParking = !hasFilter() || parkingAmenityFilterOn() || p === openParking;
+      setVisible(p.marker, showParking);
     });
 
     // A building marker's element only exists while it is on the map, so the
@@ -378,18 +466,28 @@
     ]);
   }
 
-  /** "N buildings and M resources", counting only what the filter shows. */
+  /**
+   * "N buildings, M resources and P parking facilities", counting only what
+   * the filter shows. Parking pins show with no filter or with the Parking
+   * Amenity chip on (see parkingAmenityFilterOn), so they're only counted then.
+   */
   function shownCountText() {
+    var parkingNote = data.parking.length ? " and " + data.parking.length + " parking facilities" : "";
     if (!hasFilter()) {
-      return data.buildings.length + " buildings and " + data.resources.length + " resources on the map.";
+      return (
+        data.buildings.length + " buildings, " + data.resources.length + " resources" +
+        parkingNote + " on the map."
+      );
     }
     var buildings = data.buildings.filter(function (b) {
       return b.resources.some(matchesFilter);
     }).length;
     var resources = data.resources.filter(matchesFilter).length;
+    var parkingShown = parkingAmenityFilterOn() && data.parking.length;
     return (
       "Showing " + buildings + " of " + data.buildings.length + " buildings and " +
-      resources + " of " + data.resources.length + " resources."
+      resources + " of " + data.resources.length + " resources." +
+      (parkingShown ? " Parking decks and lots stay shown." : "")
     );
   }
 
@@ -397,7 +495,7 @@
     setSheet(
       [
         el("p", { className: "cc-hint" }, [
-          "Tap a building to see what's inside, or search for a place. " + shownCountText(),
+          "Tap a building or parking pin to see details, or search for a place. " + shownCountText(),
         ]),
       ],
       true
@@ -412,7 +510,10 @@
   var emptyOverlay = document.getElementById("cc-map-empty");
 
   function renderEmptyOverlay() {
-    var empty = hasFilter() && !data.resources.some(matchesFilter);
+    // Parking pins stay up under the Parking Amenity chip, so the map isn't
+    // empty then even if no resource carries that category.
+    var parkingShown = parkingAmenityFilterOn() && data.parking.length > 0;
+    var empty = hasFilter() && !parkingShown && !data.resources.some(matchesFilter);
     emptyOverlay.hidden = !empty;
     if (!empty) return;
     var names = data.categories
@@ -429,10 +530,29 @@
     );
   }
 
+  /** Un-highlight whichever building or parking pin is open, without redrawing. */
+  function clearSelection() {
+    if (openBuilding && openBuilding.marker.getElement()) {
+      openBuilding.marker.getElement().classList.remove("cc-marker--selected");
+    }
+    if (openParking && openParking.marker.getElement()) {
+      openParking.marker.getElement().classList.remove("cc-marker--selected");
+    }
+    openBuilding = null;
+    openParking = null;
+  }
+
   function openBuildingPanel(b) {
     endNearMe();
+    if (openParking) {
+      if (openParking.marker.getElement()) {
+        openParking.marker.getElement().classList.remove("cc-marker--selected");
+      }
+      openParking = null;
+    }
     if (openBuilding && openBuilding !== b) {
-      openBuilding.marker.getElement().classList.remove("cc-marker--selected");
+      openBuilding.marker.getElement() &&
+        openBuilding.marker.getElement().classList.remove("cc-marker--selected");
     }
     openBuilding = b;
     refreshPins();
@@ -448,6 +568,7 @@
         iconNode("building"),
         el("h2", {}, [b.name]),
         el("a", { className: "cc-link", href: detailUrl(mapDataset.buildingUrl, b.id) }, ["Details"]),
+        starShell(),
         el("button", { type: "button", className: "cc-close", "aria-label": "Close panel", onclick: closeBuildingPanel }, ["×"]),
       ]),
       el("p", { className: "cc-meta" }, [meta]),
@@ -476,19 +597,58 @@
     // Events land in Phase 7; the section is here so the panel's shape is final.
     nodes.push(el("h3", { className: "cc-group-label" }, ["This week"]));
     nodes.push(el("p", { className: "cc-hint" }, ["Events will appear here once club events launch."]));
+    nodes.push(reportLink("building", b.id));
 
     setSheet(nodes);
     flyToVisible(b.lat, b.lng, BUILDING_ZOOM);
   }
 
-  function closeBuildingPanel() {
-    if (openBuilding && openBuilding.marker.getElement()) {
-      openBuilding.marker.getElement().classList.remove("cc-marker--selected");
+  /**
+   * Parking deck or lot panel (Group D's pins). Space counts are left out on
+   * purpose: the payload still carries total_spaces / occupied_spaces, but
+   * students don't see counts until Phase 8 (owner decision).
+   */
+  function openParkingPanel(p) {
+    endNearMe();
+    if (openBuilding) {
+      if (openBuilding.marker.getElement()) {
+        openBuilding.marker.getElement().classList.remove("cc-marker--selected");
+      }
+      openBuilding = null;
     }
-    openBuilding = null;
+    if (openParking && openParking !== p && openParking.marker.getElement()) {
+      openParking.marker.getElement().classList.remove("cc-marker--selected");
+    }
+    openParking = p;
+    refreshPins();
+    var markerEl = p.marker.getElement();
+    if (markerEl) markerEl.classList.add("cc-marker--selected");
+
+    var meta = [parkingTypeLabel(p), p.permit_type].filter(Boolean).join(" · ");
+    var nodes = [
+      el("div", { className: "cc-panel-head" }, [
+        iconNode("parking-facility", colorFor("parking-facility")),
+        el("h2", {}, [p.name]),
+        starShell(),
+        el("button", { type: "button", className: "cc-close", "aria-label": "Close panel", onclick: closeOpenPanel }, ["×"]),
+      ]),
+      el("p", { className: "cc-meta" }, [meta]),
+      p.rate_details ? el("p", { className: "cc-meta cc-meta--muted" }, [p.rate_details]) : null,
+      reportLink("parking", p.id),
+    ];
+    setSheet(nodes);
+    flyToVisible(p.lat, p.lng, BUILDING_ZOOM);
+  }
+
+  function closeOpenPanel() {
+    clearSelection();
     refreshPins();
     if (query) renderResults();
     else renderIdle();
+  }
+
+  function closeBuildingPanel() {
+    closeOpenPanel();
   }
 
   function includes(text, needle) {
@@ -503,6 +663,37 @@
         return includes(c.name, q);
       })
     );
+  }
+
+  function parkingMatchesQuery(p, q) {
+    return (
+      includes(p.name, q) ||
+      includes(p.permit_type, q) ||
+      includes(parkingTypeLabel(p), q) ||
+      includes(p.rate_details, q)
+    );
+  }
+
+  function parkingItem(p) {
+    return el("li", {}, [
+      el(
+        "button",
+        {
+          type: "button",
+          className: "cc-item",
+          onclick: function () {
+            openParkingPanel(p);
+          },
+        },
+        [
+          iconNode("parking-facility", colorFor("parking-facility")),
+          el("span", {}, [
+            el("span", { className: "cc-item-name" }, [p.name]),
+            el("span", { className: "cc-item-sub" }, [parkingTypeLabel(p)]),
+          ]),
+        ]
+      ),
+    ]);
   }
 
   /**
@@ -525,8 +716,11 @@
     var standalone = data.resources.filter(function (r) {
       return !r.building && matchesFilter(r) && resourceMatchesQuery(r, q);
     });
+    var parkingHits = data.parking.filter(function (p) {
+      return (!hasFilter() || parkingAmenityFilterOn()) && parkingMatchesQuery(p, q);
+    });
 
-    if (!groups.length && !standalone.length) {
+    if (!groups.length && !standalone.length && !parkingHits.length) {
       setSheet([el("p", { className: "cc-hint" }, ["No places match “" + query + "”."])]);
       return;
     }
@@ -586,6 +780,11 @@
       );
     }
 
+    if (parkingHits.length) {
+      nodes.push(el("h3", { className: "cc-group-label" }, ["Parking"]));
+      nodes.push(el("ul", { className: "cc-list" }, parkingHits.map(parkingItem)));
+    }
+
     setSheet(nodes);
   }
 
@@ -614,11 +813,10 @@
   var nearMeRequest = 0; // bumped on every request so stale replies are ignored
   var locationMarker = null;
 
+  /** Close the open building or parking pin's selection (not the sheet). */
   function deselectBuilding() {
-    if (!openBuilding) return;
-    var markerEl = openBuilding.marker.getElement();
-    if (markerEl) markerEl.classList.remove("cc-marker--selected");
-    openBuilding = null;
+    if (!openBuilding && !openParking) return;
+    clearSelection();
     refreshPins();
   }
 
@@ -868,6 +1066,7 @@
       if (nearMe.origin != null && !(nearMe.origin === "location" && nearMe.lat == null)) fetchNearMe();
       else renderNearMe();
     } else if (openBuilding) openBuildingPanel(openBuilding);
+    else if (openParking) openParkingPanel(openParking);
     else if (query) renderResults();
     else renderIdle();
   }

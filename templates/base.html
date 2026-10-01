@@ -6,6 +6,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Campus Compass{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  {% comment %}
+    Installable web app (Phase 3 task 9, Group B): manifest, icons, iOS
+    home-screen tags and the service worker registration. resources/pwa.py
+    serves the manifest and /sw.js; the worker never caches pages.
+  {% endcomment %}
+  <link rel="manifest" href="{% url 'pwa_manifest' %}">
+  <meta name="theme-color" content="#005035">
+  <link rel="icon" href="{% static 'icons/favicon.svg' %}" type="image/svg+xml">
+  <link rel="icon" href="{% static 'icons/favicon-32.png' %}" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon.png' %}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Campus Compass">
+  <script src="{% static 'pwa/register-sw.js' %}" data-sw-url="{% url 'service_worker' %}" defer></script>
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -16,8 +31,16 @@
     Profile page, not in the nav (owner decision). Its height is the one
     --cc-nav-height custom property, which map.css also uses to keep the
     map, bottom sheet and Near me button clear of it.
+    The notification bell sits next to the nav, not in it (the nav keeps
+    exactly four tabs), and only shows when signed in. It sits in the top
+    bar's right end on wide screens and floats top-right on phones.
   {% endcomment %}
   {% with current=request.resolver_match.url_name %}
+  {% if user.is_authenticated %}
+  <a class="cc-bell" href="{% url 'notifications' %}" aria-label="Notifications"{% if current == "notifications" %} aria-current="page"{% endif %}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
+  </a>
+  {% endif %}
   <nav class="cc-nav" aria-label="Main">
     <a class="cc-nav-brand" href="{% url 'landing' %}">Campus Compass</a>
     <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>

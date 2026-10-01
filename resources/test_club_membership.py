@@ -1,0 +1,220 @@
+"""Phase 6 tasks 6–7: join requests, officer add, leave, and removal."""
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+
+from resources.clubs import (
+    ALREADY_A_MEMBER,
+    CANNOT_APPROVE_MEMBERS,
+    CANNOT_MANAGE_MEMBERS,
+    CANNOT_REMOVE_PRESIDENT,
+    NOT_ACCEPTING_MEMBERS,
+    PRESIDENT_MUST_TRANSFER,
+    add_member,
+    approve_club,
+    approve_join_request,
+    leave_club,
+    register_club,
+    remove_member,
+    request_to_join,
+    user_can_post_events,
+    user_has_club_permission,
+)
+from resources.models import ClubMembership
+
+
+def _approved_club():
+    user_model = get_user_model()
+    president = user_model.objects.create_user(username="pres")
+    site_admin = user_model.objects.create_user(username="siteadmin")
+    club = register_club(user=president, name="Chess Club")
+    approve_club(club, approved_by=site_admin)
+    return club, president
+
+
+@pytest.mark.django_db
+def test_student_can_request_to_join_and_president_can_approve():
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+
+    request = request_to_join(user=student, club=club)
+    assert request.status == ClubMembership.Status.REQUESTED
+    assert request.role_id is None
+
+    approved = approve_join_request(actor=president, club=club, user=student)
+    assert approved.status == ClubMembership.Status.ACTIVE
+    assert approved.role.title == "Member"
+    assert user_can_post_events(student, club) is False
+
+
+@pytest.mark.django_db
+def test_officer_with_manage_flag_can_add_member_directly():
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+
+    membership = add_member(actor=president, club=club, user=student)
+    assert membership.status == ClubMembership.Status.ACTIVE
+    assert membership.role.title == "Member"
+    assert ClubMembership.objects.filter(user=student, club=club).count() == 1
+
+
+@pytest.mark.django_db
+def test_rank_three_officer_cannot_add_or_approve_without_flags():
+    club, president = _approved_club()
+    officer_user = get_user_model().objects.create_user(username="officer")
+    student = get_user_model().objects.create_user(username="alex")
+    officer_role = club.roles.get(rank=3)
+    ClubMembership.objects.create(
+        user=officer_user,
+        club=club,
+        role=officer_role,
+        status=ClubMembership.Status.ACTIVE,
+    )
+    request_to_join(user=student, club=club)
+
+    assert user_has_club_permission(officer_user, club, "can_manage_members") is False
+    assert user_has_club_permission(officer_user, club, "can_approve_members") is False
+    with pytest.raises(ValidationError) as add_err:
+        add_member(actor=officer_user, club=club, user=student)
+    assert CANNOT_MANAGE_MEMBERS in add_err.value.messages
+    with pytest.raises(ValidationError) as approve_err:
+        approve_join_request(actor=officer_user, club=club, user=student)
+    assert CANNOT_APPROVE_MEMBERS in approve_err.value.messages
+
+
+@pytest.mark.django_db
+def test_president_can_approve_when_nobody_else_holds_the_flag():
+    """Fallback: strip the president's flag; they may still approve."""
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    president_role = club.roles.get(rank=1)
+    president_role.can_approve_members = False
+    president_role.can_manage_members = False
+    president_role.save()
+
+    request_to_join(user=student, club=club)
+    assert user_has_club_permission(president, club, "can_approve_members") is True
+    approve_join_request(actor=president, club=club, user=student)
+    assert (
+        ClubMembership.objects.get(user=student, club=club).status == ClubMembership.Status.ACTIVE
+    )
+
+
+@pytest.mark.django_db
+def test_member_can_leave_and_may_request_again():
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    add_member(actor=president, club=club, user=student)
+
+    left = leave_club(user=student, club=club)
+    assert left.status == ClubMembership.Status.REMOVED
+    assert left.role_id is None
+    assert ClubMembership.objects.filter(user=student, club=club).count() == 1
+
+    again = request_to_join(user=student, club=club)
+    assert again.status == ClubMembership.Status.REQUESTED
+    assert again.pk == left.pk
+
+
+@pytest.mark.django_db
+def test_officer_with_manage_flag_can_remove_a_member():
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    add_member(actor=president, club=club, user=student)
+
+    removed = remove_member(actor=president, club=club, user=student)
+    assert removed.status == ClubMembership.Status.REMOVED
+    assert user_can_post_events(student, club) is False
+
+
+@pytest.mark.django_db
+def test_president_cannot_leave_or_be_removed_on_this_branch():
+    club, president = _approved_club()
+    with pytest.raises(ValidationError) as leave_err:
+        leave_club(user=president, club=club)
+    assert PRESIDENT_MUST_TRANSFER in leave_err.value.messages
+
+    other = get_user_model().objects.create_user(username="alex")
+    add_member(actor=president, club=club, user=other)
+    # Giving the other user manage permission shouldn't let them dump the president.
+    member = ClubMembership.objects.get(user=other, club=club)
+    member.role = club.roles.get(rank=2)
+    member.save()
+    with pytest.raises(ValidationError) as remove_err:
+        remove_member(actor=other, club=club, user=president)
+    assert CANNOT_REMOVE_PRESIDENT in remove_err.value.messages
+    assert (
+        ClubMembership.objects.get(user=president, club=club).status == ClubMembership.Status.ACTIVE
+    )
+
+
+@pytest.mark.django_db
+def test_cannot_join_a_pending_club():
+    president = get_user_model().objects.create_user(username="pres")
+    club = register_club(user=president, name="Pending Org")
+    student = get_user_model().objects.create_user(username="alex")
+    with pytest.raises(ValidationError) as err:
+        request_to_join(user=student, club=club)
+    assert NOT_ACCEPTING_MEMBERS in err.value.messages
+
+
+@pytest.mark.django_db
+def test_cannot_add_the_same_active_member_twice():
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    add_member(actor=president, club=club, user=student)
+    with pytest.raises(ValidationError) as err:
+        add_member(actor=president, club=club, user=student)
+    assert ALREADY_A_MEMBER in err.value.messages
+
+
+@pytest.mark.django_db
+def test_club_detail_join_and_leave_views(client):
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+
+    assert client.get(reverse("club_detail", args=[club.pk])).status_code == 200
+
+    client.force_login(student)
+    join = client.post(reverse("club_join", args=[club.pk]))
+    assert join.status_code == 302
+    assert (
+        ClubMembership.objects.get(user=student, club=club).status
+        == ClubMembership.Status.REQUESTED
+    )
+
+    client.force_login(president)
+    approve = client.post(reverse("club_approve_member", args=[club.pk, student.pk]))
+    assert approve.status_code == 302
+    assert (
+        ClubMembership.objects.get(user=student, club=club).status == ClubMembership.Status.ACTIVE
+    )
+
+    client.force_login(student)
+    left = client.post(reverse("club_leave", args=[club.pk]))
+    assert left.status_code == 302
+    assert (
+        ClubMembership.objects.get(user=student, club=club).status == ClubMembership.Status.REMOVED
+    )
+
+
+@pytest.mark.django_db
+def test_club_add_member_view_uses_username(client):
+    club, president = _approved_club()
+    student = get_user_model().objects.create_user(username="alex")
+    client.force_login(president)
+    response = client.post(reverse("club_add_member", args=[club.pk]), {"username": "alex"})
+    assert response.status_code == 302
+    assert (
+        ClubMembership.objects.get(user=student, club=club).status == ClubMembership.Status.ACTIVE
+    )
+
+
+@pytest.mark.django_db
+def test_pending_club_has_no_public_detail_page(client):
+    president = get_user_model().objects.create_user(username="pres")
+    club = register_club(user=president, name="Hidden Org")
+    response = client.get(reverse("club_detail", args=[club.pk]))
+    assert response.status_code == 404

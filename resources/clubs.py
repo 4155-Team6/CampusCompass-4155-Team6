@@ -164,3 +164,163 @@ def user_can_post_events(user, club: Club) -> bool:
         .first()
     )
     return bool(membership and membership.role and membership.role.can_post_events)
+
+
+NOT_ACCEPTING_MEMBERS = "This club is not accepting members yet."
+ALREADY_A_MEMBER = "That student is already a member of this club."
+ALREADY_REQUESTED = "You already have a pending request to join this club."
+CANNOT_APPROVE_MEMBERS = "You cannot approve join requests for this club."
+CANNOT_MANAGE_MEMBERS = "You cannot manage members for this club."
+PRESIDENT_MUST_TRANSFER = (
+    "The president must transfer ownership before leaving. That is a later task."
+)
+CANNOT_REMOVE_PRESIDENT = "The president cannot be removed this way. Transfer ownership first."
+NOT_A_MEMBER = "You are not an active member of this club."
+NO_PENDING_REQUEST = "That student does not have a pending join request."
+USER_NOT_IN_CLUB = "That student is not in this club."
+
+
+def _active_membership(user, club: Club) -> ClubMembership | None:
+    if user is None or not getattr(user, "is_authenticated", False):
+        return None
+    return (
+        ClubMembership.objects.filter(
+            user=user,
+            club=club,
+            status=ClubMembership.Status.ACTIVE,
+        )
+        .select_related("role")
+        .first()
+    )
+
+
+def _role_has_flag(membership: ClubMembership | None, flag: str) -> bool:
+    return bool(membership and membership.role and getattr(membership.role, flag, False))
+
+
+def _anyone_holds_flag(club: Club, flag: str) -> bool:
+    lookup = {f"role__{flag}": True}
+    return ClubMembership.objects.filter(
+        club=club,
+        status=ClubMembership.Status.ACTIVE,
+        role__isnull=False,
+        **lookup,
+    ).exists()
+
+
+def user_has_club_permission(user, club: Club, flag: str) -> bool:
+    """True if the user's active role has ``flag``.
+
+    For ``can_approve_members`` and ``can_manage_members``, if nobody in the
+    club currently holds the flag, the rank-1 president may still act — the
+    plan's "until someone else has that permission, the president approves."
+    """
+    membership = _active_membership(user, club)
+    if _role_has_flag(membership, flag):
+        return True
+    if flag in {"can_approve_members", "can_manage_members"}:
+        if (
+            membership
+            and membership.role
+            and membership.role.rank == 1
+            and not _anyone_holds_flag(club, flag)
+        ):
+            return True
+    return False
+
+
+def _require_approved(club: Club) -> None:
+    if club.status != Club.Status.APPROVED:
+        raise ValidationError(NOT_ACCEPTING_MEMBERS)
+
+
+def _plain_member_role(club: Club) -> ClubRole:
+    seed_default_roles(club)
+    return club.roles.get(rank=5)
+
+
+def request_to_join(*, user, club: Club) -> ClubMembership:
+    """Student join request. Reuses a removed row instead of inserting a duplicate."""
+    _require_approved(club)
+    existing = ClubMembership.objects.filter(user=user, club=club).first()
+    if existing is None:
+        return ClubMembership.objects.create(
+            user=user,
+            club=club,
+            role=None,
+            status=ClubMembership.Status.REQUESTED,
+        )
+    if existing.status == ClubMembership.Status.ACTIVE:
+        raise ValidationError(ALREADY_A_MEMBER)
+    if existing.status == ClubMembership.Status.REQUESTED:
+        return existing
+    existing.status = ClubMembership.Status.REQUESTED
+    existing.role = None
+    existing.save()
+    return existing
+
+
+def add_member(*, actor, club: Club, user, role: ClubRole | None = None) -> ClubMembership:
+    """Officer with can_manage_members adds a student as an active member."""
+    _require_approved(club)
+    if not user_has_club_permission(actor, club, "can_manage_members"):
+        raise ValidationError(CANNOT_MANAGE_MEMBERS)
+    assigned_role = role or _plain_member_role(club)
+    existing = ClubMembership.objects.filter(user=user, club=club).first()
+    if existing is None:
+        return ClubMembership.objects.create(
+            user=user,
+            club=club,
+            role=assigned_role,
+            status=ClubMembership.Status.ACTIVE,
+        )
+    if existing.status == ClubMembership.Status.ACTIVE:
+        raise ValidationError(ALREADY_A_MEMBER)
+    existing.status = ClubMembership.Status.ACTIVE
+    existing.role = assigned_role
+    existing.save()
+    return existing
+
+
+def approve_join_request(*, actor, club: Club, user) -> ClubMembership:
+    """Anyone with can_approve_members (or the president fallback) activates a request."""
+    _require_approved(club)
+    if not user_has_club_permission(actor, club, "can_approve_members"):
+        raise ValidationError(CANNOT_APPROVE_MEMBERS)
+    existing = ClubMembership.objects.filter(user=user, club=club).first()
+    if existing is None or existing.status != ClubMembership.Status.REQUESTED:
+        raise ValidationError(NO_PENDING_REQUEST)
+    existing.status = ClubMembership.Status.ACTIVE
+    existing.role = existing.role or _plain_member_role(club)
+    existing.save()
+    return existing
+
+
+def leave_club(*, user, club: Club) -> ClubMembership:
+    """Voluntary leave. Presidents cannot leave here — that is succession (task 8)."""
+    membership = _active_membership(user, club)
+    if membership is None:
+        raise ValidationError(NOT_A_MEMBER)
+    if membership.role_id and membership.role.rank == 1:
+        raise ValidationError(PRESIDENT_MUST_TRANSFER)
+    membership.status = ClubMembership.Status.REMOVED
+    membership.role = None
+    membership.save()
+    return membership
+
+
+def remove_member(*, actor, club: Club, user) -> ClubMembership:
+    """Officer with can_manage_members removes a member. Not the president."""
+    if actor == user:
+        return leave_club(user=user, club=club)
+    if not user_has_club_permission(actor, club, "can_manage_members"):
+        raise ValidationError(CANNOT_MANAGE_MEMBERS)
+    membership = ClubMembership.objects.filter(user=user, club=club).select_related("role").first()
+    if membership is None or membership.status == ClubMembership.Status.REMOVED:
+        raise ValidationError(USER_NOT_IN_CLUB)
+    if membership.role_id and membership.role.rank == 1:
+        raise ValidationError(CANNOT_REMOVE_PRESIDENT)
+    membership.status = ClubMembership.Status.REMOVED
+    membership.role = None
+    membership.save()
+    return membership

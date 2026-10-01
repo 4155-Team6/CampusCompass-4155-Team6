@@ -1,9 +1,14 @@
 {% extends "base.html" %}
 
 {% comment %}
-  "Report a problem" form (Phase 5A, Group B; resources.student_views.report_problem).
-  A submission-limit error from Report.save arrives as a non-field error
-  and is shown as-is, including the date the user can submit again.
+  "Report a problem" page (Group B's design, rendered by Group D's
+  resources.views.submit_report at /reports/new/). Context is D's: form
+  only (D's ReportForm: a "target" choice of building:<id>, resource:<id>
+  or parking:<id>, and a description). Links from the detail pages and the
+  map pass ?target_type=…&target_id=…, which D's view turns into the
+  form's initial target; the "About" line below finds that choice's label.
+  D's submission-limit error arrives as a non-field error and is shown
+  as-is, including the date the user can submit again.
 {% endcomment %}
 
 {% block title %}Report a problem — Campus Compass{% endblock %}
@@ -13,7 +18,13 @@
 {% block content %}
 <section class="cc-page">
   <h1>Report a problem</h1>
-  <p class="cc-sub">About the {{ target_label }} <a href="{% url detail_url_name target.pk %}">{{ target.name }}</a></p>
+  {% with selected=form.target.value %}
+    {% for value, label in form.fields.target.choices %}
+      {% if value == selected %}<p class="cc-sub">About {{ label }}</p>{% endif %}
+    {% empty %}
+      <p class="cc-sub">There's nothing on the map to report yet.</p>
+    {% endfor %}
+  {% endwith %}
   <form method="post" class="cc-form cc-card">
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -21,6 +32,11 @@
         {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
       </ul>
     {% endif %}
+    {{ form.target.errors }}
+    <p>
+      <label for="{{ form.target.id_for_label }}">{{ form.target.label }}</label>
+      {{ form.target }}
+    </p>
     {{ form.description.errors }}
     <p>
       <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
@@ -29,5 +45,8 @@
     <p class="cc-muted">The site team reads every report. Reports count toward your weekly submission limit.</p>
     <button type="submit" class="cc-button">Send report</button>
   </form>
+  <div class="cc-actions">
+    <a class="cc-button cc-button--quiet" href="{% url 'map' %}">Back to map</a>
+  </div>
 </section>
 {% endblock %}

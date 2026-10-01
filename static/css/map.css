@@ -51,6 +51,22 @@
   display: block;
   min-height: 0;
   padding: 0;
+  position: relative;
+}
+
+.map-page .messages {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
 }
 
 .cc-visually-hidden {
@@ -397,8 +413,39 @@ a.cc-link:hover {
 
 .cc-popup-link {
   display: inline-block;
-  margin-top: 0.35rem;
   padding: 0;
+}
+
+/* "Details" and the favourite star sit on one row in a resource popup. */
+.cc-popup-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+/* "Report a problem" (Group D's report form) under a popup or panel. */
+.cc-report-link {
+  display: block;
+  margin-top: 0.5rem;
+  padding: 0;
+}
+
+/* Phase 5 shell: a disabled favourite star in the building and parking
+   panels and the resource popup, until Group A's Favorite model exists. */
+.cc-star {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  padding: 0.25rem;
+  cursor: not-allowed;
+}
+
+.cc-star svg {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 /* ---- Near Me ---- */
@@ -523,7 +570,14 @@ a.cc-link:hover {
   box-shadow: 0 0 0 3px var(--surface), 0 2px 6px rgb(0 0 0 / 40%);
 }
 
-.cc-marker--selected .cc-pin--building {
+.cc-pin--parking {
+  background: var(--park);
+  color: #fff;
+  border-radius: 0.45rem;
+}
+
+.cc-marker--selected .cc-pin--building,
+.cc-marker--selected .cc-pin--parking {
   box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent);
 }
 

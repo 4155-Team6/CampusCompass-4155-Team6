@@ -45,9 +45,14 @@ python manage.py runserver
 exercises the database, the models and a rendered page. If all tests pass, you
 are set up properly.
 
-Open http://127.0.0.1:8000/ for the landing page and
-http://127.0.0.1:8000/admin/ for the Django admin. Create an admin account with
-`python manage.py createsuperuser` if you need to log in.
+Open http://127.0.0.1:8000/ for the landing page,
+http://127.0.0.1:8000/map/ for the campus map, and
+http://127.0.0.1:8000/accounts/login/ to sign in.
+
+After `python manage.py seed_demo`, the fictional demo accounts are
+`test-0001`, `test-0002`, and `test-0003`. They share the password
+`CampusCompass9!` (also printed at the end of the seed command). Create a
+separate admin account with `python manage.py createsuperuser` for `/admin/`.
 
 ## Database options
 

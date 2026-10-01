@@ -1,40 +1,53 @@
-from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from resources import club_pages, student_views, views
+from resources import club_pages, pwa, student_views, views
 
 urlpatterns = [
     path("clubs/register/", views.register_club_view, name="club_register"),
     path("api/near-me/", views.near_me, name="near_me"),
-    # Phase 5A (Group B): accounts, nav tabs, place pages, reports, clubs.
-    # Sign-in lives at Django's default LOGIN_URL, so @login_required needs
-    # no settings change. LoginView keeps Django's own check that ignores an
-    # off-site ?next=. LogoutView is POST-only in Django 5.
-    path(
-        "accounts/login/",
-        auth_views.LoginView.as_view(
-            template_name="registration/login.html",
-            next_page="map",
-            redirect_authenticated_user=True,
-        ),
-        name="login",
-    ),
-    path("accounts/logout/", auth_views.LogoutView.as_view(next_page="map"), name="logout"),
+    # Phase 5A (Group B): nav tabs, place pages, clubs browse. Sign-in and
+    # sign-out are Group D's StudentLoginView / LogoutView, wired in
+    # campus_compass/urls.py; Group B supplies registration/login.html.
     path("events/", student_views.events_placeholder, name="events"),
     path("saved/", student_views.saved_placeholder, name="saved"),
     path("profile/", student_views.profile, name="profile"),
     path("buildings/<int:pk>/", student_views.building_detail, name="building_detail"),
     path("resources/<int:pk>/", student_views.resource_detail, name="resource_detail"),
-    path(
-        "report/<str:target_type>/<int:target_id>/",
-        student_views.report_problem,
-        name="report_problem",
-    ),
     path("clubs/", club_pages.club_list, name="club_list"),
-    path("clubs/<int:pk>/", club_pages.club_detail, name="club_detail"),
-    # Phase 6-UI shells (Group B): read-only pages with every membership
-    # action disabled until Group D's functions exist. GET/HEAD only.
-    path("clubs/<int:pk>/members/", club_pages.club_members, name="club_members"),
-    path("clubs/<int:pk>/transfer/", club_pages.club_transfer, name="club_transfer"),
-    path("clubs/<int:pk>/leave/", club_pages.club_leave, name="club_leave"),
+    # Group D's club page and membership actions. Group B's club_detail.html
+    # renders the page, with a Manage section that posts to these routes.
+    path("clubs/<int:club_id>/", views.club_detail, name="club_detail"),
+    path("clubs/<int:club_id>/join/", views.club_join, name="club_join"),
+    path("clubs/<int:club_id>/leave/", views.club_leave, name="club_leave"),
+    path("clubs/<int:club_id>/members/add/", views.club_add_member, name="club_add_member"),
+    path(
+        "clubs/<int:club_id>/members/<int:user_id>/approve/",
+        views.club_approve_member,
+        name="club_approve_member",
+    ),
+    path(
+        "clubs/<int:club_id>/members/<int:user_id>/remove/",
+        views.club_remove_member,
+        name="club_remove_member",
+    ),
+    # Group D's report form, rendered with Group B's report_form.html.
+    path("reports/new/", views.submit_report, name="report_new"),
+    # Phase 6 (Group B) helper pages around Group D's club views. GET/HEAD
+    # only: the members page redirects to the club page's Manage section,
+    # transfer is a disabled shell until Group D adds transfer_presidency,
+    # and the leave confirm page posts to Group D's club_leave.
+    path("clubs/<int:club_id>/members/", club_pages.club_members, name="club_members"),
+    path("clubs/<int:club_id>/transfer/", club_pages.club_transfer, name="club_transfer"),
+    path(
+        "clubs/<int:club_id>/leave/confirm/",
+        club_pages.club_leave_confirm,
+        name="club_leave_confirm",
+    ),
+    # Phase 5 shell (Group B): the bell's page, a placeholder until Group A's
+    # Notification model exists.
+    path("notifications/", student_views.notifications_placeholder, name="notifications"),
+    # Phase 3 task 9 (Group B): installable PWA. Served from the site root so
+    # the service worker's scope is the whole site.
+    path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),
+    path("sw.js", pwa.service_worker, name="service_worker"),
 ]
