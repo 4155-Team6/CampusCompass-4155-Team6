@@ -952,6 +952,64 @@ RESOURCES = [
         "categories": ["Food"],
         "description": "Real UNCC dining location, BL_ID 0005.",
     },
+    {
+        "name": "Panda Express",
+        "building": "Cone University Center",
+        "floor": "2",
+        "categories": ["Food"],
+        "description": "Cone Mainstreet Market. Real UNCC dining location.",
+    },
+    # Popp Martin Student Union dining — from studentunion.charlotte.edu
+    # /inside-union/dining (food court, Social 704, Starbucks, Market on Craver).
+    {
+        "name": "Bojangles",
+        "building": "Popp Martin Student Union",
+        "floor": "1",
+        "categories": ["Food"],
+        "description": "Union Square Food Court. Real UNCC dining location.",
+    },
+    {
+        "name": "Wendy's",
+        "building": "Popp Martin Student Union",
+        "floor": "1",
+        "categories": ["Food"],
+        "description": "Union Square Food Court. Real UNCC dining location.",
+    },
+    {
+        "name": "Shake Smart",
+        "building": "Popp Martin Student Union",
+        "floor": "1",
+        "categories": ["Food"],
+        "description": "Union Square Food Court. Real UNCC dining location.",
+    },
+    {
+        "name": "Starbucks (Student Union)",
+        "building": "Popp Martin Student Union",
+        "floor": "1",
+        "categories": ["Food"],
+        "description": "First floor, Union 110. Real UNCC dining location.",
+    },
+    {
+        "name": "Social 704",
+        "building": "Popp Martin Student Union",
+        "floor": "2",
+        "categories": ["Food"],
+        "description": "All-you-can-eat dining hall, Union 240. Real UNCC dining location.",
+    },
+    {
+        "name": "Erbert & Gerbert's",
+        "building": "Popp Martin Student Union",
+        "floor": "1",
+        "categories": ["Food"],
+        "description": "Market on Craver. Real UNCC dining location.",
+    },
+    {
+        "name": "Market on Craver",
+        "building": "Popp Martin Student Union",
+        "floor": "1",
+        "categories": ["Food"],
+        "description": "Grab-and-go market on the first floor. Real UNCC dining location.",
+    },
     # --- Real outdoor common areas (quads, gardens) — standalone, no building ---
     {
         "name": "West Main Quad",
@@ -1094,6 +1152,11 @@ RESOURCES = [
 # ---------------------------------------------------------------------------
 # Users — fully fake, clearly labeled. Never real student data.
 # ---------------------------------------------------------------------------
+
+# Shared by seed_demo and the student login page. Chosen so Django's
+# password validators accept it and so it is not similar to test-0001 /
+# Jordan / Testuser. Fictional demo accounts only — never a real password.
+TEST_ACCOUNT_PASSWORD = "CampusCompass9!"
 
 TEST_USERS = [
     {

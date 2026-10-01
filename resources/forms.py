@@ -1,10 +1,16 @@
-"""Forms for student-facing club registration and admin club approval."""
+"""Forms for student-facing club registration, member add, and reports."""
 
 from django import forms
 from django.contrib.auth import get_user_model
 
 from resources.clubs import DUPLICATE_CLUB_NAME_MESSAGE
-from resources.models import Club
+from resources.models import Building, Club, ParkingFacility, Report, Resource
+
+TARGET_MODELS = {
+    Report.TargetType.BUILDING: Building,
+    Report.TargetType.RESOURCE: Resource,
+    Report.TargetType.PARKING: ParkingFacility,
+}
 
 
 class ClubRegistrationForm(forms.ModelForm):
@@ -45,3 +51,45 @@ class AddMemberForm(forms.Form):
             return user_model.objects.get(username=username)
         except user_model.DoesNotExist as error:
             raise forms.ValidationError("No student with that username.") from error
+
+
+class ReportForm(forms.Form):
+    """Pick a building, resource, or parking facility and describe the error."""
+
+    target = forms.ChoiceField(label="What needs a correction?")
+    description = forms.CharField(
+        label="What's wrong?",
+        widget=forms.Textarea(attrs={"rows": 5}),
+        min_length=10,
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["target"].choices = self._target_choices()
+
+    @staticmethod
+    def _target_choices():
+        choices = [
+            (f"building:{building.pk}", f"Building — {building.name}")
+            for building in Building.objects.order_by("name")
+        ]
+        choices.extend(
+            (f"resource:{resource.pk}", f"Resource — {resource.name}")
+            for resource in Resource.objects.order_by("name")
+        )
+        choices.extend(
+            (f"parking:{facility.pk}", f"Parking — {facility.name}")
+            for facility in ParkingFacility.objects.order_by("name")
+        )
+        return choices
+
+    def clean_target(self):
+        raw = self.cleaned_data["target"]
+        kind, _, pk_text = raw.partition(":")
+        model = TARGET_MODELS.get(kind)
+        if model is None or not pk_text.isdigit():
+            raise forms.ValidationError("Choose a building, resource, or parking facility.")
+        pk = int(pk_text)
+        if not model.objects.filter(pk=pk).exists():
+            raise forms.ValidationError("That place is no longer on the map.")
+        return kind, pk

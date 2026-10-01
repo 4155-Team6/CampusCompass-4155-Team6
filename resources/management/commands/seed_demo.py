@@ -20,6 +20,7 @@ from resources.seed_demo_data import (
     PARKING_FACILITIES,
     RESOURCES,
     SAMPLE_TIPS,
+    TEST_ACCOUNT_PASSWORD,
     TEST_USERS,
 )
 
@@ -133,8 +134,8 @@ class Command(BaseCommand):
                     "last_name": row["last_name"],
                 },
             )
-            if created:
-                user.set_unusable_password()
+            if created or not user.check_password(TEST_ACCOUNT_PASSWORD):
+                user.set_password(TEST_ACCOUNT_PASSWORD)
                 user.save()
 
             StudentProfile.objects.get_or_create(
@@ -144,6 +145,9 @@ class Command(BaseCommand):
 
             result[row["username"]] = user
             self._log(created, "test user", user.username)
+        self.stdout.write(
+            f"  Demo login password for test-0001 / test-0002 / test-0003: {TEST_ACCOUNT_PASSWORD}"
+        )
         return result
 
     def _seed_tips(self, users):

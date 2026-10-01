@@ -149,8 +149,4 @@ on `group-d/phase6-succession` until Group A's `Notification` model exists.
 ## Out of scope for every branch here
 
 Event models, event registration, waitlists, and the Events tab. Tips,
-favourites and the notification bell (Group A and Group B). Any student-facing
-report submission form — the plan assigns Group D the `Report` model, the
-admin queue and rate limiting only, and no plan entry currently covers the
-submission UI even though Phase 5's deliverable implies one. Raise that gap
-with the team rather than absorbing it silently.
+favourites and the notification bell (Group A and Group B).

@@ -24,7 +24,7 @@
       </form>
     {% endif %}
   {% else %}
-    <p>Sign in to request to join.</p>
+    <p><a href="{% url 'login' %}?next={{ request.path }}">Sign in</a> to request to join.</p>
   {% endif %}
 
   {% if can_approve %}

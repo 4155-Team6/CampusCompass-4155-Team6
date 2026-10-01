@@ -26,8 +26,9 @@ and phone widths, light and dark.
 | 7. Grouped, expandable results | Done. Building-name matches bring all their resources and sort first. |
 | 9. PWA | Not started. |
 
-Not yet included: walk-time figures (need Group C's Haversine helper, task 8),
-`ParkingFacility` pins (Phase 8), favourite/report buttons (Phase 5).
+Not yet included: walk-time figures on the map (Haversine exists), favourite
+buttons, Phase 8 occupancy stepping. `ParkingFacility` pins and report links
+are on the map.
 
 ## How the badge works
 The seed command gives in-building resources their building's exact

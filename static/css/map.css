@@ -20,6 +20,7 @@
   --charge: #7a4fb0;
   --warn: #a4442b;
   --side-width: 22rem;
+  --nav-h: 2.75rem;
   color-scheme: light;
 }
 
@@ -51,6 +52,22 @@
   display: block;
   min-height: 0;
   padding: 0;
+  position: relative;
+}
+
+.map-page .messages {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
 }
 
 .cc-visually-hidden {
@@ -67,8 +84,8 @@
 .cc-app {
   display: grid;
   grid-template-columns: var(--side-width) 1fr;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - var(--nav-h, 0px));
+  height: calc(100dvh - var(--nav-h, 0px));
 }
 
 .cc-side {
@@ -379,7 +396,14 @@
   box-shadow: 0 0 0 3px var(--surface), 0 2px 6px rgb(0 0 0 / 40%);
 }
 
-.cc-marker--selected .cc-pin--building {
+.cc-pin--parking {
+  background: var(--park);
+  color: #fff;
+  border-radius: 0.45rem;
+}
+
+.cc-marker--selected .cc-pin--building,
+.cc-marker--selected .cc-pin--parking {
   box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent);
 }
 

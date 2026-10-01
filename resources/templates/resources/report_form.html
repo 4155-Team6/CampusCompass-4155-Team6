@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Report incorrect information — Campus Compass{% endblock %}
+
+{% block content %}
+<section class="club-register">
+  <h1>Report incorrect information</h1>
+  <p>Tell us what is wrong with a building, resource, or parking facility. Reports stay in the admin queue even if two students disagree.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.as_p }}
+    <button type="submit">Submit report</button>
+  </form>
+</section>
+{% endblock %}
