@@ -1,9 +1,21 @@
 from django.urls import path
 
-from resources import views
+from resources import club_pages, pwa, student_views, views
 
 urlpatterns = [
     path("clubs/register/", views.register_club_view, name="club_register"),
+    path("api/near-me/", views.near_me, name="near_me"),
+    # Phase 5A (Group B): nav tabs, place pages, clubs browse. Sign-in and
+    # sign-out are Group D's StudentLoginView / LogoutView, wired in
+    # campus_compass/urls.py; Group B supplies registration/login.html.
+    path("events/", student_views.events_placeholder, name="events"),
+    path("saved/", student_views.saved_placeholder, name="saved"),
+    path("profile/", student_views.profile, name="profile"),
+    path("buildings/<int:pk>/", student_views.building_detail, name="building_detail"),
+    path("resources/<int:pk>/", student_views.resource_detail, name="resource_detail"),
+    path("clubs/", club_pages.club_list, name="club_list"),
+    # Group D's club page and membership actions. Group B's club_detail.html
+    # renders the page, with a Manage section that posts to these routes.
     path("clubs/<int:club_id>/", views.club_detail, name="club_detail"),
     path("clubs/<int:club_id>/join/", views.club_join, name="club_join"),
     path("clubs/<int:club_id>/leave/", views.club_leave, name="club_leave"),
@@ -18,5 +30,24 @@ urlpatterns = [
         views.club_remove_member,
         name="club_remove_member",
     ),
+    # Group D's report form, rendered with Group B's report_form.html.
     path("reports/new/", views.submit_report, name="report_new"),
+    # Phase 6 (Group B) helper pages around Group D's club views. GET/HEAD
+    # only: the members page redirects to the club page's Manage section,
+    # transfer is a disabled shell until Group D adds transfer_presidency,
+    # and the leave confirm page posts to Group D's club_leave.
+    path("clubs/<int:club_id>/members/", club_pages.club_members, name="club_members"),
+    path("clubs/<int:club_id>/transfer/", club_pages.club_transfer, name="club_transfer"),
+    path(
+        "clubs/<int:club_id>/leave/confirm/",
+        club_pages.club_leave_confirm,
+        name="club_leave_confirm",
+    ),
+    # Phase 5 shell (Group B): the bell's page, a placeholder until Group A's
+    # Notification model exists.
+    path("notifications/", student_views.notifications_placeholder, name="notifications"),
+    # Phase 3 task 9 (Group B): installable PWA. Served from the site root so
+    # the service worker's scope is the whole site.
+    path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),
+    path("sw.js", pwa.service_worker, name="service_worker"),
 ]

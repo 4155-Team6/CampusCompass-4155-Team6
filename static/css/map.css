@@ -20,7 +20,6 @@
   --charge: #7a4fb0;
   --warn: #a4442b;
   --side-width: 22rem;
-  --nav-h: 2.75rem;
   color-scheme: light;
 }
 
@@ -81,11 +80,12 @@
 
 /* ---- layout: sidebar + map on wide screens ---- */
 
+/* The map fills the screen below the site nav (templates/base.html). */
 .cc-app {
   display: grid;
   grid-template-columns: var(--side-width) 1fr;
-  height: calc(100vh - var(--nav-h, 0px));
-  height: calc(100dvh - var(--nav-h, 0px));
+  height: calc(100vh - var(--cc-nav-height));
+  height: calc(100dvh - var(--cc-nav-height));
 }
 
 .cc-side {
@@ -115,6 +115,32 @@
   /* Contain Leaflet's high z-index panes so floating controls stay on top. */
   isolation: isolate;
   z-index: 0;
+}
+
+/* Shares the map's grid cell and floats centred over it. */
+.cc-map-empty {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  justify-self: center;
+  z-index: 1;
+  max-width: 18rem;
+  padding: 0.9rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.cc-map-empty[hidden] {
+  display: none;
+}
+
+.cc-map-empty p {
+  margin: 0 0 0.4rem;
+  color: var(--ink-2);
 }
 
 .cc-controls {
@@ -191,6 +217,11 @@
   border-color: var(--accent);
   color: var(--accent);
   font-weight: 600;
+}
+
+/* display: inline-flex above would otherwise override the hidden attribute. */
+.cc-chip[hidden] {
+  display: none;
 }
 
 .cc-chip--clear {
@@ -366,6 +397,149 @@
   padding: 0.25rem;
 }
 
+/* "Details" links to the building and resource pages. Leaflet colours
+   every link in the map, so the accent is restated for popups. */
+a.cc-link {
+  text-decoration: none;
+}
+
+a.cc-link:hover {
+  text-decoration: underline;
+}
+
+.map-page .leaflet-container a.cc-link {
+  color: var(--accent);
+}
+
+.cc-popup-link {
+  display: inline-block;
+  padding: 0;
+}
+
+/* "Details" and the favourite star sit on one row in a resource popup. */
+.cc-popup-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+/* "Report a problem" (Group D's report form) under a popup or panel. */
+.cc-report-link {
+  display: block;
+  margin-top: 0.5rem;
+  padding: 0;
+}
+
+/* Phase 5 shell: a disabled favourite star in the building and parking
+   panels and the resource popup, until Group A's Favorite model exists. */
+.cc-star {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  padding: 0.25rem;
+  cursor: not-allowed;
+}
+
+.cc-star svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* ---- Near Me ---- */
+
+.cc-near-me {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  cursor: pointer;
+}
+
+.cc-near-me svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.cc-near-me:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.cc-origin {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.cc-select {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem; /* 16px keeps iOS Safari from zooming on focus */
+}
+
+.cc-rank-num {
+  min-width: 1.2rem;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.cc-rank summary > svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.cc-inputs {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.75rem;
+  margin: 0 0 0.3rem 1.9rem;
+  font-size: 0.8rem;
+}
+
+.cc-inputs dt {
+  color: var(--ink-3);
+}
+
+.cc-inputs dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.cc-rank .cc-link {
+  margin: 0 0 0.6rem 1.65rem;
+}
+
+/* The user's location. CSS beats Leaflet's SVG attributes, so theme colours work. */
+.cc-you {
+  fill: var(--quiet);
+  fill-opacity: 1;
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+
 /* ---- map pins ---- */
 
 .cc-marker {
@@ -443,14 +617,27 @@
 /* ---- phones: full-screen map, floating controls, bottom sheet ---- */
 
 @media (max-width: 720px) {
+  /* The site nav is a fixed bottom tab bar here, so the map stops above it
+     and the bottom sheet and Near me button (both inside .cc-app) are never
+     covered. site.css pads the body by the same amount. */
   .cc-app {
     display: block;
     position: relative;
+    height: calc(100vh - var(--cc-nav-height) - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--cc-nav-height) - env(safe-area-inset-bottom));
   }
 
   .cc-map {
     position: absolute;
     inset: 0;
+  }
+
+  .cc-map-empty {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(100% - 2rem);
+    transform: translate(-50%, -50%);
   }
 
   .cc-side {
@@ -494,7 +681,7 @@
     background: var(--surface);
     border-radius: 1rem 1rem 0 0;
     box-shadow: 0 -4px 16px rgb(0 0 0 / 18%);
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-bottom: 1rem; /* the tab bar below it takes the safe-area inset */
   }
 
   .cc-sheet:empty,

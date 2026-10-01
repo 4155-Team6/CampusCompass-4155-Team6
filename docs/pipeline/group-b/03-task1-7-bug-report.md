@@ -564,11 +564,11 @@ carry forward into actual duplicated code.
 
 ## Bug summary
 
-| # | Title | Severity |
-|---|---|---|
-| BUG-1 | No empty-state feedback when a category filter matches zero pins | Minor |
-| BUG-2 | Sidebar count text is a static total, not filter-reactive (by design, but inconsistent) | Minor |
-| BUG-3 | Stale comment: `map.js` `CAMPUS_CENTER` doesn't actually match `widgets.py`'s default | Minor |
+| # | Title | Severity | Status |
+|---|---|---|---|
+| BUG-1 | No empty-state feedback when a category filter matches zero pins | Minor | **Fixed** 2026-09-29, see "Resolution" at the end |
+| BUG-2 | Sidebar count text is a static total, not filter-reactive (by design, but inconsistent) | Minor | **Fixed** 2026-09-29 |
+| BUG-3 | Stale comment: `map.js` `CAMPUS_CENTER` doesn't actually match `widgets.py`'s default | Minor | **Fixed** 2026-09-29 |
 
 Plus one named process/documentation finding (event-backend ownership
 misunderstanding in Group B's README) and two explicit working-as-intended
@@ -873,3 +873,34 @@ diff, not re-tested).
   requested (a general empty-state fix) and what shipped (seed data that
   happens to route around the one known trigger) is honestly reflected in
   the commit history, which made this pass straightforward to verify.
+
+---
+
+## Resolution — 2026-09-29 (branch `group-b/phase-4`)
+
+All three bugs are fixed, and the fixes were checked in the browser at
+desktop and phone widths.
+
+- **BUG-1 (fixed):** when the active category filter matches no resources,
+  a message now sits over the map ("Nothing tagged … is on the map yet")
+  with a **Clear filter** button (`#cc-map-empty` in
+  `resources/templates/resources/map.html`, `renderEmptyOverlay()` in
+  `static/resources/map.js`). It lives on the map rather than in the
+  sidebar because the phone layout hides the idle sheet. It shows for any
+  empty category, not just the original "Parking" case.
+- **BUG-2 (fixed):** the idle hint is now filter-reactive. With no filter it
+  still reads "44 buildings and 47 resources on the map." With a filter on it
+  reads "Showing X of 44 buildings and Y of 47 resources.", and
+  `onFilterChange()` now re-renders it (`shownCountText()`).
+- **BUG-3 (fixed):** `CAMPUS_CENTER` in `map.js` now uses the same point as
+  `_DEFAULT_CAMPUS_CENTER` in `resources/widgets.py` (35.30580786,
+  -80.73218387), so the "matches" comment is true.
+
+Found and fixed while re-testing: the **Clear** chip showed even with no
+filter selected. `.cc-chip { display: inline-flex }` overrode the `hidden`
+attribute; `.cc-chip[hidden] { display: none }` in `static/css/map.css`
+fixes it.
+
+Regression coverage: `test_map_page_has_hidden_empty_filter_overlay` in
+`resources/tests.py`. The behaviour itself is client-side and was verified
+in the browser.

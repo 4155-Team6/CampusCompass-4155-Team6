@@ -19,8 +19,8 @@
 (function () {
   "use strict";
 
-  // UNC Charlotte main campus. Matches resources/widgets.py.
-  var CAMPUS_CENTER = [35.3071, -80.7338];
+  // UNC Charlotte main campus. Matches _DEFAULT_CAMPUS_CENTER in resources/widgets.py.
+  var CAMPUS_CENTER = [35.30580786, -80.73218387];
   var CAMPUS_ZOOM = 16;
   var BUILDING_ZOOM = 19;
 
@@ -52,6 +52,8 @@
       '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 16V8h4a2.5 2.5 0 0 1 0 5H9"/>',
     plug: '<path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
+    navigation: '<path d="M12 3 5 20l7-3.5 7 3.5z"/>',
+    star: '<path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/>',
     default: '<circle cx="12" cy="12" r="4"/>',
   };
 
@@ -108,6 +110,13 @@
 
   var data = JSON.parse(document.getElementById("cc-map-data").textContent);
   data.parking = data.parking || [];
+
+  // Detail-page URL patterns from map.html, with 0 standing in for the id.
+  var mapDataset = document.getElementById("cc-map").dataset;
+
+  function detailUrl(pattern, id) {
+    return pattern.replace("/0/", "/" + id + "/");
+  }
 
   var categoriesById = {};
   data.categories.forEach(function (c) {
@@ -175,16 +184,17 @@
   var openBuilding = null;
   var openParking = null;
 
+  /** "Report a problem" link to Group D's report form, with the target preselected. */
   function reportLink(type, id) {
     var base = data.report_new_url || "/reports/new/";
     var sep = base.indexOf("?") >= 0 ? "&" : "?";
     return el(
       "a",
       {
-        className: "cc-link",
+        className: "cc-link cc-report-link",
         href: base + sep + "target_type=" + encodeURIComponent(type) + "&target_id=" + encodeURIComponent(id),
       },
-      ["Report incorrect information"]
+      ["Report a problem"]
     );
   }
 
@@ -194,13 +204,23 @@
     return facility.facility_type || "Parking";
   }
 
-  function parkingAvailability(facility) {
-    if (facility.total_spaces == null) return "Availability is not tracked.";
-    return (
-      facility.occupied_spaces +
-      " of " +
-      facility.total_spaces +
-      " spaces occupied (simulated)."
+  /**
+   * Phase 5 shell: a disabled favourite star. Saving places waits on Group
+   * A's Favorite model and toggle_favorite(); until then the star is greyed
+   * out and says so. When it lands this becomes a button that POSTs
+   * target_type / target_id to /favorites/toggle/ (05-06-plan §3 Phase 5B).
+   */
+  function starShell() {
+    return el(
+      "button",
+      {
+        type: "button",
+        className: "cc-star",
+        disabled: "",
+        "aria-disabled": "true",
+        title: "Saving places is coming soon",
+      },
+      [iconNode("star"), el("span", { className: "cc-visually-hidden" }, ["Save (coming soon)"])]
     );
   }
 
@@ -286,6 +306,12 @@
         el("strong", {}, [r.name]),
         el("span", {}, [details]),
         r.description ? el("p", { className: "cc-meta cc-meta--muted" }, [r.description]) : null,
+        el("span", { className: "cc-popup-actions" }, [
+          el("a", { className: "cc-link cc-popup-link", href: detailUrl(mapDataset.resourceUrl, r.id) }, [
+            "Details",
+          ]),
+          starShell(),
+        ]),
         reportLink("resource", r.id),
       ]);
     });
@@ -440,23 +466,71 @@
     ]);
   }
 
+  /**
+   * "N buildings, M resources and P parking facilities", counting only what
+   * the filter shows. Parking pins show with no filter or with the Parking
+   * Amenity chip on (see parkingAmenityFilterOn), so they're only counted then.
+   */
+  function shownCountText() {
+    var parkingNote = data.parking.length ? " and " + data.parking.length + " parking facilities" : "";
+    if (!hasFilter()) {
+      return (
+        data.buildings.length + " buildings, " + data.resources.length + " resources" +
+        parkingNote + " on the map."
+      );
+    }
+    var buildings = data.buildings.filter(function (b) {
+      return b.resources.some(matchesFilter);
+    }).length;
+    var resources = data.resources.filter(matchesFilter).length;
+    var parkingShown = parkingAmenityFilterOn() && data.parking.length;
+    return (
+      "Showing " + buildings + " of " + data.buildings.length + " buildings and " +
+      resources + " of " + data.resources.length + " resources." +
+      (parkingShown ? " Parking decks and lots stay shown." : "")
+    );
+  }
+
   function renderIdle() {
     setSheet(
       [
         el("p", { className: "cc-hint" }, [
-          "Tap a building or parking pin to see details, or search for a place. " +
-            data.buildings.length +
-            " buildings, " +
-            data.resources.length +
-            " resources, and " +
-            data.parking.length +
-            " parking facilities on the map.",
+          "Tap a building or parking pin to see details, or search for a place. " + shownCountText(),
         ]),
       ],
       true
     );
   }
 
+  /**
+   * Show a message over the map when the category filter matches nothing,
+   * so an empty map never looks like a broken one. On phones the idle sheet
+   * is hidden, so the message has to live on the map itself.
+   */
+  var emptyOverlay = document.getElementById("cc-map-empty");
+
+  function renderEmptyOverlay() {
+    // Parking pins stay up under the Parking Amenity chip, so the map isn't
+    // empty then even if no resource carries that category.
+    var parkingShown = parkingAmenityFilterOn() && data.parking.length > 0;
+    var empty = hasFilter() && !parkingShown && !data.resources.some(matchesFilter);
+    emptyOverlay.hidden = !empty;
+    if (!empty) return;
+    var names = data.categories
+      .filter(function (c) {
+        return selectedCategoryIds[c.id];
+      })
+      .map(function (c) {
+        return c.name;
+      })
+      .join(" or ");
+    emptyOverlay.replaceChildren(
+      el("p", {}, ["Nothing tagged " + names + " is on the map yet."]),
+      el("button", { type: "button", className: "cc-link", onclick: clearFilter }, ["Clear filter"])
+    );
+  }
+
+  /** Un-highlight whichever building or parking pin is open, without redrawing. */
   function clearSelection() {
     if (openBuilding && openBuilding.marker.getElement()) {
       openBuilding.marker.getElement().classList.remove("cc-marker--selected");
@@ -469,6 +543,7 @@
   }
 
   function openBuildingPanel(b) {
+    endNearMe();
     if (openParking) {
       if (openParking.marker.getElement()) {
         openParking.marker.getElement().classList.remove("cc-marker--selected");
@@ -492,6 +567,8 @@
       el("div", { className: "cc-panel-head" }, [
         iconNode("building"),
         el("h2", {}, [b.name]),
+        el("a", { className: "cc-link", href: detailUrl(mapDataset.buildingUrl, b.id) }, ["Details"]),
+        starShell(),
         el("button", { type: "button", className: "cc-close", "aria-label": "Close panel", onclick: closeBuildingPanel }, ["×"]),
       ]),
       el("p", { className: "cc-meta" }, [meta]),
@@ -526,7 +603,13 @@
     flyToVisible(b.lat, b.lng, BUILDING_ZOOM);
   }
 
+  /**
+   * Parking deck or lot panel (Group D's pins). Space counts are left out on
+   * purpose: the payload still carries total_spaces / occupied_spaces, but
+   * students don't see counts until Phase 8 (owner decision).
+   */
   function openParkingPanel(p) {
+    endNearMe();
     if (openBuilding) {
       if (openBuilding.marker.getElement()) {
         openBuilding.marker.getElement().classList.remove("cc-marker--selected");
@@ -546,10 +629,10 @@
       el("div", { className: "cc-panel-head" }, [
         iconNode("parking-facility", colorFor("parking-facility")),
         el("h2", {}, [p.name]),
+        starShell(),
         el("button", { type: "button", className: "cc-close", "aria-label": "Close panel", onclick: closeOpenPanel }, ["×"]),
       ]),
       el("p", { className: "cc-meta" }, [meta]),
-      el("p", { className: "cc-meta" }, [parkingAvailability(p)]),
       p.rate_details ? el("p", { className: "cc-meta cc-meta--muted" }, [p.rate_details]) : null,
       reportLink("parking", p.id),
     ];
@@ -706,6 +789,266 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Near Me: resources ranked from the user's location, or from a building
+  // when location is denied or unavailable (resources/ranking.py does the
+  // scoring; this only asks for it and draws the list).
+  // ---------------------------------------------------------------------------
+
+  var nearMeUrl = document.getElementById("cc-map").dataset.nearMeUrl;
+  var NEAR_ME_ZOOM = 17;
+  // A location farther than this from every result is probably off campus.
+  var OFF_CAMPUS_MILES = 1.5;
+
+  var resourcesById = {};
+  data.resources.forEach(function (r) {
+    resourcesById[r.id] = r;
+  });
+  var buildingsByName = data.buildings.slice().sort(function (a, b) {
+    return a.name.localeCompare(b.name);
+  });
+
+  // null when Near Me is closed. origin is "location", a building id, or null
+  // (no usable starting point yet, so the building selector is waiting).
+  var nearMe = null;
+  var nearMeRequest = 0; // bumped on every request so stale replies are ignored
+  var locationMarker = null;
+
+  /** Close the open building or parking pin's selection (not the sheet). */
+  function deselectBuilding() {
+    if (!openBuilding && !openParking) return;
+    clearSelection();
+    refreshPins();
+  }
+
+  function showLocationMarker(lat, lng) {
+    if (locationMarker) locationMarker.setLatLng([lat, lng]);
+    else {
+      locationMarker = L.circleMarker([lat, lng], { radius: 8, className: "cc-you" })
+        .bindTooltip("You are here")
+        .addTo(map);
+    }
+  }
+
+  function removeLocationMarker() {
+    if (locationMarker) map.removeLayer(locationMarker);
+    locationMarker = null;
+  }
+
+  /** Leave Near Me without redrawing the sheet (something else is taking it). */
+  function endNearMe() {
+    if (!nearMe) return;
+    nearMe = null;
+    nearMeRequest++;
+    removeLocationMarker();
+  }
+
+  function closeNearMe() {
+    endNearMe();
+    if (query) renderResults();
+    else renderIdle();
+  }
+
+  function startNearMe() {
+    deselectBuilding();
+    if (!navigator.geolocation) {
+      removeLocationMarker();
+      nearMe = { origin: null, error: "This browser can't share its location." };
+      renderNearMe();
+      return;
+    }
+    nearMe = { origin: "location", loading: "Finding your location…" };
+    renderNearMe();
+    var token = ++nearMeRequest;
+    navigator.geolocation.getCurrentPosition(
+      function (position) {
+        if (token !== nearMeRequest) return;
+        nearMe.lat = position.coords.latitude;
+        nearMe.lng = position.coords.longitude;
+        showLocationMarker(nearMe.lat, nearMe.lng);
+        fetchNearMe();
+      },
+      function (error) {
+        if (token !== nearMeRequest) return;
+        removeLocationMarker();
+        nearMe = {
+          origin: null,
+          error:
+            error.code === error.PERMISSION_DENIED
+              ? "Location access is turned off."
+              : "Couldn't find your location.",
+        };
+        renderNearMe();
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }
+
+  function nearMeFromBuilding(buildingId) {
+    deselectBuilding();
+    removeLocationMarker();
+    nearMe = { origin: buildingId };
+    fetchNearMe();
+  }
+
+  function fetchNearMe() {
+    var params = new URLSearchParams();
+    if (nearMe.origin === "location") {
+      params.set("lat", nearMe.lat);
+      params.set("lng", nearMe.lng);
+    } else {
+      params.set("building", nearMe.origin);
+    }
+    Object.keys(selectedCategoryIds).forEach(function (id) {
+      params.append("category", id);
+    });
+
+    nearMe.loading = "Ranking places…";
+    nearMe.error = null;
+    renderNearMe();
+    var token = ++nearMeRequest;
+    fetch(nearMeUrl + "?" + params.toString(), { headers: { Accept: "application/json" } })
+      .then(function (response) {
+        if (!response.ok) throw new Error("Near Me request failed: " + response.status);
+        return response.json();
+      })
+      .then(function (body) {
+        if (token !== nearMeRequest) return;
+        nearMe.loading = null;
+        nearMe.results = body.results;
+        renderNearMe();
+        var from = nearMe.origin === "location" ? nearMe : buildingsById[nearMe.origin];
+        var offCampus = !body.results.length || body.results[0].distance_miles > OFF_CAMPUS_MILES;
+        if (from && !(nearMe.origin === "location" && offCampus)) {
+          flyToVisible(from.lat, from.lng, NEAR_ME_ZOOM);
+        }
+      })
+      .catch(function () {
+        if (token !== nearMeRequest) return;
+        nearMe.loading = null;
+        nearMe.results = null;
+        nearMe.error = "Couldn't load the ranking. Try again in a moment.";
+        renderNearMe();
+      });
+  }
+
+  function walkLabel(minutes) {
+    return minutes < 1 ? "under 1 min walk" : Math.round(minutes) + " min walk";
+  }
+
+  function availabilityLabel(signal) {
+    return signal ? "Reported " + signal : "No recent reports";
+  }
+
+  function originPicker() {
+    var options = [];
+    if (nearMe.origin == null) options.push(el("option", { value: "" }, ["Pick a building…"]));
+    options.push(el("option", { value: "location" }, ["My location"]));
+    buildingsByName.forEach(function (b) {
+      options.push(el("option", { value: String(b.id) }, [b.name]));
+    });
+    var select = el(
+      "select",
+      {
+        className: "cc-select",
+        onchange: function () {
+          if (select.value === "location") startNearMe();
+          else if (select.value) nearMeFromBuilding(Number(select.value));
+        },
+      },
+      options
+    );
+    select.value = nearMe.origin == null ? "" : String(nearMe.origin);
+    return el("label", { className: "cc-origin" }, ["From", select]);
+  }
+
+  function nearMeItem(result, index) {
+    var r = resourcesById[result.id];
+    if (!r) return null;
+    var category = displayCategory(r) || r.categories[0];
+    var key = category ? category.icon_key : "default";
+    var place = r.building ? r.building.name : "Outdoors";
+
+    var inputs = [
+      ["Priority", "Tier " + result.tier + " of 3 · " + categoryNames(r)],
+      ["Distance", result.distance_miles.toFixed(2) + " mi · " + walkLabel(result.walk_minutes)],
+      ["Availability", availabilityLabel(result.availability)],
+    ];
+    // The score, and the open/close times behind the closed penalty, are for
+    // ranking only and never shown (design reference, "Near me ranking").
+
+    return el("li", {}, [
+      el("details", { className: "cc-result cc-rank" }, [
+        el("summary", {}, [
+          el("span", { className: "cc-rank-num" }, [String(index + 1)]),
+          iconNode(key, colorFor(key)),
+          el("span", { className: "cc-result-text" }, [
+            el("span", { className: "cc-item-name" }, [r.name]),
+            el("span", { className: "cc-item-sub" }, [walkLabel(result.walk_minutes) + " · " + place]),
+          ]),        ]),
+        el(
+          "dl",
+          { className: "cc-inputs" },
+          inputs.reduce(function (nodes, pair) {
+            return nodes.concat([el("dt", {}, [pair[0]]), el("dd", {}, [pair[1]])]);
+          }, [])
+        ),
+        el("button", { type: "button", className: "cc-link", onclick: function () { focusResource(r); } }, [
+          "Show on map",
+        ]),
+      ]),
+    ]);
+  }
+
+  function renderNearMe() {
+    var nodes = [
+      el("div", { className: "cc-panel-head" }, [
+        iconNode("navigation"),
+        el("h2", {}, ["Near me"]),
+        el("button", { type: "button", className: "cc-close", "aria-label": "Close Near me", onclick: closeNearMe }, ["×"]),
+      ]),
+      originPicker(),
+      hasFilter()
+        ? el("p", { className: "cc-meta cc-meta--muted" }, ["Only showing the categories selected above."])
+        : null,
+    ];
+
+    if (nearMe.loading) {
+      nodes.push(el("p", { className: "cc-hint" }, [nearMe.loading]));
+    } else if (nearMe.error) {
+      var fallback = nearMe.origin == null ? " Pick a building to rank from instead." : "";
+      nodes.push(el("p", { className: "cc-hint" }, [nearMe.error + fallback]));
+    } else if (nearMe.results) {
+      if (!nearMe.results.length) {
+        nodes.push(el("p", { className: "cc-hint" }, ["Nothing to rank for these categories yet."]));
+      } else {
+        if (nearMe.origin === "location" && nearMe.results[0].distance_miles > OFF_CAMPUS_MILES) {
+          nodes.push(
+            el("p", { className: "cc-hint" }, [
+              "You seem to be off campus. Pick a building above for closer results.",
+            ])
+          );
+        }
+        nodes.push(el("p", { className: "cc-meta cc-meta--muted" }, ["Best first. Tap a place to see why."]));
+        nodes.push(el("ol", { className: "cc-list" }, nearMe.results.map(nearMeItem)));
+      }
+    }
+    setSheet(nodes);
+  }
+
+  var NearMeControl = L.Control.extend({
+    options: { position: "bottomright" },
+    onAdd: function () {
+      var button = el("button", { type: "button", className: "cc-near-me", onclick: startNearMe }, [
+        iconNode("navigation"),
+        "Near me",
+      ]);
+      L.DomEvent.disableClickPropagation(button);
+      return button;
+    },
+  });
+  new NearMeControl().addTo(map);
+
+  // ---------------------------------------------------------------------------
   // Controls
   // ---------------------------------------------------------------------------
 
@@ -718,9 +1061,19 @@
     });
     clearChip.hidden = !hasFilter();
     refreshPins();
-    if (openBuilding) openBuildingPanel(openBuilding);
+    renderEmptyOverlay();
+    if (nearMe) {
+      if (nearMe.origin != null && !(nearMe.origin === "location" && nearMe.lat == null)) fetchNearMe();
+      else renderNearMe();
+    } else if (openBuilding) openBuildingPanel(openBuilding);
     else if (openParking) openParkingPanel(openParking);
     else if (query) renderResults();
+    else renderIdle();
+  }
+
+  function clearFilter() {
+    selectedCategoryIds = {};
+    onFilterChange();
   }
 
   data.categories.forEach(function (c) {
@@ -742,10 +1095,7 @@
     );
     chipBox.appendChild(chip);
   });
-  clearChip.addEventListener("click", function () {
-    selectedCategoryIds = {};
-    onFilterChange();
-  });
+  clearChip.addEventListener("click", clearFilter);
   chipBox.appendChild(clearChip);
 
   var searchInput = document.getElementById("cc-search");
@@ -754,10 +1104,8 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(function () {
       query = searchInput.value.trim();
-      if (openBuilding || openParking) {
-        clearSelection();
-        refreshPins();
-      }
+      endNearMe();
+      deselectBuilding();
       if (query) renderResults();
       else renderIdle();
     }, 120);

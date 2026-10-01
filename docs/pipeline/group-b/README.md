@@ -1,58 +1,170 @@
 # Group B — Frontend, Map & Events
 
-## State
-- Current phase: 3
-- Current round: prototype
-- Status: map prototype built on `group-b/phase3-map` (not yet merged). Covers
-  Phase 3 tasks 1–7 at prototype quality; task 9 (PWA) not started.
+## State (2026-09-30)
+- Working branch: `group-b/phase-6`, with `origin/main` merged in (Group D's
+  PRs #37 and #38, Group C's #36). The merge is **uncommitted**, waiting for
+  the owner's review. Nothing is pushed.
+- On top of that merge, this branch now holds Phase 4 (Near Me), Phase 5A,
+  the Phase 6 club pages wired to Group D's views, the Phase 5 page shells
+  and the PWA (Phase 3 task 9). Build notes: `08-integration-build-notes.md`.
+- Earlier branches, frozen and superseded by `group-b/phase-6` (not deleted):
+  `group-b/phase-4` (`4883c6f`, pushed) and `group-b/phase-5a` (`5227774`).
+- **Pages are Group B's; logic is Group D's** (owner decision, 2026-09-30).
+  Where both groups built the same thing, Group D's view, route and form run
+  and Group B's template renders them: sign-in, the report form and the club
+  page with its membership actions.
+- Owns the Phase 4 ranking as well as the Near Me UI, by owner decision
+  (2026-09-29). `shared/01-plan.md` still lists ranking tasks 1, 2 and 5
+  under Group A.
 - Owns both the map/UI and the event backend + UI, per the plan revision.
-  Event logic that was originally split to Group D now lives here entirely.
   (Note: `shared/01-plan.md` §3 still says event backend sits with Group A —
   one of the two needs correcting.)
+- Plans: `05-06-plan.md` (Phases 5 and 6), `07-pwa-and-phase6-plan.md` (PWA,
+  integration, remaining work; its owner-decision block and R0 appendix
+  override the rest of it).
+- Phase 4 live and phone checks: `09-phase4-live-checklist.md` (not run yet).
+- Group D's PR #38 edited this README; its facts (parking pins and report
+  links on the map) are folded in below in Group B's words. Please leave
+  Group B docs to Group B (coordination item D-9).
 
-## Phase 3 prototype — what exists
-Page at `/map/` (linked from the landing page). Verified against the
-`seed_demo` dataset (8 buildings, 33 resources) in headless Edge at desktop
-and phone widths, light and dark.
+## What students see
 
+**Nav** on every page: the four tabs Map, Events, Saved, Profile, and nothing
+else. A top bar above 720px and a bottom tab bar below; `--cc-nav-height` in
+`site.css` is the one height the map layout subtracts. Signing in and out
+lives on Profile. Signed in, a **notification bell** sits beside the nav
+(top-right; floating on phones), not in it.
+
+**Map** (`/map/`): building, resource and Group D's parking deck/lot pins.
+Chips filter resources; the Parking Amenity chip keeps the parking pins up.
+Search lists matching parking under its own heading. Tapping a building opens
+its panel with a "Details" link; tapping a parking pin opens a panel with its
+type, permit and rates, but **no space counts** until Phase 8 (owner
+decision; the payload still carries `total_spaces`). Every panel and resource
+popup has a "Report a problem" link to Group D's report form and a disabled
+favourite star. Near Me as in Phase 4. Dark mode only here.
+
+**Sign in** (`/accounts/login/`): Group D's `StudentLoginView` with Group B's
+page. The demo usernames and password Group D's view passes are **not**
+shown. Sign-in goes to `/map/`; sign-out (a POST from Profile) goes to the
+landing page. Test-account passwords come from Group D's seed
+(`TEST_ACCOUNT_PASSWORD` in `seed_demo_data.py`); never write it in Group B
+docs or pages.
+
+**Profile** (`/profile/`): signed out, a Sign in button. Signed in: name,
+"Test account", submissions this week, My clubs (with a "Manage" link where
+Group D's rule allows), Clubs I registered, Register a club, Browse clubs,
+Report a problem, Sign out.
+
+**Detail pages** `/buildings/<id>/` and `/resources/<id>/`: free-text hours
+only, a disabled "Save" star, and "Report a problem" →
+`/reports/new/?target_type=…&target_id=…`. Resource pages also show a
+disabled tip form and an empty "Recent reports" (no author, ever).
+
+**Report a problem** (`/reports/new/`): Group D's `submit_report` and
+`ReportForm`, rendered with Group B's `report_form.html`. It names the
+preselected target, and shows D's submission-limit message at the cap.
+Success returns to the map with D's thank-you message.
+
+**Clubs**: `/clubs/` lists approved clubs (Group B's view). `/clubs/<id>/` is
+Group D's `club_detail` rendered with Group B's page: Sign in to join /
+Request to join / Join request pending / "You're <role>" with Leave club. A
+**Manage** section (`#manage`) shows only to viewers Group D's
+`user_has_club_permission` allows: pending requests with Approve (and a
+disabled Decline), active members with Remove (never on the president's or
+the viewer's own row), Add member (D's `AddMemberForm`), and for the
+president a link to the transfer shell. Group B's helper pages:
+`/clubs/<id>/members/` redirects to `#manage`; `/clubs/<id>/transfer/` is a
+disabled shell; `/clubs/<id>/leave/confirm/` posts to D's `club_leave`.
+
+**Saved** (`/saved/`): signed in, empty Buildings, Resources and Parking
+sections; signed out, a Sign in prompt. **Events** (`/events/`): placeholder
+until Phase 7. **Notifications** (`/notifications/`, signed in): a "Coming
+soon" card laid out like the design reference's.
+
+**Installable app**: `/manifest.webmanifest` ("Campus Compass", starts at
+`/map/`, standalone, UNCC green) and `/sw.js` (no caching; an offline page
+when a page load fails), plus iOS home-screen tags on every page. Icons are
+drawn by `python manage.py make_pwa_icons` into `static/icons/`.
+
+## Waiting on other groups
+- Group A: `Tip`, `Favorite`, `Notification` (+ `create_tip`,
+  `toggle_favorite`, `notify`). Until then the tip form, stars, Saved and the
+  bell are shells. Interfaces: `08-integration-build-notes.md` §5.
+- Group D: decline, transfer presidency, succession (D-1 to D-3). Until then
+  Decline and Transfer are disabled and the succession banner never shows.
+
+## Phase 4 — Near Me ranking
 | Task | State |
 |---|---|
-| 1. Leaflet map, OSM tiles | Done. Fits to the seeded pins on load. |
-| 2. Building + resource pins | Done. Sizes: building 40px, in-building 28px, standalone 22px. |
-| 3. Icons from `Category.icon_key` | Done for the five seeded keys; unknown keys fall back to a dot. |
-| 4. Hidden-pin badge | Done. See "How the badge works" below. |
+| 1. Ranking function, weights in one constants block | Done. `resources/ranking.py`. |
+| 2. Multi-category resources rank on their best tier | Done. |
+| 3. "Near me" control on the map, using browser geolocation | Done. Button above the zoom control. |
+| 4. Building selector when location is denied or unavailable | Done. The "From" menu also switches between "My location" and any building. |
+| 5. Buildings excluded from ranking | Done. Only `Resource` rows are ranked; parking facilities never are. |
+
+The formula, from the design reference:
+
+    score = (4 − rank_tier) × 10 − walk_minutes × 1.5 + availability_bonus − closed_penalty
+
+- **Walk minutes** use Group C's Haversine helper (`resources/utils.py`
+  `distance_miles`, on `main`) at **2.5 mph** (owner decision).
+- **Availability bonus:** +5 `empty`, 0 `moderate`, −8 `full`; 0 for every
+  resource until the Phase 5 `Tip` model exists (`latest_availability()` is
+  the hook).
+- **Closed penalty:** 20 (owner confirmed), outside
+  `typical_open_time`–`typical_close_time`; skipped when either is blank.
+- Ties go to the nearer resource, then by name.
+- Students see walk time, tier, distance and availability, never the score
+  or the open/close times.
+- `/api/near-me/` (`near_me` in `resources/views.py`) and
+  `python manage.py rank_nearby` as before; demo script `04-ranking-demo.md`.
+
+Still to do: the live-URL and real-phone checks in
+`09-phase4-live-checklist.md`, after the owner merges.
+
+## Phase 3 — map
+| Task | State |
+|---|---|
+| 1. Leaflet map, OSM tiles | Done. |
+| 2. Building + resource pins | Done. Sizes: building 40px, parking 34px, in-building 28px, standalone 22px. |
+| 3. Icons from `Category.icon_key` | Done; unknown keys fall back to a dot. |
+| 4. Hidden-pin badge | Done. See below. |
 | 5. Tap building → zoom + panel | Done. Events section is a placeholder until Phase 7. |
 | 6. Category chips + search bar | Done. Chips are multi-select (OR). |
-| 7. Grouped, expandable results | Done. Building-name matches bring all their resources and sort first. |
-| 9. PWA | Not started. |
+| 7. Grouped, expandable results | Done. |
+| 9. PWA | Built on this branch (not yet on `main`). Device checks pending. |
 
-Not yet included: walk-time figures on the map (Haversine exists), favourite
-buttons, Phase 8 occupancy stepping. `ParkingFacility` pins and report links
-are on the map.
+Bug fixes BUG-1 to BUG-3 are in `03-task1-7-bug-report.md` ("Resolution").
 
 ## How the badge works
 The seed command gives in-building resources their building's exact
 coordinates. `map.js` fans those out on a 14 m ring around the building so they
 separate when zoomed in. At every zoom, any of a building's resource pins that
-would sit under the building pin is hidden and counted in the badge. At the
-default zoom every building shows a badge; at zoom 19 the pins separate and the
-badges clear.
+would sit under the building pin is hidden and counted in the badge. Parking
+pins are separate and never counted.
 
-## Files
-- `resources/views.py` — `campus_map` view; `map_payload()` serialises
-  categories/buildings/resources, embedded in the page via `json_script`.
-- `resources/templates/resources/map.html` — page shell.
-- `static/resources/map.js` — all map behaviour (pins, badge, filters, search,
-  panel).
-- `static/css/map.css` — layout (sidebar on desktop, floating controls + bottom
-  sheet under 720px) and colour tokens from the design reference, with dark mode.
-- `templates/base.html` — gained `extra_head`, `body_class`, `extra_body` blocks.
-- `resources/tests.py` — four map tests (page loads, payload shape incl.
-  standalone resources, script-tag escaping, fixed query count).
+## Files (Group B)
+- `resources/views.py` — Group B's `map_payload` / `campus_map` / `near_me`
+  (Group D's views live in the same file and are D's).
+- `resources/student_views.py` — tabs, profile, detail pages, notifications.
+- `resources/club_pages.py` — clubs list, members redirect, transfer shell,
+  leave confirm, `can_see_members` (wraps D's `user_has_club_permission`).
+- `resources/student_forms.py` — empty until Phase 5B's `TipForm`.
+- `resources/pwa.py`, `resources/templates/resources/pwa/sw.js`,
+  `static/pwa/register-sw.js`, `static/icons/`,
+  `resources/management/commands/make_pwa_icons.py` — the PWA.
+- `resources/templatetags/club_extras.py` — member count for the club page.
+- `resources/ranking.py`, `resources/management/commands/rank_nearby.py`.
+- Templates: `templates/base.html`, `templates/landing.html`,
+  `templates/registration/login.html`, and Group B's pages in
+  `resources/templates/resources/`.
+- `static/css/site.css`, `static/css/map.css`, `static/resources/map.js`.
+- Tests: Group B's sections of `resources/tests.py`, and
+  `resources/test_pwa.py`.
 
 ## Open questions for the team
-- Should `/` become the map (the Phase 3 deliverable says "open the site and
-  see the map"), replacing the placeholder landing page?
 - Chips are OR-combined multi-select; the mockup doesn't settle single vs multi.
-- With a chip active, buildings containing nothing in that category are hidden
-  too. Keep, or always show buildings?
+- With a chip active, buildings containing nothing in that category are
+  hidden. The owner decided they should stay visible but faded; that change
+  is parked.

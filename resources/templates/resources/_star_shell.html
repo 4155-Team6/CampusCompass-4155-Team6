@@ -1,0 +1,14 @@
+{% comment %}
+  Favourite star, Phase 5 shell (Group B). Disabled until Group A's Favorite
+  model and toggle_favorite() exist. It is a plain disabled button with no
+  <form>, so nothing can be submitted. When A-3 lands it becomes a POST form
+  to /favorites/toggle/ with target_type and target_id, and anonymous
+  visitors get a sign-in link instead (07 plan §4.2 B-5B task 4).
+{% endcomment %}
+<span class="cc-star-wrap">
+  <button type="button" class="cc-star cc-star--labelled" disabled aria-disabled="true" title="Saving places is coming soon">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>
+    <span>Save</span>
+  </button>
+  <span class="cc-muted cc-star-note">Coming soon</span>
+</span>

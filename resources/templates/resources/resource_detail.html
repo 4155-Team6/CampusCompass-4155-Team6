@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% comment %}
+  Resource page (Phase 5A, Group B; resources.student_views.resource_detail).
+  A resource with no building is a normal standalone spot, not missing data.
+  Shows the free-text hours only: the structured open/close times feed the
+  Near Me ranking and are never shown to students.
+  Phase 5 shells: the favourite star and the tip form are disabled, and
+  "Recent reports" is empty, until Group A's Favorite and Tip models exist.
+  The tip form has no <form> element, so nothing can be submitted. Tips
+  never show an author (owner decision).
+{% endcomment %}
+
+{% block title %}{{ resource.name }} — Campus Compass{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page">
+  <div class="cc-title-row">
+    <h1>{{ resource.name }}</h1>
+    {% include "resources/_star_shell.html" %}
+  </div>
+  <p class="cc-sub">{% for category in resource.categories.all %}{{ category.name }}{% if not forloop.last %}, {% endif %}{% empty %}Uncategorised{% endfor %}</p>
+
+  <div class="cc-card">
+    <p>
+      {% if resource.building %}
+        <strong>In:</strong> <a href="{% url 'building_detail' resource.building.pk %}">{{ resource.building.name }}</a>
+      {% else %}
+        Not inside a building
+      {% endif %}
+    </p>
+    {% if resource.floor %}<p><strong>Floor:</strong> {{ resource.floor }}</p>{% endif %}
+    {% if resource.hours %}<p><strong>Hours:</strong> {{ resource.hours }}</p>{% endif %}
+    {% if resource.description %}<p>{{ resource.description }}</p>{% endif %}
+  </div>
+
+  <section class="cc-tips" aria-labelledby="tip-heading">
+    <h2 id="tip-heading">Leave a tip</h2>
+    <div class="cc-form cc-card">
+      <fieldset class="cc-choices" disabled>
+        <legend>How busy is it right now?</legend>
+        <label><input type="radio" name="availability_signal" value="empty" disabled> Empty</label>
+        <label><input type="radio" name="availability_signal" value="moderate" disabled> Moderate</label>
+        <label><input type="radio" name="availability_signal" value="full" disabled> Full</label>
+      </fieldset>
+      <p>
+        <label for="tip-text">Anything else? (optional)</label>
+        <textarea id="tip-text" rows="3" maxlength="500" disabled></textarea>
+      </p>
+      <button type="button" class="cc-button" disabled>Send tip</button>
+    </div>
+    <p class="cc-muted cc-coming-soon">Coming soon: tips aren't available yet. Tips are anonymous: nobody sees who left one.</p>
+
+    <h2>Recent reports</h2>
+    <p class="cc-muted">No tips yet.</p>
+  </section>
+
+  <div class="cc-actions">
+    <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type=resource&amp;target_id={{ resource.pk }}">Report a problem</a>
+    <a class="cc-button cc-button--quiet" href="{% url 'map' %}">Back to map</a>
+  </div>
+</section>
+{% endblock %}

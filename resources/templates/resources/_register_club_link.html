@@ -1,0 +1,10 @@
+{% comment %}
+  "Register a club" link (Phase 5A, BUG-4). Registration needs a signed-in
+  user, so an anonymous visitor goes to sign-in first and comes back to the
+  form afterwards. Pass link_class for the button style.
+{% endcomment %}
+{% if user.is_authenticated %}
+<a class="{{ link_class }}" href="{% url 'club_register' %}">Register a club</a>
+{% else %}
+<a class="{{ link_class }}" href="{% url 'login' %}?next={% url 'club_register' %}">Register a club</a>
+{% endif %}
