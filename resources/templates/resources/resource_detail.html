@@ -6,9 +6,11 @@
   Shows the free-text hours only: the structured open/close times feed the
   Near Me ranking and are never shown to students.
   Phase 5 shells: the favourite star and the tip form are disabled, and
-  "Recent reports" is empty, until Group A's Favorite and Tip models exist.
-  The tip form has no <form> element, so nothing can be submitted. Tips
-  never show an author (owner decision).
+  "Recent reports" is still empty, until Group A builds create_tip,
+  favorites_for and the Report display. The tip form has no <form> element,
+  so nothing can be submitted. Tips never show an author (owner decision).
+  latest_tip, if present, is a read: display doesn't need create_tip to
+  exist, same as ranking.py reading Tip data without a submission path.
 {% endcomment %}
 
 {% block title %}{{ resource.name }} — Campus Compass{% endblock %}
@@ -38,6 +40,11 @@
 
   <section class="cc-tips" aria-labelledby="tip-heading">
     <h2 id="tip-heading">Leave a tip</h2>
+    {% if latest_tip %}
+      <p class="cc-card">
+        Latest tip: <strong>{{ latest_tip.get_availability_signal_display }}</strong>{% if latest_tip.text %} — {{ latest_tip.text }}{% endif %}
+      </p>
+    {% endif %}
     <div class="cc-form cc-card">
       <fieldset class="cc-choices" disabled>
         <legend>How busy is it right now?</legend>

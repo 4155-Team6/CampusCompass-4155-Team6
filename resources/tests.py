@@ -2551,6 +2551,32 @@ def test_resource_page_has_a_disabled_tip_form_and_no_author(client):
     assert "<form" not in main
     buttons = re.findall(r"<button\b[^>]*>", main)
     assert buttons and all("disabled" in b for b in buttons)
+    assert "Latest tip" not in main  # no tips exist for this resource yet
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_resource_page_shows_its_most_recent_tip(client):
+    """Display, unlike submission, doesn't need create_tip to exist — the
+    page should surface real seeded/admin-created Tip data even though the
+    tip form itself stays disabled."""
+    resource = _resource()
+    tipper = _student(username="tipper-5a")
+    Tip.objects.create(user=tipper, resource=resource, availability_signal="moderate", text="")
+    latest = Tip.objects.create(
+        user=tipper, resource=resource, availability_signal="full", text="Packed right now."
+    )
+
+    client.force_login(_student(username="viewer-5a"))
+    content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
+    main = _p6_main(content)
+
+    assert "Latest tip" in main
+    assert latest.get_availability_signal_display() in main
+    assert "Packed right now." in main
+    # No author anywhere, matching the existing "tips are anonymous" rule.
+    assert tipper.username not in main
+    assert "<form" not in main
 
 
 @pytest.mark.django_db
@@ -2576,6 +2602,21 @@ def test_map_has_a_disabled_star_on_buildings_resources_and_parking():
     # One in the resource popup, the building panel and the parking panel.
     assert code.count("starShell(),") == 3
     assert 'disabled: ""' in code
+
+
+def test_map_lists_filtered_pins_as_text_even_with_no_search_query():
+    """A category chip alone (no typed search) should list matching pins as
+    text via renderResults(), not just leave the plain idle hint up —
+    otherwise the only way to see what's tagged with a category is clicking
+    pins on the map one at a time. Every call site that chooses between
+    renderResults()/renderIdle() must check hasFilter(), not just query,
+    since includes()/resourceMatchesQuery() already treat an empty query as
+    matching everything (confirmed by the lack of a query-emptiness branch
+    inside renderResults() itself, aside from its own no-results message)."""
+    code = _map_js_code()
+    assert code.count("query || hasFilter()) renderResults();") == 4
+    # No leftover call site still gating on query alone.
+    assert "if (query) renderResults();" not in code
 
 
 @pytest.mark.django_db

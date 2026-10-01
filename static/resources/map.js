@@ -643,7 +643,7 @@
   function closeOpenPanel() {
     clearSelection();
     refreshPins();
-    if (query) renderResults();
+    if (query || hasFilter()) renderResults();
     else renderIdle();
   }
 
@@ -700,13 +700,23 @@
    * Search results grouped under their building. A building whose name matches
    * brings all its (filter-matching) resources with it; resources with no
    * building collect in their own section at the end.
+   *
+   * Also doubles as the category-filter listing: every call site falls back
+   * here instead of renderIdle() whenever a filter chip is active, even
+   * with an empty search box — every includes()/resourceMatchesQuery()
+   * check against an empty string is true, so this naturally lists every
+   * filter-matching pin by name with no query-specific branch needed.
    */
   function renderResults() {
     var q = query.toLowerCase();
     var groups = [];
 
     data.buildings.forEach(function (b) {
-      var nameHit = includes(b.name, q) || includes(b.campus_number, q);
+      // An empty query (filter-only listing, no typed search) can't "name
+      // match" anything — every includes(text, "") is trivially true, so
+      // without this guard every building would qualify regardless of
+      // whether it has any filter-matching resource inside it.
+      var nameHit = q !== "" && (includes(b.name, q) || includes(b.campus_number, q));
       var hits = b.resources.filter(function (r) {
         return matchesFilter(r) && (nameHit || resourceMatchesQuery(r, q));
       });
@@ -721,7 +731,8 @@
     });
 
     if (!groups.length && !standalone.length && !parkingHits.length) {
-      setSheet([el("p", { className: "cc-hint" }, ["No places match “" + query + "”."])]);
+      var emptyMessage = query ? "No places match “" + query + "”." : "Nothing matches the selected filter.";
+      setSheet([el("p", { className: "cc-hint" }, [emptyMessage])]);
       return;
     }
 
@@ -844,7 +855,7 @@
 
   function closeNearMe() {
     endNearMe();
-    if (query) renderResults();
+    if (query || hasFilter()) renderResults();
     else renderIdle();
   }
 
@@ -1067,7 +1078,7 @@
       else renderNearMe();
     } else if (openBuilding) openBuildingPanel(openBuilding);
     else if (openParking) openParkingPanel(openParking);
-    else if (query) renderResults();
+    else if (query || hasFilter()) renderResults();
     else renderIdle();
   }
 
@@ -1106,7 +1117,7 @@
       query = searchInput.value.trim();
       endNearMe();
       deselectBuilding();
-      if (query) renderResults();
+      if (query || hasFilter()) renderResults();
       else renderIdle();
     }, 120);
   });

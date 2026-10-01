@@ -15,10 +15,13 @@ Students are never shown a Near Me score or the structured
 ``typical_open_time`` / ``typical_close_time`` fields; detail pages show the
 free-text ``hours`` field only.
 
-Phase 5 shells (owner decision, 2026-09-30): Group A's ``Tip``,
-``Favorite`` and ``Notification`` models don't exist yet, so the tip form,
-favourite stars, Saved sections and notifications page are disabled or
-empty placeholders. Nothing here writes data.
+Phase 5 shells (owner decision, 2026-09-30): the ``Tip``, ``Favorite`` and
+``Notification`` models exist, but Group A hasn't built ``create_tip``,
+``favorites_for`` or ``notify`` yet, so submitting a tip, favouriting
+something, the Saved sections and the notifications page stay disabled or
+empty placeholders. Nothing here writes data. ``resource_detail`` does
+read the most recent existing ``Tip`` (seeded or otherwise) — display,
+unlike submission, doesn't need ``create_tip`` to exist.
 """
 
 from django.contrib.auth.decorators import login_required
@@ -99,11 +102,20 @@ def building_detail(request, pk):
 
 
 def resource_detail(request, pk):
-    """A resource's page: categories, where it is, hours and description."""
+    """A resource's page: categories, where it is, hours, description, and
+    the most recent tip, if any (Tip.Meta.ordering is -created_at, so
+    .first() is the latest with no extra sorting logic needed here).
+    Submitting a tip is still disabled (create_tip doesn't exist yet) —
+    this only reads what's already there, same as ranking.py does.
+    """
     resource = get_object_or_404(
         Resource.objects.select_related("building").prefetch_related("categories"), pk=pk
     )
-    return render(request, "resources/resource_detail.html", {"resource": resource})
+    return render(
+        request,
+        "resources/resource_detail.html",
+        {"resource": resource, "latest_tip": resource.tip_set.first()},
+    )
 
 
 @require_safe
