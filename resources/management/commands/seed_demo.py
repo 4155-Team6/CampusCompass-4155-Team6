@@ -290,6 +290,7 @@ class Command(BaseCommand):
 
             fields = {
                 "description": row.get("description", ""),
+                "event_type": row.get("event_type", Event.EventType.OTHER),
                 "building": building,
                 "location_detail": row.get("location_detail", ""),
                 "start_time": start_time,

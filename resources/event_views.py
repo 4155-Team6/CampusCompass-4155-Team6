@@ -39,9 +39,10 @@ User = get_user_model()
 def events_list(request):
     """The Events tab (task 9): every event this viewer may see (task 6),
     grouped by date. Search by title or club name, an optional club
-    filter, and a sort toggle — soonest-first by default, since this is a
-    forward-looking schedule, not a feed; "newest" sorts by when the event
-    was posted instead, for "what did I miss" use.
+    filter, an event-type filter (chips, item 6), and a sort toggle —
+    soonest-first by default, since this is a forward-looking schedule,
+    not a feed; "newest" sorts by when the event was posted instead, for
+    "what did I miss" use.
     """
     visible = visible_events_for(request.user).exclude(status=Event.Status.ARCHIVED)
 
@@ -53,6 +54,12 @@ def events_list(request):
     selected_club_id = int(club_id) if club_id and club_id.isdigit() else None
     if selected_club_id:
         visible = visible.filter(club_id=selected_club_id)
+
+    selected_type = request.GET.get("type", "")
+    if selected_type not in dict(Event.EventType.choices):
+        selected_type = ""
+    if selected_type:
+        visible = visible.filter(event_type=selected_type)
 
     show_past = request.GET.get("past") == "1"
     if not show_past:
@@ -85,6 +92,8 @@ def events_list(request):
             "clubs_with_events": clubs_with_events,
             "show_past": show_past,
             "sort": sort,
+            "selected_type": selected_type,
+            "event_type_choices": Event.EventType.choices,
         },
     )
 

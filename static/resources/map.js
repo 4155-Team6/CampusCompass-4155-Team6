@@ -167,11 +167,9 @@
   // badge (task 10). An event with no building_id (location_detail only,
   // off-campus) never reaches the map at all — resources/views.py's
   // map_payload leaves it out of data.events entirely; it still shows on
-  // the Events tab.
-  var eventsByBuildingId = {};
-  data.events.forEach(function (e) {
-    (eventsByBuildingId[e.building_id] = eventsByBuildingId[e.building_id] || []).push(e);
-  });
+  // the Events tab. Grouped by building inside renderEventPins() (below),
+  // not here, since the event-type filter (item 6) changes which events
+  // are grouped.
 
   function formatEventTime(iso) {
     return new Date(iso).toLocaleString(undefined, {
@@ -224,6 +222,7 @@
   // ---------------------------------------------------------------------------
 
   var selectedCategoryIds = {}; // id -> true; empty means "show everything"
+  var selectedEventTypes = {}; // value -> true; empty means "show everything" (item 6)
   var query = "";
   var openBuilding = null;
   var openParking = null;
@@ -369,6 +368,7 @@
   }).addTo(map);
 
   var pinLayer = L.layerGroup().addTo(map);
+  var eventPinLayer = L.layerGroup().addTo(map);
 
   function resourceIcon(r) {
     var category = displayCategory(r);
@@ -447,57 +447,76 @@
     });
   });
 
-  // Event pins (Phase 7 task 10): no category chip governs these and they
-  // never fan out or hide near a building pin, so they go straight onto
-  // pinLayer once at setup rather than through setVisible/refreshPins.
-  Object.keys(eventsByBuildingId).forEach(function (buildingId) {
-    var building = buildingsById[buildingId];
-    var events = eventsByBuildingId[buildingId];
-    if (!building) return;
-    // Offset north-east of the building pin by RING_METRES, the same
-    // distance co-located resources fan out by — at the building's exact
-    // coordinates the event pin would sit directly under it (building has
-    // the higher zIndexOffset) and never be visible or clickable.
-    var metresPerDegLat = 111320;
-    var metresPerDegLng = 111320 * Math.cos((building.lat * Math.PI) / 180);
-    var eventLat = building.lat + RING_METRES / metresPerDegLat;
-    var eventLng = building.lng + RING_METRES / metresPerDegLng;
-    var marker = L.marker([eventLat, eventLng], {
-      title: events.length === 1 ? events[0].title : events.length + " events at " + building.name,
-      alt: "Events",
-      zIndexOffset: 800,
-      icon: L.divIcon({
-        className: "cc-marker cc-marker--event",
-        html:
-          '<span class="cc-pin cc-pin--event">' +
-          svg("calendar") +
-          '</span><span class="cc-badge"' +
-          (events.length > 1 ? "" : " hidden") +
-          ">" +
-          events.length +
-          "</span>",
-        iconSize: [SIZE_PARKING, SIZE_PARKING],
-        iconAnchor: [SIZE_PARKING / 2, SIZE_PARKING / 2],
-      }),
+  // Event pins (Phase 7 task 10): never fan out or hide near a building
+  // pin, so they stay off pinLayer/setVisible/refreshPins entirely — their
+  // own eventPinLayer, rebuilt by renderEventPins() below whenever the
+  // event-type chip filter changes (item 6), rather than per-pin
+  // show/hide like the category filter does for resources.
+  function hasEventTypeFilter() {
+    return Object.keys(selectedEventTypes).length > 0;
+  }
+
+  function renderEventPins() {
+    eventPinLayer.clearLayers();
+    var visibleEvents = data.events.filter(function (e) {
+      return !hasEventTypeFilter() || selectedEventTypes[e.event_type];
     });
-    marker.bindPopup(function () {
-      return el(
-        "div",
-        {},
-        [el("strong", {}, ["Events this week"])].concat(
-          events.map(function (e) {
-            return el("p", { className: "cc-meta" }, [
-              el("a", { className: "cc-link", href: e.detail_url }, [e.title]),
-              el("span", { className: "cc-meta cc-meta--muted" }, [
-                " — " + e.club_name + " · " + formatEventTime(e.start_time),
-              ]),
-            ]);
-          })
-        )
-      );
+    var byBuildingId = {};
+    visibleEvents.forEach(function (e) {
+      (byBuildingId[e.building_id] = byBuildingId[e.building_id] || []).push(e);
     });
-    pinLayer.addLayer(marker);
-  });
+
+    Object.keys(byBuildingId).forEach(function (buildingId) {
+      var building = buildingsById[buildingId];
+      var events = byBuildingId[buildingId];
+      if (!building) return;
+      // Offset north-east of the building pin by RING_METRES, the same
+      // distance co-located resources fan out by — at the building's exact
+      // coordinates the event pin would sit directly under it (building has
+      // the higher zIndexOffset) and never be visible or clickable.
+      var metresPerDegLat = 111320;
+      var metresPerDegLng = 111320 * Math.cos((building.lat * Math.PI) / 180);
+      var eventLat = building.lat + RING_METRES / metresPerDegLat;
+      var eventLng = building.lng + RING_METRES / metresPerDegLng;
+      var marker = L.marker([eventLat, eventLng], {
+        title: events.length === 1 ? events[0].title : events.length + " events at " + building.name,
+        alt: "Events",
+        zIndexOffset: 800,
+        icon: L.divIcon({
+          className: "cc-marker cc-marker--event",
+          html:
+            '<span class="cc-pin cc-pin--event">' +
+            svg("calendar") +
+            '</span><span class="cc-badge"' +
+            (events.length > 1 ? "" : " hidden") +
+            ">" +
+            events.length +
+            "</span>",
+          iconSize: [SIZE_PARKING, SIZE_PARKING],
+          iconAnchor: [SIZE_PARKING / 2, SIZE_PARKING / 2],
+        }),
+      });
+      marker.bindPopup(function () {
+        return el(
+          "div",
+          {},
+          [el("strong", {}, ["Events this week"])].concat(
+            events.map(function (e) {
+              return el("p", { className: "cc-meta" }, [
+                el("a", { className: "cc-link", href: e.detail_url }, [e.title]),
+                el("span", { className: "cc-meta cc-meta--muted" }, [
+                  " — " + e.club_name + " · " + formatEventTime(e.start_time),
+                ]),
+              ]);
+            })
+          )
+        );
+      });
+      eventPinLayer.addLayer(marker);
+    });
+  }
+
+  renderEventPins();
 
   function setVisible(marker, visible) {
     if (visible && !pinLayer.hasLayer(marker)) pinLayer.addLayer(marker);
@@ -1252,6 +1271,48 @@
   });
   clearChip.addEventListener("click", clearFilter);
   chipBox.appendChild(clearChip);
+
+  // Event-type chips (item 6): independent of the category filter above —
+  // they only govern renderEventPins(), never refreshPins() or the
+  // resource/building search results.
+  var eventChipBox = document.getElementById("cc-event-chips");
+  var clearEventChip = el(
+    "button",
+    { type: "button", className: "cc-chip cc-chip--clear", hidden: "" },
+    ["Clear"]
+  );
+
+  function onEventFilterChange() {
+    eventChipBox.querySelectorAll("[data-event-type]").forEach(function (chip) {
+      chip.setAttribute("aria-pressed", String(Boolean(selectedEventTypes[chip.dataset.eventType])));
+    });
+    clearEventChip.hidden = !hasEventTypeFilter();
+    renderEventPins();
+  }
+
+  (data.event_types || []).forEach(function (t) {
+    var chip = el(
+      "button",
+      {
+        type: "button",
+        className: "cc-chip",
+        "aria-pressed": "false",
+        "data-event-type": t.value,
+        onclick: function () {
+          if (selectedEventTypes[t.value]) delete selectedEventTypes[t.value];
+          else selectedEventTypes[t.value] = true;
+          onEventFilterChange();
+        },
+      },
+      [t.label]
+    );
+    eventChipBox.appendChild(chip);
+  });
+  clearEventChip.addEventListener("click", function () {
+    selectedEventTypes = {};
+    onEventFilterChange();
+  });
+  eventChipBox.appendChild(clearEventChip);
 
   var searchInput = document.getElementById("cc-search");
   var searchTimer = null;

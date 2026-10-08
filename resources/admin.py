@@ -207,13 +207,14 @@ class EventAdmin(admin.ModelAdmin):
     list_display = (
         "title",
         "club",
+        "event_type",
         "start_time",
         "end_time",
         "status",
         "members_only",
         "capacity",
     )
-    list_filter = ("status", "members_only", "club")
+    list_filter = ("event_type", "status", "members_only", "club")
     search_fields = ("title", "description", "club__name")
     readonly_fields = ("created_at",)
 

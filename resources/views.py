@@ -79,7 +79,9 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
     events in the coming week with a building (so a pin has coordinates)
     are included (task 10); an event with only free-text
     ``location_detail`` has no pin here, though it still appears on the
-    Events tab.
+    Events tab. ``event_types`` is the ``Event.EventType`` choices, sent
+    once so map.js can build the event-type filter chips without
+    hard-coding the category list client-side (item 6).
     """
     favorite_ids = favorite_ids or {}
     favorited_buildings = favorite_ids.get(Favorite.TargetType.BUILDING, set())
@@ -160,11 +162,14 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
             "title": event.title,
             "club_name": event.club.name,
             "building_id": event.building_id,
+            "event_type": event.event_type,
             "start_time": event.start_time.isoformat(),
             "detail_url": reverse("event_detail", args=[event.id]),
         }
         for event in upcoming
     ]
+
+    event_types = [{"value": value, "label": label} for value, label in Event.EventType.choices]
 
     return {
         "categories": categories,
@@ -172,6 +177,7 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
         "resources": resources,
         "parking": parking,
         "events": events,
+        "event_types": event_types,
     }
 
 
