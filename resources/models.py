@@ -488,8 +488,10 @@ class Tip(models.Model):
     """A student's availability report for a resource.
 
     Tips attach to resources only, not buildings or parking (per the plan).
-    The most recent tip's ``availability_signal`` is wired into the Phase 4
-    Near Me ranking via ``ranking.latest_availability``.
+    The most recent *recent enough* tip's ``availability_signal`` is wired
+    into the Phase 4 Near Me ranking via ``tips.latest_signals`` (bulk, one
+    query for however many resources are being ranked) and
+    ``ranking.rank_resources``.
 
     ``resource`` deliberately keeps Django's default reverse accessor
     (``resource.tip_set``) rather than a custom ``related_name``:

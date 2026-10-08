@@ -28,6 +28,7 @@ from resources.models import (
     Category,
     Club,
     ClubMembership,
+    Favorite,
     Notification,
     ParkingFacility,
     Report,
@@ -1072,8 +1073,8 @@ def test_closed_resource_is_penalised_and_blank_hours_are_not():
 
 
 @pytest.mark.django_db
-def test_latest_availability_reads_the_most_recent_tip():
-    """BUG-9: latest_availability was a hardcoded stub that always returned
+def test_rank_resources_reads_the_most_recent_tip():
+    """BUG-9: ranking used to be a hardcoded stub that always returned
     None, so a resource's most recent tip never affected its Near Me score.
     Tip.Meta.ordering is -created_at, so the latest tip should win even when
     an older, different-signal tip exists."""
@@ -1081,13 +1082,35 @@ def test_latest_availability_reads_the_most_recent_tip():
     cafe = _resource_minutes_away("Café", food, 1)
     user = get_user_model().objects.create_user(username="tipper")
 
-    assert ranking.latest_availability(cafe) is None
+    [result] = ranking.rank_resources(*_ORIGIN)
+    assert result.availability is None
 
     Tip.objects.create(user=user, resource=cafe, availability_signal="full")
-    assert ranking.latest_availability(cafe) == "full"
+    [result] = ranking.rank_resources(*_ORIGIN)
+    assert result.availability == "full"
 
     Tip.objects.create(user=user, resource=cafe, availability_signal="empty")
-    assert ranking.latest_availability(cafe) == "empty"
+    [result] = ranking.rank_resources(*_ORIGIN)
+    assert result.availability == "empty"
+
+
+@pytest.mark.django_db
+def test_rank_resources_ignores_a_tip_older_than_the_recent_window():
+    """A-2 accept criterion (07-pwa-and-phase6-plan.md): a tip outside
+    tips.RECENT_WINDOW scores neutral, the same as no tip at all — not
+    just "the latest tip always counts forever"."""
+    food = Category.objects.create(name="Food", rank_tier=2)
+    cafe = _resource_minutes_away("Café", food, 1)
+    user = get_user_model().objects.create_user(username="tipper")
+    now = timezone.now()
+    stale = Tip.objects.create(user=user, resource=cafe, availability_signal="full")
+    Tip.objects.filter(pk=stale.pk).update(
+        created_at=now - ranking.RECENT_AVAILABILITY_WINDOW - datetime.timedelta(minutes=1)
+    )
+
+    [result] = ranking.rank_resources(*_ORIGIN, now=now)
+
+    assert result.availability is None
 
 
 @pytest.mark.django_db
@@ -1406,7 +1429,30 @@ def test_saved_tab_prompts_anonymous_visitors_to_sign_in_without_redirecting(cli
 @_PLAIN_STATIC_STORAGE
 def test_saved_tab_says_nothing_saved_yet_when_signed_in(client):
     client.force_login(_student())
-    assert "Nothing saved yet" in client.get("/saved/").content.decode()
+    content = client.get("/saved/").content.decode()
+    assert "No saved buildings." in content
+    assert "No saved resources." in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_saved_tab_lists_favourited_buildings_and_resources(client):
+    """B-5B task 5: the Saved tab reads favorites_for(user), newest first,
+    with a Remove button that posts back to the same toggle route the
+    detail-page star uses."""
+    user = _student()
+    client.force_login(user)
+    building = _building()
+    resource = _resource()
+    Favorite.objects.create(user=user, target_type="building", target_id=building.pk)
+    Favorite.objects.create(user=user, target_type="resource", target_id=resource.pk)
+
+    content = client.get("/saved/").content.decode()
+
+    assert building.name in content
+    assert resource.name in content
+    assert "No saved buildings." not in content
+    assert "No saved resources." not in content
 
 
 @pytest.mark.django_db
@@ -2556,69 +2602,153 @@ def test_map_popups_never_show_parking_space_counts():
 
 
 # ---------------------------------------------------------------------------
-# Phase 5 shells (Group B): disabled tip form and favourite stars, empty Saved
-# sections and the notification bell's placeholder page. The Tip, Favorite
-# and Notification models exist, but Group A hasn't built create_tip,
-# favorites_for or notify yet, so these pages stay disabled placeholders and
-# nothing here writes data.
+# Phase 5B (Group B+A): the tip form, favourite stars and the Saved view,
+# wired against Group A's create_tip/favorites_for/toggle_favorite
+# (resources/tips.py, resources/favorites.py). The notification bell is
+# covered separately above.
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_resource_page_has_a_disabled_tip_form_and_no_author(client):
-    import re
-
+def test_resource_page_has_a_real_tip_form_for_a_signed_in_student(client):
     resource = _resource()
     client.force_login(_student())
     content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
     main = _p6_main(content)
     assert "Leave a tip" in main
-    assert '<fieldset class="cc-choices" disabled>' in main
+    assert f'<form method="post" action="{reverse("submit_tip", args=[resource.pk])}"' in main
     for signal in ("empty", "moderate", "full"):
-        assert f'value="{signal}" disabled' in main
-    assert '<textarea id="tip-text" rows="3" maxlength="500" disabled>' in main
+        assert f'value="{signal}"' in main
     assert "Recent reports" in main
+    assert "No reports yet." in main
     assert "Tips are anonymous" in main
-    assert "<form" not in main
-    buttons = re.findall(r"<button\b[^>]*>", main)
-    assert buttons and all("disabled" in b for b in buttons)
-    assert "Latest tip" not in main  # no tips exist for this resource yet
+    assert '<button type="submit" class="cc-button">Send tip</button>' in main
 
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_resource_page_shows_its_most_recent_tip(client):
-    """Display, unlike submission, doesn't need create_tip to exist — the
-    page should surface real seeded/admin-created Tip data even though the
-    tip form itself stays disabled."""
+def test_resource_page_prompts_anonymous_visitors_to_sign_in_to_tip(client):
     resource = _resource()
-    tipper = _student(username="tipper-5a")
-    Tip.objects.create(user=tipper, resource=resource, availability_signal="moderate", text="")
+    content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
+    main = _p6_main(content)
+    assert "Sign in</a> to leave a tip." in main
+    assert "<form" not in main
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_submitting_a_tip_creates_it_and_redirects_to_the_resource(client):
+    resource = _resource()
+    student = _student()
+    client.force_login(student)
+    response = client.post(
+        reverse("submit_tip", args=[resource.pk]),
+        {"availability_signal": "full", "text": "No seats left."},
+    )
+    assert response.status_code == 302
+    assert response.url == reverse("resource_detail", args=[resource.pk])
+    tip = Tip.objects.get(resource=resource)
+    assert tip.user == student
+    assert tip.availability_signal == "full"
+    assert tip.text == "No seats left."
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_submit_tip_rejects_an_invalid_signal_without_crashing(client):
+    resource = _resource()
+    client.force_login(_student())
+    response = client.post(
+        reverse("submit_tip", args=[resource.pk]),
+        {"availability_signal": "bogus", "text": ""},
+    )
+    assert response.status_code == 200
+    assert not Tip.objects.filter(resource=resource).exists()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_resource_page_lists_up_to_ten_newest_tips_with_no_author(client):
+    resource = _resource()
+    tipper = _student(username="tipper-5b")
+    for i in range(12):
+        Tip.objects.create(
+            user=tipper, resource=resource, availability_signal="moderate", text=f"tip {i}"
+        )
     latest = Tip.objects.create(
         user=tipper, resource=resource, availability_signal="full", text="Packed right now."
     )
 
-    client.force_login(_student(username="viewer-5a"))
+    client.force_login(_student(username="viewer-5b"))
     content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
     main = _p6_main(content)
 
-    assert "Latest tip" in main
     assert latest.get_availability_signal_display() in main
     assert "Packed right now." in main
-    # No author anywhere, matching the existing "tips are anonymous" rule.
+    assert "tip 0" not in main  # 13 tips exist; only the 10 newest show, so the oldest is cut
+    assert "tip 11" in main
     assert tipper.username not in main
-    assert "<form" not in main
 
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
 @pytest.mark.parametrize("kind", ["building", "resource"])
-def test_detail_pages_have_a_disabled_favourite_star(client, kind):
+def test_detail_pages_have_a_working_favourite_star_for_signed_in_students(client, kind):
+    target = _building() if kind == "building" else _resource()
+    student = _student()
+    client.force_login(student)
+    url = reverse(f"{kind}_detail", args=[target.pk])
+    content = client.get(url).content.decode()
+    assert 'class="cc-star cc-star--labelled"' in content
+    assert ">Save</span>" in content
+
+    response = client.post(
+        reverse("favorite_toggle"), {"target_type": kind, "target_id": target.pk, "next": url}
+    )
+    assert response.status_code == 302
+    assert Favorite.objects.filter(user=student, target_type=kind, target_id=target.pk).exists()
+
+    content = client.get(url).content.decode()
+    assert ">Saved</span>" in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize("kind", ["building", "resource"])
+def test_detail_pages_offer_a_sign_in_link_for_the_star_when_anonymous(client, kind):
     target = _building() if kind == "building" else _resource()
     content = client.get(reverse(f"{kind}_detail", args=[target.pk])).content.decode()
-    assert 'class="cc-star cc-star--labelled" disabled aria-disabled="true"' in content
-    assert "Coming soon" in content
+    assert "Sign in to save places" in content
+
+
+@pytest.mark.django_db
+def test_favorite_toggle_404s_for_parking(client):
+    parking = ParkingFacility.objects.create(
+        name="Deck",
+        facility_type=ParkingFacility.FacilityType.DECK,
+        latitude=Decimal("35.3"),
+        longitude=Decimal("-80.7"),
+        total_spaces=10,
+    )
+    client.force_login(_student())
+    response = client.post(
+        reverse("favorite_toggle"), {"target_type": "parking", "target_id": parking.pk}
+    )
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_favorite_toggle_rejects_an_unsafe_next_url(client):
+    """Same rule as _safe_notification_link: never redirect off-site."""
+    resource = _resource()
+    client.force_login(_student())
+    response = client.post(
+        reverse("favorite_toggle"),
+        {"target_type": "resource", "target_id": resource.pk, "next": "https://evil.example/"},
+    )
+    assert response.status_code == 302
+    assert response.url == "/"
 
 
 @pytest.mark.django_db
@@ -2649,16 +2779,6 @@ def test_map_lists_filtered_pins_as_text_even_with_no_search_query():
     assert code.count("query || hasFilter()) renderResults();") == 4
     # No leftover call site still gating on query alone.
     assert "if (query) renderResults();" not in code
-
-
-@pytest.mark.django_db
-@_PLAIN_STATIC_STORAGE
-def test_saved_tab_has_empty_buildings_resources_and_parking_sections(client):
-    client.force_login(_student())
-    content = client.get(reverse("saved")).content.decode()
-    for heading in ("Buildings", "Resources", "Parking"):
-        assert f"<h2>{heading}</h2>" in content
-    assert "<form" not in _p6_main(content)
 
 
 @pytest.mark.django_db

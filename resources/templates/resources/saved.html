@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 
 {% comment %}
-  Saved tab (Group B). Phase 5 shell: the Buildings, Resources and Parking
-  sections are empty placeholders until Group A's Favorite model exists.
-  Then each section lists favorites_for(user)[<type>], newest first, each
-  linking to its page with a Remove button (07 plan §4.2 B-5B task 5).
-  This is a nav tab, so anonymous visitors get a sign-in prompt here rather
-  than a redirect.
+  Saved tab (Group B; Phase 5B task 5). Buildings and Resources list
+  favorites_for(user), newest-favourited-first, each with a Remove button
+  that posts to the same favorites/toggle/ route the detail-page star
+  uses (toggling an existing favourite removes it). Parking is left off
+  this page on purpose (plan Q12 hold) even though the Favorite model and
+  toggle_favorite both support it.
+  This is a nav tab, so anonymous visitors get a sign-in prompt here
+  rather than a redirect.
 {% endcomment %}
 
 {% block title %}Saved — Campus Compass{% endblock %}
@@ -17,13 +19,44 @@
 <section class="cc-page">
   <h1>Saved</h1>
   {% if user.is_authenticated %}
-    <p class="cc-sub">Nothing saved yet. Favourites are coming soon: you'll be able to star buildings, resources and parking and find them here.</p>
     <h2>Buildings</h2>
-    <p class="cc-muted">No saved buildings.</p>
+    {% if buildings %}
+      <ul class="cc-rows">
+        {% for building in buildings %}
+          <li>
+            <a href="{% url 'building_detail' building.pk %}">{{ building.name }}</a>
+            <form method="post" action="{% url 'favorite_toggle' %}" class="cc-inline-form">
+              {% csrf_token %}
+              <input type="hidden" name="target_type" value="building">
+              <input type="hidden" name="target_id" value="{{ building.pk }}">
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="cc-muted">No saved buildings.</p>
+    {% endif %}
     <h2>Resources</h2>
-    <p class="cc-muted">No saved resources.</p>
-    <h2>Parking</h2>
-    <p class="cc-muted">No saved parking.</p>
+    {% if resources %}
+      <ul class="cc-rows">
+        {% for resource in resources %}
+          <li>
+            <a href="{% url 'resource_detail' resource.pk %}">{{ resource.name }}</a>
+            <form method="post" action="{% url 'favorite_toggle' %}" class="cc-inline-form">
+              {% csrf_token %}
+              <input type="hidden" name="target_type" value="resource">
+              <input type="hidden" name="target_id" value="{{ resource.pk }}">
+              <input type="hidden" name="next" value="{{ request.path }}">
+              <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="cc-muted">No saved resources.</p>
+    {% endif %}
     <div class="cc-actions"><a class="cc-button" href="{% url 'map' %}">Open the campus map</a></div>
   {% else %}
     <p class="cc-sub">Sign in to see the places you've saved.</p>

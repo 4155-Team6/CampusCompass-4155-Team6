@@ -2,10 +2,10 @@
 
 In their own file (not appended to tests.py) for the same reason test_pwa.py
 and test_club_membership.py are: it merges without an end-of-file conflict.
-These models have no views/forms yet (student_views.py's tip form, favourite
-stars, Saved and notifications pages stay disabled placeholders until
-create_tip, favorites_for and notify exist — see resources/tests.py's
-"Phase 5 shells" section) — this file only covers the models themselves.
+This file covers the models themselves only — the functions built on top
+(create_tip/latest_signals, toggle_favorite/favorite_ids/favorites_for,
+notify) have their own test files/sections (resources/test_phase5_backend.py,
+resources/tests.py's "Phase 5B" section).
 """
 
 from decimal import Decimal
