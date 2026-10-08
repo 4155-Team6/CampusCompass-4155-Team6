@@ -377,7 +377,12 @@ def leave_club(*, user, club: Club) -> ClubMembership:
 
 
 def remove_member(*, actor, club: Club, user) -> ClubMembership:
-    """Officer with can_manage_members removes a member. Not the president."""
+    """Officer with can_manage_members removes a member. Not the president.
+
+    Notifies the removed member (plan type ``club_removed``,
+    07-pwa-and-phase6-plan.md line 931) — only here, not in ``leave_club``:
+    a member who leaves voluntarily doesn't need telling they left.
+    """
     if actor == user:
         return leave_club(user=user, club=club)
     if not user_has_club_permission(actor, club, "can_manage_members"):
@@ -398,6 +403,11 @@ def remove_member(*, actor, club: Club, user) -> ClubMembership:
         membership.status = ClubMembership.Status.REMOVED
         membership.role = None
         membership.save()
+        notify(
+            user=user,
+            type="club_removed",
+            message=f"You were removed from {club.name}.",
+        )
         return membership
 
 
