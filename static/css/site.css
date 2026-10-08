@@ -475,7 +475,17 @@ main {
   color: var(--ink-3);
   font: inherit;
   font-size: 0.85rem;
-  cursor: not-allowed;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.cc-star--active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cc-star--active svg {
+  fill: currentColor;
 }
 
 .cc-star svg,

@@ -15,22 +15,36 @@ Students are never shown a Near Me score or the structured
 ``typical_open_time`` / ``typical_close_time`` fields; detail pages show the
 free-text ``hours`` field only.
 
-Phase 5 shells (owner decision, 2026-09-30): the ``Tip``, ``Favorite`` and
-``Notification`` models exist, but Group A hasn't built ``create_tip``,
-``favorites_for`` or ``notify`` yet, so submitting a tip, favouriting
-something, the Saved sections and the notifications page stay disabled or
-empty placeholders. Nothing here writes data. ``resource_detail`` does
-read the most recent existing ``Tip`` (seeded or otherwise) — display,
-unlike submission, doesn't need ``create_tip`` to exist.
+Tip submission (B-5B task 1), the favourite toggle (B-5B task 3) and the
+Saved view (B-5B task 5) are implemented against Group A's ``create_tip``
+and ``favorites_for``/``toggle_favorite`` (``resources/tips.py``,
+``resources/favorites.py``), per
+docs/pipeline/group-b/07-pwa-and-phase6-plan.md §4.2 B-5B. Not yet wired:
+the map's live star/latest-signal popups (``map_payload`` doesn't carry
+favourite ids or signals yet, and ``map.js`` has no fetch-based toggle) —
+that's a separate, map-specific follow-up; the detail-page stars and the
+Saved view work today without it. Parking favouriting works at the
+function level but has no UI yet (plan Q12 hold) — ``favorite_toggle``
+below 404s for a parking ``target_type`` on purpose.
 """
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, render
-from django.views.decorators.http import require_safe
+from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST, require_safe
 
 from .club_pages import can_see_members
-from .models import Building, Club, ClubMembership, Resource
+from .favorites import favorite_ids, favorites_for, toggle_favorite
+from .models import Building, Club, ClubMembership, Favorite, Notification, Resource
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
+from .student_forms import TipForm
+from .tips import create_tip
+
+NOTIFICATION_PAGE_SIZE = 20
 
 
 def events_placeholder(request):
@@ -38,15 +52,26 @@ def events_placeholder(request):
     return render(request, "resources/events.html")
 
 
-def saved_placeholder(request):
-    """The Saved tab until favourites arrive in Phase 5B.
+def saved_view(request):
+    """The Saved tab: a signed-in student's favourited buildings and
+    resources, newest-favourited-first (``favorites_for``).
 
     Not login-protected: it is a nav tab, so an anonymous visitor sees a
-    sign-in prompt instead of being redirected away. Signed in, it shows the
-    Buildings, Resources and Parking sections empty: they fill from Group
-    A's ``favorites_for(user)`` once the ``Favorite`` model exists.
+    sign-in prompt instead of being redirected away, same as the Profile
+    tab. Parking is left off this page on purpose (plan Q12 hold) even
+    though ``toggle_favorite`` and the ``Favorite`` model both support it.
     """
-    return render(request, "resources/saved.html")
+    if not request.user.is_authenticated:
+        return render(request, "resources/saved.html")
+    favorites = favorites_for(request.user)
+    return render(
+        request,
+        "resources/saved.html",
+        {
+            "buildings": favorites[Favorite.TargetType.BUILDING],
+            "resources": favorites[Favorite.TargetType.RESOURCE],
+        },
+    )
 
 
 def profile(request):
@@ -94,38 +119,153 @@ def building_detail(request, pk):
     """A building's page: what it is, its hours, and the resources inside."""
     building = get_object_or_404(Building, pk=pk)
     resources = building.resources.prefetch_related("categories").order_by("name")
+    is_favorited = False
+    if request.user.is_authenticated:
+        is_favorited = building.pk in favorite_ids(request.user)[Favorite.TargetType.BUILDING]
     return render(
         request,
         "resources/building_detail.html",
-        {"building": building, "resources": resources},
+        {"building": building, "resources": resources, "is_favorited": is_favorited},
     )
 
 
 def resource_detail(request, pk):
-    """A resource's page: categories, where it is, hours, description, and
-    the most recent tip, if any (Tip.Meta.ordering is -created_at, so
-    .first() is the latest with no extra sorting logic needed here).
-    Submitting a tip is still disabled (create_tip doesn't exist yet) —
-    this only reads what's already there, same as ranking.py does.
+    """A resource's page: categories, where it is, hours, description, the
+    tip form, and the 10 newest tips ("Recent reports": signal label,
+    optional text, relative time, no author — tips are anonymous).
     """
     resource = get_object_or_404(
         Resource.objects.select_related("building").prefetch_related("categories"), pk=pk
     )
+    is_favorited = False
+    if request.user.is_authenticated:
+        is_favorited = resource.pk in favorite_ids(request.user)[Favorite.TargetType.RESOURCE]
     return render(
         request,
         "resources/resource_detail.html",
-        {"resource": resource, "latest_tip": resource.tip_set.first()},
+        {
+            "resource": resource,
+            "tip_form": TipForm(),
+            "recent_tips": resource.tip_set.all()[:10],
+            "is_favorited": is_favorited,
+        },
     )
+
+
+@login_required
+@require_POST
+def submit_tip(request, pk):
+    """Records a ``Tip`` from the inline form on a resource's page.
+
+    There's no separate "new tip" page — the form lives on
+    ``resource_detail.html`` and posts here — so a failed submission
+    re-renders that same template with the bound form's errors rather
+    than redirecting to one.
+    """
+    resource = get_object_or_404(Resource, pk=pk)
+    form = TipForm(request.POST)
+    if form.is_valid():
+        try:
+            create_tip(
+                user=request.user,
+                resource=resource,
+                availability_signal=form.cleaned_data["availability_signal"],
+                text=form.cleaned_data["text"],
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "Thanks — your tip was added.")
+            return redirect("resource_detail", pk=resource.pk)
+
+    is_favorited = False
+    if request.user.is_authenticated:
+        is_favorited = resource.pk in favorite_ids(request.user)[Favorite.TargetType.RESOURCE]
+    return render(
+        request,
+        "resources/resource_detail.html",
+        {
+            "resource": resource,
+            "tip_form": form,
+            "recent_tips": resource.tip_set.all()[:10],
+            "is_favorited": is_favorited,
+        },
+    )
+
+
+@login_required
+@require_POST
+def favorite_toggle(request):
+    """Stars or unstars a building or resource from its detail page.
+
+    Parking has no UI yet (plan Q12 hold) — a parking ``target_type``
+    404s here rather than silently working, so nothing links to a feature
+    that isn't supposed to exist yet. The redirect target is validated the
+    same way ``_safe_notification_link`` validates a notification's link:
+    never an off-site or scheme-relative URL.
+    """
+    target_type = request.POST.get("target_type")
+    if target_type == Favorite.TargetType.PARKING:
+        raise Http404
+    try:
+        target_id = int(request.POST.get("target_id", ""))
+    except ValueError as error:
+        raise Http404 from error
+
+    try:
+        toggle_favorite(request.user, target_type, target_id)
+    except ValidationError as error:
+        raise Http404 from error
+
+    next_url = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        next_url = "/"
+    return redirect(next_url)
+
+
+def _safe_notification_link(url):
+    """Only a same-site path is ever rendered as a link — never a
+    ``javascript:`` URI and never a scheme-relative ``//host`` (which
+    browsers resolve to a different origin, same risk as an absolute URL to
+    somewhere else)."""
+    return url if url.startswith("/") and not url.startswith("//") else ""
 
 
 @require_safe
 @login_required
-def notifications_placeholder(request):
-    """The bell's page, a "Coming soon" placeholder until Group A's
-    ``Notification`` model and ``notify()`` exist (Phase 5 task 9).
+def notifications_view(request):
+    """The bell's page: the signed-in user's notifications, newest first,
+    20 per page, older ones reachable via ``?before=<id>`` (Phase 5 Task 9,
+    docs/pipeline/group-b/05-06-plan.md Phase 5C). No unread count — the
+    plan fixes "no read state".
 
-    Laid out like the design reference's Notifications card. Signed-in only,
-    like the real page will be; the bell that links here only shows when
-    signed in.
+    "Load older" is a plain link rather than that plan's auto-loading
+    ``IntersectionObserver``, which isn't built yet: a smaller, fully
+    correct page now (same ordering/pagination/link-safety rules, works
+    identically with JS on or off) rather than a half-built scroll
+    enhancement.
     """
-    return render(request, "resources/notifications.html")
+    notifications = Notification.objects.filter(user=request.user).order_by("-created_at", "-id")
+    before = request.GET.get("before")
+    if before and before.isdigit():
+        # A composite (created_at, id) cursor, matching the -created_at, -id
+        # ordering exactly — not just id__lt=before, which silently breaks
+        # the moment id order and created_at order disagree even slightly
+        # (a backfilled/corrected timestamp, two rows written out of id
+        # order in the same transaction, etc.).
+        cursor = notifications.filter(pk=before).values("created_at", "id").first()
+        if cursor:
+            notifications = notifications.filter(
+                Q(created_at__lt=cursor["created_at"])
+                | Q(created_at=cursor["created_at"], id__lt=cursor["id"])
+            )
+    page = list(notifications[:NOTIFICATION_PAGE_SIZE])
+    has_more = notifications[NOTIFICATION_PAGE_SIZE : NOTIFICATION_PAGE_SIZE + 1].exists()
+    rows = [{"notification": n, "link": _safe_notification_link(n.link_url)} for n in page]
+    return render(
+        request,
+        "resources/notifications.html",
+        {"rows": rows, "has_more": has_more, "next_before": page[-1].id if page else None},
+    )

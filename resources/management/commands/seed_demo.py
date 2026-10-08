@@ -10,14 +10,18 @@ Usage:
     python manage.py seed_demo
 """
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 
 from resources.models import (
     Building,
     Category,
     Club,
     ClubMembership,
+    Event,
     ParkingFacility,
     Resource,
     StudentProfile,
@@ -26,6 +30,7 @@ from resources.seed_demo_data import (
     BUILDINGS,
     CATEGORIES,
     CLUBS,
+    EVENTS,
     PARKING_FACILITIES,
     RESOURCES,
     SAMPLE_TIPS,
@@ -46,7 +51,8 @@ class Command(BaseCommand):
         self._seed_resources(buildings, categories)
         users = self._seed_users()
         self._seed_tips(users)
-        self._seed_clubs(users)
+        clubs = self._seed_clubs(users)
+        self._seed_events(clubs, buildings, users)
 
         self.stdout.write(self.style.SUCCESS("Demo data seeded."))
 
@@ -202,10 +208,12 @@ class Command(BaseCommand):
         not raw ORM writes — so roles, the rank-1 president and the
         rate limiter all behave exactly as they would for a real submission.
         "description" and "contact" aren't Club model fields yet; see the
-        comment above CLUBS in seed_demo_data.py.
+        comment above CLUBS in seed_demo_data.py. Returns {name: Club} for
+        _seed_events.
         """
         from resources.clubs import add_member, approve_club, register_club
 
+        result = {}
         for row in CLUBS:
             president_username = next(m["user"] for m in row["members"] if m["role"] == "President")
             president = users.get(president_username)
@@ -239,7 +247,57 @@ class Command(BaseCommand):
                     add_member(actor=president, club=club, user=user, role=role)
                     members_added = True
 
+            result[row["name"]] = club
             self._log(created, "club", club.name, updated=status_changed or members_added)
+        return result
+
+    def _seed_events(self, clubs, buildings, users):
+        """Create/update the demo events, anchored to a fixed hour on the
+        day seed_demo runs. start_time/end_time are recomputed from each
+        row's offset every run (not just at creation) so the demo always
+        has a believable mix of upcoming and past events regardless of
+        when it's seeded; everything else follows the usual get_or_create
+        + sync pattern, keyed on (club, title).
+        """
+        anchor = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
+
+        for row in EVENTS:
+            club = clubs.get(row["club"])
+            if club is None:
+                self.stdout.write(
+                    self.style.WARNING(f"  skip event: club '{row['club']}' not found")
+                )
+                continue
+            president_username = next(
+                m["user"]
+                for c in CLUBS
+                if c["name"] == row["club"]
+                for m in c["members"]
+                if m["role"] == "President"
+            )
+            created_by = users.get(president_username)
+
+            building = buildings.get(row["building"]) if row.get("building") else None
+            start_time = anchor + timedelta(days=row["start_offset_days"])
+            end_time = start_time + timedelta(hours=row["duration_hours"])
+
+            fields = {
+                "description": row.get("description", ""),
+                "building": building,
+                "location_detail": row.get("location_detail", ""),
+                "start_time": start_time,
+                "end_time": end_time,
+                "capacity": row.get("capacity"),
+                "waitlist_cap": row.get("waitlist_cap", 0),
+                "members_only": row.get("members_only", False),
+                "status": row.get("status", Event.Status.ACTIVE),
+                "created_by": created_by,
+            }
+            event, created = Event.objects.get_or_create(
+                club=club, title=row["title"], defaults=fields
+            )
+            updated = False if created else self._apply_fields(event, fields)
+            self._log(created, "event", f"{event.title} ({club.name})", updated=updated)
 
     def _apply_fields(self, obj, fields):
         """Copy seed-file values onto an existing row. Returns True if saved."""

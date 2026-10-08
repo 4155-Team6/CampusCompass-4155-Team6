@@ -488,8 +488,10 @@ class Tip(models.Model):
     """A student's availability report for a resource.
 
     Tips attach to resources only, not buildings or parking (per the plan).
-    The most recent tip's ``availability_signal`` is wired into the Phase 4
-    Near Me ranking via ``ranking.latest_availability``.
+    The most recent *recent enough* tip's ``availability_signal`` is wired
+    into the Phase 4 Near Me ranking via ``tips.latest_signals`` (bulk, one
+    query for however many resources are being ranked) and
+    ``ranking.rank_resources``.
 
     ``resource`` deliberately keeps Django's default reverse accessor
     (``resource.tip_set``) rather than a custom ``related_name``:
@@ -615,3 +617,109 @@ class Notification(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user.username} — {self.type}: {self.message[:60]}"
+
+
+# ---------------------------------------------------------------------------
+# Phase 7 models
+# ---------------------------------------------------------------------------
+
+
+class Event(models.Model):
+    """A club-hosted event students can find and register for.
+
+    Only the two models land here (Phase 7 Tasks 1-2) — registration logic
+    (capacity/waitlist enforcement, overlap warnings, the members-only
+    visibility rule, cancellation notifications, the end-of-event
+    registered -> completed flip) is a separate, not-yet-built task. All
+    fields stay editable after creation per the plan.
+
+    ``building`` is nullable: an off-campus or outdoor event uses free-text
+    ``location_detail`` instead, the same standalone-vs-building split
+    ``Resource`` already uses. ``created_by`` is SET_NULL, matching
+    ``Report``'s FINDING-1 pattern: the plan says a departed creator's
+    events archive with their data intact rather than disappearing, so the
+    event must outlive the FK.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        ARCHIVED = "archived", "Archived"
+        CANCELLED = "cancelled", "Cancelled"
+
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="events")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_events",
+    )
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    building = models.ForeignKey(
+        Building,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="events",
+    )
+    location_detail = models.CharField(max_length=200, blank=True)
+    start_time = models.DateTimeField()
+    end_time = models.DateTimeField()
+    capacity = models.PositiveIntegerField(null=True, blank=True)
+    waitlist_cap = models.PositiveIntegerField(default=0)
+    members_only = models.BooleanField(default=False)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["start_time"]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.club.name})"
+
+
+class EventRegistration(models.Model):
+    """One student's registration for one event.
+
+    ``(user, event)`` is unique — the registration/waitlist/attendance
+    logic that reads this table (Phase 7 Task 3+, not built yet) needs
+    exactly one row per student per event to update, the same reasoning
+    ``ClubMembership`` is unique on ``(user, club)``. A student holding
+    registrations for two events whose times overlap is fine and expected
+    (the plan only warns about it at registration time, doesn't forbid
+    it) — this constraint is per-event, not across events.
+
+    ``user`` is CASCADE: unlike ``Report``/``Event.created_by``, a
+    registration is the student's own record of attending, not something
+    the plan says must survive their account going away. ``waitlist_position``
+    is only meaningful while ``status`` is ``waitlisted``.
+    """
+
+    class Status(models.TextChoices):
+        REGISTERED = "registered", "Registered"
+        WAITLISTED = "waitlisted", "Waitlisted"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+        REMOVED_BY_OFFICER = "removed_by_officer", "Removed by officer"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="event_registrations",
+    )
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="registrations")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.REGISTERED)
+    waitlist_position = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "event"], name="eventregistration_user_event_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user.username} @ {self.event.title} ({self.status})"

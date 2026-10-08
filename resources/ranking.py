@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from django.utils import timezone
 
 from .models import Resource
+from .tips import RECENT_WINDOW as RECENT_AVAILABILITY_WINDOW
+from .tips import latest_signals
 from .utils import distance_miles
 
 # --- Weights ----------------------------------------------------------------
@@ -84,21 +86,6 @@ def is_closed(resource: Resource, now: datetime.time) -> bool:
     return closes <= now < opens
 
 
-def latest_availability(resource: Resource) -> str | None:
-    """The most recent tip's availability_signal for this resource, or None
-    if it has none, which scores as neutral.
-
-    Tip.Meta.ordering is already ``-created_at``, so the first cached row is
-    the latest report. ``list(...all())`` uses the prefetch cache when
-    ``rank_resources`` has loaded ``tip_set``; ``.first()`` would issue a new
-    query per resource and break the ranking query-count test.
-    """
-    tips = list(resource.tip_set.all())
-    if not tips:
-        return None
-    return tips[0].availability_signal
-
-
 def score(
     tier: int, minutes: float, availability: str | None = None, closed: bool = False
 ) -> float:
@@ -116,27 +103,35 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
     ``resources`` defaults to every resource; pass a queryset to rank a subset
     (one category, say). ``now`` is a timezone-aware datetime and defaults to
     the current campus time. Ties go to the nearer resource, then by name.
+
+    Availability comes from ``tips.latest_signals`` — one bulk query for
+    every resource being ranked, not one ``Tip`` query per resource — and
+    only counts a tip within its ``RECENT_WINDOW``; an older tip scores
+    neutral, same as no tip at all.
     """
     if resources is None:
         resources = Resource.objects.all()
     now = timezone.localtime(now) if now else timezone.localtime()
     current_time = now.time()
 
+    resource_list = list(resources.select_related("building").prefetch_related("categories"))
+    signals = latest_signals([r.id for r in resource_list], since=now - RECENT_AVAILABILITY_WINDOW)
+
     ranked = []
-    for resource in resources.select_related("building").prefetch_related("categories", "tip_set"):
+    for resource in resource_list:
         miles = distance_miles(lat, lng, resource.latitude, resource.longitude)
         minutes = walk_minutes(miles)
         tier = best_tier(resource)
-        availability = latest_availability(resource)
+        signal, _reported_at = signals.get(resource.id, (None, None))
         closed = is_closed(resource, current_time)
         ranked.append(
             RankedResource(
                 resource=resource,
-                score=score(tier, minutes, availability, closed),
+                score=score(tier, minutes, signal, closed),
                 tier=tier,
                 distance_miles=miles,
                 walk_minutes=minutes,
-                availability=availability,
+                availability=signal,
                 is_closed=closed,
             )
         )

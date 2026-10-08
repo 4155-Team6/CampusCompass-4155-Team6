@@ -1,8 +1,11 @@
 """Phase 6 Task 8: voluntary transfer, succession, and admin force-transfer."""
 
+import threading
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.urls import reverse
 
 from resources.clubs import (
@@ -186,3 +189,55 @@ def test_transfer_and_succession_views(client):
     accept = client.post(reverse("club_accept_nomination", args=[club.pk]))
     assert accept.status_code == 302
     assert ClubMembership.objects.get(user=officer, club=club).role.rank == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_presidency_transfers_never_leave_two_presidents():
+    """BUG-12 (docs/pipeline/group-b-plus-d/08-succession-bug-report.md):
+    without select_for_update, two requests racing to transfer the same
+    club's presidency could both read the outgoing president as still
+    rank-1 and both commit, leaving two simultaneously-active "presidents".
+    Real threads + a Barrier force both transfer_presidency calls to reach
+    the row lock at the same moment, so this only passes if the lock
+    actually serializes them: one call must win, and the other must see
+    fresh state and fail with NOT_THE_PRESIDENT rather than also succeeding.
+    """
+    club, president, _admin = _approved_club()
+    first_successor = _add_ranked(club, president, "vice-a", 2)
+    second_successor = _add_ranked(club, president, "vice-b", 3)
+
+    barrier = threading.Barrier(2)
+    outcomes = {}
+
+    def attempt(key, user):
+        try:
+            barrier.wait(timeout=5)
+            transfer_presidency(actor=president, club=club, user=user)
+            outcomes[key] = "succeeded"
+        except ValidationError as error:
+            outcomes[key] = error
+        finally:
+            connection.close()
+
+    threads = [
+        threading.Thread(target=attempt, args=("a", first_successor)),
+        threading.Thread(target=attempt, args=("b", second_successor)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+
+    assert set(outcomes) == {"a", "b"}
+    successes = [key for key, outcome in outcomes.items() if outcome == "succeeded"]
+    failures = [key for key, outcome in outcomes.items() if outcome != "succeeded"]
+    assert len(successes) == 1, outcomes
+    assert len(failures) == 1
+    assert NOT_THE_PRESIDENT in str(outcomes[failures[0]])
+
+    presidents = ClubMembership.objects.filter(
+        club=club, status=ClubMembership.Status.ACTIVE, role__rank=1
+    )
+    assert presidents.count() == 1
+    winner = first_successor if successes[0] == "a" else second_successor
+    assert presidents.get().user == winner

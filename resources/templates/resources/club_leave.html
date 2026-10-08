@@ -3,8 +3,11 @@
 {% comment %}
   Leave-club confirm page (Group B; resources.club_pages.club_leave_confirm).
   Only an active member reaches it. The form posts to Group D's club_leave,
-  which applies the rules: a president can't leave yet, and D's message
-  says so on the club page.
+  which now lets a president leave (Phase 6 Task 8 succession): their role
+  is removed entirely, not demoted, and the next-ranked active member is
+  immediately nominated. The president branch below warns about that
+  one-way consequence and offers Transfer presidency as the alternative,
+  the same rank == 1 check club_detail.html uses for that link.
 {% endcomment %}
 
 {% block title %}Leave {{ club.name }} — Campus Compass{% endblock %}
@@ -14,7 +17,16 @@
 {% block content %}
 <section class="cc-page cc-page--narrow">
   <h1>Leave {{ club.name }}?</h1>
-  <p class="cc-sub">You're {% if membership.role %}{{ membership.role.title }}{% else %}a member{% endif %}. You can ask to join again later.</p>
+  {% if membership.role.rank == 1 %}
+    <p class="cc-sub">
+      You're President. Leaving removes your role immediately and hands the
+      presidency to the next member in line — it isn't kept for you if you
+      come back. Want someone specific to take over instead?
+      <a href="{% url 'club_transfer' club.pk %}">Transfer presidency</a>.
+    </p>
+  {% else %}
+    <p class="cc-sub">You're {% if membership.role %}{{ membership.role.title }}{% else %}a member{% endif %}. You can ask to join again later.</p>
+  {% endif %}
   <form method="post" action="{% url 'club_leave' club.pk %}" class="cc-actions">
     {% csrf_token %}
     <button type="submit" class="cc-button">Leave club</button>

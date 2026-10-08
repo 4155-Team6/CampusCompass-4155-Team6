@@ -9,10 +9,14 @@ urlpatterns = [
     # sign-out are Group D's StudentLoginView / LogoutView, wired in
     # campus_compass/urls.py; Group B supplies registration/login.html.
     path("events/", student_views.events_placeholder, name="events"),
-    path("saved/", student_views.saved_placeholder, name="saved"),
+    path("saved/", student_views.saved_view, name="saved"),
     path("profile/", student_views.profile, name="profile"),
     path("buildings/<int:pk>/", student_views.building_detail, name="building_detail"),
     path("resources/<int:pk>/", student_views.resource_detail, name="resource_detail"),
+    path("resources/<int:pk>/tip/", student_views.submit_tip, name="submit_tip"),
+    # Phase 5B task 4 (Group A/B): the favourite star on building/resource
+    # pages, one POST route for both target kinds (parking stays 404 — Q12).
+    path("favorites/toggle/", student_views.favorite_toggle, name="favorite_toggle"),
     path("clubs/", club_pages.club_list, name="club_list"),
     # Group D's club page and membership actions. Group B's club_detail.html
     # renders the page, with a Manage section that posts to these routes.
@@ -65,7 +69,7 @@ urlpatterns = [
     ),
     # Phase 5 shell (Group B): the bell's page, a placeholder until Group A's
     # Notification model exists.
-    path("notifications/", student_views.notifications_placeholder, name="notifications"),
+    path("notifications/", student_views.notifications_view, name="notifications"),
     # Phase 3 task 9 (Group B): installable PWA. Served from the site root so
     # the service worker's scope is the whole site.
     path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),
