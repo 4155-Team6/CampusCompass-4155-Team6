@@ -13,6 +13,7 @@ live here too. Group B supplies their templates; the logic is Group D's.
 """
 
 import math
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -22,6 +23,7 @@ from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from .clubs import (
@@ -37,6 +39,7 @@ from .clubs import (
     transfer_presidency,
     user_has_club_permission,
 )
+from .events import visible_events_for
 from .favorites import favorite_ids as get_favorite_ids
 from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
 from .models import (
@@ -44,6 +47,7 @@ from .models import (
     Category,
     Club,
     ClubMembership,
+    Event,
     Favorite,
     ParkingFacility,
     Report,
@@ -54,7 +58,7 @@ from .rate_limit import SubmissionLimitExceeded
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
 
 
-def map_payload(*, favorite_ids=None) -> dict:
+def map_payload(*, favorite_ids=None, viewer=None) -> dict:
     """Return the map's data as plain JSON-serialisable structures.
 
     Coordinates are converted from ``Decimal`` to ``float`` here because
@@ -67,6 +71,15 @@ def map_payload(*, favorite_ids=None) -> dict:
     result (or ``None`` for an anonymous visitor); each building, resource
     and parking entry gets an ``is_favorited`` flag from it so map.js can
     draw the star's initial state without a round trip (B-5B task 4).
+
+    ``viewer`` is that same signed-in user (or ``None``), passed through to
+    ``events.visible_events_for`` so a members-only event's pin shows only
+    to someone who can actually see it (Phase 7 task 6) — not just omitted
+    from ``events.py``, actually absent from this payload. Only active
+    events in the coming week with a building (so a pin has coordinates)
+    are included (task 10); an event with only free-text
+    ``location_detail`` has no pin here, though it still appears on the
+    Events tab.
     """
     favorite_ids = favorite_ids or {}
     favorited_buildings = favorite_ids.get(Favorite.TargetType.BUILDING, set())
@@ -129,11 +142,36 @@ def map_payload(*, favorite_ids=None) -> dict:
         for facility in ParkingFacility.objects.all()
     ]
 
+    now = timezone.localtime()
+    upcoming = (
+        visible_events_for(viewer)
+        .filter(
+            status=Event.Status.ACTIVE,
+            building__isnull=False,
+            start_time__gte=now,
+            start_time__lte=now + timedelta(days=7),
+        )
+        .select_related("club", "building")
+        .order_by("start_time")
+    )
+    events = [
+        {
+            "id": event.id,
+            "title": event.title,
+            "club_name": event.club.name,
+            "building_id": event.building_id,
+            "start_time": event.start_time.isoformat(),
+            "detail_url": reverse("event_detail", args=[event.id]),
+        }
+        for event in upcoming
+    ]
+
     return {
         "categories": categories,
         "buildings": buildings,
         "resources": resources,
         "parking": parking,
+        "events": events,
     }
 
 
@@ -145,8 +183,9 @@ def campus_map(request):
     endpoint; signed out, it gets a login URL instead so the star links to
     sign-in rather than attempting a POST (B-5B task 4).
     """
+    viewer = request.user if request.user.is_authenticated else None
     favorite_ids = get_favorite_ids(request.user) if request.user.is_authenticated else None
-    payload = map_payload(favorite_ids=favorite_ids)
+    payload = map_payload(favorite_ids=favorite_ids, viewer=viewer)
     payload["report_new_url"] = reverse("report_new")
     payload["favorite_toggle_url"] = reverse("favorite_toggle")
     payload["is_authenticated"] = request.user.is_authenticated

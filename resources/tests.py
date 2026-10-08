@@ -862,6 +862,61 @@ def test_map_payload_marks_the_signed_in_users_own_favorites(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
+def test_map_payload_includes_an_upcoming_public_event_but_not_a_members_only_one_for_a_non_member(
+    client,
+):
+    """Phase 7 task 10: events in the coming week get a pin; task 6: a
+    members-only event's pin is absent entirely for a non-member, not just
+    unclickable."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from resources.clubs import approve_club
+    from resources.models import Event
+
+    building = _building()
+    president = get_user_model().objects.create_user(username="pres-mp")
+    club = register_club(user=president, name="Map Club")
+    approve_club(club, approved_by=get_user_model().objects.create_user(username="admin-mp"))
+    now = timezone.now()
+    public_event = Event.objects.create(
+        club=club,
+        created_by=president,
+        title="Public Mixer",
+        building=building,
+        start_time=now + timedelta(days=1),
+        end_time=now + timedelta(days=1, hours=1),
+    )
+    Event.objects.create(
+        club=club,
+        created_by=president,
+        title="Members Only Meeting",
+        building=building,
+        members_only=True,
+        start_time=now + timedelta(days=1),
+        end_time=now + timedelta(days=1, hours=1),
+    )
+    # Outside the coming-week window — excluded regardless of visibility.
+    Event.objects.create(
+        club=club,
+        created_by=president,
+        title="Next Month",
+        building=building,
+        start_time=now + timedelta(days=30),
+        end_time=now + timedelta(days=30, hours=1),
+    )
+
+    payload = _map_payload_from(client.get(reverse("map")))
+
+    titles = {e["title"] for e in payload["events"]}
+    assert titles == {"Public Mixer"}
+    assert payload["events"][0]["building_id"] == building.pk
+    assert payload["events"][0]["detail_url"] == reverse("event_detail", args=[public_event.pk])
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
 def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
     client, django_assert_max_num_queries
 ):
@@ -878,7 +933,9 @@ def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
             user=user, target_type=Favorite.TargetType.RESOURCE, target_id=resource.pk
         )
     client.force_login(user)
-    with django_assert_max_num_queries(8):
+    # +1 over the pre-Phase-7 count for the single events.visible_events_for
+    # query map_payload now runs for the map's event pins (task 10).
+    with django_assert_max_num_queries(9):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -892,7 +949,8 @@ def test_map_page_query_count_does_not_grow_with_resources(client, django_assert
             name=f"Vending {i}", latitude=Decimal("35.3"), longitude=Decimal("-80.7")
         )
         resource.categories.add(category)
-    with django_assert_max_num_queries(7):
+    # +1 over the pre-Phase-7 count — see the signed-in test above.
+    with django_assert_max_num_queries(8):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -1487,10 +1545,9 @@ def test_profile_offers_a_post_sign_out_form_when_signed_in(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_events_placeholder_links_to_clubs(client):
+def test_events_tab_shows_nothing_scheduled_when_empty(client):
     content = client.get("/events/").content.decode()
-    assert "Club events are coming soon." in content
-    assert 'href="/clubs/"' in content
+    assert "Nothing scheduled" in content
 
 
 @pytest.mark.django_db

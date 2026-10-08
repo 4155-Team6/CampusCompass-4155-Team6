@@ -18,7 +18,12 @@
   under Group A.
 - Owns both the map/UI and the event backend + UI, per the plan revision.
   (Note: `shared/01-plan.md` §3 still says event backend sits with Group A —
-  one of the two needs correcting.)
+  one of the two needs correcting.) **Resolved in practice**: Phase 7 shipped
+  with the split `shared/01-plan.md`'s own task list actually specifies —
+  Group A built tasks 1-8 (models + registration/waitlist/visibility/
+  notification logic, `group-a/phase7-registration-logic`), Group B built
+  tasks 9-12 (the events UI, `group-b/phase7-events-ui`,
+  `11-phase7-events-ui-build-notes.md`) on top of it.
 - Plans: `05-06-plan.md` (Phases 5 and 6), `07-pwa-and-phase6-plan.md` (PWA,
   integration, remaining work; its owner-decision block and R0 appendix
   override the rest of it).

@@ -45,11 +45,6 @@ from .tips import create_tip
 NOTIFICATION_PAGE_SIZE = 20
 
 
-def events_placeholder(request):
-    """The Events tab until club events arrive in Phase 7."""
-    return render(request, "resources/events.html")
-
-
 def saved_view(request):
     """The Saved tab: a signed-in student's favourited buildings and
     resources, newest-favourited-first (``favorites_for``).
