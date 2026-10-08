@@ -300,6 +300,21 @@ def test_admit_past_capacity_registers_someone_despite_a_full_event():
     assert registration.waitlist_position is None
 
 
+@pytest.mark.django_db
+def test_admit_past_capacity_notifies_the_admitted_student():
+    """The other path onto the register besides a natural waitlist
+    promotion (which already notifies) — an officer directly admitting
+    someone should tell them too."""
+    club, organizer = _approved_club()
+    event = _event(club, organizer, capacity=0, waitlist_cap=0)
+    student = _user()
+
+    admit_past_capacity(actor=organizer, event=event, user=student)
+
+    notification = Notification.objects.get(user=student, type="waitlist")
+    assert event.title in notification.message
+
+
 # --- cancel_event / reactivate_event -------------------------------------
 
 
@@ -466,6 +481,22 @@ def test_visible_events_for_anonymous_visitor_sees_only_public_events():
 
     assert public_event.id in visible
     assert private_event.id not in visible
+
+
+@pytest.mark.django_db
+def test_visible_events_for_hides_events_of_an_unapproved_club():
+    """A club can only post events through event_create's own
+    Club.objects.visible() gate, but Django admin doesn't go through that
+    view, and a club's approval can change after an event exists — this
+    checks the club's current status rather than trusting how the Event
+    row got there."""
+    organizer = _user("pending-club-organizer")
+    pending_club = register_club(user=organizer, name="Pending Club")
+    event = _event(pending_club, organizer, title="Not Yet Approved")
+
+    visible = set(visible_events_for(None).values_list("id", flat=True))
+
+    assert event.id not in visible
 
 
 # --- departure side effects: leave_club / remove_member -------------------
