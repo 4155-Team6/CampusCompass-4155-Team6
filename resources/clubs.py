@@ -352,6 +352,12 @@ def leave_club(*, user, club: Club) -> ClubMembership:
     Locks the club row for the duration (see transfer_presidency's
     docstring for why) so this can't race a concurrent presidency change
     on the same club.
+
+    An ``ACTIVE`` departure also cancels the user's registrations for this
+    club's members-only events and archives any active events they
+    created (Phase 7 tasks 6-7, resources/events.py) — not a withdrawn
+    ``REQUESTED`` request, which never carried members-only access to
+    begin with.
     """
     with transaction.atomic():
         club = Club.objects.select_for_update().get(pk=club.pk)
@@ -366,6 +372,7 @@ def leave_club(*, user, club: Club) -> ClubMembership:
         )
         if membership is None:
             raise ValidationError(NOT_A_MEMBER)
+        was_active = membership.status == ClubMembership.Status.ACTIVE
         if membership.role_id and membership.role.rank == 1:
             _begin_succession(club, excluding=user)
         elif club.awaiting_president_confirmation and club.nominated_president_id == user.id:
@@ -373,11 +380,27 @@ def leave_club(*, user, club: Club) -> ClubMembership:
         membership.status = ClubMembership.Status.REMOVED
         membership.role = None
         membership.save()
+        if was_active:
+            # Local import: resources/events.py imports user_can_post_events
+            # from this module, so importing it back at module load time
+            # would be circular. See events.py's module docstring.
+            from resources.events import (
+                archive_events_created_by,
+                cancel_members_only_registrations_on_departure,
+            )
+
+            cancel_members_only_registrations_on_departure(user, club)
+            archive_events_created_by(user, club)
         return membership
 
 
 def remove_member(*, actor, club: Club, user) -> ClubMembership:
-    """Officer with can_manage_members removes a member. Not the president."""
+    """Officer with can_manage_members removes a member. Not the president.
+
+    Same members-only-registration-cancel and created-events-archive side
+    effects as an ``ACTIVE`` ``leave_club`` (Phase 7 tasks 6-7) — a
+    ``REQUESTED`` row being removed never carried members-only access.
+    """
     if actor == user:
         return leave_club(user=user, club=club)
     if not user_has_club_permission(actor, club, "can_manage_members"):
@@ -391,6 +414,7 @@ def remove_member(*, actor, club: Club, user) -> ClubMembership:
             raise ValidationError(USER_NOT_IN_CLUB)
         if membership.role_id and membership.role.rank == 1:
             raise ValidationError(CANNOT_REMOVE_PRESIDENT)
+        was_active = membership.status == ClubMembership.Status.ACTIVE
         # Same stale-nominee fallback as leave_club (BUG-14): an officer
         # removing the current nominee shouldn't leave the chain stuck.
         if club.awaiting_president_confirmation and club.nominated_president_id == user.id:
@@ -398,6 +422,14 @@ def remove_member(*, actor, club: Club, user) -> ClubMembership:
         membership.status = ClubMembership.Status.REMOVED
         membership.role = None
         membership.save()
+        if was_active:
+            from resources.events import (
+                archive_events_created_by,
+                cancel_members_only_registrations_on_departure,
+            )
+
+            cancel_members_only_registrations_on_departure(user, club)
+            archive_events_created_by(user, club)
         return membership
 
 

@@ -1,14 +1,20 @@
 # Group A — Backend & Core Logic
 
 ## State
-- Current phase: 2 closed; next is Phase 4 (Near Me ranking) and Phase 5
-  (auth, tips, favourites, notifications).
+- Current phase: Phase 7 Tasks 3-8 (event registration logic) built on
+  `group-a/phase7-registration-logic`, off `main`
+  (`03-phase7-registration-build-notes.md`). Tasks 1-2 (the models) and
+  Phase 5's Tip/Favorite/Notification + their functions were built in
+  earlier sessions and are already on `main`; this doc's "Status" line
+  below predates all of that and is kept only for the Phase 1/2 history.
 - Status: Phase 1 complete. Phase 2 tasks 1–4 merged via PR #27. Phase 2
   Task 9 (admin map widget) and the `StudentProfile` slice of Phase 5 Task 1
   merged via PR #29. All Group A Phase 2 work is on `main`.
 - Live: https://campus-compass-hz5d.onrender.com
 - Event **backend** (Phase 7 models, registration, waitlists) is Group A's,
-  not Group B's. The Events tab and event forms are Group B.
+  not Group B's. The Events tab and event forms are Group B — stacked on
+  top of `group-a/phase7-registration-logic`, since it calls the functions
+  that branch adds.
 
 ## Open follow-ups
 - `test_resource_building_is_nullable` is now in `resources/tests.py` (was
@@ -24,3 +30,5 @@
   `02-task1-4-manager-review.md` — Phase 2 tasks 1–4.
 - `02-task9-build-notes.md`, `02-task9-bug-report.md`,
   `02-task9-manager-review.md` — Phase 2 Task 9 + StudentProfile.
+- `03-phase7-registration-build-notes.md` — Phase 7 Tasks 3-8, event
+  registration/waitlist/visibility/notification logic.

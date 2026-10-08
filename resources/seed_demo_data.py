@@ -1469,3 +1469,29 @@ EVENTS = [
         "status": "cancelled",
     },
 ]
+
+# ---------------------------------------------------------------------------
+# Event registrations — fake, so /events/mine/ has something to show for
+# each demo account out of the box. "club"+"title" must match an EVENTS
+# entry exactly, and that entry must be "active" — seed_demo runs these
+# through events.register_for_event (not a raw create), so a cancelled or
+# past event here would raise the same way it would for a real student.
+# ---------------------------------------------------------------------------
+
+SAMPLE_EVENT_REGISTRATIONS = [
+    {
+        "user": "test-0001",
+        "club": "Charlotte Robotics Club",
+        "title": "Intro to Arduino Workshop",
+    },
+    {
+        "user": "test-0002",
+        "club": "Debate & Discourse Society",
+        "title": "Weekly Debate Night",
+    },
+    {
+        "user": "test-0003",
+        "club": "Sustainability Action Group",
+        "title": "Campus Cleanup Day",
+    },
+]
