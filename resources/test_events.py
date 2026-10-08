@@ -468,6 +468,22 @@ def test_visible_events_for_anonymous_visitor_sees_only_public_events():
     assert private_event.id not in visible
 
 
+@pytest.mark.django_db
+def test_visible_events_for_hides_events_of_an_unapproved_club():
+    """A club can only post events through event_create's own
+    Club.objects.visible() gate, but Django admin doesn't go through that
+    view, and a club's approval can change after an event exists — this
+    checks the club's current status rather than trusting how the Event
+    row got there."""
+    organizer = _user("pending-club-organizer")
+    pending_club = register_club(user=organizer, name="Pending Club")
+    event = _event(pending_club, organizer, title="Not Yet Approved")
+
+    visible = set(visible_events_for(None).values_list("id", flat=True))
+
+    assert event.id not in visible
+
+
 # --- departure side effects: leave_club / remove_member -------------------
 
 

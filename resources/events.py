@@ -29,7 +29,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from resources.clubs import user_can_post_events
-from resources.models import ClubMembership, Event, EventRegistration
+from resources.models import Club, ClubMembership, Event, EventRegistration
 from resources.notifications import notify
 
 EVENT_NOT_ACCEPTING_REGISTRATIONS = "This event is no longer open for registration."
@@ -56,12 +56,20 @@ def _is_active_member(user, club) -> bool:
 
 
 def visible_events_for(user):
-    """Every event this viewer may see or register for: a ``members_only``
-    event is excluded unless the viewer holds an active membership on its
-    club (task 6). Callers decide for themselves whether to also filter by
-    status (cancelled/archived) or time window (the map's "coming week").
+    """Every event this viewer may see or register for: an event whose
+    club isn't (or is no longer) approved is excluded outright — a club
+    can only post events through ``event_create``'s own ``visible()``
+    gate, but Django admin doesn't go through that view, and a club's
+    approval can change after an event exists, so this checks the club's
+    *current* status rather than trusting how the row got there. A
+    ``members_only`` event is further excluded unless the viewer holds an
+    active membership on its club (task 6). Callers decide for themselves
+    whether to also filter by status (cancelled/archived) or time window
+    (the map's "coming week").
     """
-    events = Event.objects.select_related("club", "building")
+    events = Event.objects.filter(club__status=Club.Status.APPROVED).select_related(
+        "club", "building"
+    )
     if user is not None and getattr(user, "is_authenticated", False):
         member_club_ids = ClubMembership.objects.filter(
             user=user, status=ClubMembership.Status.ACTIVE
