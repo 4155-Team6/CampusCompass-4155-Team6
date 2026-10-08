@@ -3,14 +3,20 @@
 
 {% comment %}
   Club page (Group B's design, rendered by Group D's resources.views.club_detail).
-  Uses only D's context: club, membership (the viewer's row or None),
-  can_approve / can_manage (D's user_has_club_permission), pending_requests
-  and active_members (filled only for permitted viewers), add_form (D's
-  AddMemberForm, only when can_manage) and member_status.
+  Uses D's context: club, membership (the viewer's row or None), can_approve
+  / can_manage (D's user_has_club_permission), pending_requests (filled only
+  for can_approve), add_form (D's AddMemberForm, only when can_manage) and
+  member_status. D's own active_members is unused here — the Members
+  section below (feature/club-page-changes) needs two visibility tiers D's
+  view doesn't compute (officers to everyone, the full roster to any active
+  member, not just can_approve/can_manage), so it reads club_extras'
+  officers/is_active_member/roster filters instead.
   Every form posts to one of Group D's views, which apply the rules and
   report back through Django messages on this page.
-  The Manage section (id="manage") shows only to viewers who can approve
-  or manage members. There is no role picker: role changes are admin-only.
+  The Manage section (id="manage") shows only to viewers who can approve,
+  manage, or post events — pending requests, add member, remove/admit
+  attendees stay officer-only even though the roster itself is now visible
+  to any member. There is no role picker: role changes are admin-only.
   Decline posts to D's club_decline_member. Transfer presidency posts to
   D's club_transfer_submit. Succession flags come from D's club_detail.
 {% endcomment %}
@@ -24,6 +30,43 @@
 <section class="cc-page">
   <h1>{{ club.name }}</h1>
   <p class="cc-sub">{{ count }} member{{ count|pluralize }}</p>
+
+  <h2>Officers</h2>
+  {% with club_officers=club|officers %}
+    {% if club_officers %}
+      <ul class="cc-rows">
+        {% for officer in club_officers %}
+          <li>
+            <span>{{ officer.user.get_full_name|default:officer.user.username }}</span>
+            <span class="cc-muted">{{ officer.role.title }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="cc-muted">No officers yet.</p>
+    {% endif %}
+  {% endwith %}
+
+  {% if user|is_active_member:club %}
+    <h2>Members</h2>
+    <ul class="cc-rows">
+      {% for member in club|roster %}
+        <li>
+          <span>{{ member.user.get_full_name|default:member.user.username }} <span class="cc-muted">{{ member.user.username }}</span></span>
+          <span class="cc-row-end">
+            <span class="cc-muted">{% if member.role %}{{ member.role.title }}{% else %}Member{% endif %}</span>
+            {% if can_manage and member.role.rank != 1 and member.user_id != user.pk %}
+              <form method="post" action="{% url 'club_remove_member' club.pk member.user_id %}" class="cc-inline-form">
+                {% csrf_token %}
+                <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
+              </form>
+            {% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
   {% include "resources/_succession_banner.html" %}
   {% if membership.status == member_status.ACTIVE %}
     <p class="cc-card">You're {% if membership.role %}{{ membership.role.title }}{% else %}a member{% endif %}</p>
@@ -84,28 +127,6 @@
       {% else %}
         <p class="cc-muted">No pending requests.</p>
       {% endif %}
-    {% endif %}
-
-    <h3>Active members</h3>
-    {% if active_members %}
-      <ul class="cc-rows">
-        {% for member in active_members %}
-          <li>
-            <span>{{ member.user.get_full_name|default:member.user.username }} <span class="cc-muted">{{ member.user.username }}</span></span>
-            <span class="cc-row-end">
-              <span class="cc-muted">{% if member.role %}{{ member.role.title }}{% else %}Member{% endif %}</span>
-              {% if can_manage and member.role.rank != 1 and member.user_id != user.pk %}
-                <form method="post" action="{% url 'club_remove_member' club.pk member.user_id %}" class="cc-inline-form">
-                  {% csrf_token %}
-                  <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
-                </form>
-              {% endif %}
-            </span>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="cc-muted">No active members.</p>
     {% endif %}
 
     {% if can_manage and add_form %}
