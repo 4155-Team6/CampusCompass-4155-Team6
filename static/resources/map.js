@@ -167,9 +167,11 @@
   // badge (task 10). An event with no building_id (location_detail only,
   // off-campus) never reaches the map at all — resources/views.py's
   // map_payload leaves it out of data.events entirely; it still shows on
-  // the Events tab. Grouped by building inside renderEventPins() (below),
-  // not here, since the event-type filter (item 6) changes which events
-  // are grouped.
+  // the Events tab.
+  var eventsByBuildingId = {};
+  data.events.forEach(function (e) {
+    (eventsByBuildingId[e.building_id] = eventsByBuildingId[e.building_id] || []).push(e);
+  });
 
   function formatEventTime(iso) {
     return new Date(iso).toLocaleString(undefined, {
@@ -222,7 +224,7 @@
   // ---------------------------------------------------------------------------
 
   var selectedCategoryIds = {}; // id -> true; empty means "show everything"
-  var selectedEventTypes = {}; // value -> true; empty means "show everything" (item 6)
+  var eventsOnlyFilter = false; // true hides every building/resource/parking pin (item 6)
   var query = "";
   var openBuilding = null;
   var openParking = null;
@@ -368,7 +370,6 @@
   }).addTo(map);
 
   var pinLayer = L.layerGroup().addTo(map);
-  var eventPinLayer = L.layerGroup().addTo(map);
 
   function resourceIcon(r) {
     var category = displayCategory(r);
@@ -447,76 +448,58 @@
     });
   });
 
-  // Event pins (Phase 7 task 10): never fan out or hide near a building
-  // pin, so they stay off pinLayer/setVisible/refreshPins entirely — their
-  // own eventPinLayer, rebuilt by renderEventPins() below whenever the
-  // event-type chip filter changes (item 6), rather than per-pin
-  // show/hide like the category filter does for resources.
-  function hasEventTypeFilter() {
-    return Object.keys(selectedEventTypes).length > 0;
-  }
-
-  function renderEventPins() {
-    eventPinLayer.clearLayers();
-    var visibleEvents = data.events.filter(function (e) {
-      return !hasEventTypeFilter() || selectedEventTypes[e.event_type];
+  // Event pins (Phase 7 task 10): no filter governs which events show —
+  // the "Events" toggle (item 6) hides every *other* pin instead, so
+  // these go straight onto pinLayer once at setup rather than through
+  // setVisible/refreshPins like resources do.
+  Object.keys(eventsByBuildingId).forEach(function (buildingId) {
+    var building = buildingsById[buildingId];
+    var events = eventsByBuildingId[buildingId];
+    if (!building) return;
+    // Offset north-east of the building pin by RING_METRES, the same
+    // distance co-located resources fan out by — at the building's exact
+    // coordinates the event pin would sit directly under it (building has
+    // the higher zIndexOffset) and never be visible or clickable.
+    var metresPerDegLat = 111320;
+    var metresPerDegLng = 111320 * Math.cos((building.lat * Math.PI) / 180);
+    var eventLat = building.lat + RING_METRES / metresPerDegLat;
+    var eventLng = building.lng + RING_METRES / metresPerDegLng;
+    var marker = L.marker([eventLat, eventLng], {
+      title: events.length === 1 ? events[0].title : events.length + " events at " + building.name,
+      alt: "Events",
+      zIndexOffset: 800,
+      icon: L.divIcon({
+        className: "cc-marker cc-marker--event",
+        html:
+          '<span class="cc-pin cc-pin--event">' +
+          svg("calendar") +
+          '</span><span class="cc-badge"' +
+          (events.length > 1 ? "" : " hidden") +
+          ">" +
+          events.length +
+          "</span>",
+        iconSize: [SIZE_PARKING, SIZE_PARKING],
+        iconAnchor: [SIZE_PARKING / 2, SIZE_PARKING / 2],
+      }),
     });
-    var byBuildingId = {};
-    visibleEvents.forEach(function (e) {
-      (byBuildingId[e.building_id] = byBuildingId[e.building_id] || []).push(e);
+    marker.bindPopup(function () {
+      return el(
+        "div",
+        {},
+        [el("strong", {}, ["Events this week"])].concat(
+          events.map(function (e) {
+            return el("p", { className: "cc-meta" }, [
+              el("a", { className: "cc-link", href: e.detail_url }, [e.title]),
+              el("span", { className: "cc-meta cc-meta--muted" }, [
+                " — " + e.club_name + " · " + formatEventTime(e.start_time),
+              ]),
+            ]);
+          })
+        )
+      );
     });
-
-    Object.keys(byBuildingId).forEach(function (buildingId) {
-      var building = buildingsById[buildingId];
-      var events = byBuildingId[buildingId];
-      if (!building) return;
-      // Offset north-east of the building pin by RING_METRES, the same
-      // distance co-located resources fan out by — at the building's exact
-      // coordinates the event pin would sit directly under it (building has
-      // the higher zIndexOffset) and never be visible or clickable.
-      var metresPerDegLat = 111320;
-      var metresPerDegLng = 111320 * Math.cos((building.lat * Math.PI) / 180);
-      var eventLat = building.lat + RING_METRES / metresPerDegLat;
-      var eventLng = building.lng + RING_METRES / metresPerDegLng;
-      var marker = L.marker([eventLat, eventLng], {
-        title: events.length === 1 ? events[0].title : events.length + " events at " + building.name,
-        alt: "Events",
-        zIndexOffset: 800,
-        icon: L.divIcon({
-          className: "cc-marker cc-marker--event",
-          html:
-            '<span class="cc-pin cc-pin--event">' +
-            svg("calendar") +
-            '</span><span class="cc-badge"' +
-            (events.length > 1 ? "" : " hidden") +
-            ">" +
-            events.length +
-            "</span>",
-          iconSize: [SIZE_PARKING, SIZE_PARKING],
-          iconAnchor: [SIZE_PARKING / 2, SIZE_PARKING / 2],
-        }),
-      });
-      marker.bindPopup(function () {
-        return el(
-          "div",
-          {},
-          [el("strong", {}, ["Events this week"])].concat(
-            events.map(function (e) {
-              return el("p", { className: "cc-meta" }, [
-                el("a", { className: "cc-link", href: e.detail_url }, [e.title]),
-                el("span", { className: "cc-meta cc-meta--muted" }, [
-                  " — " + e.club_name + " · " + formatEventTime(e.start_time),
-                ]),
-              ]);
-            })
-          )
-        );
-      });
-      eventPinLayer.addLayer(marker);
-    });
-  }
-
-  renderEventPins();
+    pinLayer.addLayer(marker);
+  });
 
   function setVisible(marker, visible) {
     if (visible && !pinLayer.hasLayer(marker)) pinLayer.addLayer(marker);
@@ -534,7 +517,9 @@
     data.buildings.forEach(function (b) {
       var matching = b.resources.filter(matchesFilter);
       // With a filter on, a building with nothing matching drops out too.
-      var showBuilding = !hasFilter() || matching.length > 0 || b === openBuilding;
+      // The Events toggle (item 6) overrides all of that: every building
+      // drops out, open or not, while it's on.
+      var showBuilding = !eventsOnlyFilter && (!hasFilter() || matching.length > 0 || b === openBuilding);
       setVisible(b.marker, showBuilding);
 
       var buildingPoint = map.latLngToLayerPoint([b.lat, b.lng]);
@@ -547,7 +532,7 @@
     });
 
     data.resources.forEach(function (r) {
-      var visible = matchesFilter(r) && !r.hiddenUnderBuilding;
+      var visible = !eventsOnlyFilter && matchesFilter(r) && !r.hiddenUnderBuilding;
       if (visible) {
         var category = displayCategory(r);
         var key = category ? category.icon_key : "default";
@@ -560,7 +545,7 @@
     });
 
     data.parking.forEach(function (p) {
-      var showParking = !hasFilter() || parkingAmenityFilterOn() || p === openParking;
+      var showParking = !eventsOnlyFilter && (!hasFilter() || parkingAmenityFilterOn() || p === openParking);
       setVisible(p.marker, showParking);
     });
 
@@ -635,6 +620,9 @@
    * Amenity chip on (see parkingAmenityFilterOn), so they're only counted then.
    */
   function shownCountText() {
+    if (eventsOnlyFilter) {
+      return data.events.length + (data.events.length === 1 ? " event" : " events") + " this week.";
+    }
     var parkingNote = data.parking.length ? " and " + data.parking.length + " parking facilities" : "";
     if (!hasFilter()) {
       return (
@@ -655,14 +643,10 @@
   }
 
   function renderIdle() {
-    setSheet(
-      [
-        el("p", { className: "cc-hint" }, [
-          "Tap a building or parking pin to see details, or search for a place. " + shownCountText(),
-        ]),
-      ],
-      true
-    );
+    var hint = eventsOnlyFilter
+      ? "Tap an event pin to see its details. " + shownCountText()
+      : "Tap a building or parking pin to see details, or search for a place. " + shownCountText();
+    setSheet([el("p", { className: "cc-hint" }, [hint])], true);
   }
 
   /**
@@ -673,6 +657,16 @@
   var emptyOverlay = document.getElementById("cc-map-empty");
 
   function renderEmptyOverlay() {
+    if (eventsOnlyFilter) {
+      var noEvents = data.events.length === 0;
+      emptyOverlay.hidden = !noEvents;
+      if (!noEvents) return;
+      emptyOverlay.replaceChildren(
+        el("p", {}, ["No events on the map this week."]),
+        el("button", { type: "button", className: "cc-link", onclick: toggleEventsOnly }, ["Clear filter"])
+      );
+      return;
+    }
     // Parking pins stay up under the Parking Amenity chip, so the map isn't
     // empty then even if no resource carries that category.
     var parkingShown = parkingAmenityFilterOn() && data.parking.length > 0;
@@ -871,6 +865,14 @@
    * filter-matching pin by name with no query-specific branch needed.
    */
   function renderResults() {
+    // While the Events toggle is on there's nothing left to search or list
+    // — every building/resource/parking pin is hidden (refreshPins) — so
+    // every call site that would otherwise land here goes to the idle
+    // "N events this week" hint instead.
+    if (eventsOnlyFilter) {
+      renderIdle();
+      return;
+    }
     var q = query.toLowerCase();
     var groups = [];
 
@@ -1023,6 +1025,9 @@
   }
 
   function startNearMe() {
+    // Near Me ranks buildings/resources/parking — all hidden while the
+    // Events toggle is on — so it's a no-op until that's turned off.
+    if (eventsOnlyFilter) return;
     deselectBuilding();
     if (!navigator.geolocation) {
       removeLocationMarker();
@@ -1250,6 +1255,33 @@
     onFilterChange();
   }
 
+  /** Flips the "Events" toggle: on, every building/resource/parking pin
+   * drops out (refreshPins) and the sheet/search go idle, since there's
+   * nothing left for them to show; off, everything returns to normal.
+   * Event pins themselves don't move either way — they're never governed
+   * by this or any other filter. */
+  function toggleEventsOnly() {
+    eventsOnlyFilter = !eventsOnlyFilter;
+    eventsToggle.setAttribute("aria-pressed", String(eventsOnlyFilter));
+    searchInput.disabled = eventsOnlyFilter;
+    if (eventsOnlyFilter) {
+      query = "";
+      searchInput.value = "";
+      endNearMe();
+      clearSelection();
+    }
+    refreshPins();
+    renderEmptyOverlay();
+    if (eventsOnlyFilter) renderIdle();
+    else if (nearMe) {
+      if (nearMe.origin != null && !(nearMe.origin === "location" && nearMe.lat == null)) fetchNearMe();
+      else renderNearMe();
+    } else if (openBuilding) openBuildingPanel(openBuilding);
+    else if (openParking) openParkingPanel(openParking);
+    else if (query || hasFilter()) renderResults();
+    else renderIdle();
+  }
+
   data.categories.forEach(function (c) {
     var chip = el(
       "button",
@@ -1272,47 +1304,18 @@
   clearChip.addEventListener("click", clearFilter);
   chipBox.appendChild(clearChip);
 
-  // Event-type chips (item 6): independent of the category filter above —
-  // they only govern renderEventPins(), never refreshPins() or the
-  // resource/building search results.
-  var eventChipBox = document.getElementById("cc-event-chips");
-  var clearEventChip = el(
+  // Single "Events" toggle (item 6, scaled down from the per-type chip row
+  // originally built here): isolates the map to just the event pins,
+  // exactly like a category chip isolates matching resources, rather than
+  // slicing events by type — event pins themselves are never filtered by
+  // it, they're already unconditionally on the map (see the event-pin
+  // setup above).
+  var eventsToggle = el(
     "button",
-    { type: "button", className: "cc-chip cc-chip--clear", hidden: "" },
-    ["Clear"]
+    { type: "button", className: "cc-chip", "aria-pressed": "false", onclick: toggleEventsOnly },
+    [iconNode("calendar", colorFor("calendar")), "Events"]
   );
-
-  function onEventFilterChange() {
-    eventChipBox.querySelectorAll("[data-event-type]").forEach(function (chip) {
-      chip.setAttribute("aria-pressed", String(Boolean(selectedEventTypes[chip.dataset.eventType])));
-    });
-    clearEventChip.hidden = !hasEventTypeFilter();
-    renderEventPins();
-  }
-
-  (data.event_types || []).forEach(function (t) {
-    var chip = el(
-      "button",
-      {
-        type: "button",
-        className: "cc-chip",
-        "aria-pressed": "false",
-        "data-event-type": t.value,
-        onclick: function () {
-          if (selectedEventTypes[t.value]) delete selectedEventTypes[t.value];
-          else selectedEventTypes[t.value] = true;
-          onEventFilterChange();
-        },
-      },
-      [t.label]
-    );
-    eventChipBox.appendChild(chip);
-  });
-  clearEventChip.addEventListener("click", function () {
-    selectedEventTypes = {};
-    onEventFilterChange();
-  });
-  eventChipBox.appendChild(clearEventChip);
+  document.getElementById("cc-event-chips").appendChild(eventsToggle);
 
   var searchInput = document.getElementById("cc-search");
   var searchTimer = null;

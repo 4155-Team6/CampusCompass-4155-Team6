@@ -917,42 +917,6 @@ def test_map_payload_includes_an_upcoming_public_event_but_not_a_members_only_on
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_map_payload_includes_each_events_type_and_the_full_choice_list(client):
-    """feature/event-type-filter, item 6: map.js builds its event-type
-    chips from payload["event_types"] (Event.EventType.choices) rather
-    than a hard-coded list, and each event pin carries its own type so the
-    client can filter without a round trip."""
-    from datetime import timedelta
-
-    from django.utils import timezone
-
-    from resources.clubs import approve_club
-    from resources.models import Event
-
-    building = _building()
-    president = get_user_model().objects.create_user(username="pres-et")
-    club = register_club(user=president, name="Event Type Club")
-    approve_club(club, approved_by=get_user_model().objects.create_user(username="admin-et"))
-    now = timezone.now()
-    Event.objects.create(
-        club=club,
-        created_by=president,
-        title="Hike",
-        building=building,
-        event_type=Event.EventType.OUTDOORS,
-        start_time=now + timedelta(days=1),
-        end_time=now + timedelta(days=1, hours=1),
-    )
-
-    payload = _map_payload_from(client.get(reverse("map")))
-
-    assert payload["events"][0]["event_type"] == "outdoors"
-    assert {"value": "outdoors", "label": "Outdoors"} in payload["event_types"]
-    assert len(payload["event_types"]) == len(Event.EventType.choices)
-
-
-@pytest.mark.django_db
-@_PLAIN_STATIC_STORAGE
 def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
     client, django_assert_max_num_queries
 ):
@@ -2981,7 +2945,10 @@ def test_map_lists_filtered_pins_as_text_even_with_no_search_query():
     matching everything (confirmed by the lack of a query-emptiness branch
     inside renderResults() itself, aside from its own no-results message)."""
     code = _map_js_code()
-    assert code.count("query || hasFilter()) renderResults();") == 4
+    # 4 original call sites (onFilterChange, closeOpenPanel, closeNearMe, the
+    # search input handler) plus toggleEventsOnly's fall-through when the
+    # Events toggle is switched back off (item 6).
+    assert code.count("query || hasFilter()) renderResults();") == 5
     # No leftover call site still gating on query alone.
     assert "if (query) renderResults();" not in code
 
