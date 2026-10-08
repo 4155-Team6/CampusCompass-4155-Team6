@@ -30,6 +30,12 @@
   <div id="cc-map" class="cc-map" role="application" aria-label="Campus map" data-near-me-url="{% url 'near_me' %}" data-building-url="{% url 'building_detail' 0 %}" data-resource-url="{% url 'resource_detail' 0 %}"></div>
   <div id="cc-map-empty" class="cc-map-empty" role="status" hidden></div>
 </div>
+{% comment %}
+  Standalone (not inside a <form>): map.js reads its value to send
+  X-CSRFToken on the favourite-star fetch call (B-5B task 4), the same
+  no-reload pattern favorite_toggle already serves JSON for.
+{% endcomment %}
+{% csrf_token %}
 {{ map_data|json_script:"cc-map-data" }}
 {% endblock %}
 

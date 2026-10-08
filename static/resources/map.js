@@ -111,6 +111,26 @@
   var data = JSON.parse(document.getElementById("cc-map-data").textContent);
   data.parking = data.parking || [];
 
+  // One Set per target type, seeded from map_payload's per-pin is_favorited
+  // flags, kept in sync as stars are toggled so a panel/popup closed and
+  // reopened (or a second pin of the same place) still shows the right
+  // state without asking the server again.
+  var favoriteIds = { building: new Set(), resource: new Set(), parking: new Set() };
+  data.buildings.forEach(function (b) {
+    if (b.is_favorited) favoriteIds.building.add(b.id);
+  });
+  data.resources.forEach(function (r) {
+    if (r.is_favorited) favoriteIds.resource.add(r.id);
+  });
+  data.parking.forEach(function (p) {
+    if (p.is_favorited) favoriteIds.parking.add(p.id);
+  });
+
+  function csrfToken() {
+    var input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    return input ? input.value : "";
+  }
+
   // Detail-page URL patterns from map.html, with 0 standing in for the id.
   var mapDataset = document.getElementById("cc-map").dataset;
 
@@ -205,23 +225,71 @@
   }
 
   /**
-   * Phase 5 shell: a disabled favourite star. Saving places waits on Group
-   * A's Favorite model and toggle_favorite(); until then the star is greyed
-   * out and says so. When it lands this becomes a button that POSTs
-   * target_type / target_id to /favorites/toggle/ (05-06-plan §3 Phase 5B).
+   * Favourite star for a building/resource/parking pin's popup or panel
+   * (B-5B task 4). Signed out, it's a link to sign in — the same anonymous
+   * treatment the detail pages' star gives (_star_shell.html). Signed in,
+   * it's a real toggle button that POSTs to favorite_toggle over fetch
+   * with Accept: application/json, so it updates in place with no reload.
    */
-  function starShell() {
-    return el(
+  function starShell(targetType, targetId) {
+    if (!data.is_authenticated) {
+      return el(
+        "a",
+        { className: "cc-star", href: data.login_url, title: "Sign in to save places" },
+        [iconNode("star"), el("span", { className: "cc-visually-hidden" }, ["Sign in to save"])]
+      );
+    }
+
+    var isFavorited = favoriteIds[targetType].has(targetId);
+    var label = el("span", { className: "cc-visually-hidden" }, [
+      isFavorited ? "Saved" : "Save",
+    ]);
+    var button = el(
       "button",
       {
         type: "button",
-        className: "cc-star",
-        disabled: "",
-        "aria-disabled": "true",
-        title: "Saving places is coming soon",
+        className: "cc-star" + (isFavorited ? " cc-star--active" : ""),
+        "aria-pressed": isFavorited ? "true" : "false",
+        title: isFavorited ? "Remove from Saved" : "Save this place",
       },
-      [iconNode("star"), el("span", { className: "cc-visually-hidden" }, ["Save (coming soon)"])]
+      [iconNode("star"), label]
     );
+
+    button.addEventListener("click", function () {
+      if (button.disabled) return;
+      button.disabled = true;
+      fetch(data.favorite_toggle_url, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": csrfToken(),
+          Accept: "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: "target_type=" + encodeURIComponent(targetType) + "&target_id=" + targetId,
+      })
+        .then(function (response) {
+          if (!response.ok) throw new Error("favorite_toggle failed: " + response.status);
+          return response.json();
+        })
+        .then(function (result) {
+          var favorited = !!result.favorited;
+          if (favorited) favoriteIds[targetType].add(targetId);
+          else favoriteIds[targetType].delete(targetId);
+          button.classList.toggle("cc-star--active", favorited);
+          button.setAttribute("aria-pressed", favorited ? "true" : "false");
+          button.title = favorited ? "Remove from Saved" : "Save this place";
+          label.textContent = favorited ? "Saved" : "Save";
+        })
+        .catch(function () {
+          // Nothing flipped optimistically, so there's nothing to roll
+          // back — the button just stays in its last known-good state.
+        })
+        .finally(function () {
+          button.disabled = false;
+        });
+    });
+
+    return button;
   }
 
   function hasFilter() {
@@ -310,7 +378,7 @@
           el("a", { className: "cc-link cc-popup-link", href: detailUrl(mapDataset.resourceUrl, r.id) }, [
             "Details",
           ]),
-          starShell(),
+          starShell("resource", r.id),
         ]),
         reportLink("resource", r.id),
       ]);
@@ -568,7 +636,7 @@
         iconNode("building"),
         el("h2", {}, [b.name]),
         el("a", { className: "cc-link", href: detailUrl(mapDataset.buildingUrl, b.id) }, ["Details"]),
-        starShell(),
+        starShell("building", b.id),
         el("button", { type: "button", className: "cc-close", "aria-label": "Close panel", onclick: closeBuildingPanel }, ["×"]),
       ]),
       el("p", { className: "cc-meta" }, [meta]),
@@ -629,7 +697,7 @@
       el("div", { className: "cc-panel-head" }, [
         iconNode("parking-facility", colorFor("parking-facility")),
         el("h2", {}, [p.name]),
-        starShell(),
+        starShell("parking", p.id),
         el("button", { type: "button", className: "cc-close", "aria-label": "Close panel", onclick: closeOpenPanel }, ["×"]),
       ]),
       el("p", { className: "cc-meta" }, [meta]),

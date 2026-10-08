@@ -19,20 +19,18 @@ Tip submission (B-5B task 1), the favourite toggle (B-5B task 3) and the
 Saved view (B-5B task 5) are implemented against Group A's ``create_tip``
 and ``favorites_for``/``toggle_favorite`` (``resources/tips.py``,
 ``resources/favorites.py``), per
-docs/pipeline/group-b/07-pwa-and-phase6-plan.md §4.2 B-5B. Not yet wired:
-the map's live star/latest-signal popups (``map_payload`` doesn't carry
-favourite ids or signals yet, and ``map.js`` has no fetch-based toggle) —
-that's a separate, map-specific follow-up; the detail-page stars and the
-Saved view work today without it. Parking favouriting works at the
-function level but has no UI yet (plan Q12 hold) — ``favorite_toggle``
-below 404s for a parking ``target_type`` on purpose.
+docs/pipeline/group-b/07-pwa-and-phase6-plan.md §4.2 B-5B. ``favorite_toggle``
+below also serves the map's popup/panel stars (``static/resources/map.js``)
+over fetch, returning JSON instead of redirecting when asked to. The map's
+live latest-signal popups (``map_payload`` doesn't carry tip data yet) are
+still a separate, not-yet-built follow-up.
 """
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import Q
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
@@ -196,26 +194,32 @@ def submit_tip(request, pk):
 @login_required
 @require_POST
 def favorite_toggle(request):
-    """Stars or unstars a building or resource from its detail page.
+    """Stars or unstars a building, resource or parking facility.
 
-    Parking has no UI yet (plan Q12 hold) — a parking ``target_type``
-    404s here rather than silently working, so nothing links to a feature
-    that isn't supposed to exist yet. The redirect target is validated the
-    same way ``_safe_notification_link`` validates a notification's link:
-    never an off-site or scheme-relative URL.
+    Posted from the detail pages (a plain form, works without JS) and from
+    the map's popups/panels (a JS fetch call) — the map.js caller sends
+    ``Accept: application/json`` and gets ``{"favorited": bool}`` back
+    instead of a redirect (07-pwa-and-phase6-plan.md B-5B task 3). Parking
+    favouriting was held back by plan decision Q12 until A-3 shipped after
+    the midterm; both are now true, so it's wired here the same as the
+    other two target types — only the Saved page's parking section is
+    still a separate, not-yet-built UI piece. The redirect target is
+    validated the same way ``_safe_notification_link`` validates a
+    notification's link: never an off-site or scheme-relative URL.
     """
     target_type = request.POST.get("target_type")
-    if target_type == Favorite.TargetType.PARKING:
-        raise Http404
     try:
         target_id = int(request.POST.get("target_id", ""))
     except ValueError as error:
         raise Http404 from error
 
     try:
-        toggle_favorite(request.user, target_type, target_id)
+        is_favorited = toggle_favorite(request.user, target_type, target_id)
     except ValidationError as error:
         raise Http404 from error
+
+    if "application/json" in request.headers.get("Accept", ""):
+        return JsonResponse({"favorited": is_favorited})
 
     next_url = request.POST.get("next", "")
     if not url_has_allowed_host_and_scheme(

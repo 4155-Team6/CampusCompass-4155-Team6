@@ -37,14 +37,24 @@ from .clubs import (
     transfer_presidency,
     user_has_club_permission,
 )
+from .favorites import favorite_ids as get_favorite_ids
 from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
-from .models import Building, Category, Club, ClubMembership, ParkingFacility, Report, Resource
+from .models import (
+    Building,
+    Category,
+    Club,
+    ClubMembership,
+    Favorite,
+    ParkingFacility,
+    Report,
+    Resource,
+)
 from .ranking import rank_resources
 from .rate_limit import SubmissionLimitExceeded
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
 
 
-def map_payload() -> dict:
+def map_payload(*, favorite_ids=None) -> dict:
     """Return the map's data as plain JSON-serialisable structures.
 
     Coordinates are converted from ``Decimal`` to ``float`` here because
@@ -52,7 +62,17 @@ def map_payload() -> dict:
     standalone resources — an expected state, see ``Resource.building``) rather
     than being nested under buildings, so the client can index them either
     way without the payload repeating any row.
+
+    ``favorite_ids`` is the signed-in viewer's ``favorites.favorite_ids()``
+    result (or ``None`` for an anonymous visitor); each building, resource
+    and parking entry gets an ``is_favorited`` flag from it so map.js can
+    draw the star's initial state without a round trip (B-5B task 4).
     """
+    favorite_ids = favorite_ids or {}
+    favorited_buildings = favorite_ids.get(Favorite.TargetType.BUILDING, set())
+    favorited_resources = favorite_ids.get(Favorite.TargetType.RESOURCE, set())
+    favorited_parking = favorite_ids.get(Favorite.TargetType.PARKING, set())
+
     categories = [
         {
             "id": category.id,
@@ -72,6 +92,7 @@ def map_payload() -> dict:
             "description": building.description,
             "lat": float(building.latitude),
             "lng": float(building.longitude),
+            "is_favorited": building.id in favorited_buildings,
         }
         for building in Building.objects.all()
     ]
@@ -87,6 +108,7 @@ def map_payload() -> dict:
             "description": resource.description,
             "lat": float(resource.latitude),
             "lng": float(resource.longitude),
+            "is_favorited": resource.id in favorited_resources,
         }
         for resource in Resource.objects.prefetch_related("categories")
     ]
@@ -102,6 +124,7 @@ def map_payload() -> dict:
             "rate_details": facility.rate_details,
             "lat": float(facility.latitude),
             "lng": float(facility.longitude),
+            "is_favorited": facility.id in favorited_parking,
         }
         for facility in ParkingFacility.objects.all()
     ]
@@ -115,9 +138,19 @@ def map_payload() -> dict:
 
 
 def campus_map(request):
-    """Render the campus map with its data embedded."""
-    payload = map_payload()
+    """Render the campus map with its data embedded.
+
+    Signed in, each pin's favourite star starts in the right state
+    (``is_favorited`` from ``map_payload``) and map.js gets the toggle
+    endpoint; signed out, it gets a login URL instead so the star links to
+    sign-in rather than attempting a POST (B-5B task 4).
+    """
+    favorite_ids = get_favorite_ids(request.user) if request.user.is_authenticated else None
+    payload = map_payload(favorite_ids=favorite_ids)
     payload["report_new_url"] = reverse("report_new")
+    payload["favorite_toggle_url"] = reverse("favorite_toggle")
+    payload["is_authenticated"] = request.user.is_authenticated
+    payload["login_url"] = None if request.user.is_authenticated else reverse("login")
     return render(request, "resources/map.html", {"map_data": payload})
 
 

@@ -808,6 +808,82 @@ def test_map_payload_escapes_script_breaking_names(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
+def test_map_payload_marks_anonymous_pins_unfavorited_and_has_no_login_url(client):
+    """Signed out: every pin reads is_favorited: false (nothing to flip on
+    a POST that would just redirect to sign-in anyway), and the payload
+    carries a login_url for map.js's star to link to."""
+    _building()
+    _resource()
+    ParkingFacility.objects.create(
+        name="Deck",
+        facility_type=ParkingFacility.FacilityType.DECK,
+        latitude=Decimal("35.3"),
+        longitude=Decimal("-80.7"),
+    )
+
+    payload = _map_payload_from(client.get(reverse("map")))
+
+    assert payload["is_authenticated"] is False
+    assert payload["login_url"] == reverse("login")
+    assert all(b["is_favorited"] is False for b in payload["buildings"])
+    assert all(r["is_favorited"] is False for r in payload["resources"])
+    assert all(p["is_favorited"] is False for p in payload["parking"])
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_map_payload_marks_the_signed_in_users_own_favorites(client):
+    user = _student()
+    building = _building()
+    _resource()
+    parking = ParkingFacility.objects.create(
+        name="Deck",
+        facility_type=ParkingFacility.FacilityType.DECK,
+        latitude=Decimal("35.3"),
+        longitude=Decimal("-80.7"),
+    )
+    Favorite.objects.create(
+        user=user, target_type=Favorite.TargetType.BUILDING, target_id=building.pk
+    )
+    Favorite.objects.create(
+        user=user, target_type=Favorite.TargetType.PARKING, target_id=parking.pk
+    )
+
+    client.force_login(user)
+    payload = _map_payload_from(client.get(reverse("map")))
+
+    assert payload["is_authenticated"] is True
+    assert payload["login_url"] is None
+    assert payload["favorite_toggle_url"] == reverse("favorite_toggle")
+    assert [b["is_favorited"] for b in payload["buildings"]] == [True]
+    assert [r["is_favorited"] for r in payload["resources"]] == [False]
+    assert [p["is_favorited"] for p in payload["parking"]] == [True]
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
+    client, django_assert_max_num_queries
+):
+    """Same fixed-query-count guarantee as the anonymous case, now that a
+    signed-in visit also runs favorite_ids()."""
+    user = _student()
+    category = Category.objects.create(name="Food", icon_key="tools-kitchen-2")
+    for i in range(20):
+        resource = Resource.objects.create(
+            name=f"Vending {i}", latitude=Decimal("35.3"), longitude=Decimal("-80.7")
+        )
+        resource.categories.add(category)
+        Favorite.objects.create(
+            user=user, target_type=Favorite.TargetType.RESOURCE, target_id=resource.pk
+        )
+    client.force_login(user)
+    with django_assert_max_num_queries(8):
+        assert client.get(reverse("map")).status_code == 200
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
 def test_map_page_query_count_does_not_grow_with_resources(client, django_assert_max_num_queries):
     """Categories are prefetched, so the page costs a fixed number of queries."""
     category = Category.objects.create(name="Food", icon_key="tools-kitchen-2")
@@ -2723,7 +2799,11 @@ def test_detail_pages_offer_a_sign_in_link_for_the_star_when_anonymous(client, k
 
 
 @pytest.mark.django_db
-def test_favorite_toggle_404s_for_parking(client):
+def test_favorite_toggle_works_for_parking(client):
+    """Plan decision Q12: the parking-favourite UI hold lifts once A-3
+    ships and the midterm has passed, both true now — favorite_toggle no
+    longer singles parking out. Only the map's star uses this for parking
+    today; the Saved page's parking section is still separate, future UI."""
     parking = ParkingFacility.objects.create(
         name="Deck",
         facility_type=ParkingFacility.FacilityType.DECK,
@@ -2731,11 +2811,15 @@ def test_favorite_toggle_404s_for_parking(client):
         longitude=Decimal("-80.7"),
         total_spaces=10,
     )
-    client.force_login(_student())
+    student = _student()
+    client.force_login(student)
     response = client.post(
         reverse("favorite_toggle"), {"target_type": "parking", "target_id": parking.pk}
     )
-    assert response.status_code == 404
+    assert response.status_code == 302
+    assert Favorite.objects.filter(
+        user=student, target_type="parking", target_id=parking.pk
+    ).exists()
 
 
 @pytest.mark.django_db
@@ -2752,6 +2836,30 @@ def test_favorite_toggle_rejects_an_unsafe_next_url(client):
 
 
 @pytest.mark.django_db
+def test_favorite_toggle_returns_json_when_asked_instead_of_redirecting(client):
+    """map.js's fetch call sends Accept: application/json and reads the
+    button's new state back from the body rather than following a
+    redirect (B-5B task 3/4)."""
+    resource = _resource()
+    client.force_login(get_user_model().objects.create_user(username="fetcher"))
+
+    response = client.post(
+        reverse("favorite_toggle"),
+        {"target_type": "resource", "target_id": resource.pk},
+        HTTP_ACCEPT="application/json",
+    )
+    assert response.status_code == 200
+    assert response.json() == {"favorited": True}
+
+    response = client.post(
+        reverse("favorite_toggle"),
+        {"target_type": "resource", "target_id": resource.pk},
+        HTTP_ACCEPT="application/json",
+    )
+    assert response.json() == {"favorited": False}
+
+
+@pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
 def test_building_page_has_no_tip_form(client):
     content = client.get(reverse("building_detail", args=[_building().pk])).content.decode()
@@ -2759,11 +2867,15 @@ def test_building_page_has_no_tip_form(client):
     assert "availability_signal" not in content
 
 
-def test_map_has_a_disabled_star_on_buildings_resources_and_parking():
+def test_map_has_a_favourite_star_on_buildings_resources_and_parking():
     code = _map_js_code()
-    # One in the resource popup, the building panel and the parking panel.
-    assert code.count("starShell(),") == 3
-    assert 'disabled: ""' in code
+    # One in the resource popup, the building panel and the parking panel,
+    # each wired to its own target type and id (B-5B task 4).
+    assert 'starShell("resource", r.id)' in code
+    assert 'starShell("building", b.id)' in code
+    assert 'starShell("parking", p.id)' in code
+    assert "data.favorite_toggle_url" in code
+    assert 'disabled: ""' not in code
 
 
 def test_map_lists_filtered_pins_as_text_even_with_no_search_query():
