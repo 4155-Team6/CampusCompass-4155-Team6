@@ -2,8 +2,9 @@
 
 Registers Category, Building, Resource, ParkingFacility, StudentProfile,
 Report, the club models, the Phase 5 models (Tip, Favorite, Notification),
-and the Phase 7 models (Event, EventRegistration — models only, no
-registration-logic admin actions yet). Coordinate-holding models use
+the Phase 7 models (Event, EventRegistration — models only, no
+registration-logic admin actions yet), and NotificationState
+(feature/notification-badge). Coordinate-holding models use
 `LatLngMapWidget` (see `widgets.py`). Reports get a shared queue filtered
 by target type; conflicting reports remain separate rows.
 """
@@ -23,6 +24,7 @@ from .models import (
     EventRegistration,
     Favorite,
     Notification,
+    NotificationState,
     ParkingFacility,
     Report,
     Resource,
@@ -32,6 +34,7 @@ from .models import (
 from .widgets import LatLngMapWidget
 
 admin.site.register(StudentProfile)
+admin.site.register(NotificationState)
 
 
 class BuildingAdminForm(forms.ModelForm):

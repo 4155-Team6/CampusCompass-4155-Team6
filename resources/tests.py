@@ -934,8 +934,10 @@ def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
         )
     client.force_login(user)
     # +1 over the pre-Phase-7 count for the single events.visible_events_for
-    # query map_payload now runs for the map's event pins (task 10).
-    with django_assert_max_num_queries(9):
+    # query map_payload now runs for the map's event pins (task 10), +2 for
+    # the notification bell's unread-count filter (feature/notification-
+    # badge) that base.html runs on every signed-in page view, map included.
+    with django_assert_max_num_queries(11):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -2961,6 +2963,80 @@ def test_bell_shows_beside_the_nav_only_when_signed_in(client, url):
     nav = content[content.index('<nav class="cc-nav"') : content.index("</nav>")]
     assert "/notifications/" not in nav
     assert nav.count('class="cc-tab"') == 4
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_bell_badge_counts_notifications_with_no_notification_state_row_as_all_unread(client):
+    """No NotificationState row yet reads as "never opened the bell" —
+    every notification counts (feature/notification-badge)."""
+    user = _student()
+    Notification.objects.create(user=user, type="club", message="One")
+    Notification.objects.create(user=user, type="club", message="Two")
+    client.force_login(user)
+
+    content = client.get(reverse("map")).content.decode()
+
+    assert '<span class="cc-bell-badge">2</span>' in content
+    assert 'aria-label="Notifications, 2 unread"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_bell_badge_counts_only_notifications_after_notifications_seen_at(client):
+    from resources.models import NotificationState
+
+    user = _student()
+    seen_at = timezone.now()
+    NotificationState.objects.create(user=user, notifications_seen_at=seen_at)
+    old = Notification.objects.create(user=user, type="club", message="Before")
+    Notification.objects.filter(pk=old.pk).update(created_at=seen_at - datetime.timedelta(hours=1))
+    Notification.objects.create(user=user, type="club", message="After")
+    client.force_login(user)
+
+    content = client.get(reverse("map")).content.decode()
+
+    assert '<span class="cc-bell-badge">1</span>' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_bell_badge_is_absent_when_there_is_nothing_unread(client):
+    client.force_login(_student())
+    content = client.get(reverse("map")).content.decode()
+    assert "cc-bell-badge" not in content
+    assert 'aria-label="Notifications"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_opening_the_bell_page_resets_the_unread_badge(client):
+    from resources.models import NotificationState
+
+    user = _student()
+    Notification.objects.create(user=user, type="club", message="New")
+    client.force_login(user)
+    assert '<span class="cc-bell-badge">1</span>' in client.get(reverse("map")).content.decode()
+
+    client.get(reverse("notifications"))
+
+    assert "cc-bell-badge" not in client.get(reverse("map")).content.decode()
+    assert NotificationState.objects.get(user=user).notifications_seen_at is not None
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_a_head_request_to_the_bell_page_does_not_reset_the_badge(client):
+    """A safe method shouldn't have a side effect — only a real GET clears it."""
+    from resources.models import NotificationState
+
+    user = _student()
+    Notification.objects.create(user=user, type="club", message="New")
+    client.force_login(user)
+
+    client.head(reverse("notifications"))
+
+    assert not NotificationState.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db

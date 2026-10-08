@@ -25,6 +25,7 @@ from resources.models import (
     Event,
     EventRegistration,
     Notification,
+    NotificationState,
     ParkingFacility,
     Resource,
     StudentProfile,
@@ -60,6 +61,7 @@ class Command(BaseCommand):
         self._seed_events(clubs, buildings, users)
         self._seed_event_registrations(users)
         self._seed_notifications(users)
+        self._seed_notification_state(users)
 
         self.stdout.write(self.style.SUCCESS("Demo data seeded."))
 
@@ -360,6 +362,19 @@ class Command(BaseCommand):
                     created_at=now - timedelta(hours=row["hours_ago"])
                 )
             self._log(created, "notification", f"for {user.username}: {row['message'][:40]}")
+
+    def _seed_notification_state(self, users):
+        """Demo accounts start with a clean (zero unread) bell rather than
+        a fake unread badge every time someone seeds the database — sets
+        notifications_seen_at to now, after every SAMPLE_NOTIFICATIONS row
+        above is already in the past relative to it.
+        """
+        now = timezone.now()
+        for user in users.values():
+            _state, created = NotificationState.objects.update_or_create(
+                user=user, defaults={"notifications_seen_at": now}
+            )
+            self._log(created, "notification state", user.username, updated=not created)
 
     def _apply_fields(self, obj, fields):
         """Copy seed-file values onto an existing row. Returns True if saved."""

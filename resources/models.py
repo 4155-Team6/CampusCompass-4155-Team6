@@ -479,6 +479,28 @@ class StudentProfile(models.Model):
         return f"{self.user.username} ({self.student_id})"
 
 
+class NotificationState(models.Model):
+    """One user's notification-bell read state (feature/notification-badge).
+
+    Deliberately its own model, not a field on ``StudentProfile``:
+    ``StudentProfile.student_id`` is required and unique, fabricated only
+    for seeded test accounts, so a row can't be created on demand for an
+    arbitrary user (a staff account made with ``createsuperuser``, say).
+    ``notifications_seen_at`` has no row at all, not every user — read it
+    as "never visited the bell page" (same as every notification counting
+    as unread), and create the row lazily, only when the bell page is
+    actually opened (see ``student_views.notifications_view``).
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notification_state"
+    )
+    notifications_seen_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self) -> str:
+        return f"{self.user.username} — notifications seen at {self.notifications_seen_at}"
+
+
 # ---------------------------------------------------------------------------
 # Phase 5 models
 # ---------------------------------------------------------------------------
