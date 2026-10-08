@@ -217,6 +217,8 @@ def officer_remove_attendee(*, actor, event: Event, user) -> EventRegistration:
 def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
     """An officer forces ``user`` into a registered seat even over
     capacity (task 3's "officers may admit someone past the cap").
+    Notifies them the same way a waitlist promotion does — this is the
+    other path onto the register, besides a seat opening up naturally.
     """
     if not user_can_post_events(actor, event.club):
         raise ValidationError(CANNOT_MANAGE_EVENT)
@@ -235,6 +237,11 @@ def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
         registration.status = EventRegistration.Status.REGISTERED
         registration.waitlist_position = None
         registration.save()
+        notify(
+            user=user,
+            type="waitlist",
+            message=f"You were registered for {event.title} by an organizer.",
+        )
         return registration
 
 

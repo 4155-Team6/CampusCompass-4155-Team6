@@ -300,6 +300,21 @@ def test_admit_past_capacity_registers_someone_despite_a_full_event():
     assert registration.waitlist_position is None
 
 
+@pytest.mark.django_db
+def test_admit_past_capacity_notifies_the_admitted_student():
+    """The other path onto the register besides a natural waitlist
+    promotion (which already notifies) — an officer directly admitting
+    someone should tell them too."""
+    club, organizer = _approved_club()
+    event = _event(club, organizer, capacity=0, waitlist_cap=0)
+    student = _user()
+
+    admit_past_capacity(actor=organizer, event=event, user=student)
+
+    notification = Notification.objects.get(user=student, type="waitlist")
+    assert event.title in notification.message
+
+
 # --- cancel_event / reactivate_event -------------------------------------
 
 
