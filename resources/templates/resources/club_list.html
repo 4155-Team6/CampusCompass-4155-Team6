@@ -16,6 +16,11 @@
   <div class="cc-actions">
     {% include "resources/_register_club_link.html" with link_class="cc-button" %}
   </div>
+  <form method="get" class="cc-search-form" role="search">
+    <label for="club-search" class="cc-visually-hidden">Search clubs by name</label>
+    <input id="club-search" type="search" name="q" value="{{ query }}" placeholder="Search clubs by name">
+    <button type="submit" class="cc-button cc-button--quiet">Search</button>
+  </form>
   {% if clubs %}
     <ul class="cc-rows">
       {% for club in clubs %}
@@ -25,6 +30,8 @@
         </li>
       {% endfor %}
     </ul>
+  {% elif query %}
+    <p class="cc-muted">No clubs match "{{ query }}".</p>
   {% else %}
     <p class="cc-muted">No clubs have been approved yet.</p>
   {% endif %}

@@ -1992,6 +1992,36 @@ def test_club_list_empty_state(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
+def test_club_list_search_filters_by_name(client):
+    Club.objects.create(name="Robotics Club", status=Club.Status.APPROVED)
+    Club.objects.create(name="Chess Collective", status=Club.Status.APPROVED)
+
+    content = client.get(reverse("club_list"), {"q": "robot"}).content.decode()
+
+    assert "Robotics Club" in content
+    assert "Chess Collective" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_list_search_with_no_matches_says_so(client):
+    Club.objects.create(name="Robotics Club", status=Club.Status.APPROVED)
+
+    content = client.get(reverse("club_list"), {"q": "chess"}).content.decode()
+
+    assert 'No clubs match "chess"' in content
+    assert "Robotics Club" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_nav_includes_a_clubs_link(client):
+    content = client.get(reverse("map")).content.decode()
+    assert f'class="cc-clubs-link" href="{reverse("club_list")}"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
 def test_register_a_club_link_goes_through_sign_in_when_anonymous(client):
     """BUG-4: registration is reachable without typing a URL."""
     content = client.get(reverse("club_list")).content.decode()
