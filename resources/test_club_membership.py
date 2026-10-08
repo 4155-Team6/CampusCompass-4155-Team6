@@ -133,6 +133,28 @@ def test_officer_with_manage_flag_can_remove_a_member():
 
 
 @pytest.mark.django_db
+def test_removed_member_gets_a_notification_but_a_member_who_leaves_does_not():
+    """Plan type club_removed (07-pwa-and-phase6-plan.md line 931). Only an
+    officer-initiated removal notifies — a member who leaves voluntarily
+    already knows, so leave_club doesn't."""
+    from resources.models import Notification
+
+    club, president = _approved_club()
+    removed_by_officer = get_user_model().objects.create_user(username="alex")
+    leaves_on_own = get_user_model().objects.create_user(username="sam")
+    add_member(actor=president, club=club, user=removed_by_officer)
+    add_member(actor=president, club=club, user=leaves_on_own)
+
+    remove_member(actor=president, club=club, user=removed_by_officer)
+    leave_club(user=leaves_on_own, club=club)
+
+    notification = Notification.objects.get(user=removed_by_officer)
+    assert notification.type == "club_removed"
+    assert notification.message == f"You were removed from {club.name}."
+    assert not Notification.objects.filter(user=leaves_on_own).exists()
+
+
+@pytest.mark.django_db
 def test_president_cannot_be_removed_by_an_officer():
     club, president = _approved_club()
     other = get_user_model().objects.create_user(username="alex")
