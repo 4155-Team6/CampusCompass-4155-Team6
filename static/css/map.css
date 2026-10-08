@@ -19,6 +19,7 @@
   --park: #6b6b63;
   --charge: #7a4fb0;
   --warn: #a4442b;
+  --event: #b23a7e;
   --side-width: 22rem;
   color-scheme: light;
 }
@@ -42,6 +43,7 @@
     --park: #9a9c92;
     --charge: #b08ae0;
     --warn: #d97a5c;
+    --event: #e08fc0;
     color-scheme: dark;
     color: var(--ink);
   }
@@ -589,6 +591,11 @@ a.cc-link:hover {
   background: var(--park);
   color: #fff;
   border-radius: 0.45rem;
+}
+
+.cc-pin--event {
+  background: var(--event);
+  color: #fff;
 }
 
 .cc-marker--selected .cc-pin--building,

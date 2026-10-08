@@ -51,9 +51,15 @@
     </form>
   {% endif %}
 
-  {% if can_approve or can_manage %}
+  {% if can_approve or can_manage or user|can_post_events:club %}
   <section id="manage" class="cc-manage" aria-labelledby="manage-heading">
     <h2 id="manage-heading">Manage</h2>
+
+    {% if user|can_post_events:club %}
+      <div class="cc-actions">
+        <a class="cc-button cc-button--quiet" href="{% url 'event_create' club.pk %}">Post an event</a>
+      </div>
+    {% endif %}
 
     {% if can_approve %}
       <h3>Pending requests</h3>

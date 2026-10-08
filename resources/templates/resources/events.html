@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 
 {% comment %}
-  Events tab placeholder (Phase 5A, Group B). Replaced by the real events
-  list in Phase 7.
+  Events tab (Phase 7 task 9, Group B; resources.event_views.events_list).
+  Members-only events are already excluded for a non-member viewer by
+  events.visible_events_for — this template never filters that itself.
+  grouped_events is a list of {date, events} in display order (soonest
+  first by default, or newest-posted-first with ?sort=newest).
 {% endcomment %}
 
 {% block title %}Events — Campus Compass{% endblock %}
@@ -11,11 +14,61 @@
 
 {% block content %}
 <section class="cc-page">
-  <h1>Events</h1>
-  <p class="cc-sub">Club events are coming soon.</p>
-  <p>In the meantime, see which student clubs are on Campus Compass.</p>
+  <div class="cc-title-row">
+    <h1>Events</h1>
+    {% if user.is_authenticated %}
+      <a class="cc-link" href="{% url 'my_events' %}">My events</a>
+    {% endif %}
+  </div>
+
+  <form method="get" class="cc-form cc-card">
+    <p>
+      <label for="events-q">Search</label>
+      <input id="events-q" type="search" name="q" value="{{ query }}" placeholder="Event or club name">
+    </p>
+    <p>
+      <label for="events-club">Club</label>
+      <select id="events-club" name="club">
+        <option value="">All clubs</option>
+        {% for club in clubs_with_events %}
+          <option value="{{ club.pk }}" {% if club.pk == selected_club_id %}selected{% endif %}>{{ club.name }}</option>
+        {% endfor %}
+      </select>
+    </p>
+    <p>
+      <label for="events-sort">Sort</label>
+      <select id="events-sort" name="sort">
+        <option value="date" {% if sort == "date" %}selected{% endif %}>Soonest first</option>
+        <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest posted</option>
+      </select>
+    </p>
+    <p>
+      <label><input type="checkbox" name="past" value="1" {% if show_past %}checked{% endif %}> Include past events</label>
+    </p>
+    <button type="submit" class="cc-button">Apply</button>
+  </form>
+
+  {% if grouped_events %}
+    {% for group in grouped_events %}
+      <h2 class="cc-group-label">{{ group.date|date:"l, F j" }}</h2>
+      <ul class="cc-rows">
+        {% for event in group.events %}
+          <li>
+            <span>
+              <a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
+              <span class="cc-muted">{{ event.club.name }} · {{ event.start_time|date:"g:i A" }}{% if event.status == "cancelled" %} · Cancelled{% endif %}</span>
+            </span>
+            <span class="cc-muted">{% if event.building %}{{ event.building.name }}{% else %}{{ event.location_detail }}{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+  {% else %}
+    <p class="cc-muted">Nothing scheduled{% if query or selected_club_id %} matching that search{% endif %}.</p>
+  {% endif %}
+
   <div class="cc-actions">
-    <a class="cc-button" href="{% url 'club_list' %}">Browse clubs</a>
+    <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
     {% include "resources/_register_club_link.html" with link_class="cc-button cc-button--quiet" %}
   </div>
 </section>

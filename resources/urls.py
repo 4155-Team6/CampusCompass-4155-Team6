@@ -1,6 +1,6 @@
 from django.urls import path
 
-from resources import club_pages, pwa, student_views, views
+from resources import club_pages, event_views, pwa, student_views, views
 
 urlpatterns = [
     path("clubs/register/", views.register_club_view, name="club_register"),
@@ -8,7 +8,25 @@ urlpatterns = [
     # Phase 5A (Group B): nav tabs, place pages, clubs browse. Sign-in and
     # sign-out are Group D's StudentLoginView / LogoutView, wired in
     # campus_compass/urls.py; Group B supplies registration/login.html.
-    path("events/", student_views.events_placeholder, name="events"),
+    path("events/", event_views.events_list, name="events"),
+    path("events/mine/", event_views.my_events, name="my_events"),
+    path("events/<int:pk>/", event_views.event_detail, name="event_detail"),
+    path("events/<int:pk>/register/", event_views.event_register, name="event_register"),
+    path("events/<int:pk>/unregister/", event_views.event_unregister, name="event_unregister"),
+    path("events/<int:pk>/edit/", event_views.event_edit, name="event_edit"),
+    path("events/<int:pk>/cancel/", event_views.event_cancel, name="event_cancel"),
+    path("events/<int:pk>/reactivate/", event_views.event_reactivate, name="event_reactivate"),
+    path(
+        "events/<int:pk>/attendees/<int:user_id>/remove/",
+        event_views.event_attendee_remove,
+        name="event_attendee_remove",
+    ),
+    path(
+        "events/<int:pk>/attendees/<int:user_id>/admit/",
+        event_views.event_attendee_admit,
+        name="event_attendee_admit",
+    ),
+    path("clubs/<int:club_id>/events/new/", event_views.event_create, name="event_create"),
     path("saved/", student_views.saved_view, name="saved"),
     path("profile/", student_views.profile, name="profile"),
     path("buildings/<int:pk>/", student_views.building_detail, name="building_detail"),
