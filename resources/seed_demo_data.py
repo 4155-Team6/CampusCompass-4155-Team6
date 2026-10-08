@@ -1327,17 +1327,14 @@ CLUBS = [
 ]
 
 # ---------------------------------------------------------------------------
-# Events — fake, illustrating a club's posted events. Not seeded anywhere
-# yet: the Event model is Phase 7 Task 1 (Group A), not built. Kept here,
-# same as CLUBS' "description"/"contact", so this is ready to wire into
-# seed_demo once that model exists rather than losing the data now.
-#
-# "club" is meant to match a CLUBS entry's name exactly. "start_offset_days"
-# is meant to be relative to whenever seed_demo runs (negative = in the
-# past), so the demo would always show a mix of upcoming and past events
-# regardless of when it's seeded, the same way SAMPLE_TIPS/CLUBS are
-# evergreen rather than tied to a fixed date. "duration_hours" is meant to
-# combine with start_offset_days to produce start_time/end_time.
+# Events — fake, illustrating a club's posted events. "club" must match a
+# CLUBS entry's name exactly. "start_offset_days" is relative to whenever
+# seed_demo runs (negative is in the past), so the demo always has a mix of
+# upcoming and past events regardless of when it's seeded; seed_demo anchors
+# it to a fixed hour on that day so re-running within the same day is a
+# no-op. "duration_hours" combines with start_offset_days to produce
+# start_time/end_time. created_by is whichever member has role "President"
+# in that club's CLUBS entry, same as the club's own submitted_by.
 # ---------------------------------------------------------------------------
 
 EVENTS = [

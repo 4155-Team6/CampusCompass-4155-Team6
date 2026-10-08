@@ -1,10 +1,11 @@
 """Django admin registration for the resources app.
 
 Registers Category, Building, Resource, ParkingFacility, StudentProfile,
-Report, the club models, and the Phase 5 models (Tip, Favorite,
-Notification). Coordinate-holding models use `LatLngMapWidget` (see
-`widgets.py`). Reports get a shared queue filtered by target type;
-conflicting reports remain separate rows.
+Report, the club models, the Phase 5 models (Tip, Favorite, Notification),
+and the Phase 7 models (Event, EventRegistration — models only, no
+registration-logic admin actions yet). Coordinate-holding models use
+`LatLngMapWidget` (see `widgets.py`). Reports get a shared queue filtered
+by target type; conflicting reports remain separate rows.
 """
 
 from django import forms
@@ -18,6 +19,8 @@ from .models import (
     Club,
     ClubMembership,
     ClubRole,
+    Event,
+    EventRegistration,
     Favorite,
     Notification,
     ParkingFacility,
@@ -196,4 +199,28 @@ class NotificationAdmin(admin.ModelAdmin):
     list_display = ("user", "type", "message", "link_url", "created_at")
     list_filter = ("type",)
     search_fields = ("user__username", "message")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(Event)
+class EventAdmin(admin.ModelAdmin):
+    list_display = (
+        "title",
+        "club",
+        "start_time",
+        "end_time",
+        "status",
+        "members_only",
+        "capacity",
+    )
+    list_filter = ("status", "members_only", "club")
+    search_fields = ("title", "description", "club__name")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(EventRegistration)
+class EventRegistrationAdmin(admin.ModelAdmin):
+    list_display = ("user", "event", "status", "waitlist_position", "created_at")
+    list_filter = ("status", "event__club")
+    search_fields = ("user__username", "event__title")
     readonly_fields = ("created_at",)
