@@ -431,8 +431,9 @@ a.cc-link:hover {
   padding: 0;
 }
 
-/* Phase 5 shell: a disabled favourite star in the building and parking
-   panels and the resource popup, until Group A's Favorite model exists. */
+/* Favourite star in the building and parking panels and the resource
+   popup (B-5B task 4). A real toggle <button> when signed in, a plain
+   sign-in <a> when not — both share this class. */
 .cc-star {
   display: inline-flex;
   align-items: center;
@@ -440,7 +441,21 @@ a.cc-link:hover {
   background: transparent;
   color: var(--ink-3);
   padding: 0.25rem;
-  cursor: not-allowed;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.cc-star:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.cc-star--active {
+  color: var(--accent);
+}
+
+.cc-star--active svg {
+  fill: currentColor;
 }
 
 .cc-star svg {

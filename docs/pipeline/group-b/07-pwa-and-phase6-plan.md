@@ -790,29 +790,36 @@ A-3 (Favorite + functions). Tip tasks (1–2) and favourite tasks (3–5) are
 independent.
 
 **Tasks**
-1. **Tip form and recent tips on `/resources/<id>/`.** Files:
-   `student_forms.py` (`TipForm`: `availability_signal` radio Empty /
-   Moderate / Full, required; `text` optional, max 500), `student_views.py`
-   (POST `/resources/<id>/tip/`, login required, calls A's `create_tip`),
+1. **Done.** **Tip form and recent tips on `/resources/<id>/`.** Files:
+   `student_forms.py`
+   (`TipForm`: `availability_signal` radio Empty / Moderate / Full,
+   required; `text` optional, max 500), `student_views.py` (POST
+   `/resources/<id>/tip/`, login required, calls A's `create_tip`),
    `resource_detail.html`. On `SubmissionLimitExceeded` or `ValidationError`,
    re-render with the message. "Recent reports" lists the 10 newest tips:
    signal label, text, relative time, **no author**. No tip form on building
    pages.
-2. **Latest signal on the map.** `map_payload()` adds `latest_signal` and
-   `latest_signal_at` per resource from A's bulk helper; the building panel
-   and resource popup subtitle read "<category> · reported <signal> <time>
-   ago" when there's a recent tip, nothing otherwise.
-3. **Favourite toggle** POST `/favorites/toggle/` (login required, CSRF):
-   `target_type` (`building` or `resource`; `parking` → 404 while on hold) and
+2. **Not built.** **Latest signal on the map.** `map_payload()` adds
+   `latest_signal` and `latest_signal_at` per resource from A's bulk helper;
+   the building panel and resource popup subtitle read "<category> ·
+   reported <signal> <time> ago" when there's a recent tip, nothing
+   otherwise. Still open — a separate follow-up from the star wiring below.
+3. **Done.** **Favourite toggle** POST `/favorites/toggle/` (login
+   required, CSRF): `target_type` (`building`, `resource` or `parking` — Q12
+   lifted the hold 2026-10-08, so parking is no longer 404'd) and
    `target_id`; calls A's `toggle_favorite`; JSON `{"favorited": bool}` for
-   fetch, otherwise 302 to a safe `next`.
-4. **Stars** on the building and resource detail pages (a POST form, works
-   without JS) and in the map's building panel and resource popup (fetch with
-   the CSRF cookie). `map_payload()` includes the signed-in user's favourite
-   ids. Anonymous: the star links to sign in.
-5. **Saved view** `/saved/`: Buildings and Resources sections, newest first,
-   each linking to its page with a Remove button. Empty: "Nothing saved yet.
-   Tap the star on any place to save it." Anonymous: sign-in prompt, no
+   fetch (`Accept: application/json`), otherwise 302 to a safe `next`.
+4. **Done.** **Stars** on the building and resource detail pages (a POST
+   form, works without JS) and in the map's building panel, resource popup
+   and parking panel (fetch, with a standalone `{% csrf_token %}` on
+   `map.html` read by `map.js` rather than the CSRF cookie).
+   `map_payload()` includes the signed-in user's favourite ids
+   (`is_favorited` per pin) and the toggle URL; anonymous, the star is a
+   sign-in link instead of a button. Details in
+   `10-map-favorites-build-notes.md`.
+5. **Done**, parking section still excluded (separate UI task). **Saved
+   view** `/saved/`: Buildings and Resources sections, newest first, each
+   linking to its page with a Remove button. Anonymous: sign-in prompt, no
    redirect.
 6. Tests at the end of `resources/tests.py`; build notes.
 
@@ -1047,6 +1054,15 @@ on the login page), Q4 (PWA merges before the demo), Q5 (moot), Q6
 | Q11 | If some Group D tests fail only because Group B's templates replaced D's markup by your decision, may they be changed tonight? | (a) Group D changes them tonight (or OKs Group B changing them in PR 2, named in the PR). (b) Leave them; PR 2 doesn't merge until D does it. | **(a)** with Group D's written OK. | (b) likely means no PR 2 before the demo (laptop fallback). |
 | Q12 | The master plan's Phase 5 criterion includes favouriting a parking facility, which the parking hold blocks. | (a) Accept it as unmet for the interim release. (b) Lift the hold for parking favourites only, once A-3 lands. | **(b)** after the midterm: it's a star on a parking popup plus a Saved section; no counts involved. | (a) Phase 5 can't be called complete. |
 | Q13 | Where does the notification bell go, given the nav is fixed at four tabs? | (a) An icon at the right of the desktop top bar, and on phones a bell button in the page header area (not a tab). (b) A "Notifications" entry on Profile only. (c) A fifth nav slot. | **(a)** | (b) hides it on phones. (c) breaks the four-tab decision. Not needed until A-5 lands. |
+
+**Q12 resolved 2026-10-08** (owner, past the midterm): A-3 (`toggle_favorite`/
+`favorites_for`) shipped, so both of option (b)'s conditions are now true and
+the hold lifts. `favorite_toggle` no longer singles parking out, and the
+map's parking panel gets the same working star as the building panel and
+resource popup — see `10-map-favorites-build-notes.md`. Not included: a
+parking section on the Saved page (`/saved/`), which is separate, not-yet-
+built UI; parking favouriting works today only through the map star and the
+function layer.
 
 ## 6. Out of scope
 
