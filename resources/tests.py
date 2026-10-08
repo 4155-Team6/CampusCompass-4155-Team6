@@ -2009,9 +2009,34 @@ def test_register_a_club_link_goes_straight_to_the_form_when_signed_in(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-@pytest.mark.parametrize("url", ["/", "/events/"])
-def test_landing_and_events_link_to_club_registration(client, url):
-    assert "/clubs/register/" in client.get(url).content.decode()
+def test_events_tab_links_to_club_registration(client):
+    """Still true for /events/ — the "Register a club"-only-on-club-list
+    rule is a separate piece of work landing in feature/club-page-changes;
+    this covers what's still live on this branch."""
+    assert "/clubs/register/" in client.get("/events/").content.decode()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_landing_page_no_longer_links_to_club_registration(client):
+    """Register a club moved to being club_list-only (owner decision)."""
+    assert "/clubs/register/" not in client.get("/").content.decode()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_landing_page_shows_log_in_when_anonymous(client):
+    content = client.get("/").content.decode()
+    assert 'href="/accounts/login/?next=/"' in content
+    assert ">Log in<" in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_landing_page_has_no_log_in_link_when_signed_in(client):
+    client.force_login(_student())
+    content = client.get("/").content.decode()
+    assert ">Log in<" not in content
 
 
 @pytest.mark.django_db
