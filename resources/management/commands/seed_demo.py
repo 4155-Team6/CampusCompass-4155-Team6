@@ -24,6 +24,7 @@ from resources.models import (
     ClubMembership,
     Event,
     EventRegistration,
+    Notification,
     ParkingFacility,
     Resource,
     StudentProfile,
@@ -36,6 +37,7 @@ from resources.seed_demo_data import (
     PARKING_FACILITIES,
     RESOURCES,
     SAMPLE_EVENT_REGISTRATIONS,
+    SAMPLE_NOTIFICATIONS,
     SAMPLE_TIPS,
     TEST_ACCOUNT_PASSWORD,
     TEST_USERS,
@@ -57,6 +59,7 @@ class Command(BaseCommand):
         clubs = self._seed_clubs(users)
         self._seed_events(clubs, buildings, users)
         self._seed_event_registrations(users)
+        self._seed_notifications(users)
 
         self.stdout.write(self.style.SUCCESS("Demo data seeded."))
 
@@ -330,6 +333,33 @@ class Command(BaseCommand):
                 continue
             register_for_event(user=user, event=event)
             self._log(True, "event registration", f"{user.username} -> {event.title}")
+
+    def _seed_notifications(self, users):
+        """Sample bell content (not real notify() calls — these don't
+        correspond to an actual approval/removal/tip/report happening).
+        Keyed on (user, type, message) for the re-run guard, same
+        no-natural-key limitation _seed_tips has: editing a row's message
+        text later creates a new one rather than updating the old.
+        """
+        now = timezone.now()
+        for row in SAMPLE_NOTIFICATIONS:
+            user = users.get(row["user"])
+            if user is None:
+                self.stdout.write(
+                    self.style.WARNING(f"  skip notification: user '{row['user']}' not found")
+                )
+                continue
+
+            note, created = Notification.objects.get_or_create(
+                user=user,
+                type=row["type"],
+                message=row["message"],
+            )
+            if created:
+                Notification.objects.filter(pk=note.pk).update(
+                    created_at=now - timedelta(hours=row["hours_ago"])
+                )
+            self._log(created, "notification", f"for {user.username}: {row['message'][:40]}")
 
     def _apply_fields(self, obj, fields):
         """Copy seed-file values onto an existing row. Returns True if saved."""

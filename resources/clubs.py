@@ -397,7 +397,10 @@ def leave_club(*, user, club: Club) -> ClubMembership:
 def remove_member(*, actor, club: Club, user) -> ClubMembership:
     """Officer with can_manage_members removes a member. Not the president.
 
-    Same members-only-registration-cancel and created-events-archive side
+    Notifies the removed member (plan type ``club_removed``,
+    07-pwa-and-phase6-plan.md line 931) — only here, not in ``leave_club``:
+    a member who leaves voluntarily doesn't need telling they left. Same
+    members-only-registration-cancel and created-events-archive side
     effects as an ``ACTIVE`` ``leave_club`` (Phase 7 tasks 6-7) — a
     ``REQUESTED`` row being removed never carried members-only access.
     """
@@ -422,7 +425,15 @@ def remove_member(*, actor, club: Club, user) -> ClubMembership:
         membership.status = ClubMembership.Status.REMOVED
         membership.role = None
         membership.save()
+        notify(
+            user=user,
+            type="club_removed",
+            message=f"You were removed from {club.name}.",
+        )
         if was_active:
+            # Local import: resources/events.py imports user_can_post_events
+            # from this module, so importing it back at module load time
+            # would be circular. See events.py's module docstring.
             from resources.events import (
                 archive_events_created_by,
                 cancel_members_only_registrations_on_departure,

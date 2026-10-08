@@ -1495,3 +1495,60 @@ SAMPLE_EVENT_REGISTRATIONS = [
         "title": "Campus Cleanup Day",
     },
 ]
+
+# ---------------------------------------------------------------------------
+# Notifications — fake, so the bell (/notifications/) has something to show
+# without needing to trigger every real notify() path by hand (club
+# approval, removal, a tip, a report resolving). "hours_ago" backdates
+# created_at so they land in a believable newest-first order; seed_demo
+# recomputes it every run the same way EVENTS' start_offset_days does.
+# "type" matches resources/clubs.py's notify() calls where one exists
+# (club_removed, president_nominated); the rest use the plan's other listed
+# types (07-pwa-and-phase6-plan.md line 931) even though nothing calls
+# notify() for them yet (report resolution, tip confirmation).
+# ---------------------------------------------------------------------------
+
+SAMPLE_NOTIFICATIONS = [
+    {
+        "user": "test-0001",
+        "type": "club_approved",
+        "hours_ago": 2,
+        "message": "Charlotte Robotics Club was approved.",
+    },
+    {
+        "user": "test-0001",
+        "type": "report",
+        "hours_ago": 20,
+        "message": "Your report on Atkins — lobby seating was resolved.",
+    },
+    {
+        "user": "test-0001",
+        "type": "president_nominated",
+        "hours_ago": 50,
+        "message": "You were named President of Debate & Discourse Society.",
+    },
+    {
+        "user": "test-0002",
+        "type": "club_approved",
+        "hours_ago": 5,
+        "message": "Your request to join Charlotte Hiking Society was approved.",
+    },
+    {
+        "user": "test-0002",
+        "type": "tip",
+        "hours_ago": 30,
+        "message": "Your tip on Belk Plaza was added.",
+    },
+    {
+        "user": "test-0003",
+        "type": "club",
+        "hours_ago": 8,
+        "message": "Culinary Creators Club is awaiting admin approval.",
+    },
+    {
+        "user": "test-0003",
+        "type": "report",
+        "hours_ago": 96,
+        "message": "Your report on Lot 5 was dismissed.",
+    },
+]
