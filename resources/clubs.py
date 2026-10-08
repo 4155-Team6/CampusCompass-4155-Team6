@@ -10,8 +10,11 @@ Group B (Phase 7 Task 11) gates the event creation form with:
 Roles are a fixed set per club. Clubs do not invent titles.
 """
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 
 from resources.models import Club, ClubMembership, ClubRole
 from resources.notifications import notify
@@ -340,25 +343,37 @@ def leave_club(*, user, club: Club) -> ClubMembership:
     """Voluntary leave, or withdrawal of a still-pending join request.
 
     A president who leaves is removed (role cleared) and the next-ranked
-    active member is nominated — Phase 6 task 8 succession.
+    active member is nominated — Phase 6 task 8 succession. If the
+    departing user is instead the *current nominee* (hasn't accepted or
+    passed on the presidency yet), re-run the same nomination, excluding
+    them, rather than leaving a stale nominated_president pointing at
+    someone no longer eligible to act on it (BUG-14).
+
+    Locks the club row for the duration (see transfer_presidency's
+    docstring for why) so this can't race a concurrent presidency change
+    on the same club.
     """
-    membership = (
-        ClubMembership.objects.filter(
-            user=user,
-            club=club,
-            status__in=[ClubMembership.Status.REQUESTED, ClubMembership.Status.ACTIVE],
+    with transaction.atomic():
+        club = Club.objects.select_for_update().get(pk=club.pk)
+        membership = (
+            ClubMembership.objects.filter(
+                user=user,
+                club=club,
+                status__in=[ClubMembership.Status.REQUESTED, ClubMembership.Status.ACTIVE],
+            )
+            .select_related("role")
+            .first()
         )
-        .select_related("role")
-        .first()
-    )
-    if membership is None:
-        raise ValidationError(NOT_A_MEMBER)
-    if membership.role_id and membership.role.rank == 1:
-        _begin_succession(club, excluding=user)
-    membership.status = ClubMembership.Status.REMOVED
-    membership.role = None
-    membership.save()
-    return membership
+        if membership is None:
+            raise ValidationError(NOT_A_MEMBER)
+        if membership.role_id and membership.role.rank == 1:
+            _begin_succession(club, excluding=user)
+        elif club.awaiting_president_confirmation and club.nominated_president_id == user.id:
+            _begin_succession(club, excluding=user)
+        membership.status = ClubMembership.Status.REMOVED
+        membership.role = None
+        membership.save()
+        return membership
 
 
 def remove_member(*, actor, club: Club, user) -> ClubMembership:
@@ -367,15 +382,23 @@ def remove_member(*, actor, club: Club, user) -> ClubMembership:
         return leave_club(user=user, club=club)
     if not user_has_club_permission(actor, club, "can_manage_members"):
         raise ValidationError(CANNOT_MANAGE_MEMBERS)
-    membership = ClubMembership.objects.filter(user=user, club=club).select_related("role").first()
-    if membership is None or membership.status == ClubMembership.Status.REMOVED:
-        raise ValidationError(USER_NOT_IN_CLUB)
-    if membership.role_id and membership.role.rank == 1:
-        raise ValidationError(CANNOT_REMOVE_PRESIDENT)
-    membership.status = ClubMembership.Status.REMOVED
-    membership.role = None
-    membership.save()
-    return membership
+    with transaction.atomic():
+        club = Club.objects.select_for_update().get(pk=club.pk)
+        membership = (
+            ClubMembership.objects.filter(user=user, club=club).select_related("role").first()
+        )
+        if membership is None or membership.status == ClubMembership.Status.REMOVED:
+            raise ValidationError(USER_NOT_IN_CLUB)
+        if membership.role_id and membership.role.rank == 1:
+            raise ValidationError(CANNOT_REMOVE_PRESIDENT)
+        # Same stale-nominee fallback as leave_club (BUG-14): an officer
+        # removing the current nominee shouldn't leave the chain stuck.
+        if club.awaiting_president_confirmation and club.nominated_president_id == user.id:
+            _begin_succession(club, excluding=user)
+        membership.status = ClubMembership.Status.REMOVED
+        membership.role = None
+        membership.save()
+        return membership
 
 
 def _assign_rank(membership: ClubMembership, rank: int) -> ClubMembership:
@@ -431,64 +454,118 @@ def _require_active_member(club: Club, user) -> ClubMembership:
 
 
 def transfer_presidency(*, actor, club: Club, user) -> ClubMembership:
-    """Voluntary hand-off: actor (rank 1) becomes a plain member; user becomes president."""
-    actor_membership = _active_membership(actor, club)
-    if not (actor_membership and actor_membership.role_id and actor_membership.role.rank == 1):
-        raise ValidationError(NOT_THE_PRESIDENT)
-    if actor == user:
-        raise ValidationError(CANNOT_TRANSFER_TO_SELF)
-    incoming = _require_active_member(club, user)
-    _assign_rank(actor_membership, 5)
-    incoming = _assign_rank(incoming, 1)
-    _clear_succession(club)
-    return incoming
+    """Voluntary hand-off: actor (rank 1) becomes a plain member; user becomes president.
+
+    Locks the club row (``select_for_update``) for the duration of the
+    check-then-write: without it, two concurrent presidency changes on the
+    same club (two transfers, or a transfer racing an accept/pass/force)
+    can both read the outgoing president as still rank-1 and both commit,
+    leaving two simultaneously-active "presidents" with no error raised to
+    either caller — the same check-then-write race already fixed once in
+    request_to_join/add_member, reachable here too without this lock. The
+    lock forces the loser to re-read fresh state (after the winner commits)
+    and fail its own check instead of corrupting the invariant that a club
+    has at most one president. Every other function that can change who's
+    president (accept/pass/force-transfer, and leave_club/remove_member
+    when the departing user holds the role) takes the same lock, so they're
+    all mutually exclusive on one club regardless of which combination of
+    them races.
+    """
+    with transaction.atomic():
+        club = Club.objects.select_for_update().get(pk=club.pk)
+        actor_membership = _active_membership(actor, club)
+        if not (actor_membership and actor_membership.role_id and actor_membership.role.rank == 1):
+            raise ValidationError(NOT_THE_PRESIDENT)
+        if actor == user:
+            raise ValidationError(CANNOT_TRANSFER_TO_SELF)
+        incoming = _require_active_member(club, user)
+        _assign_rank(actor_membership, 5)
+        incoming = _assign_rank(incoming, 1)
+        _clear_succession(club)
+        return incoming
 
 
 def accept_nomination(*, user, club: Club) -> ClubMembership:
-    """Nominee confirms and becomes rank-1 president."""
-    if not club.awaiting_president_confirmation or club.nominated_president_id != getattr(
-        user, "id", None
-    ):
-        raise ValidationError(NOT_THE_NOMINEE)
-    membership = _require_active_member(club, user)
-    membership = _assign_rank(membership, 1)
-    _clear_succession(club)
-    return membership
+    """Nominee confirms and becomes rank-1 president. Locked — see
+    transfer_presidency's docstring."""
+    with transaction.atomic():
+        club = Club.objects.select_for_update().get(pk=club.pk)
+        if not club.awaiting_president_confirmation or club.nominated_president_id != getattr(
+            user, "id", None
+        ):
+            raise ValidationError(NOT_THE_NOMINEE)
+        membership = _require_active_member(club, user)
+        membership = _assign_rank(membership, 1)
+        _clear_succession(club)
+        return membership
 
 
 def pass_nomination(*, user, club: Club, to_user) -> Club:
-    """Nominee hands the nomination to another active member."""
-    if not club.awaiting_president_confirmation or club.nominated_president_id != getattr(
-        user, "id", None
-    ):
-        raise ValidationError(NOT_THE_NOMINEE)
-    if user == to_user:
-        raise ValidationError(CANNOT_TRANSFER_TO_SELF)
-    _require_active_member(club, to_user)
-    club.nominated_president = to_user
-    club.save(update_fields=["nominated_president"])
-    _notify_nomination(club, to_user)
-    return club
+    """Nominee hands the nomination to another active member. Locked — see
+    transfer_presidency's docstring.
+
+    Requires the acting nominee to still be an active member (BUG-13): a
+    user who left or was removed after being nominated keeps
+    nominated_president_id pointing at them until something re-nominates
+    (see leave_club/remove_member), so without this check they could still
+    redirect the presidency to anyone despite no longer being in the club.
+    """
+    with transaction.atomic():
+        club = Club.objects.select_for_update().get(pk=club.pk)
+        if not club.awaiting_president_confirmation or club.nominated_president_id != getattr(
+            user, "id", None
+        ):
+            raise ValidationError(NOT_THE_NOMINEE)
+        _require_active_member(club, user)
+        if user == to_user:
+            raise ValidationError(CANNOT_TRANSFER_TO_SELF)
+        _require_active_member(club, to_user)
+        club.nominated_president = to_user
+        club.save(update_fields=["nominated_president"])
+        _notify_nomination(club, to_user)
+        return club
 
 
 def force_transfer_presidency(*, club: Club, user, actor) -> ClubMembership:
-    """Site admin installs ``user`` as president of any club, even if empty."""
+    """Site admin installs ``user`` as president of any club, even if
+    empty. Locked — see transfer_presidency's docstring."""
     if actor is None or not getattr(actor, "is_staff", False):
         raise ValidationError(ONLY_SITE_ADMIN_CAN_FORCE_TRANSFER)
-    for sitting in ClubMembership.objects.filter(
-        club=club, status=ClubMembership.Status.ACTIVE, role__rank=1
-    ).select_related("role"):
-        _assign_rank(sitting, 5)
-    membership = ClubMembership.objects.filter(user=user, club=club).first()
-    if membership is None:
-        seed_default_roles(club)
-        membership = ClubMembership.objects.create(
-            user=user,
-            club=club,
-            role=club.roles.get(rank=1),
-            status=ClubMembership.Status.ACTIVE,
-        )
-    else:
-        membership = _assign_rank(membership, 1)
-    _clear_succession(club)
-    return membership
+    with transaction.atomic():
+        club = Club.objects.select_for_update().get(pk=club.pk)
+        for sitting in ClubMembership.objects.filter(
+            club=club, status=ClubMembership.Status.ACTIVE, role__rank=1
+        ).select_related("role"):
+            _assign_rank(sitting, 5)
+        membership = ClubMembership.objects.filter(user=user, club=club).first()
+        if membership is None:
+            seed_default_roles(club)
+            membership = ClubMembership.objects.create(
+                user=user,
+                club=club,
+                role=club.roles.get(rank=1),
+                status=ClubMembership.Status.ACTIVE,
+            )
+        else:
+            membership = _assign_rank(membership, 1)
+        _clear_succession(club)
+        return membership
+
+
+@receiver(pre_delete, sender=settings.AUTH_USER_MODEL)
+def _resume_succession_before_nominee_deleted(sender, instance, **kwargs):
+    """The third BUG-14 trigger: a nominee's account can be deleted outright
+    (admin-only — there's no self-service account deletion in this app).
+    ``Club.nominated_president`` is SET_NULL, so without this the pointer
+    would just go to None with the club stuck "awaiting confirmation" and
+    nobody re-nominated, same as if nothing at all had happened. Runs
+    pre_delete (not post_delete) so ``instance`` — and therefore which
+    user's the nominee — is still known; by the time the actual DELETE
+    executes moments later, these clubs' nominated_president already points
+    elsewhere (or None, if nobody was left), so SET_NULL's own UPDATE
+    matches zero rows for them.
+    """
+    for club in Club.objects.filter(
+        nominated_president=instance, awaiting_president_confirmation=True
+    ):
+        _begin_succession(club, excluding=instance)

@@ -65,7 +65,7 @@ urlpatterns = [
     ),
     # Phase 5 shell (Group B): the bell's page, a placeholder until Group A's
     # Notification model exists.
-    path("notifications/", student_views.notifications_placeholder, name="notifications"),
+    path("notifications/", student_views.notifications_view, name="notifications"),
     # Phase 3 task 9 (Group B): installable PWA. Served from the site root so
     # the service worker's scope is the whole site.
     path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),

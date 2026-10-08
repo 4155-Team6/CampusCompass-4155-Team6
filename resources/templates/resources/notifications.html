@@ -2,13 +2,15 @@
 
 {% comment %}
   Notifications page (Group B), reached from the bell next to the nav.
-  Phase 5 shell: a "Coming soon" placeholder laid out like the design
-  reference's Notifications card (bell header, one chronological list,
-  "Scroll for older" footer) until Group A's Notification model and
-  notify() exist. Then the list shows the 20 newest rows, older ones load
-  on scroll via ?before=<id>, each row's type sets its icon, messages are
-  escaped, and link_url is used only when it is a site path (07 plan §4.2
-  B-5C). No unread count: there is no read state.
+  Phase 5 Task 9 / 05-06-plan.md Phase 5C: the 20 newest rows for the
+  signed-in user, newest first; older ones via a "Load older" link to
+  ?before=<id>, which is this same view and template again (plain
+  pagination, not an append — works identically with JS on or off, see
+  notifications_view's docstring for why the IntersectionObserver that
+  plan describes isn't built yet). Messages are plain text, auto-escaped by
+  Django. link_url only renders as a link when it's a same-site path
+  (notifications_view's _safe_notification_link). No unread count: there
+  is no read state.
 {% endcomment %}
 
 {% block title %}Notifications — Campus Compass{% endblock %}
@@ -23,11 +25,29 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
       <span>Notifications</span>
     </div>
-    <div class="cc-notify-row">
-      <p>Coming soon: club and event updates will show up here, newest first.</p>
-      <p class="cc-muted">Nothing here yet.</p>
-    </div>
-    <div class="cc-notify-foot cc-muted">In-app only. Older notifications will load as you scroll.</div>
+    {% if rows %}
+      <ul class="cc-notify-rows">
+        {% for row in rows %}
+          <li class="cc-notify-row">
+            {% if row.link %}<a class="cc-notify-row-link" href="{{ row.link }}">{% endif %}
+              <span class="cc-notify-message">{{ row.notification.message }}</span>
+              <span class="cc-muted cc-notify-time">{{ row.notification.created_at|timesince }} ago</span>
+            {% if row.link %}</a>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      <div class="cc-notify-foot cc-muted">
+        {% if has_more %}
+          <a href="?before={{ next_before }}">Load older</a>
+        {% else %}
+          That's everything.
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="cc-notify-row">
+        <p class="cc-muted">Nothing here yet.</p>
+      </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

@@ -28,6 +28,7 @@ from resources.models import (
     Category,
     Club,
     ClubMembership,
+    Notification,
     ParkingFacility,
     Report,
     Resource,
@@ -2213,6 +2214,25 @@ def test_president_leaving_starts_succession(client):
 
 
 @pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_leave_confirm_warns_a_president_their_role_is_lost_not_kept(client):
+    """BUG-16: the generic 'you can ask to join again later' copy is
+    actively misleading for a departing president — rejoining later means
+    re-requesting as a brand-new member, not resuming the presidency."""
+    club, people = _p6_club()
+    client.force_login(people["president"])
+    content = client.get(reverse("club_leave_confirm", args=[club.pk])).content.decode()
+    assert "removes your role immediately" in content
+    assert f'href="{reverse("club_transfer", args=[club.pk])}"' in content
+    assert "You can ask to join again later" not in content
+
+    client.force_login(people["member"])
+    content = client.get(reverse("club_leave_confirm", args=[club.pk])).content.decode()
+    assert "You can ask to join again later" in content
+    assert "removes your role immediately" not in content
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("viewer", ["outsider", "requester", "removed", "staff"])
 def test_leave_confirm_redirects_anyone_who_is_not_an_active_member(client, viewer):
     club, people = _p6_club()
@@ -2656,7 +2676,7 @@ def test_bell_shows_beside_the_nav_only_when_signed_in(client, url):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_notifications_placeholder_is_signed_in_only_and_read_only(client):
+def test_notifications_page_is_signed_in_only_and_read_only(client):
     response = client.get(reverse("notifications"))
     assert response.status_code == 302
     assert response.url == "/accounts/login/?next=/notifications/"
@@ -2664,6 +2684,98 @@ def test_notifications_placeholder_is_signed_in_only_and_read_only(client):
     client.force_login(_student())
     content = client.get(reverse("notifications")).content.decode()
     assert '<div class="cc-notify-head">' in content
-    assert "Coming soon" in content
+    assert "Nothing here yet." in content
     assert "<form" not in _p6_main(content)
     assert client.post(reverse("notifications")).status_code == 405
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_notifications_page_shows_the_20_newest_newest_first_and_pages_older():
+    """Plan acceptance criterion (05-06-plan.md Phase 5C): with 45
+    notifications, the page shows exactly the 20 newest, newest first;
+    ?before=<20th's id> returns the next 20; ?before=<40th's id> returns
+    the last 5 and "That's everything." An identical created_at on two
+    rows doesn't duplicate or drop either (the id tie-break holds)."""
+    from django.test import Client
+    from django.utils import timezone
+
+    user = _student(username="notify-5a")
+    same_moment = timezone.now()
+    notifications = [
+        Notification.objects.create(user=user, type="club", message=f"Message {i}")
+        for i in range(45)
+    ]
+    # Force two adjacent rows to share an identical created_at.
+    Notification.objects.filter(pk__in=[notifications[10].pk, notifications[11].pk]).update(
+        created_at=same_moment
+    )
+
+    client = Client()
+    client.force_login(user)
+    expected_order = list(
+        Notification.objects.filter(user=user)
+        .order_by("-created_at", "-id")
+        .values_list("id", flat=True)
+    )
+
+    page1 = client.get(reverse("notifications"))
+    rows1 = [r["notification"].id for r in page1.context["rows"]]
+    assert rows1 == expected_order[:20]
+    assert page1.context["has_more"] is True
+
+    page2 = client.get(reverse("notifications"), {"before": rows1[-1]})
+    rows2 = [r["notification"].id for r in page2.context["rows"]]
+    assert rows2 == expected_order[20:40]
+    assert page2.context["has_more"] is True
+
+    page3 = client.get(reverse("notifications"), {"before": rows2[-1]})
+    rows3 = [r["notification"].id for r in page3.context["rows"]]
+    assert rows3 == expected_order[40:45]
+    assert page3.context["has_more"] is False
+    assert "That's everything." in page3.content.decode()
+
+    # Every id appears exactly once across all three pages.
+    assert sorted(rows1 + rows2 + rows3) == sorted(expected_order)
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_notifications_page_shows_only_the_signed_in_users_own_rows(client):
+    user_a = _student(username="notify-a")
+    user_b = _student(username="notify-b")
+    mine = Notification.objects.create(user=user_a, type="club", message="For A only")
+    Notification.objects.create(user=user_b, type="club", message="For B only")
+
+    client.force_login(user_b)
+    content = client.get(reverse("notifications")).content.decode()
+    assert "For B only" in content
+    assert "For A only" not in content
+
+    # Can't see A's rows by paging with A's own notification id either.
+    content = client.get(reverse("notifications"), {"before": mine.id}).content.decode()
+    assert "For A only" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_notifications_page_escapes_messages_and_only_links_safe_urls(client):
+    user = _student(username="notify-5b")
+    Notification.objects.create(
+        user=user, type="club", message="<b>bold</b> message", link_url="/clubs/3/"
+    )
+    Notification.objects.create(
+        user=user, type="club", message="js link", link_url="javascript:alert(1)"
+    )
+    Notification.objects.create(
+        user=user, type="club", message="scheme-relative link", link_url="//evil.example"
+    )
+
+    client.force_login(user)
+    content = client.get(reverse("notifications")).content.decode()
+
+    assert "<b>bold</b>" not in content
+    assert "&lt;b&gt;bold&lt;/b&gt;" in content
+    assert 'href="/clubs/3/"' in content
+    assert "javascript:alert(1)" not in content
+    assert "//evil.example" not in content
