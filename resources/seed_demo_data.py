@@ -1324,6 +1324,36 @@ CLUBS = [
             {"user": "test-0002", "role": "President"},
         ],
     },
+    # Three approved, one-member clubs so a signed-in viewer who isn't in
+    # any of them (test-0001 isn't — sign in as that account) sees the
+    # non-member club page view.
+    {
+        "name": "Charlotte Film Society",
+        "description": "Weekly screenings and discussion.",
+        "contact": "film-society-demo@example.edu",
+        "status": "approved",
+        "members": [
+            {"user": "test-0002", "role": "President"},
+        ],
+    },
+    {
+        "name": "Niner Chess Collective",
+        "description": "Casual games and tournaments.",
+        "contact": "chess-demo@example.edu",
+        "status": "approved",
+        "members": [
+            {"user": "test-0003", "role": "President"},
+        ],
+    },
+    {
+        "name": "Campus Gardening Club",
+        "description": "Tending the community garden plots.",
+        "contact": "gardening-demo@example.edu",
+        "status": "approved",
+        "members": [
+            {"user": "test-0002", "role": "President"},
+        ],
+    },
 ]
 
 # ---------------------------------------------------------------------------

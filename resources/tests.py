@@ -564,13 +564,18 @@ def test_seed_demo_creates_clubs_with_correct_statuses_and_roles():
     against realistic multi-member data."""
     call_command("seed_demo")
 
-    assert Club.objects.count() == 5
+    assert Club.objects.count() == 8
     approved = set(Club.objects.filter(status=Club.Status.APPROVED).values_list("name", flat=True))
     pending = set(Club.objects.filter(status=Club.Status.PENDING).values_list("name", flat=True))
     assert approved == {
         "Charlotte Robotics Club",
         "Charlotte Hiking Society",
         "Debate & Discourse Society",
+        # One-member clubs so a signed-in non-member (test-0001 isn't in
+        # any of these) sees the non-member club page view.
+        "Charlotte Film Society",
+        "Niner Chess Collective",
+        "Campus Gardening Club",
     }
     assert pending == {"Culinary Creators Club", "Sustainability Action Group"}
 
@@ -592,6 +597,14 @@ def test_seed_demo_creates_clubs_with_correct_statuses_and_roles():
     # approved club, so no other members get added, matching real rules.
     culinary = Club.objects.get(name="Culinary Creators Club")
     assert ClubMembership.objects.filter(club=culinary).count() == 1
+
+    # test-0001 isn't a member of any of the three one-member clubs, so
+    # signing in as that account shows the non-member club page view.
+    one_member_clubs = ["Charlotte Film Society", "Niner Chess Collective", "Campus Gardening Club"]
+    for name in one_member_clubs:
+        club = Club.objects.get(name=name)
+        assert ClubMembership.objects.filter(club=club).count() == 1
+        assert not ClubMembership.objects.filter(club=club, user__username="test-0001").exists()
 
 
 @pytest.mark.django_db
