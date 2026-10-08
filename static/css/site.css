@@ -582,3 +582,143 @@ main {
   font-size: 0.85rem;
   text-align: center;
 }
+
+/* Notification list rows: icon by type (design reference colours). */
+.cc-notify-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cc-notify-list .cc-notify-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.cc-notify-icon {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.3rem;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--ink-2);
+}
+
+.cc-notify-icon--i-up {
+  color: #2f7d4f;
+}
+
+.cc-notify-icon--i-calx {
+  color: var(--warn);
+}
+
+.cc-notify-icon--i-usercheck,
+.cc-notify-icon--i-crown {
+  color: var(--accent);
+}
+
+.cc-load-older {
+  font-weight: 600;
+}
+
+.cc-notify-note {
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* ---- Phase 7A: Events tab and the event form shell ---- */
+
+.cc-event-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 0.75rem 0 1rem;
+}
+
+.cc-chip-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.cc-chip-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.cc-chip-link[aria-current="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.cc-chip-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-event-search {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.cc-event-search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem; /* 16px keeps iOS Safari from zooming on focus */
+}
+
+.cc-sort {
+  font-size: 0.85rem;
+}
+
+.cc-form input[type="datetime-local"],
+.cc-form input[type="number"] {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.cc-form .helptext {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+.cc-form fieldset:disabled {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0.75;
+}
+
+.cc-form .cc-check {
+  font-weight: 400;
+}

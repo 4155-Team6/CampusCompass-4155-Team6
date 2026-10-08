@@ -19,9 +19,10 @@ places that hold resources, not answers themselves.
 import datetime
 from dataclasses import dataclass
 
+from django.db.models import Prefetch
 from django.utils import timezone
 
-from .models import Resource
+from .models import Resource, Tip
 from .utils import distance_miles
 
 # --- Weights ----------------------------------------------------------------
@@ -34,6 +35,11 @@ WALKING_SPEED_MPH = 2.5  # owner decision, 2026-09-29
 
 # From the most recent tip's availability_signal. No recent tip scores 0.
 AVAILABILITY_BONUS = {"empty": 5, "moderate": 0, "full": -8}
+
+# How long a tip counts as "recent" (owner decision, 2026-10-05). Only a tip
+# from this window moves the availability bonus, and Group B's pages use the
+# same window wherever they show a resource's latest tip.
+RECENT_TIP_WINDOW = datetime.timedelta(hours=2)
 
 # Subtracted when the current time falls outside a resource's typical hours.
 # The plan doesn't fix a value; 20 is large enough that an open resource
@@ -84,17 +90,30 @@ def is_closed(resource: Resource, now: datetime.time) -> bool:
     return closes <= now < opens
 
 
-def latest_availability(resource: Resource) -> str | None:
-    """The most recent tip's availability_signal for this resource, or None
-    if it has none, which scores as neutral.
+def recent_tip_cutoff(now=None) -> datetime.datetime:
+    """The oldest ``created_at`` a tip may have and still count as recent."""
+    return (now or timezone.now()) - RECENT_TIP_WINDOW
+
+
+def recent_tips(now=None):
+    """Tips inside RECENT_TIP_WINDOW, newest first (Tip.Meta.ordering)."""
+    return Tip.objects.filter(created_at__gte=recent_tip_cutoff(now))
+
+
+def latest_availability(resource: Resource, now=None) -> str | None:
+    """The availability_signal of this resource's most recent tip, or None
+    when it has no tip from the last RECENT_TIP_WINDOW, which scores as
+    neutral.
 
     Tip.Meta.ordering is already ``-created_at``, so the first cached row is
     the latest report. ``list(...all())`` uses the prefetch cache when
-    ``rank_resources`` has loaded ``tip_set``; ``.first()`` would issue a new
-    query per resource and break the ranking query-count test.
+    ``rank_resources`` has loaded ``tip_set`` (already narrowed to recent
+    tips there); ``.first()`` would issue a new query per resource and break
+    the ranking query-count test. The age check here keeps the answer the
+    same when the caller didn't prefetch.
     """
     tips = list(resource.tip_set.all())
-    if not tips:
+    if not tips or tips[0].created_at < recent_tip_cutoff(now):
         return None
     return tips[0].availability_signal
 
@@ -116,18 +135,21 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
     ``resources`` defaults to every resource; pass a queryset to rank a subset
     (one category, say). ``now`` is a timezone-aware datetime and defaults to
     the current campus time. Ties go to the nearer resource, then by name.
+    Only tips from the last RECENT_TIP_WINDOW before ``now`` are loaded (one
+    prefetch query), so older tips never move a score.
     """
     if resources is None:
         resources = Resource.objects.all()
     now = timezone.localtime(now) if now else timezone.localtime()
     current_time = now.time()
 
+    recent = Prefetch("tip_set", queryset=recent_tips(now))
     ranked = []
-    for resource in resources.select_related("building").prefetch_related("categories", "tip_set"):
+    for resource in resources.select_related("building").prefetch_related("categories", recent):
         miles = distance_miles(lat, lng, resource.latitude, resource.longitude)
         minutes = walk_minutes(miles)
         tier = best_tier(resource)
-        availability = latest_availability(resource)
+        availability = latest_availability(resource, now)
         closed = is_closed(resource, current_time)
         ranked.append(
             RankedResource(

@@ -1,8 +1,14 @@
 {% extends "base.html" %}
 
 {% comment %}
-  Events tab placeholder (Phase 5A, Group B). Replaced by the real events
-  list in Phase 7.
+  Events tab (Group B; resources.student_views.events_placeholder).
+  Phase 7A shell: the final controls from the design reference with an
+  empty state, because Group A's Event model doesn't exist yet. Chips
+  All / My clubs / This week are GET links (?show=), the search box is
+  ?q=, and the sort is ?order=latest|soonest (newest day first by default,
+  per the master plan). In Phase 7B rows are grouped by day with
+  resources.event_display.group_by_day, every query starting from Group
+  A's Event.objects.visible_to(user). "My events" points here until Phase 7C.
 {% endcomment %}
 
 {% block title %}Events — Campus Compass{% endblock %}
@@ -11,8 +17,43 @@
 
 {% block content %}
 <section class="cc-page">
-  <h1>Events</h1>
-  <p class="cc-sub">Club events are coming soon.</p>
+  <div class="cc-title-row">
+    <h1>Events</h1>
+    {% if user.is_authenticated %}<a href="{% url 'events' %}">My events</a>{% endif %}
+  </div>
+
+  <div class="cc-event-controls">
+    <nav class="cc-chip-links" aria-label="Show events">
+      {% for chip in chips %}
+        <a class="cc-chip-link" href="{{ chip.url }}"{% if chip.current %} aria-current="true"{% endif %}>{{ chip.label }}</a>
+      {% endfor %}
+    </nav>
+    <form class="cc-event-search" method="get" action="{% url 'events' %}" role="search">
+      <input type="hidden" name="show" value="{{ show }}">
+      <input type="hidden" name="order" value="{{ order }}">
+      <label class="cc-visually-hidden" for="cc-event-q">Search events</label>
+      <input id="cc-event-q" type="search" name="q" value="{{ q }}" maxlength="{{ search_max_length }}" placeholder="Search events, clubs or places">
+      <button type="submit" class="cc-button cc-button--quiet cc-button--small">Search</button>
+    </form>
+    <p class="cc-sort cc-muted">Sort:
+      {% for option in orders %}
+        <a class="cc-chip-link" href="{{ option.url }}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
+      {% endfor %}
+    </p>
+  </div>
+
+  <div class="cc-card">
+    {% if show == "mine" and not user.is_authenticated %}
+      <p>Sign in to see your clubs' events.</p>
+      <p><a class="cc-button" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Sign in</a></p>
+    {% elif q %}
+      <p>No events match “{{ q }}”.</p>
+    {% else %}
+      <p>No upcoming events.</p>
+    {% endif %}
+    <p class="cc-muted cc-coming-soon">Club events are coming soon.</p>
+  </div>
+
   <p>In the meantime, see which student clubs are on Campus Compass.</p>
   <div class="cc-actions">
     <a class="cc-button" href="{% url 'club_list' %}">Browse clubs</a>

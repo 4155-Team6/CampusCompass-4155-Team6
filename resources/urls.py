@@ -1,6 +1,6 @@
 from django.urls import path
 
-from resources import club_pages, pwa, student_views, views
+from resources import club_pages, event_pages, pwa, student_views, views
 
 urlpatterns = [
     path("clubs/register/", views.register_club_view, name="club_register"),
@@ -63,9 +63,12 @@ urlpatterns = [
         club_pages.club_leave_confirm,
         name="club_leave_confirm",
     ),
-    # Phase 5 shell (Group B): the bell's page, a placeholder until Group A's
-    # Notification model exists.
-    path("notifications/", student_views.notifications_placeholder, name="notifications"),
+    # Phase 5 task 9 (Group B): the bell's page, reading Group A's
+    # Notification rows (?before=<id> pages older rows).
+    path("notifications/", student_views.notifications_list, name="notifications"),
+    # Phase 7A (Group B): the event form shell, gated by Group D's
+    # user_can_post_events. GET/HEAD only until Group A's create_event exists.
+    path("clubs/<int:club_id>/events/new/", event_pages.event_create, name="event_create"),
     # Phase 3 task 9 (Group B): installable PWA. Served from the site root so
     # the service worker's scope is the whole site.
     path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),

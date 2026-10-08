@@ -2656,7 +2656,9 @@ def test_bell_shows_beside_the_nav_only_when_signed_in(client, url):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_notifications_placeholder_is_signed_in_only_and_read_only(client):
+def test_notifications_page_is_signed_in_only_and_read_only(client):
+    """The bell's page now lists real rows (test_phase5_ui.py covers the
+    list); it is still signed-in only and never accepts a POST."""
     response = client.get(reverse("notifications"))
     assert response.status_code == 302
     assert response.url == "/accounts/login/?next=/notifications/"
@@ -2664,6 +2666,6 @@ def test_notifications_placeholder_is_signed_in_only_and_read_only(client):
     client.force_login(_student())
     content = client.get(reverse("notifications")).content.decode()
     assert '<div class="cc-notify-head">' in content
-    assert "Coming soon" in content
+    assert "Nothing here yet." in content
     assert "<form" not in _p6_main(content)
     assert client.post(reverse("notifications")).status_code == 405

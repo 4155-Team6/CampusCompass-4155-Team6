@@ -581,6 +581,21 @@ a.cc-link:hover {
   box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent);
 }
 
+/* Phase 7 event pins (dormant until the map payload carries events): a
+   rounded-square calendar on the surface colour, so it reads in light and
+   dark mode alike and never looks like a building or resource pin. */
+.cc-pin--event {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 0.4rem;
+  box-shadow: 0 0 0 2px var(--accent), 0 1px 4px rgb(0 0 0 / 35%);
+}
+
+.cc-marker--event .cc-badge {
+  top: -0.55rem;
+  right: -0.65rem;
+}
+
 .cc-badge {
   position: absolute;
   top: -0.4rem;

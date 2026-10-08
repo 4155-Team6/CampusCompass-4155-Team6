@@ -14,6 +14,10 @@
  * building's resource pins that would sit underneath its pin are hidden and
  * counted in the badge on the building pin.
  *
+ * Event pins (Phase 7, Group B) are built but dormant: they read
+ * data.events, which the server doesn't send until Group A's Event model
+ * exists (Phase 7B). With no events, the map behaves exactly as before.
+ *
  * Text from the database is always inserted with textContent, never as HTML.
  */
 (function () {
@@ -54,6 +58,7 @@
     chevron: '<path d="m9 6 6 6-6 6"/>',
     navigation: '<path d="M12 3 5 20l7-3.5 7 3.5z"/>',
     star: '<path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     default: '<circle cx="12" cy="12" r="4"/>',
   };
 
@@ -138,6 +143,27 @@
     r.building = r.building_id ? buildingsById[r.building_id] || null : null;
     if (r.building) r.building.resources.push(r);
   });
+
+  // Phase 7 event pins (dormant). Each item of data.events is expected to
+  // carry id, title, club, building_id, start, day_time ("Thu 6:00 PM"),
+  // place, capacity_text and url (10-phase7-plan.md, Phase 7B task 3); the
+  // server filters them to the coming week and to what the viewer may see.
+  // Events without a known building get no pin.
+  data.events = data.events || [];
+  data.buildings.forEach(function (b) {
+    b.events = [];
+  });
+  data.events.forEach(function (e) {
+    var b = buildingsById[e.building_id];
+    if (b) b.events.push(e);
+  });
+  var eventBuildings = data.buildings
+    .filter(function (b) {
+      return b.events.length > 0;
+    })
+    .sort(function (a, b) {
+      return a.id - b.id;
+    });
 
   function metresBetween(a, b) {
     return L.latLng(a.lat, a.lng).distanceTo(L.latLng(b.lat, b.lng));
@@ -277,6 +303,14 @@
   }).addTo(map);
 
   var pinLayer = L.layerGroup().addTo(map);
+  var eventLayer = L.layerGroup().addTo(map);
+
+  // Event pin size, its offset up and left of the building pin's centre (so
+  // it never covers the building pin or its top-right badge), and how close
+  // two event pins may sit on screen before they merge into one count pin.
+  var SIZE_EVENT = 24;
+  var EVENT_OFFSET_PX = 22;
+  var EVENT_CLUSTER_PX = 32;
 
   function resourceIcon(r) {
     var category = displayCategory(r);
@@ -410,6 +444,101 @@
         badge.hidden = !b.hiddenCount;
       }
     });
+
+    refreshEventPins();
+  }
+
+  function eventIcon(count) {
+    var anchor = SIZE_EVENT / 2 + EVENT_OFFSET_PX;
+    return L.divIcon({
+      className: "cc-marker cc-marker--event",
+      html:
+        '<span class="cc-pin cc-pin--event">' +
+        svg("cal") +
+        '</span><span class="cc-badge"' +
+        (count > 1 ? ">" + count : " hidden>") +
+        "</span>",
+      iconSize: [SIZE_EVENT, SIZE_EVENT],
+      iconAnchor: [anchor, anchor],
+    });
+  }
+
+  /**
+   * Redraw the event pins: one per building with events this week, merged
+   * into a single count pin when pins sit within EVENT_CLUSTER_PX of each
+   * other on screen (a greedy pass in building-id order, like the hidden-pin
+   * badge). Hidden while any category chip is active, since a chip hides
+   * every pin outside its category. Does nothing when data.events is empty.
+   */
+  function refreshEventPins() {
+    eventLayer.clearLayers();
+    if (!eventBuildings.length || hasFilter()) return;
+
+    var clusters = [];
+    eventBuildings.forEach(function (b) {
+      var point = map.latLngToLayerPoint([b.lat, b.lng]);
+      var home = null;
+      for (var i = 0; i < clusters.length && !home; i++) {
+        if (clusters[i].point.distanceTo(point) < EVENT_CLUSTER_PX) home = clusters[i];
+      }
+      if (home) {
+        home.buildings.push(b);
+        home.count += b.events.length;
+      } else {
+        clusters.push({ point: point, buildings: [b], count: b.events.length });
+      }
+    });
+
+    clusters.forEach(function (cluster) {
+      var first = cluster.buildings[0];
+      var label = cluster.count === 1 ? "1 event this week" : cluster.count + " events this week";
+      var marker = L.marker([first.lat, first.lng], {
+        title: label,
+        alt: label,
+        zIndexOffset: 1500,
+        icon: eventIcon(cluster.count),
+      });
+      marker.on("click", function () {
+        if (cluster.buildings.length === 1) openBuildingPanel(first);
+        else openEventCluster(cluster);
+      });
+      eventLayer.addLayer(marker);
+    });
+  }
+
+  /** A cluster of several buildings: zoom in to split it, or list its events at max zoom. */
+  function openEventCluster(cluster) {
+    if (map.getZoom() < map.getMaxZoom()) {
+      map.fitBounds(
+        cluster.buildings.map(function (b) {
+          return [b.lat, b.lng];
+        }),
+        { padding: [60, 60], maxZoom: map.getMaxZoom() }
+      );
+      return;
+    }
+    var events = [];
+    cluster.buildings.forEach(function (b) {
+      events = events.concat(b.events);
+    });
+    setSheet([
+      el("h3", { className: "cc-group-label" }, ["This week (" + events.length + ")"]),
+      el("ul", { className: "cc-list" }, events.map(eventItem)),
+    ]);
+  }
+
+  /** One event row: title, then "Thu 6:00 PM · Room 130 · 12 of 30 going", linking to its page. */
+  function eventItem(e) {
+    var sub = [e.day_time, e.place, e.capacity_text].filter(Boolean).join(" · ");
+    return el("li", {}, [
+      el("a", { className: "cc-item", href: e.url }, [
+        iconNode("cal", "var(--ink-2)"),
+        el("span", {}, [
+          el("span", { className: "cc-item-name" }, [e.title]),
+          el("span", { className: "cc-item-sub" }, [sub]),
+        ]),
+      ]),
+    ]);
   }
 
   map.on("zoomend", refreshPins);
@@ -594,9 +723,15 @@
       nodes.push(el("p", { className: "cc-hint" }, [filteredOut + " more hidden by the category filter."]));
     }
 
-    // Events land in Phase 7; the section is here so the panel's shape is final.
-    nodes.push(el("h3", { className: "cc-group-label" }, ["This week"]));
-    nodes.push(el("p", { className: "cc-hint" }, ["Events will appear here once club events launch."]));
+    // This week's events (Phase 7). Until the server sends data.events the
+    // section keeps its placeholder hint.
+    if (b.events.length) {
+      nodes.push(el("h3", { className: "cc-group-label" }, ["This week (" + b.events.length + ")"]));
+      nodes.push(el("ul", { className: "cc-list" }, b.events.map(eventItem)));
+    } else {
+      nodes.push(el("h3", { className: "cc-group-label" }, ["This week"]));
+      nodes.push(el("p", { className: "cc-hint" }, ["Events will appear here once club events launch."]));
+    }
     nodes.push(reportLink("building", b.id));
 
     setSheet(nodes);

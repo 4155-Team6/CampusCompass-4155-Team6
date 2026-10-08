@@ -13,6 +13,10 @@
   or manage members. There is no role picker: role changes are admin-only.
   Decline posts to D's club_decline_member. Transfer presidency posts to
   D's club_transfer_submit. Succession flags come from D's club_detail.
+  Events (Phase 7A): "Post an event" shows only when Group D's
+  user_can_post_events allows it ({% can_post_events %} tag in Group B's
+  club_extras, so D's view is unchanged). The club's event list arrives in
+  Phase 7B.
 {% endcomment %}
 
 {% block title %}{{ club.name }} — Campus Compass{% endblock %}
@@ -50,6 +54,17 @@
       <button type="submit" class="cc-button">Request to join</button>
     </form>
   {% endif %}
+
+  {% can_post_events club as can_post %}
+  <section class="cc-club-events" aria-labelledby="events-heading">
+    <h2 id="events-heading">Events</h2>
+    <p class="cc-muted">Club events are coming soon.</p>
+    {% if can_post %}
+      <div class="cc-actions">
+        <a class="cc-button" href="{% url 'event_create' club.pk %}">Post an event</a>
+      </div>
+    {% endif %}
+  </section>
 
   {% if can_approve or can_manage %}
   <section id="manage" class="cc-manage" aria-labelledby="manage-heading">

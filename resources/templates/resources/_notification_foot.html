@@ -1,0 +1,13 @@
+{% comment %}
+  The list's footer (Group B): a "Load older" link while older rows exist,
+  otherwise "That's everything." The link works without JavaScript;
+  static/resources/notifications.js fetches it with &partial=1 instead when
+  it scrolls into view.
+{% endcomment %}
+<div class="cc-notify-foot" id="cc-notify-foot">
+  {% if older_before %}
+    <a class="cc-load-older" href="?before={{ older_before }}" data-cc-load-older>Load older</a>
+  {% else %}
+    <span class="cc-muted">That's everything.</span>
+  {% endif %}
+</div>

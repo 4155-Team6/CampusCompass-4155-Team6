@@ -1,0 +1,7 @@
+{% comment %}
+  One notification type icon (Group B), drawn like the design reference's
+  sprite symbols of the same id: i-up (a place opened up), i-calx (event
+  cancelled), i-usercheck (joined), i-crown (presidency), i-bell (anything
+  else). student_views.NOTIFICATION_ICONS picks the id from Notification.type.
+{% endcomment %}
+<svg class="cc-notify-icon cc-notify-icon--{{ icon }}" data-icon="{{ icon }}" viewBox="0 0 24 24" aria-hidden="true">{% if icon == "i-up" %}<circle cx="12" cy="12" r="9"/><path d="m8 12 4-4 4 4M12 8v8"/>{% elif icon == "i-calx" %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M10 15l4 4M14 15l-4 4"/>{% elif icon == "i-usercheck" %}<circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 11-5.7"/><path d="m16 18 2 2 4-4"/>{% elif icon == "i-crown" %}<path d="m3 7 4.5 4L12 4l4.5 7L21 7l-2 12H5z"/>{% else %}<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/>{% endif %}</svg>

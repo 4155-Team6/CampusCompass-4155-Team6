@@ -2,7 +2,9 @@
 
 {% comment %}
   Clubs browse page (Phase 5A, Group B; resources.club_pages.club_list).
-  Only approved clubs are listed (Club.objects.visible()).
+  Only approved clubs are listed (Club.objects.visible()). A club in
+  Group D's succession state (awaiting_president_confirmation, set by D's
+  clubs.py) is marked "Awaiting a new president".
 {% endcomment %}
 
 {% block title %}Clubs — Campus Compass{% endblock %}
@@ -21,7 +23,7 @@
       {% for club in clubs %}
         <li>
           <a href="{% url 'club_detail' club.pk %}">{{ club.name }}</a>
-          <span class="cc-muted">{{ club.active_member_count }} member{{ club.active_member_count|pluralize }}</span>
+          <span class="cc-muted">{{ club.active_member_count }} member{{ club.active_member_count|pluralize }}{% if club.awaiting_president_confirmation %} · Awaiting a new president{% endif %}</span>
         </li>
       {% endfor %}
     </ul>

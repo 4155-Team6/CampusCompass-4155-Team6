@@ -1,10 +1,13 @@
 {% extends "base.html" %}
+{% load club_extras %}
 
 {% comment %}
   Profile page (Phase 5A, Group B; resources.student_views.profile).
   The submission count comes from Group D's rate_limit helper, so it always
   agrees with the limit Report.save and register_club enforce. Sign out
   posts to Group D's logout route, which lands on the landing page.
+  "Post an event" (Phase 7A) shows next to each club where Group D's
+  user_can_post_events allows it, via the can_post_events tag.
 {% endcomment %}
 
 {% block title %}Profile — Campus Compass{% endblock %}
@@ -37,6 +40,7 @@
           <span class="cc-muted">
             {% if membership.status == "requested" %}Request pending{% else %}{% if membership.role %}{{ membership.role.title }} · {% endif %}{{ membership.get_status_display }}{% endif %}
             {% if membership.club_id in manage_link_club_ids %} · <a href="{% url 'club_detail' membership.club_id %}#manage">Manage</a>{% endif %}
+            {% can_post_events membership.club as can_post %}{% if can_post %} · <a href="{% url 'event_create' membership.club_id %}">Post an event</a>{% endif %}
           </span>
         </li>
       {% endfor %}

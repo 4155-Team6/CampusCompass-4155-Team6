@@ -1,14 +1,14 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  Notifications page (Group B), reached from the bell next to the nav.
-  Phase 5 shell: a "Coming soon" placeholder laid out like the design
-  reference's Notifications card (bell header, one chronological list,
-  "Scroll for older" footer) until Group A's Notification model and
-  notify() exist. Then the list shows the 20 newest rows, older ones load
-  on scroll via ?before=<id>, each row's type sets its icon, messages are
-  escaped, and link_url is used only when it is a site path (07 plan §4.2
-  B-5C). No unread count: there is no read state.
+  Notifications page (Group B; resources.student_views.notifications_list),
+  reached from the bell next to the nav. Laid out like the design
+  reference's Notifications card: a bell header, one chronological list
+  (newest first) with the type shown by icon, relative times, and older rows
+  loading on scroll (?before=<id>, fetched as a ?partial=1 fragment by
+  notifications.js; a plain "Load older" link without JavaScript). Only the
+  signed-in user's own rows. No unread count: there is no read state.
 {% endcomment %}
 
 {% block title %}Notifications — Campus Compass{% endblock %}
@@ -23,11 +23,23 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
       <span>Notifications</span>
     </div>
-    <div class="cc-notify-row">
-      <p>Coming soon: club and event updates will show up here, newest first.</p>
-      <p class="cc-muted">Nothing here yet.</p>
-    </div>
-    <div class="cc-notify-foot cc-muted">In-app only. Older notifications will load as you scroll.</div>
+    {% if notifications %}
+      <ol class="cc-notify-list" id="cc-notify-list">
+        {% include "resources/_notification_rows.html" %}
+      </ol>
+      {% include "resources/_notification_foot.html" %}
+    {% elif is_first_page %}
+      <div class="cc-notify-row">
+        <p class="cc-muted">Nothing here yet. Club and event updates will show up here, newest first.</p>
+      </div>
+    {% else %}
+      {% include "resources/_notification_foot.html" %}
+    {% endif %}
   </div>
+  <p class="cc-muted cc-notify-note">In-app only.</p>
 </section>
+{% endblock %}
+
+{% block extra_body %}
+<script src="{% static 'resources/notifications.js' %}" defer></script>
 {% endblock %}

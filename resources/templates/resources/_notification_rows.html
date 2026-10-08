@@ -1,0 +1,15 @@
+{% comment %}
+  Notification rows (Group B): one <li> per row, used by the full page and
+  the ?partial=1 fragment. The message is auto-escaped text. It links only
+  when the view found link_url to be a path on this site (safe_link).
+  Relative time only; there is no read state to show.
+{% endcomment %}
+{% for notification in notifications %}
+  <li class="cc-notify-row" data-id="{{ notification.pk }}">
+    {% include "resources/_notification_icon.html" with icon=notification.icon %}
+    <div>
+      <p>{% if notification.safe_link %}<a href="{{ notification.safe_link }}">{{ notification.message }}</a>{% else %}{{ notification.message }}{% endif %}</p>
+      <p class="cc-muted"><time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|timesince }} ago</time></p>
+    </div>
+  </li>
+{% endfor %}
