@@ -1,0 +1,297 @@
+"""Event pages (Phase 7 Tasks 9-12, Group B): the Events tab, one event's
+page, the creation/editing form, and a student's own registrations.
+
+Registration/waitlist/visibility/notification logic is Group A's
+(resources/events.py); this module only renders pages and turns a
+``ValidationError`` from one of those functions into an on-page message,
+the same pattern ``resources/views.py``'s ``submit_report`` already uses
+for Group D's functions.
+"""
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST, require_safe
+
+from .clubs import user_can_post_events
+from .event_forms import EventForm
+from .events import (
+    admit_past_capacity,
+    cancel_event,
+    complete_past_events,
+    officer_remove_attendee,
+    overlapping_registrations,
+    reactivate_event,
+    register_for_event,
+    unregister_from_event,
+    visible_events_for,
+)
+from .models import Club, Event, EventRegistration
+
+User = get_user_model()
+
+
+@require_safe
+def events_list(request):
+    """The Events tab (task 9): every event this viewer may see (task 6),
+    grouped by date. Search by title or club name, an optional club
+    filter, and a sort toggle — soonest-first by default, since this is a
+    forward-looking schedule, not a feed; "newest" sorts by when the event
+    was posted instead, for "what did I miss" use.
+    """
+    visible = visible_events_for(request.user).exclude(status=Event.Status.ARCHIVED)
+
+    query = request.GET.get("q", "").strip()
+    if query:
+        visible = visible.filter(Q(title__icontains=query) | Q(club__name__icontains=query))
+
+    club_id = request.GET.get("club")
+    selected_club_id = int(club_id) if club_id and club_id.isdigit() else None
+    if selected_club_id:
+        visible = visible.filter(club_id=selected_club_id)
+
+    show_past = request.GET.get("past") == "1"
+    if not show_past:
+        visible = visible.filter(end_time__gte=timezone.now())
+
+    sort = request.GET.get("sort", "date")
+    visible = visible.order_by("-created_at" if sort == "newest" else "start_time")
+    visible = visible.select_related("club", "building")
+
+    grouped = []
+    current_date, current_group = None, None
+    for event in visible:
+        event_date = timezone.localtime(event.start_time).date()
+        if event_date != current_date:
+            current_date = event_date
+            current_group = {"date": event_date, "events": []}
+            grouped.append(current_group)
+        current_group["events"].append(event)
+
+    club_ids_with_events = visible_events_for(request.user).values_list("club_id", flat=True)
+    clubs_with_events = Club.objects.filter(pk__in=club_ids_with_events).order_by("name")
+
+    return render(
+        request,
+        "resources/events.html",
+        {
+            "grouped_events": grouped,
+            "query": query,
+            "selected_club_id": selected_club_id,
+            "clubs_with_events": clubs_with_events,
+            "show_past": show_past,
+            "sort": sort,
+        },
+    )
+
+
+@require_safe
+def event_detail(request, pk):
+    event = get_object_or_404(
+        visible_events_for(request.user).select_related("club", "building"), pk=pk
+    )
+    can_manage = user_can_post_events(request.user, event.club)
+    registration = None
+    overlaps = []
+    if request.user.is_authenticated:
+        registration = EventRegistration.objects.filter(user=request.user, event=event).first()
+        overlaps = list(overlapping_registrations(request.user, event))
+
+    attendees = waitlist = None
+    if can_manage:
+        rows = (
+            EventRegistration.objects.filter(
+                event=event,
+                status__in=[
+                    EventRegistration.Status.REGISTERED,
+                    EventRegistration.Status.WAITLISTED,
+                ],
+            )
+            .select_related("user")
+            .order_by("waitlist_position", "created_at")
+        )
+        attendees = [r for r in rows if r.status == EventRegistration.Status.REGISTERED]
+        waitlist = [r for r in rows if r.status == EventRegistration.Status.WAITLISTED]
+
+    registered_count = EventRegistration.objects.filter(
+        event=event, status=EventRegistration.Status.REGISTERED
+    ).count()
+
+    return render(
+        request,
+        "resources/event_detail.html",
+        {
+            "event": event,
+            "registration": registration,
+            "overlaps": overlaps,
+            "can_manage": can_manage,
+            "attendees": attendees,
+            "waitlist": waitlist,
+            "registered_count": registered_count,
+        },
+    )
+
+
+def _error_message(error: ValidationError) -> str:
+    return " ".join(error.messages)
+
+
+@login_required
+@require_POST
+def event_register(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    conflicts = list(overlapping_registrations(request.user, event))
+    try:
+        registration = register_for_event(user=request.user, event=event)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+        return redirect("event_detail", pk=event.pk)
+
+    if conflicts:
+        names = ", ".join(c.event.title for c in conflicts)
+        messages.warning(
+            request, f"Heads up — this overlaps with {names}, which you're also registered for."
+        )
+    if registration.status == EventRegistration.Status.WAITLISTED:
+        messages.success(request, f"You're #{registration.waitlist_position} on the waitlist.")
+    else:
+        messages.success(request, "You're registered.")
+    return redirect("event_detail", pk=event.pk)
+
+
+@login_required
+@require_POST
+def event_unregister(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    try:
+        unregister_from_event(user=request.user, event=event)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+    else:
+        messages.success(request, "You're unregistered.")
+    return redirect("event_detail", pk=event.pk)
+
+
+@login_required
+def event_create(request, club_id):
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if not user_can_post_events(request.user, club):
+        raise PermissionDenied
+    if request.method == "POST":
+        form = EventForm(request.POST)
+        if form.is_valid():
+            event = form.save(commit=False)
+            event.club = club
+            event.created_by = request.user
+            event.save()
+            messages.success(request, "Event created.")
+            return redirect("event_detail", pk=event.pk)
+    else:
+        form = EventForm()
+    return render(request, "resources/event_form.html", {"form": form, "club": club, "event": None})
+
+
+@login_required
+def event_edit(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    if not user_can_post_events(request.user, event.club):
+        raise PermissionDenied
+    if request.method == "POST":
+        form = EventForm(request.POST, instance=event)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Event updated.")
+            return redirect("event_detail", pk=event.pk)
+    else:
+        form = EventForm(instance=event)
+    return render(
+        request, "resources/event_form.html", {"form": form, "club": event.club, "event": event}
+    )
+
+
+@login_required
+@require_POST
+def event_cancel(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    try:
+        cancel_event(actor=request.user, event=event)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+    else:
+        messages.success(request, "Event cancelled. Every registrant was notified.")
+    return redirect("event_detail", pk=event.pk)
+
+
+@login_required
+@require_POST
+def event_reactivate(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    try:
+        reactivate_event(actor=request.user, event=event)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+    else:
+        messages.success(request, "Event reactivated.")
+    return redirect("event_detail", pk=event.pk)
+
+
+@login_required
+@require_POST
+def event_attendee_remove(request, pk, user_id):
+    event = get_object_or_404(Event, pk=pk)
+    target = get_object_or_404(User, pk=user_id)
+    try:
+        officer_remove_attendee(actor=request.user, event=event, user=target)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+    else:
+        messages.success(request, f"{target.username} removed from the event.")
+    return redirect("event_detail", pk=event.pk)
+
+
+@login_required
+@require_POST
+def event_attendee_admit(request, pk, user_id):
+    event = get_object_or_404(Event, pk=pk)
+    target = get_object_or_404(User, pk=user_id)
+    try:
+        admit_past_capacity(actor=request.user, event=event, user=target)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+    else:
+        messages.success(request, f"{target.username} admitted.")
+    return redirect("event_detail", pk=event.pk)
+
+
+@login_required
+@require_safe
+def my_events(request):
+    """Task 12: a student's own registered/waitlisted/completed events.
+
+    Runs ``events.complete_past_events()`` first so a status that should
+    have flipped already reads correctly here even without the
+    ``complete_past_events`` management command having run recently — see
+    that function's docstring for why no scheduler does this
+    automatically in this project.
+    """
+    complete_past_events()
+    registrations = (
+        EventRegistration.objects.filter(
+            user=request.user,
+            status__in=[
+                EventRegistration.Status.REGISTERED,
+                EventRegistration.Status.WAITLISTED,
+                EventRegistration.Status.COMPLETED,
+            ],
+        )
+        .select_related("event", "event__club")
+        .order_by("event__start_time")
+    )
+    by_status = {"registered": [], "waitlisted": [], "completed": []}
+    for registration in registrations:
+        by_status[registration.status].append(registration)
+    return render(request, "resources/my_events.html", {"by_status": by_status})

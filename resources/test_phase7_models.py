@@ -2,11 +2,11 @@
 
 In their own file (not appended to tests.py) for the same reason
 test_pwa.py and test_club_membership.py are: it merges without an
-end-of-file conflict. Only the models and seed_demo's wiring are built so
-far — registration logic (capacity/waitlist enforcement, overlap warnings,
-members-only visibility, cancellation notifications, the end-of-event
-registered -> completed flip) is a separate, not-yet-built task, so this
-file only covers what actually exists.
+end-of-file conflict. This file covers the models and seed_demo's wiring
+only — the registration logic built on top (capacity/waitlist enforcement,
+overlap warnings, members-only visibility, cancellation notifications, the
+end-of-event registered -> completed flip) has its own file,
+resources/test_events.py.
 """
 
 from datetime import timedelta

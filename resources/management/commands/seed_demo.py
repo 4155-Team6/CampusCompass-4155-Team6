@@ -16,12 +16,14 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from resources.events import register_for_event
 from resources.models import (
     Building,
     Category,
     Club,
     ClubMembership,
     Event,
+    EventRegistration,
     Notification,
     ParkingFacility,
     Resource,
@@ -34,6 +36,7 @@ from resources.seed_demo_data import (
     EVENTS,
     PARKING_FACILITIES,
     RESOURCES,
+    SAMPLE_EVENT_REGISTRATIONS,
     SAMPLE_NOTIFICATIONS,
     SAMPLE_TIPS,
     TEST_ACCOUNT_PASSWORD,
@@ -55,6 +58,7 @@ class Command(BaseCommand):
         self._seed_tips(users)
         clubs = self._seed_clubs(users)
         self._seed_events(clubs, buildings, users)
+        self._seed_event_registrations(users)
         self._seed_notifications(users)
 
         self.stdout.write(self.style.SUCCESS("Demo data seeded."))
@@ -301,6 +305,34 @@ class Command(BaseCommand):
             )
             updated = False if created else self._apply_fields(event, fields)
             self._log(created, "event", f"{event.title} ({club.name})", updated=updated)
+
+    def _seed_event_registrations(self, users):
+        """Sample registrations so /events/mine/ shows something for each
+        demo account. Goes through events.register_for_event — not a raw
+        create — the same way _seed_clubs goes through the real club
+        functions, so capacity/waitlist bookkeeping stays correct even for
+        seed data.
+        """
+        for row in SAMPLE_EVENT_REGISTRATIONS:
+            user = users.get(row["user"])
+            if user is None:
+                self.stdout.write(
+                    self.style.WARNING(f"  skip event registration: user '{row['user']}' not found")
+                )
+                continue
+            event = Event.objects.filter(club__name=row["club"], title=row["title"]).first()
+            if event is None:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"  skip event registration: event '{row['title']}' not found"
+                    )
+                )
+                continue
+            if EventRegistration.objects.filter(user=user, event=event).exists():
+                self._log(False, "event registration", f"{user.username} -> {event.title}")
+                continue
+            register_for_event(user=user, event=event)
+            self._log(True, "event registration", f"{user.username} -> {event.title}")
 
     def _seed_notifications(self, users):
         """Sample bell content (not real notify() calls — these don't
