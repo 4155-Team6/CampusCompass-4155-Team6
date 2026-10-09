@@ -45,6 +45,12 @@
     <p>
       <label><input type="checkbox" name="past" value="1" {% if show_past %}checked{% endif %}> Include past events</label>
     </p>
+    <div class="cc-chips" role="group" aria-label="Filter by event type">
+      <button type="submit" name="type" value="" class="cc-chip" aria-pressed="{% if not selected_type %}true{% else %}false{% endif %}">All</button>
+      {% for value, label in event_type_choices %}
+        <button type="submit" name="type" value="{{ value }}" class="cc-chip" aria-pressed="{% if selected_type == value %}true{% else %}false{% endif %}">{{ label }}</button>
+      {% endfor %}
+    </div>
     <button type="submit" class="cc-button">Apply</button>
   </form>
 
@@ -64,7 +70,7 @@
       </ul>
     {% endfor %}
   {% else %}
-    <p class="cc-muted">Nothing scheduled{% if query or selected_club_id %} matching that search{% endif %}.</p>
+    <p class="cc-muted">Nothing scheduled{% if query or selected_club_id or selected_type %} matching that search{% endif %}.</p>
   {% endif %}
 
   <div class="cc-actions">

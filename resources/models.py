@@ -639,12 +639,26 @@ class Event(models.Model):
     ``Report``'s FINDING-1 pattern: the plan says a departed creator's
     events archive with their data intact rather than disappearing, so the
     event must outlive the FK.
+
+    ``event_type`` (feature/event-type-filter) is a flat category — Food,
+    Study, Social, Outdoors, Career or Other — not the same thing as a
+    ``Resource`` ``Category``: resources are rated by ``rank_tier`` for
+    Near Me scoring, events aren't ranked at all, they're just filtered on
+    the Events tab and the map.
     """
 
     class Status(models.TextChoices):
         ACTIVE = "active", "Active"
         ARCHIVED = "archived", "Archived"
         CANCELLED = "cancelled", "Cancelled"
+
+    class EventType(models.TextChoices):
+        FOOD = "food", "Food"
+        STUDY = "study", "Study"
+        SOCIAL = "social", "Social"
+        OUTDOORS = "outdoors", "Outdoors"
+        CAREER = "career", "Career"
+        OTHER = "other", "Other"
 
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="events")
     created_by = models.ForeignKey(
@@ -656,6 +670,7 @@ class Event(models.Model):
     )
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
+    event_type = models.CharField(max_length=20, choices=EventType.choices, default=EventType.OTHER)
     building = models.ForeignKey(
         Building,
         on_delete=models.SET_NULL,

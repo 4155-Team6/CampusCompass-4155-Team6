@@ -1341,6 +1341,7 @@ EVENTS = [
     {
         "club": "Charlotte Robotics Club",
         "title": "Intro to Arduino Workshop",
+        "event_type": "study",
         "description": "Hands-on workshop for beginners, no experience needed.",
         "building": "EPIC",
         "location_detail": "Room 2100",
@@ -1354,6 +1355,7 @@ EVENTS = [
     {
         "club": "Charlotte Robotics Club",
         "title": "Robotics Officer Planning Meeting",
+        "event_type": "career",
         "description": "Officers-only meeting to plan next semester's build schedule.",
         "building": "EPIC",
         "location_detail": "Room 2104",
@@ -1367,6 +1369,7 @@ EVENTS = [
     {
         "club": "Charlotte Hiking Society",
         "title": "Crowders Mountain Day Hike",
+        "event_type": "outdoors",
         "description": "Carpool leaves from campus at 8am, moderate difficulty trail.",
         "building": None,
         "location_detail": "Meet at Student Union circle",
@@ -1380,6 +1383,7 @@ EVENTS = [
     {
         "club": "Charlotte Hiking Society",
         "title": "Gear Swap & Info Session",
+        "event_type": "social",
         "description": "Bring gear you don't need, take what you do. Open to all.",
         "building": "Popp Martin Student Union",
         "location_detail": "Lobby",
@@ -1393,6 +1397,7 @@ EVENTS = [
     {
         "club": "Culinary Creators Club",
         "title": "Monthly Potluck",
+        "event_type": "food",
         "description": "Bring a dish, any cuisine welcome.",
         "building": "Cone University Center",
         "location_detail": "Multipurpose Room",
@@ -1406,6 +1411,7 @@ EVENTS = [
     {
         "club": "Debate & Discourse Society",
         "title": "Weekly Debate Night",
+        "event_type": "study",
         "description": "This week's topic: campus parking policy. Open floor after.",
         "building": "Fretwell",
         "location_detail": "Room 128",
@@ -1419,6 +1425,7 @@ EVENTS = [
     {
         "club": "Debate & Discourse Society",
         "title": "Regional Tournament Watch Party",
+        "event_type": "social",
         "description": "Live-streaming the regional finals with snacks.",
         "building": "Fretwell",
         "location_detail": "Room 118",
@@ -1432,6 +1439,7 @@ EVENTS = [
     {
         "club": "Sustainability Action Group",
         "title": "Campus Cleanup Day",
+        "event_type": "outdoors",
         "description": "Gloves and bags provided, meet at the quad.",
         "building": None,
         "location_detail": "West Main Quad",
@@ -1445,6 +1453,7 @@ EVENTS = [
     {
         "club": "Sustainability Action Group",
         "title": "Composting 101",
+        "event_type": "study",
         "description": "Learn how campus composting works and how to start your own.",
         "building": "Colvard",
         "location_detail": "Room 109",
@@ -1458,6 +1467,7 @@ EVENTS = [
     {
         "club": "Culinary Creators Club",
         "title": "Knife Skills Class",
+        "event_type": "food",
         "description": "Cancelled — instructor unavailable, will reschedule.",
         "building": "Cone University Center",
         "location_detail": "Kitchen Lab",

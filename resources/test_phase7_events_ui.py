@@ -104,6 +104,26 @@ def test_events_list_empty_state(client):
     assert "Nothing scheduled" in client.get(reverse("events")).content.decode()
 
 
+@pytest.mark.django_db
+def test_events_list_type_filter_chips(client):
+    """feature/event-type-filter, item 6: ?type= narrows the list to one
+    EventType, an unrecognized value is ignored rather than erroring or
+    matching nothing, and the chips report their own pressed state."""
+    club, organizer = _approved_club()
+    _event(club, organizer, title="Study Session", event_type=Event.EventType.STUDY)
+    _event(club, organizer, title="Food Truck Rally", event_type=Event.EventType.FOOD)
+
+    study_only = client.get(reverse("events"), {"type": "study"}).content.decode()
+    unfiltered = client.get(reverse("events")).content.decode()
+    bogus_type = client.get(reverse("events"), {"type": "not-a-real-type"}).content.decode()
+
+    assert "Study Session" in study_only
+    assert "Food Truck Rally" not in study_only
+    assert 'name="type" value="study" class="cc-chip" aria-pressed="true"' in study_only
+    assert "Study Session" in unfiltered and "Food Truck Rally" in unfiltered
+    assert "Study Session" in bogus_type and "Food Truck Rally" in bogus_type
+
+
 # --- event_detail ------------------------------------------------------------
 
 
@@ -228,6 +248,7 @@ def test_event_create_view_creates_an_event_for_an_officer(client):
         {
             "title": "New Workshop",
             "description": "",
+            "event_type": Event.EventType.STUDY,
             "building": building.pk,
             "location_detail": "",
             "start_time": start.strftime("%Y-%m-%dT%H:%M"),
@@ -255,6 +276,7 @@ def test_event_form_rejects_an_end_time_before_the_start_time(client):
         {
             "title": "Backwards",
             "description": "",
+            "event_type": Event.EventType.STUDY,
             "building": building.pk,
             "location_detail": "",
             "start_time": start.strftime("%Y-%m-%dT%H:%M"),
