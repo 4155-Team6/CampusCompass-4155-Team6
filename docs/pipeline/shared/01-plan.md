@@ -445,3 +445,406 @@ outdoor bench or a standalone lot, it keeps its own map pin, and it appears in i
 own section in search results. A non-null constraint here would force every
 standalone resource to be invented a fake parent building, and unpicking that
 after Group C has seeded data means re-seeding everything.
+
+---
+---
+
+# Revision 3 addendum (appended 8 Oct 2026, revised 9 Oct 2026)
+
+> Revision 2 above is unchanged. Everything in this addendum is new work added
+> after the Oct 8 team meeting. Where it overrides a revision-2 statement, the
+> override is listed in section 11 and nowhere else, so history stays intact.
+> Phases 2-8 keep their numbers. Revision 2's "Phase 9 — Stretch" stays as written
+> and remains the holding place for anything not scheduled below. New phases
+> start at 10.
+
+## 9. New phases
+
+### Phase 10 — Tips overhaul
+**Deliverable:** tips are open-ended, typed, expire on their own, and can be marked
+resolved by the community. Reports stay admin-only and flag themselves when stale.
+
+**Tasks**
+1. `[Group A]` Extend `Tip`: `tip_type` (`issue` / `heads_up` / `availability` /
+   `recommendation` / `accessibility`), nullable `availability_signal` (required
+   only when `tip_type` is `availability`), nullable `resource`, nullable
+   `building`, optional `floor_room`, nullable `expires_at`, and `status`
+   (`active` / `resolved` / `expired`). A tip must attach to a resource, a building,
+   or both; a tip with neither is rejected.
+2. `[Group A]` `TipVote` — `user`, `tip`, `kind` (`confirm` / `resolved`),
+   `created_at`, with a unique constraint on (`user`, `tip`): one vote per user per
+   tip, enforced by the database. Changing a vote replaces the row.
+3. `[Group A]` Resolution rule: a tip becomes `resolved` when either its author casts
+   a `resolved` vote (immediate), or distinct `resolved` votes from other users reach
+   `TIP_RESOLVE_THRESHOLD` (module-level constant, 10). Resolved tips leave active
+   views. A later `confirm` does not reopen a tip; the author or an admin may
+   reactivate it.
+4. `[Group A]` Expiry is applied at query time (`expires_at` null or in the future),
+   so no scheduled job is needed. The form pre-selects a default lifetime by type;
+   the author may choose a different preset (24 hours, 1 week, never) or keep the
+   default. Defaults and confirm-extensions live in one constants block:
+
+   | Type | Default lifetime | A `confirm` vote extends by |
+      |---|---|---|
+   | `availability` | 3 hours | 2 hours |
+   | `issue` | 4 days | 3 days |
+   | `accessibility` | 4 days | 3 days |
+   | `heads_up` | 24 hours | 24 hours |
+   | `recommendation` | no expiry | n/a |
+
+5. `[Group A]` Ranking: the availability bonus uses the most recent `availability`
+   tip that is active and unexpired. Other tip types do not affect the score.
+6. `[Group D]` Reports: any report open longer than `REPORT_STALE_DAYS` is flagged
+   `stale` in the admin queue. Nothing is auto-deleted or auto-closed.
+7. `[Group B]` Tip form with type picker, optional building/resource, expiry choice;
+   badge per type on every tip; Confirm and Resolved buttons showing counts; filter
+   tips by type.
+8. `[Group B]` Tip count on building and resource pins and panels, and a tip-type
+   badge on the pin for the most severe active tip (issue over heads_up over the
+   rest).
+9. `[Group C]` Seed tips of every type, including expired and resolved examples.
+
+**Acceptance criteria**
+- A tip with no availability signal can be created; an `availability` tip without
+  one is rejected. A tip with neither a building nor a resource is rejected.
+- A user's second vote on the same tip replaces the first; two rows never exist.
+- The author's own `resolved` vote closes the tip immediately; for everyone else, 10
+  distinct `resolved` votes close it.
+- An expired tip is absent from panels and Near Me without any job having run.
+- A `confirm` on an availability tip extends its expiry by 2 hours.
+- Tip counts on a building or resource match the number of active tips.
+- A report older than the stale threshold shows a stale flag and is still present.
+
+---
+
+### Phase 11 — Explore, events views and polish
+**Deliverable:** the main view is renamed, events have a calendar and a compact
+list, past events are viewable, and the app has a dark theme.
+
+**Tasks**
+1. `[Group B]` Rename the "Map" navigation item to "Explore" everywhere
+   (nav, titles, PWA manifest shortcut, tests).
+2. `[Group B]` Events: user-selectable month grid, week view, or compact list.
+   The list stays the default on narrow screens. The Events tab also lists study
+   sessions (Phase 14), with a type filter (club events, study sessions, all).
+3. `[Group A]` Past and archived events are a query (`end_time` earlier than now),
+   not a data move. Past events remain viewable in a separate tab and can still
+   appear on the map when the user turns on "show past".
+4. `[Group A]` "Add to calendar": per-event `.ics` download and a Google Calendar
+   link. Applies to club events and study sessions.
+5. `[Group B]` Near Me: category filter applied client-side to the results already
+   returned.
+6. `[Group B]` Dark theme using the existing CSS variables, with a toggle that
+   remembers the choice.
+7. `[Group A]` Separate the notification bell into "Updates" (admissions,
+   promotions, cancellations) so tips never share that list. Tips have their own
+   feed on Explore.
+8. `[Group B]` Promotion notification shown and an unread badge using a
+   `notifications_seen_at` timestamp on the user profile.
+
+**Acceptance criteria**
+- No visible "Map" label remains in the nav.
+- The same event appears consistently in month, week and list views.
+- A past event is hidden by default and appears under the past tab.
+- Downloading an event's `.ics` opens correctly in a calendar app.
+- No tip appears in the Updates list.
+
+---
+
+### Phase 12 — Walking directions
+**Deliverable:** from a building, resource or parking facility, a student can get
+walking directions, first by handing off to a maps app, then in-app.
+
+**Tasks**
+1. `[Group B]` Tier 1: "Directions" button on building, resource and parking
+   panels and on Near Me rows. It opens Google Maps or Apple Maps in walking mode
+   with the destination coordinates; the user's current location is the origin.
+   No new model, no API key.
+2. `[Group A]` `directions_url(lat, lng)` helper returning both URLs, unit-tested.
+3. `[Group A]` Tier 2: server-side endpoint that asks a routing service for a
+   walking route and returns a polyline, distance and duration. The API key stays
+   server-side; results are cached by (origin cell, destination).
+4. `[Group B]` Tier 2: draw the route on the Leaflet map with minutes and miles, a
+   "Clear route" action, and the tier 1 "Open in Maps" button kept as fallback.
+5. `[Group E]` Routing key as an environment variable on Render; fallback if the
+   service is unreachable.
+
+**Acceptance criteria**
+- Tapping Directions on iOS opens Apple Maps and on Android or desktop opens
+  Google Maps, destination pre-filled.
+- With the routing service unreachable, tier 2 shows an error and the tier 1
+  button still works.
+- Route distance and time match the routing service response.
+- No API key appears in any page source or request visible to the browser.
+
+---
+
+### Phase 13 — Building access and open-now
+**Deliverable:** buildings show when students can get in and whether it is open now,
+and ranking uses it. The source is the university's published Building Access
+Schedule (safetyandsecurity.charlotte.edu), which lists door access, not staffed
+service hours. The app labels it "Access", never "Hours".
+
+**Tasks**
+1. `[Group C]` Load the published Building Access Schedule for the regular term,
+   for University break periods, and the holiday rule (all buildings restricted),
+   recording the source URL and the date retrieved. A hand-transcribed seed already
+   exists in `access_schedule_data.py` (36 of the 54 seeded buildings; page URL
+   `safetyandsecurity.charlotte.edu/building-access-schedules/`); Group C
+   verifies it against the live page. Buildings that are not on that page (for example
+   Atkins, the Student Union, Cone) take their hours from that facility's own published
+   page, with its URL. `service_hours_data.py` already holds weekly hours for the food
+   places (from the dining feed), the Rec Center and Belk (urec.charlotte.edu/hours,
+   with its own break periods) and Prospector (team-supplied).
+2. `[Group A]` `BuildingAccessWindow` — `building`, `schedule_type` (`term` /
+   `break`), `day_type` (weekday, weekend, or a specific day for exceptions such as
+   Price Counseling Center), `start_time`, `end_time`, `access_level`
+   (`open` / `id_required` / `restricted`), optional `note` (for example "closed
+   noon to 1pm"). Existing `typical_open_time` / `typical_close_time` stay as a
+   fallback for buildings with no windows.
+3. `[Group A]` `CalendarPeriod` — `name`, `kind` (`break` / `holiday`), `start_date`,
+   `end_date`, `source`, editable by admins in the Django admin so breaks and
+   holidays can be added without a deploy. On a given date the order of precedence
+   is holiday, then break, then term. Seeded from the Registrar's Fall 2026 to
+   Summer 2027 calendar (`access_schedule_data.py`). Dates the Registrar lists as
+   "No Classes" but not "University Closed" (for example the 12-13 Oct student
+   recess) are seeded as breaks flagged unconfirmed, since the access page does not
+   say whether its break table applies to them.
+4. `[Group A]` `access_now(building, at)` returning `open`, `id_required` or
+   `restricted`, plus `changes_soon` (within 30 minutes). `closed_penalty` applies
+   only when access is `restricted`; `id_required` carries no penalty because
+   students carry a 49er ID.
+5. `[Group B]` Status on pins and panels, for example "Open to all until 7:30pm,
+   49er ID until 10pm", and a changes-soon label.
+
+**Acceptance criteria**
+- Every seeded building has windows with a source URL, or an explicit "access
+  schedule not published" value.
+- At 8pm on a weekday a building with an 7:30pm open-access cutoff reads "49er ID
+  required" and not "closed".
+- During a break period the break schedule applies; on a holiday every building
+  reads restricted.
+- A building with no windows falls back to its typical times.
+- Ranking applies the closed penalty only for `restricted`.
+
+---
+
+### Phase 14 — Friends and study sessions
+**Deliverable:** students add friends, and create or join study sessions tied to a
+place and time, as events people register for.
+
+**Design notes (decided 8-9 Oct)**
+- A study session is a scheduled event people register for. The host picks the
+  time frame.
+- Students can create sessions with no building or resource: a session may be fully
+  online, or in person at a place not listed in the app. Such sessions have no map
+  pin. They live on a dedicated Study page and are also listed in the Events tab, so
+  there is one set of rows with two views.
+- Sessions in a library room reserved through Phase 16 are a separate case: rooms
+  are bookable only in the fixed slots the school publishes. Students can still hold
+  a session in the library outside those rooms, or online.
+- Registering **is** checking in. A registration lasts until the session starts and
+  is what tells everyone how many people are coming.
+- A friend's check-in is visible to you only after you have also checked in to the
+  same session.
+- Open sessions: anyone can join instantly. The host can remove a member; a
+  removed member cannot rejoin.
+- Friends-only sessions are visible only to friends of the host.
+- Group chat is deferred. One-way club announcements are Phase 17.
+- The StudyBud tutorial is a reference for rooms, topics and messages, re-implemented
+  inside Campus Compass; none of its files are copied.
+
+**Tasks**
+1. `[Group D]` `Friendship` — `requester`, `addressee`, `status`
+   (`pending` / `accepted` / `declined`), unique on the pair in either direction.
+   Request, accept, decline and remove; accepted friendships are mutual.
+2. `[Group A]` Study sessions reuse `Event` and `EventRegistration`: nullable
+   `club`, nullable `building` and `location_detail` (a session may have no listed
+   place), `meeting_mode` (`in_person` / `online` / `hybrid`),
+   `event_type = study_group`, `visibility` (`open` / `friends_only`),
+   optional `course_tag`, optional `external_link` (Discord, Zoom or similar;
+   `https` only, stored and rendered with `rel="noopener noreferrer"`). Capacity,
+   waitlist, overlap warnings and notifications come from the existing event logic.
+3. `[Group A]` Host removal reuses `removed_by_officer` semantics: the removed user
+   cannot register again for that session.
+4. `[Group A]` Other ways to join, besides pressing Join: the host invites a friend
+   (friend accepts or declines), and a shareable session link (login required,
+   honours visibility). A separate "studying here now" walk-in is not scheduled;
+   it is parked for team discussion.
+5. `[Group A]` Visibility rule for friends' check-ins enforced in one query helper
+   used by every view.
+6. `[Group A]` Building panel shows "N studying now, M coming up" as aggregate
+   counts only; names appear only under the friend rule. "Studying now" counts
+   registrations for sessions in progress at that building, plus booked rooms in
+   progress once Phase 16 exists.
+7. `[Group B]` Study page (its own tab): browse open sessions and friends' sessions,
+   create a session, see who is coming, Copy link, and Add to calendar. Search by
+   keyword and filter by course tag, date, meeting mode (in person, online, hybrid),
+   building, open spots, and friends' sessions.
+   Sessions also appear in the Events tab (Phase 11) with a type filter; only
+   sessions with a building get a map pin.
+8. `[Group B]` Friends page: search by username, pending requests, friend list.
+9. `[Group A]` Notifications: friend request received/accepted, invited to a session,
+   session reminder, removed from a session, session cancelled.
+10. `[Group A]` Near Me: optional small bonus for a resource where a friend has
+    registered for an upcoming session [confirm].
+
+**Acceptance criteria**
+- A friend request becomes a mutual friendship only after acceptance.
+- A friends-only session is invisible to non-friends everywhere (Explore, Events,
+  Study page, search, and by direct link).
+- A session with no building appears on the Study page and in the Events tab, and
+  not on the map.
+- Searching the Study page by keyword or course tag, and filtering by meeting mode,
+  returns only matching sessions.
+- An open session can be joined instantly; a removed member cannot rejoin.
+- A friend's check-in is hidden until the viewer has also registered.
+- A registration for a session that has not started counts toward the coming total;
+  after the session starts it counts toward "studying now" until it ends.
+- The share link opens the session for an allowed viewer and refuses a disallowed one.
+- An `external_link` that is not `https` is rejected.
+
+---
+
+### Phase 15 — Demo data generator
+**Deliverable:** one command produces a realistic demo dataset that always has
+activity "right now". Built incrementally and started in week 9: each phase adds its
+own section to the generator in the same pull request that adds its models, so
+demo data and test fixtures exist from the start rather than at the end.
+
+**Tasks**
+1. `[Group C]` Management command with a fixed random seed: 10-15 clearly fictional
+   test users, friendships, tips of every type with spread timestamps and votes,
+   clubs, events, study sessions, check-ins, study rooms and bookings. All marked
+   demo-only.
+2. `[Group C]` Times are stored as offsets from the moment the command runs, with a
+   `--refresh` option that re-bases them, so the demo always has sessions in
+   progress, sessions coming up, and rooms free and booked.
+3. `[Group E]` Extend the drift checker to cover the new tables; tests for the
+   generator being repeatable and idempotent.
+
+**Acceptance criteria**
+- Running the command twice on an empty database yields identical data.
+- Running it on a populated database creates no duplicates.
+- Every generated user is visibly fictional.
+- After `--refresh`, at least one study session is in progress at Atkins Library.
+
+---
+
+### Phase 16 — Bookable study rooms
+**Deliverable:** the school (an admin) publishes study rooms in a building; students
+reserve a room in fixed 30-minute slots running from the building's opening time to
+its closing time, so several groups can share one room at different times. Students
+do not choose their own hours. Depends on Phase 13: slots can only be generated
+once a building's hours are known. If a building's hours cannot be found, rooms
+there use clearly labelled placeholder hours. Atkins is not on the university's
+access-schedule page, so its hours come from the library's own page. Scheduled
+only after Phase 14 is stable, and only if tests are green.
+
+**Tasks**
+1. `[Group A]` `StudyRoom` — `building`, `name`, `floor`, `capacity`, `amenities`
+   (text), `is_active`, created only through the admin by staff.
+2. `[Group A]` `RoomBooking` — `room`, `user`, nullable `event` (a study session),
+   `start_time`, `end_time`, `status` (`confirmed` / `cancelled`). A Postgres
+   exclusion constraint on (`room`, time range) for confirmed bookings makes
+   overlapping reservations impossible at the database level.
+3. `[Group A]` `RoomBlock` — staff-defined unavailable ranges (maintenance,
+   closures).
+4. `[Group A]` Booking rules in one constants block: slot length 30 minutes
+   (`ROOM_SLOT_MINUTES`), slots generated from the building's structured hours;
+   a booking is one or two consecutive slots, `ROOM_MAX_SLOTS` (2, a total of
+   1 hour); maximum `ROOM_MAX_ADVANCE_DAYS` (14); maximum
+   `ROOM_MAX_ACTIVE_BOOKINGS` per user (3).
+5. `[Group B]` Building panel for a building with rooms: "Open rooms" list for a
+   chosen day, showing each room's free and taken 30-minute slots, with a slot
+   picker and a "my bookings" view with cancel.
+6. `[Group A]` A study session may be attached to a booking, so the session's
+   location is the room.
+7. `[Group A]` Notifications: booking confirmed, cancelled by staff, reminder.
+8. `[Group C]` Seed about 10 clearly fictional demo rooms in Atkins Library and a
+   few elsewhere, with bookings spread across the day. These are placeholders, not
+   the library's real inventory.
+
+**Acceptance criteria**
+- A staff user can create a room; a student cannot.
+- Two groups can book the same room at non-overlapping times; an overlapping
+  booking is rejected even if two requests arrive together.
+- Only slots inside the building's opening hours can be booked; a booking with
+  free-form start or end times is rejected.
+- A booking over the maximum number of slots, too far ahead, or past the per-user
+  limit is rejected with a clear message.
+- Cancelling a booking frees the slot immediately.
+- The open-rooms list for a time frame excludes booked and blocked rooms.
+- Every demo room and booking is labelled as a demo reservation, not an official
+  one.
+
+---
+
+### Phase 17 — Club announcements
+**Deliverable:** officers post one-way announcements to their members, as the
+foundation for later messaging. Group chat itself stays deferred.
+
+**Tasks**
+1. `[Group D]` `ClubAnnouncement` — `club`, `author`, `title`, `body`, `pinned`,
+   `audience` (`members` / `public`), `created_at`.
+2. `[Group D]` Permission: a new `can_post_announcements` flag on `ClubRole`.
+3. `[Group A]` Posting an announcement notifies the audience in Updates.
+4. `[Group B]` Announcements list on the club page, with pinned items first.
+5. `[Group D]` Subject to rate limiting and the report queue like tips.
+
+**Acceptance criteria**
+- A member without the permission cannot post.
+- A members-only announcement is invisible to non-members.
+- Posting creates one notification per member and none for the author.
+- A pinned announcement sorts above newer unpinned ones.
+
+---
+
+## 10. Suggested sequencing
+
+Dates come from the course schedule and the instructor's "Suggested Project Progress:
+Weeks 8-13" announcement (posted 7 Oct). Week 9 video is due 15 Oct, 5:15pm. The
+instructor expects: week 9 core feature development; week 10 feature completion and
+full integration, with most major or three core features working end to end (UI,
+backend, database, result); week 11 testing and bug fixing, with tests and GitHub
+issues shown; week 12 refinement and finalization; week 13 final project readiness.
+
+| Week (starts) | Instructor focus | Our work |
+|---|---|---|
+| 9 (12 Oct) | Core feature development; week 9 video | Video using features that already work; Phase 10 tips; Phase 12 tier 1; Explore rename; start Phase 14 models; **start Phase 15: generator with users, friendships and tips** |
+| 10 (19 Oct) | Feature completion, full integration | Phase 14 friends, study sessions, Study page (generator gains sessions and check-ins); Phase 11 calendar views and `.ics`; Phase 13 access schedules |
+| 11 (26 Oct) | Testing and bug fixing | Tests for Phases 10-14 against generated data, with GitHub issues; bug fixes |
+| 12 (2 Nov) | Refinement and finalization | Phase 12 tier 2; dark theme; UI polish and error handling; Phases 16 and 17 only if tests are green |
+| 13 (9 Nov) | Final readiness | Feature freeze on 9 Nov: bug fixes only, clean-clone check, README, release tag, poster and presentation |
+
+Cut order if time runs short: Phase 17, Phase 16, tier 2 routing, Near Me friend
+bonus. Feature freeze means no new features after 9 Nov, only bug fixes, testing and
+release prep.
+
+## 11. Revision log (what this addendum changes)
+
+| Revision 2 statement | Now |
+|---|---|
+| Buildings "can be favourited and reported but not tipped or rated" | Buildings may receive tips (Phase 10). Rating is still not supported. |
+| Tip `availability_signal` is required and attaches to resources only | Optional, and only required for `availability` tips; a tip attaches to a resource, a building, or both. |
+| Events tab has "no month grid" | A month/week/list choice is added (Phase 11). |
+| "Walking directions and turn-by-turn routing" are out of scope | Walking directions (not turn-by-turn) are in scope (Phase 12). |
+| Phase 9 "walking ETA from a routing API" is stretch | Delivered in Phase 12 tier 2. |
+| Notifications: one rolling list | Updates list stays; tips get a separate feed. |
+| Building `hours` is free text with optional typical open and close times | Structured access windows per building, term and break, with typical times kept as a fallback (Phase 13). |
+| Seed has 44 buildings | 54 buildings: 8 access-page buildings plus Hickory and Cedar added from PaTS data; 25 food places with weekly hours (2026-10-09). |
+| Clubs are the only source of events | Study sessions are events with no club (Phase 14), shown on a Study page and in the Events tab. |
+
+Still out of scope: live parking data from PaTS (a request is pending), photos on
+tips, crowd heat on pins, class-schedule import, group chat, turn-by-turn routing,
+integrating the library's real reservation system.
+
+## 12. Dates that matter
+
+| Date | What |
+|---|---|
+| 15 Oct, 5:15pm | Week 9: one recorded video, 10 minutes maximum, all members participate |
+| 9 Nov | Feature freeze (decided 9 Oct); end of weeks 8-13 design and implementation |
+| 16 Nov | Final project submission, project presentations, poster submission |
+| 30 Nov | Peer review |
+| 8 Dec, 2:00-4:30pm | Poster presentations |
