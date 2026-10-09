@@ -26,6 +26,7 @@ class EventForm(forms.ModelForm):
         fields = (
             "title",
             "description",
+            "event_type",
             "building",
             "location_detail",
             "start_time",

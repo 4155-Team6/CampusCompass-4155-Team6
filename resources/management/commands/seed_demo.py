@@ -10,6 +10,7 @@ Usage:
     python manage.py seed_demo
 """
 
+from datetime import time as dtime
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -91,6 +92,9 @@ class Command(BaseCommand):
                 "building_type": row.get("building_type", ""),
                 "description": row.get("description", ""),
                 "arcgis_objectid": row.get("arcgis_objectid"),
+                "hours": row.get("hours", ""),
+                "typical_open_time": self._parse_time(row.get("typical_open_time")),
+                "typical_close_time": self._parse_time(row.get("typical_close_time")),
             }
             building, created = Building.objects.get_or_create(
                 name=row["name"],
@@ -126,6 +130,7 @@ class Command(BaseCommand):
             fields = {
                 "floor": row.get("floor") or "",
                 "description": row.get("description", ""),
+                "hours": row.get("hours", ""),
                 "building": building,
             }
             # Standalone resources (no building) carry their own coordinates.
@@ -292,6 +297,7 @@ class Command(BaseCommand):
 
             fields = {
                 "description": row.get("description", ""),
+                "event_type": row.get("event_type", Event.EventType.OTHER),
                 "building": building,
                 "location_detail": row.get("location_detail", ""),
                 "start_time": start_time,
@@ -375,6 +381,11 @@ class Command(BaseCommand):
                 user=user, defaults={"notifications_seen_at": now}
             )
             self._log(created, "notification state", user.username, updated=not created)
+
+    @staticmethod
+    def _parse_time(value):
+        """ "HH:MM" string from the seed file -> datetime.time (None stays None)."""
+        return dtime.fromisoformat(value) if value else None
 
     def _apply_fields(self, obj, fields):
         """Copy seed-file values onto an existing row. Returns True if saved."""

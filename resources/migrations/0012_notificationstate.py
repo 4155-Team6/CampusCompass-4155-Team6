@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('resources', '0010_event_eventregistration'),
+        ('resources', '0011_event_event_type'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

@@ -609,3 +609,57 @@ main {
   font-size: 0.85rem;
   text-align: center;
 }
+
+/* Filter chips: shared by the Events tab's type filter (plain submit
+   buttons within the existing GET form) and the map's category/event
+   filters (JS-driven, aria-pressed toggled on click). */
+.cc-chips {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+
+.cc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.cc-chip svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--chip-color, currentColor);
+}
+
+.cc-chip[aria-pressed="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* display: inline-flex above would otherwise override the hidden attribute. */
+.cc-chip[hidden] {
+  display: none;
+}
+
+.cc-chip--clear {
+  background: transparent;
+  color: var(--ink-3);
+  text-decoration: underline;
+}
+
+.cc-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

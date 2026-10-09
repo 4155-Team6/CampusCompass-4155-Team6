@@ -2947,7 +2947,10 @@ def test_map_lists_filtered_pins_as_text_even_with_no_search_query():
     matching everything (confirmed by the lack of a query-emptiness branch
     inside renderResults() itself, aside from its own no-results message)."""
     code = _map_js_code()
-    assert code.count("query || hasFilter()) renderResults();") == 4
+    # 4 original call sites (onFilterChange, closeOpenPanel, closeNearMe, the
+    # search input handler) plus toggleEventsOnly's fall-through when the
+    # Events toggle is switched back off (item 6).
+    assert code.count("query || hasFilter()) renderResults();") == 5
     # No leftover call site still gating on query alone.
     assert "if (query) renderResults();" not in code
 
