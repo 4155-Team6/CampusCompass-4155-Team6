@@ -46,6 +46,7 @@ from .models import (
     Notification,
     NotificationState,
     Resource,
+    Tip,
 )
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
 from .student_forms import TipForm
@@ -170,6 +171,11 @@ def submit_tip(request, pk):
         try:
             create_tip(
                 user=request.user,
+                # Placeholder until master Phase 10 task 7 (Group B) replaces
+                # this form with a real type picker — this keeps today's
+                # availability-only form working under the new required
+                # tip_type parameter without changing its behaviour.
+                tip_type=Tip.TipType.AVAILABILITY,
                 resource=resource,
                 availability_signal=form.cleaned_data["availability_signal"],
                 text=form.cleaned_data["text"],

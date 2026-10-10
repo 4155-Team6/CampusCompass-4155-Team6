@@ -1244,20 +1244,31 @@ def test_rank_resources_reads_the_most_recent_tip():
 
 
 @pytest.mark.django_db
-def test_rank_resources_ignores_a_tip_older_than_the_recent_window():
-    """A-2 accept criterion (07-pwa-and-phase6-plan.md): a tip outside
-    tips.RECENT_WINDOW scores neutral, the same as no tip at all — not
-    just "the latest tip always counts forever"."""
+def test_rank_resources_ignores_an_expired_tip():
+    """Phase 10 overhaul: a tip's own expires_at (not a fixed recent-window
+    cutoff) decides how current it is — an expired tip scores neutral, the
+    same as no tip at all, not just "the latest tip always counts forever"."""
     food = Category.objects.create(name="Food", rank_tier=2)
     cafe = _resource_minutes_away("Café", food, 1)
     user = get_user_model().objects.create_user(username="tipper")
     now = timezone.now()
     stale = Tip.objects.create(user=user, resource=cafe, availability_signal="full")
-    Tip.objects.filter(pk=stale.pk).update(
-        created_at=now - ranking.RECENT_AVAILABILITY_WINDOW - datetime.timedelta(minutes=1)
-    )
+    Tip.objects.filter(pk=stale.pk).update(expires_at=now - datetime.timedelta(minutes=1))
 
     [result] = ranking.rank_resources(*_ORIGIN, now=now)
+
+    assert result.availability is None
+
+
+@pytest.mark.django_db
+def test_rank_resources_ignores_a_resolved_tip():
+    food = Category.objects.create(name="Food", rank_tier=2)
+    cafe = _resource_minutes_away("Café", food, 1)
+    user = get_user_model().objects.create_user(username="tipper")
+    resolved = Tip.objects.create(user=user, resource=cafe, availability_signal="full")
+    Tip.objects.filter(pk=resolved.pk).update(status=Tip.Status.RESOLVED)
+
+    [result] = ranking.rank_resources(*_ORIGIN)
 
     assert result.availability is None
 

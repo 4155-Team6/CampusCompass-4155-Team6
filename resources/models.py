@@ -21,9 +21,11 @@ and that is by design, not a gap.
 """
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 
 class Category(models.Model):
@@ -506,66 +508,160 @@ class NotificationState(models.Model):
 # ---------------------------------------------------------------------------
 
 
+# Tip.clean()/save() message constants (Phase 10). Defined here, not in
+# tips.py, so resources.tips can import them (it already imports Tip from
+# here) without models.py importing back from tips.py, which would be
+# circular.
+TIP_REQUIRES_RESOURCE_OR_BUILDING = "A tip must be about a resource, a building, or both."
+TIP_AVAILABILITY_SIGNAL_REQUIRED = "An availability tip needs an availability signal."
+
+
+class TipQuerySet(models.QuerySet):
+    def not_expired(self, *, now=None):
+        now = now or timezone.now()
+        return self.filter(models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=now))
+
+    def active(self, *, now=None):
+        """Status active *and* not expired — "active views" per the plan.
+        Always recomputed from ``expires_at`` vs. "now"; ``status`` is never
+        flipped to ``"expired"`` by any code in this phase (see ``Tip``'s
+        and ``resources/tips.py``'s docstrings) — there is deliberately no
+        job that does that.
+        """
+        return self.filter(status=Tip.Status.ACTIVE).not_expired(now=now)
+
+
 class Tip(models.Model):
-    """A student's availability report for a resource.
+    """A student's report about a resource, a building, or both (Phase 10
+    overhaul — previously resources only, availability only).
 
-    Tips attach to resources only, not buildings or parking (per the plan).
-    The most recent *recent enough* tip's ``availability_signal`` is wired
-    into the Phase 4 Near Me ranking via ``tips.latest_signals`` (bulk, one
-    query for however many resources are being ranked) and
-    ``ranking.rank_resources``.
+    A tip now has a ``tip_type``: an availability signal, an issue report, a
+    heads-up, a recommendation, or an accessibility note. Only an
+    ``availability`` tip requires ``availability_signal``; every tip type
+    requires at least one of ``resource``/``building``. Both invariants are
+    enforced twice, in ``Meta.constraints`` (so no path, including the ORM
+    or the admin shell, can ever write an invalid row) and in ``clean()``/
+    ``save()`` (so a form shows a normal validation error instead of an
+    ``IntegrityError`` traceback) — see ``resources/tips.py``'s module
+    docstring for why a tip's business rules live there, not here.
 
-    ``resource`` deliberately keeps Django's default reverse accessor
-    (``resource.tip_set``) rather than a custom ``related_name``:
+    A tip expires on its own: ``expires_at`` is compared against "now" at
+    read time (``Tip.objects.active()``), never flipped by a scheduled job.
+    ``status="expired"`` exists in the choices for schema completeness but
+    nothing in this phase's code ever writes it — see ``tips.py``.
+
+    ``resource``/``building`` both ``CASCADE``: a tip attached to both
+    disappears if either parent is deleted, rather than risk a null/null row
+    that violates the "at least one" invariant through a delete that
+    bypasses ``create_tip`` entirely. ``resource`` keeps Django's default
+    reverse accessor (``resource.tip_set``), not a custom ``related_name``:
     ``seed_demo``'s ``_seed_tips`` already checks ``hasattr(Resource,
     "tip_set")`` to detect whether this model exists, written ahead of this
-    model landing.
+    model landing. ``building`` gets ``related_name="tips"`` — a separate
+    accessor on a different model, not a collision with ``user.tips``.
 
     Ordering by ``-created_at`` means ``resource.tip_set.first()`` always
     gives the latest tip without an extra query.
     """
+
+    class TipType(models.TextChoices):
+        ISSUE = "issue", "Issue"
+        HEADS_UP = "heads_up", "Heads up"
+        AVAILABILITY = "availability", "Availability"
+        RECOMMENDATION = "recommendation", "Recommendation"
+        ACCESSIBILITY = "accessibility", "Accessibility"
 
     class AvailabilitySignal(models.TextChoices):
         EMPTY = "empty", "Empty — plenty of space"
         MODERATE = "moderate", "Moderate — some space"
         FULL = "full", "Full — no space available"
 
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        RESOLVED = "resolved", "Resolved"
+        EXPIRED = "expired", "Expired"  # reserved; never written — see docstring
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="tips",
     )
+    tip_type = models.CharField(
+        max_length=20,
+        choices=TipType.choices,
+        default=TipType.AVAILABILITY,
+    )
     resource = models.ForeignKey(
         Resource,
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
     )
+    building = models.ForeignKey(
+        Building,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="tips",
+    )
+    floor_room = models.CharField(max_length=100, blank=True)
     text = models.TextField(blank=True)
     availability_signal = models.CharField(
         max_length=10,
         choices=AvailabilitySignal.choices,
+        null=True,
+        blank=True,
     )
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.ACTIVE,
+    )
+    expires_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TipQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(resource__isnull=False) | models.Q(building__isnull=False),
+                name="tip_requires_resource_or_building",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(tip_type="availability", availability_signal__isnull=False)
+                | ~models.Q(tip_type="availability"),
+                name="tip_availability_signal_required_for_availability_type",
+            ),
+        ]
 
     def __str__(self) -> str:
-        return (
-            f"{self.user.username} on {self.resource.name}: "
-            f"{self.get_availability_signal_display()}"
-        )
+        place = self.resource.name if self.resource_id else self.building.name
+        return f"{self.user.username} on {place}: {self.get_tip_type_display()}"
 
     def clean(self):
-        # Mirrors save()'s check so Django admin's "Add" form surfaces the
-        # cap as a normal validation error instead of an unhandled
-        # SubmissionLimitExceeded escaping save().
+        # Mirrors save()'s checks so Django admin's "Add" form surfaces each
+        # as a normal validation error instead of an unhandled exception —
+        # the submission-cap check only applies on creation
+        # (self._state.adding), but the two structural checks below hold on
+        # every save, add or edit: they describe what a tip *is*, not
+        # something that only matters once.
         super().clean()
+        if not self.resource_id and not self.building_id:
+            raise ValidationError(TIP_REQUIRES_RESOURCE_OR_BUILDING)
+        if self.tip_type == self.TipType.AVAILABILITY and not self.availability_signal:
+            raise ValidationError(TIP_AVAILABILITY_SIGNAL_REQUIRED)
         if self._state.adding and self.user_id:
             from resources.rate_limit import assert_can_submit
 
             assert_can_submit(self.user)
 
     def save(self, *args, **kwargs):
+        if not self.resource_id and not self.building_id:
+            raise ValidationError(TIP_REQUIRES_RESOURCE_OR_BUILDING)
+        if self.tip_type == self.TipType.AVAILABILITY and not self.availability_signal:
+            raise ValidationError(TIP_AVAILABILITY_SIGNAL_REQUIRED)
         # New tips share the 25-per-7-days cap with reports and club
         # registrations (Phase 5 Task 7), the same way Report.save does.
         # Also enforced in clean() (see above) for the admin's "Add" form.
@@ -574,6 +670,38 @@ class Tip(models.Model):
 
             assert_can_submit(self.user)
         super().save(*args, **kwargs)
+
+
+class TipVote(models.Model):
+    """One user's confirm/resolved vote on a ``Tip`` (Phase 10 Task 2).
+
+    ``(user, tip)`` is unique at the database level: a second vote from the
+    same user on the same tip replaces the row (see
+    ``resources.tips.cast_vote``) rather than creating a second one — there
+    is no way, through this model, to have two rows for the same pair.
+    """
+
+    class Kind(models.TextChoices):
+        CONFIRM = "confirm", "Confirm"
+        RESOLVED = "resolved", "Resolved"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="tip_votes",
+    )
+    tip = models.ForeignKey(Tip, on_delete=models.CASCADE, related_name="votes")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "tip"], name="tipvote_user_tip_unique"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user.username} {self.kind} on tip #{self.tip_id}"
 
 
 class Favorite(models.Model):

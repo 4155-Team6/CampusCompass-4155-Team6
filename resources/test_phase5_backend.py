@@ -45,34 +45,89 @@ def _building(name="Atkins"):
     )
 
 
-# --- create_tip --------------------------------------------------------
+# --- create_tip (Phase 10 overhaul) --------------------------------------
 
 
 @pytest.mark.django_db
 def test_create_tip_records_a_tip():
     resource = _resource()
     user = _user()
-    tip = create_tip(user=user, resource=resource, availability_signal="full", text="Packed.")
+    tip = create_tip(
+        user=user,
+        tip_type="availability",
+        resource=resource,
+        availability_signal="full",
+        text="Packed.",
+    )
     assert tip.pk is not None
     assert tip.user == user
     assert tip.resource == resource
     assert tip.availability_signal == "full"
     assert tip.text == "Packed."
+    assert tip.expires_at is not None  # default lifetime applied
 
 
 @pytest.mark.django_db
-def test_create_tip_strips_surrounding_whitespace_from_text():
+def test_create_tip_strips_surrounding_whitespace_from_text_and_floor_room():
     tip = create_tip(
-        user=_user(), resource=_resource(), availability_signal="empty", text="  spacious  "
+        user=_user(),
+        tip_type="availability",
+        resource=_resource(),
+        availability_signal="empty",
+        text="  spacious  ",
+        floor_room="  3rd floor  ",
     )
     assert tip.text == "spacious"
+    assert tip.floor_room == "3rd floor"
+
+
+@pytest.mark.django_db
+def test_create_tip_rejects_an_unknown_tip_type():
+    with pytest.raises(ValidationError):
+        create_tip(user=_user(), tip_type="bogus", resource=_resource())
+    assert Tip.objects.count() == 0
 
 
 @pytest.mark.django_db
 def test_create_tip_rejects_an_unknown_signal():
     with pytest.raises(ValidationError):
-        create_tip(user=_user(), resource=_resource(), availability_signal="bogus")
+        create_tip(
+            user=_user(), tip_type="availability", resource=_resource(), availability_signal="bogus"
+        )
     assert Tip.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_create_tip_rejects_a_missing_signal_for_an_availability_tip():
+    with pytest.raises(ValidationError):
+        create_tip(user=_user(), tip_type="availability", resource=_resource())
+    assert Tip.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_create_tip_rejects_neither_resource_nor_building():
+    with pytest.raises(ValidationError):
+        create_tip(user=_user(), tip_type="issue", text="no target")
+    assert Tip.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_create_tip_accepts_a_building_only():
+    building = _building()
+    tip = create_tip(user=_user(), tip_type="issue", building=building, text="door jammed")
+    assert tip.resource_id is None
+    assert tip.building == building
+
+
+@pytest.mark.django_db
+def test_create_tip_ignores_a_signal_passed_for_a_non_availability_type():
+    tip = create_tip(
+        user=_user(),
+        tip_type="recommendation",
+        resource=_resource(),
+        availability_signal="full",  # ignored — recommendations don't carry a signal
+    )
+    assert tip.availability_signal is None
 
 
 @pytest.mark.django_db
@@ -82,9 +137,45 @@ def test_create_tip_shares_the_rate_limit_with_reports_and_club_registrations():
     resource = _resource()
     user = _user()
     for _ in range(25):
-        create_tip(user=user, resource=resource, availability_signal="empty")
+        create_tip(
+            user=user, tip_type="availability", resource=resource, availability_signal="empty"
+        )
     with pytest.raises(SubmissionLimitExceeded):
-        create_tip(user=user, resource=resource, availability_signal="empty")
+        create_tip(
+            user=user, tip_type="availability", resource=resource, availability_signal="empty"
+        )
+
+
+# --- create_tip: expiry presets --------------------------------------------
+
+
+@pytest.mark.django_db
+def test_create_tip_default_preset_uses_the_type_default_lifetime():
+    from resources.tips import TIP_DEFAULT_LIFETIME
+
+    tip = create_tip(user=_user(), tip_type="issue", resource=_resource(), text="jammed door")
+
+    expected = tip.created_at + TIP_DEFAULT_LIFETIME[Tip.TipType.ISSUE]
+    assert abs((tip.expires_at - expected).total_seconds()) < 2
+
+
+@pytest.mark.django_db
+def test_create_tip_never_preset_means_no_expiry_even_for_a_type_with_a_default():
+    tip = create_tip(user=_user(), tip_type="heads_up", resource=_resource(), expiry_preset="never")
+    assert tip.expires_at is None
+
+
+@pytest.mark.django_db
+def test_create_tip_recommendation_has_no_expiry_by_default():
+    tip = create_tip(user=_user(), tip_type="recommendation", resource=_resource())
+    assert tip.expires_at is None
+
+
+@pytest.mark.django_db
+def test_create_tip_rejects_an_unknown_expiry_preset():
+    with pytest.raises(ValidationError):
+        create_tip(user=_user(), tip_type="issue", resource=_resource(), expiry_preset="bogus")
+    assert Tip.objects.count() == 0
 
 
 # --- latest_signals ------------------------------------------------------
@@ -96,8 +187,12 @@ def test_latest_signals_is_one_query_covering_several_resources():
     empty_resource = _resource("Empty room")
     full_resource = _resource("Full room")
     untouched = _resource("No tips room")
-    create_tip(user=user, resource=empty_resource, availability_signal="empty")
-    create_tip(user=user, resource=full_resource, availability_signal="full")
+    create_tip(
+        user=user, tip_type="availability", resource=empty_resource, availability_signal="empty"
+    )
+    create_tip(
+        user=user, tip_type="availability", resource=full_resource, availability_signal="full"
+    )
 
     signals = latest_signals([empty_resource.pk, full_resource.pk, untouched.pk])
 
@@ -110,8 +205,10 @@ def test_latest_signals_is_one_query_covering_several_resources():
 def test_latest_signals_keeps_only_the_newest_tip_per_resource():
     user = _user()
     resource = _resource()
-    create_tip(user=user, resource=resource, availability_signal="moderate")
-    create_tip(user=user, resource=resource, availability_signal="full")
+    create_tip(
+        user=user, tip_type="availability", resource=resource, availability_signal="moderate"
+    )
+    create_tip(user=user, tip_type="availability", resource=resource, availability_signal="full")
 
     signal, _reported_at = latest_signals([resource.pk])[resource.pk]
 
@@ -119,19 +216,62 @@ def test_latest_signals_keeps_only_the_newest_tip_per_resource():
 
 
 @pytest.mark.django_db
-def test_latest_signals_excludes_a_tip_older_than_since():
+def test_latest_signals_excludes_an_expired_tip():
     import datetime
 
     from django.utils import timezone
 
     user = _user()
     resource = _resource()
-    tip = create_tip(user=user, resource=resource, availability_signal="full")
-    Tip.objects.filter(pk=tip.pk).update(created_at=timezone.now() - datetime.timedelta(hours=3))
+    tip = create_tip(
+        user=user, tip_type="availability", resource=resource, availability_signal="full"
+    )
+    Tip.objects.filter(pk=tip.pk).update(expires_at=timezone.now() - datetime.timedelta(hours=1))
 
-    signals = latest_signals([resource.pk], since=timezone.now() - datetime.timedelta(hours=2))
+    signals = latest_signals([resource.pk])
 
     assert resource.pk not in signals
+
+
+@pytest.mark.django_db
+def test_latest_signals_excludes_a_resolved_tip():
+    user = _user()
+    resource = _resource()
+    tip = create_tip(
+        user=user, tip_type="availability", resource=resource, availability_signal="full"
+    )
+    Tip.objects.filter(pk=tip.pk).update(status=Tip.Status.RESOLVED)
+
+    signals = latest_signals([resource.pk])
+
+    assert resource.pk not in signals
+
+
+@pytest.mark.django_db
+def test_latest_signals_ignores_non_availability_tip_types():
+    user = _user()
+    resource = _resource()
+    create_tip(user=user, tip_type="issue", resource=resource, text="broken")
+
+    signals = latest_signals([resource.pk])
+
+    assert resource.pk not in signals
+
+
+@pytest.mark.django_db
+def test_latest_signals_never_includes_a_building_only_tip():
+    """A building-attached availability tip has no resource_id, so it
+    can never appear in a resource-keyed result — no special-casing
+    needed, it's simply absent (resources/ranking.py's "buildings never
+    rank" stays true without extra code)."""
+    user = _user()
+    resource = _resource()
+    building = _building()
+    create_tip(user=user, tip_type="availability", building=building, availability_signal="full")
+
+    signals = latest_signals([resource.pk])
+
+    assert signals == {}
 
 
 # --- toggle_favorite -------------------------------------------------------

@@ -22,7 +22,6 @@ from dataclasses import dataclass
 from django.utils import timezone
 
 from .models import Resource
-from .tips import RECENT_WINDOW as RECENT_AVAILABILITY_WINDOW
 from .tips import latest_signals
 from .utils import distance_miles
 
@@ -106,8 +105,9 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
 
     Availability comes from ``tips.latest_signals`` — one bulk query for
     every resource being ranked, not one ``Tip`` query per resource — and
-    only counts a tip within its ``RECENT_WINDOW``; an older tip scores
-    neutral, same as no tip at all.
+    only counts an active, unexpired availability tip (``Tip.expires_at``
+    vs. "now"); a resolved or expired tip scores neutral, same as no tip
+    at all.
     """
     if resources is None:
         resources = Resource.objects.all()
@@ -115,7 +115,7 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
     current_time = now.time()
 
     resource_list = list(resources.select_related("building").prefetch_related("categories"))
-    signals = latest_signals([r.id for r in resource_list], since=now - RECENT_AVAILABILITY_WINDOW)
+    signals = latest_signals([r.id for r in resource_list], now=now)
 
     ranked = []
     for resource in resource_list:
