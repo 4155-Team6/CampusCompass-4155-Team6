@@ -40,6 +40,11 @@
     bell page itself is opened (resources.student_views.notifications_view) —
     read-only here (notification_extras.unread_notification_count), never
     written from a GET on every page.
+    The Clubs link (feature/club-nav-and-search) is the same idea: a
+    small, muted link beside the brand, not a fifth tab. On phones it's
+    dropped rather than squeezed into the bottom bar's four equal slots —
+    club_list stays reachable there through the existing links on Events,
+    Profile and the homepage.
   {% endcomment %}
   {% with current=request.resolver_match.url_name unread=user|unread_notification_count %}
   {% if user.is_authenticated %}
@@ -50,6 +55,7 @@
   {% endif %}
   <nav class="cc-nav" aria-label="Main">
     <a class="cc-nav-brand" href="{% url 'landing' %}">Campus Compass</a>
+    <a class="cc-clubs-link" href="{% url 'club_list' %}"{% if current == "club_list" %} aria-current="page"{% endif %}>Clubs</a>
     <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>
       <span>Map</span>

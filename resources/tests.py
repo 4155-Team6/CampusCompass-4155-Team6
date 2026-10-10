@@ -564,13 +564,18 @@ def test_seed_demo_creates_clubs_with_correct_statuses_and_roles():
     against realistic multi-member data."""
     call_command("seed_demo")
 
-    assert Club.objects.count() == 5
+    assert Club.objects.count() == 8
     approved = set(Club.objects.filter(status=Club.Status.APPROVED).values_list("name", flat=True))
     pending = set(Club.objects.filter(status=Club.Status.PENDING).values_list("name", flat=True))
     assert approved == {
         "Charlotte Robotics Club",
         "Charlotte Hiking Society",
         "Debate & Discourse Society",
+        # One-member clubs so a signed-in non-member (test-0001 isn't in
+        # any of these) sees the non-member club page view.
+        "Charlotte Film Society",
+        "Niner Chess Collective",
+        "Campus Gardening Club",
     }
     assert pending == {"Culinary Creators Club", "Sustainability Action Group"}
 
@@ -592,6 +597,14 @@ def test_seed_demo_creates_clubs_with_correct_statuses_and_roles():
     # approved club, so no other members get added, matching real rules.
     culinary = Club.objects.get(name="Culinary Creators Club")
     assert ClubMembership.objects.filter(club=culinary).count() == 1
+
+    # test-0001 isn't a member of any of the three one-member clubs, so
+    # signing in as that account shows the non-member club page view.
+    one_member_clubs = ["Charlotte Film Society", "Niner Chess Collective", "Campus Gardening Club"]
+    for name in one_member_clubs:
+        club = Club.objects.get(name=name)
+        assert ClubMembership.objects.filter(club=club).count() == 1
+        assert not ClubMembership.objects.filter(club=club, user__username="test-0001").exists()
 
 
 @pytest.mark.django_db
@@ -1731,10 +1744,11 @@ def test_profile_my_clubs_shows_role_and_pending_requests(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_profile_links_to_register_browse_and_sign_out(client):
+def test_profile_links_to_browse_clubs_and_sign_out(client):
+    """Register a club is club_list-only now (feature/club-page-changes)."""
     client.force_login(_student())
     content = client.get(reverse("profile")).content.decode()
-    assert 'href="/clubs/register/"' in content
+    assert 'href="/clubs/register/"' not in content
     assert 'href="/clubs/"' in content
     assert content.count('action="/accounts/logout/"') == 1  # on the page, not in the nav
 
@@ -1994,6 +2008,36 @@ def test_club_list_empty_state(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
+def test_club_list_search_filters_by_name(client):
+    Club.objects.create(name="Robotics Club", status=Club.Status.APPROVED)
+    Club.objects.create(name="Chess Collective", status=Club.Status.APPROVED)
+
+    content = client.get(reverse("club_list"), {"q": "robot"}).content.decode()
+
+    assert "Robotics Club" in content
+    assert "Chess Collective" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_club_list_search_with_no_matches_says_so(client):
+    Club.objects.create(name="Robotics Club", status=Club.Status.APPROVED)
+
+    content = client.get(reverse("club_list"), {"q": "chess"}).content.decode()
+
+    assert 'No clubs match "chess"' in content
+    assert "Robotics Club" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_nav_includes_a_clubs_link(client):
+    content = client.get(reverse("map")).content.decode()
+    assert f'class="cc-clubs-link" href="{reverse("club_list")}"' in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
 def test_register_a_club_link_goes_through_sign_in_when_anonymous(client):
     """BUG-4: registration is reachable without typing a URL."""
     content = client.get(reverse("club_list")).content.decode()
@@ -2011,9 +2055,21 @@ def test_register_a_club_link_goes_straight_to_the_form_when_signed_in(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-@pytest.mark.parametrize("url", ["/", "/events/"])
-def test_landing_and_events_link_to_club_registration(client, url):
-    assert "/clubs/register/" in client.get(url).content.decode()
+def test_landing_still_links_to_club_registration(client):
+    """Landing keeps its own register-club link on this branch — a
+    separate piece of work (fix/home-login-button) retires it there too,
+    in favour of a Log in link for anonymous visitors."""
+    assert "/clubs/register/" in client.get("/").content.decode()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_register_a_club_is_club_list_only_not_events_or_profile(client):
+    """Register a club moved to being club_list-only (owner decision)."""
+    assert "/clubs/register/" not in client.get("/events/").content.decode()
+    client.force_login(_student())
+    assert "/clubs/register/" not in client.get(reverse("profile")).content.decode()
+    assert "/clubs/register/" in client.get(reverse("club_list")).content.decode()
 
 
 @pytest.mark.django_db
@@ -2043,9 +2099,12 @@ def test_club_detail_shows_member_count_and_the_viewers_own_status(client):
     assert "1 member" in anonymous
     assert "You're" not in anonymous
     assert "Join request pending" not in anonymous
-    # No member list: other members' names never appear.
+    # The officer list is public (feature/club-page-changes) — the
+    # president's name shows, but never their username, and the full
+    # roster (which would include the requester, if they were active) stays
+    # hidden from a non-member.
+    assert "Zelda" in anonymous
     assert "quux" not in anonymous
-    assert "Zelda" not in anonymous
 
     client.force_login(president)
     assert "You're President" in client.get(url).content.decode()
@@ -2054,7 +2113,7 @@ def test_club_detail_shows_member_count_and_the_viewers_own_status(client):
     content = client.get(url).content.decode()
     assert "Join request pending" in content
     assert "quux" not in content
-    assert "Zelda" not in content
+    assert "Zelda" in content  # still just the public officer list
 
 
 # ---------------------------------------------------------------------------
@@ -2285,17 +2344,48 @@ def test_president_approves_a_request_from_the_manage_section(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-@pytest.mark.parametrize("viewer", ["outsider", "requester", "member", "removed", "staff"])
-def test_viewers_without_approve_or_manage_see_no_member_data(client, viewer):
+@pytest.mark.parametrize("viewer", ["outsider", "requester", "removed", "staff"])
+def test_non_active_viewers_see_officers_but_not_the_full_roster_or_manage(client, viewer):
+    """Officers are public now (feature/club-page-changes: "I'd show
+    officers and a member count to everyone"); the full roster is still
+    member-only, and Manage is still officer-only. None of these four are
+    an active member of the club."""
     club, people = _p6_club()
     client.force_login(people[viewer])
     content = client.get(reverse("club_detail", args=[club.pk])).content.decode()
     assert 'id="manage"' not in content
-    for key in ("president", "vice", "member", "requester", "removed"):
-        if key != viewer:
-            assert f"{key.title()}name" not in content
-            assert people[key].username not in content
+    assert "Presidentname" in content  # the officer list is public
+    assert "Vicename" in content
+    assert "Membername" not in content  # plain Member: not an officer, roster is hidden
+    assert people["member"].username not in content
     # No Approve, Remove or Add form: all three post under /clubs/<id>/members/.
+    assert f"/clubs/{club.pk}/members/" not in _p6_main(content)
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_anonymous_visitor_sees_officers_but_not_the_roster(client):
+    club, _people = _p6_club()
+    content = client.get(reverse("club_detail", args=[club.pk])).content.decode()
+    assert "Presidentname" in content
+    assert "Membername" not in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_a_plain_member_sees_the_full_roster_but_still_not_manage(client):
+    """The key change: being an active member (any role) is now enough to
+    see everyone on the roster — not just officers who can approve or
+    manage members."""
+    club, people = _p6_club()
+    client.force_login(people["member"])
+    content = client.get(reverse("club_detail", args=[club.pk])).content.decode()
+    assert 'id="manage"' not in content
+    assert "Presidentname" in content
+    assert "Vicename" in content
+    assert "Membername" in content
+    assert people["member"].username in content
+    # Still no Remove button — seeing the roster isn't the same as managing it.
     assert f"/clubs/{club.pk}/members/" not in _p6_main(content)
 
 
@@ -2316,20 +2406,23 @@ def test_a_plain_members_direct_approve_post_changes_nothing(client):
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
 def test_vice_president_removes_a_member_but_never_the_president_or_themselves(client):
+    """The roster (with its Remove buttons) now lives outside the Manage
+    section — any active member can see it (feature/club-page-changes) —
+    so this checks the whole page, not just _p6_manage()'s slice."""
     club, people = _p6_club()
     vice = people["vice"]
     client.force_login(vice)
-    manage = _p6_manage(client.get(reverse("club_detail", args=[club.pk])).content.decode())
+    content = _p6_main(client.get(reverse("club_detail", args=[club.pk])).content.decode())
 
-    assert "Active members" in manage
+    assert "Members" in content
 
     def remove(key):
         return reverse("club_remove_member", args=[club.pk, people[key].pk])
 
-    assert f'action="{remove("member")}"' in manage
-    assert f'action="{remove("president")}"' not in manage
-    assert f'action="{remove("vice")}"' not in manage
-    assert manage.count(">Remove</button>") == 1
+    assert f'action="{remove("member")}"' in content
+    assert f'action="{remove("president")}"' not in content
+    assert f'action="{remove("vice")}"' not in content
+    assert content.count(">Remove</button>") == 1
 
     response = client.post(remove("member"))
     assert response.status_code == 302

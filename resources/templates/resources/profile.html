@@ -68,7 +68,6 @@
   {% endif %}
 
   <div class="cc-actions">
-    {% include "resources/_register_club_link.html" with link_class="cc-button" %}
     <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
     <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}">Report a problem</a>
     <form method="post" action="{% url 'logout' %}" class="cc-inline-form">

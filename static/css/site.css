@@ -75,6 +75,18 @@ main {
   text-decoration: none;
 }
 
+/* Beside the brand, not one of the four tabs — same reasoning as the bell. */
+.cc-clubs-link {
+  color: var(--ink-2);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.cc-clubs-link:hover,
+.cc-clubs-link[aria-current="page"] {
+  color: var(--accent);
+}
+
 .cc-tab {
   display: inline-flex;
   align-items: center;
@@ -140,7 +152,8 @@ main {
     border-bottom: 0;
   }
 
-  .cc-nav-brand {
+  .cc-nav-brand,
+  .cc-clubs-link {
     display: none;
   }
 
@@ -198,6 +211,23 @@ main {
 
 .landing .cc-actions {
   justify-content: center;
+}
+
+.cc-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.cc-search-form input {
+  flex: 1;
+  min-width: 10rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font: inherit;
+  font-size: 1rem; /* 16px keeps iOS Safari from zooming on focus */
 }
 
 /* ---- content pages: profile, place details, forms, clubs ---- */
