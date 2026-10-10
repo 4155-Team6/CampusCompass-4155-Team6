@@ -1,4 +1,5 @@
 {% load static %}
+{% load notification_extras %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -34,16 +35,22 @@
     The notification bell sits next to the nav, not in it (the nav keeps
     exactly four tabs), and only shows when signed in. It sits in the top
     bar's right end on wide screens and floats top-right on phones.
+    The unread badge (feature/notification-badge) counts notifications
+    newer than NotificationState.notifications_seen_at, reset when the
+    bell page itself is opened (resources.student_views.notifications_view) —
+    read-only here (notification_extras.unread_notification_count), never
+    written from a GET on every page.
     The Clubs link (feature/club-nav-and-search) is the same idea: a
     small, muted link beside the brand, not a fifth tab. On phones it's
     dropped rather than squeezed into the bottom bar's four equal slots —
     club_list stays reachable there through the existing links on Events,
     Profile and the homepage.
   {% endcomment %}
-  {% with current=request.resolver_match.url_name %}
+  {% with current=request.resolver_match.url_name unread=user|unread_notification_count %}
   {% if user.is_authenticated %}
-  <a class="cc-bell" href="{% url 'notifications' %}" aria-label="Notifications"{% if current == "notifications" %} aria-current="page"{% endif %}>
+  <a class="cc-bell" href="{% url 'notifications' %}" aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}"{% if current == "notifications" %} aria-current="page"{% endif %}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
+    {% if unread %}<span class="cc-bell-badge">{{ unread }}</span>{% endif %}
   </a>
   {% endif %}
   <nav class="cc-nav" aria-label="Main">

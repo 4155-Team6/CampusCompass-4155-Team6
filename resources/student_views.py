@@ -32,12 +32,21 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
 from .club_pages import can_see_members
 from .favorites import favorite_ids, favorites_for, toggle_favorite
-from .models import Building, Club, ClubMembership, Favorite, Notification, Resource
+from .models import (
+    Building,
+    Club,
+    ClubMembership,
+    Favorite,
+    Notification,
+    NotificationState,
+    Resource,
+)
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
 from .student_forms import TipForm
 from .tips import create_tip
@@ -237,8 +246,14 @@ def _safe_notification_link(url):
 def notifications_view(request):
     """The bell's page: the signed-in user's notifications, newest first,
     20 per page, older ones reachable via ``?before=<id>`` (Phase 5 Task 9,
-    docs/pipeline/group-b/05-06-plan.md Phase 5C). No unread count — the
-    plan fixes "no read state".
+    docs/pipeline/group-b/05-06-plan.md Phase 5C).
+
+    Opening this page (GET, not HEAD — a safe-method request shouldn't
+    have a side effect) resets ``NotificationState.notifications_seen_at``
+    to now, clearing the bell's unread badge (feature/notification-badge;
+    ``notification_extras.unread_notification_count`` reads it). This
+    page itself still shows every notification regardless of read state —
+    only the badge count changes.
 
     "Load older" is a plain link rather than that plan's auto-loading
     ``IntersectionObserver``, which isn't built yet: a smaller, fully
@@ -246,6 +261,10 @@ def notifications_view(request):
     identically with JS on or off) rather than a half-built scroll
     enhancement.
     """
+    if request.method == "GET":
+        NotificationState.objects.update_or_create(
+            user=request.user, defaults={"notifications_seen_at": timezone.now()}
+        )
     notifications = Notification.objects.filter(user=request.user).order_by("-created_at", "-id")
     before = request.GET.get("before")
     if before and before.isdigit():
