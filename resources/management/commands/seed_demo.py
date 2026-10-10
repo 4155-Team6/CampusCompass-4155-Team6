@@ -107,18 +107,22 @@ class Command(BaseCommand):
 
     def _seed_parking(self):
         for row in PARKING_FACILITIES:
+            # occupied_spaces is seeded once, as a starting point, then left
+            # alone: Phase 8's step_parking_occupancy command owns it from
+            # there on, and this command running again on every deploy
+            # (build.sh) must never reset its simulated value back to the
+            # file's static one. Every other field stays synced as usual.
             fields = {
                 "facility_type": row["facility_type"],
                 "permit_type": row["permit_type"],
                 "total_spaces": row["total_spaces"],
-                "occupied_spaces": row["occupied_spaces"],
                 "rate_details": row["rate_details"],
                 "latitude": row["latitude"],
                 "longitude": row["longitude"],
             }
             facility, created = ParkingFacility.objects.get_or_create(
                 name=row["name"],
-                defaults=fields,
+                defaults={**fields, "occupied_spaces": row["occupied_spaces"]},
             )
             updated = False if created else self._apply_fields(facility, fields)
             self._log(created, "parking facility", facility.name, updated=updated)
