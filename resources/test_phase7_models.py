@@ -65,6 +65,28 @@ def test_event_creation_and_default_ordering():
 
 
 @pytest.mark.django_db
+def test_event_event_type_defaults_to_other():
+    """feature/event-type-filter, item 6: event_type is a flat category,
+    unrelated to Resource's rank_tier-based Category, and defaults to
+    OTHER for an event created without one."""
+    club, organizer = _approved_club()
+    event = Event.objects.create(
+        club=club,
+        created_by=organizer,
+        title="Unspecified",
+        start_time=timezone.now() + timedelta(days=1),
+        end_time=timezone.now() + timedelta(days=1, hours=1),
+    )
+
+    assert event.event_type == Event.EventType.OTHER
+
+    event.event_type = Event.EventType.FOOD
+    event.save()
+    event.refresh_from_db()
+    assert event.event_type == Event.EventType.FOOD
+
+
+@pytest.mark.django_db
 def test_event_building_is_nullable_for_off_campus_events():
     club, organizer = _approved_club()
     now = timezone.now()
@@ -223,6 +245,9 @@ def test_seed_demo_creates_events_for_the_real_seeded_clubs():
 
     members_only = Event.objects.get(title="Robotics Officer Planning Meeting")
     assert members_only.members_only is True
+
+    arduino = Event.objects.get(title="Intro to Arduino Workshop")
+    assert arduino.event_type == Event.EventType.STUDY
 
 
 @pytest.mark.django_db

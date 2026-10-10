@@ -12,6 +12,8 @@ Usage:
     python manage.py check_seed_drift
 """
 
+from datetime import time as dtime
+
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
@@ -68,6 +70,11 @@ class Command(BaseCommand):
             # the DB holds the related object itself.
             if hasattr(actual, "name"):
                 actual = actual.name
+            # Normalize: the file stores "HH:MM" strings for these two
+            # TimeFields (same format seed_demo's _parse_time expects); the
+            # DB holds actual time objects.
+            if field in ("typical_open_time", "typical_close_time") and expected:
+                expected = dtime.fromisoformat(expected)
             # Normalize: coordinates within ~1m of each other are the same
             # point -- see COORD_TOLERANCE above for why exact rounding
             # match is the wrong comparison here.
@@ -95,7 +102,16 @@ class Command(BaseCommand):
                 f"Building '{row['name']}'",
                 obj,
                 row,
-                ["campus_number", "latitude", "longitude", "building_type", "arcgis_objectid"],
+                [
+                    "campus_number",
+                    "latitude",
+                    "longitude",
+                    "building_type",
+                    "arcgis_objectid",
+                    "hours",
+                    "typical_open_time",
+                    "typical_close_time",
+                ],
             )
         return count
 
@@ -140,7 +156,9 @@ class Command(BaseCommand):
                 self.stdout.write(f"  [MISSING] Resource not in db: {row['name']}")
                 count += 1
                 continue
-            count += self._diff(f"Resource '{row['name']}'", obj, row, ["building", "floor"])
+            count += self._diff(
+                f"Resource '{row['name']}'", obj, row, ["building", "floor", "hours"]
+            )
             expected_cats = set(row.get("categories", []))
             actual_cats = set(obj.categories.values_list("name", flat=True))
             if expected_cats != actual_cats:

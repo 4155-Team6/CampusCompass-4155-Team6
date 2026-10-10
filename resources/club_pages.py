@@ -72,9 +72,18 @@ def _visible_club_or_404(club_id):
 
 @require_safe
 def club_list(request):
-    """Every approved club by name, each with its number of active members."""
+    """Every approved club by name, each with its number of active members.
+
+    ``?q=`` filters by name. Not also by description — ``Club`` has no
+    description field yet (only the seed data's dict carries one, kept
+    there for whenever the model grows it; see seed_demo_data.py's
+    comment above ``CLUBS``), so filtering on it would just error.
+    """
+    query = request.GET.get("q", "").strip()
     clubs = Club.objects.visible().annotate(active_member_count=_ACTIVE_MEMBERS).order_by("name")
-    return render(request, "resources/club_list.html", {"clubs": clubs})
+    if query:
+        clubs = clubs.filter(name__icontains=query)
+    return render(request, "resources/club_list.html", {"clubs": clubs, "query": query})
 
 
 @require_safe
