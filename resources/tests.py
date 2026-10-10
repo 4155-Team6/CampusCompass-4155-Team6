@@ -2053,11 +2053,25 @@ def test_register_a_club_link_goes_straight_to_the_form_when_signed_in(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_landing_still_links_to_club_registration(client):
-    """Landing keeps its own register-club link on this branch — a
-    separate piece of work (fix/home-login-button) retires it there too,
-    in favour of a Log in link for anonymous visitors."""
-    assert "/clubs/register/" in client.get("/").content.decode()
+def test_landing_page_no_longer_links_to_club_registration(client):
+    """Register a club moved to being club_list-only (owner decision)."""
+    assert "/clubs/register/" not in client.get("/").content.decode()
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_landing_page_shows_log_in_when_anonymous(client):
+    content = client.get("/").content.decode()
+    assert 'href="/accounts/login/?next=/"' in content
+    assert ">Log in<" in content
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_landing_page_has_no_log_in_link_when_signed_in(client):
+    client.force_login(_student())
+    content = client.get("/").content.decode()
+    assert ">Log in<" not in content
 
 
 @pytest.mark.django_db
