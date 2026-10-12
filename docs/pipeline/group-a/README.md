@@ -32,3 +32,6 @@
   `02-task9-manager-review.md` — Phase 2 Task 9 + StudentProfile.
 - `03-phase7-registration-build-notes.md` — Phase 7 Tasks 3-8, event
   registration/waitlist/visibility/notification logic.
+- `07-phase14-group-a-plan.md`, `08-phase14-group-a-build-notes.md` — Phase
+  14's club-less study sessions (the slice buildable without Group D's
+  `Friendship` model).

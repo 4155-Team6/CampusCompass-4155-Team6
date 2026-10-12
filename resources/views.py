@@ -158,7 +158,7 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
         {
             "id": event.id,
             "title": event.title,
-            "club_name": event.club.name,
+            "club_name": event.club.name if event.club_id else "Study session",
             "building_id": event.building_id,
             "start_time": event.start_time.isoformat(),
             "detail_url": reverse("event_detail", args=[event.id]),

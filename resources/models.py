@@ -21,6 +21,7 @@ and that is by design, not a gap.
 """
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
@@ -645,15 +646,17 @@ class Notification(models.Model):
 # Phase 7 models
 # ---------------------------------------------------------------------------
 
+# Event.clean() message constants (Phase 14). Defined here, not in events.py,
+# for the same reason Tip's equivalents are defined here rather than in
+# tips.py: events.py already imports Event from this module, so the reverse
+# import would be circular.
+EXTERNAL_LINK_MUST_BE_HTTPS = "The link must start with https://."
+MEMBERS_ONLY_REQUIRES_CLUB = "Only a club event can be members-only."
+
 
 class Event(models.Model):
-    """A club-hosted event students can find and register for.
-
-    Only the two models land here (Phase 7 Tasks 1-2) — registration logic
-    (capacity/waitlist enforcement, overlap warnings, the members-only
-    visibility rule, cancellation notifications, the end-of-event
-    registered -> completed flip) is a separate, not-yet-built task. All
-    fields stay editable after creation per the plan.
+    """A club-hosted event, or a club-less study session, students can find
+    and register for.
 
     ``building`` is nullable: an off-campus or outdoor event uses free-text
     ``location_detail`` instead, the same standalone-vs-building split
@@ -663,10 +666,19 @@ class Event(models.Model):
     event must outlive the FK.
 
     ``event_type`` (feature/event-type-filter) is a flat category — Food,
-    Study, Social, Outdoors, Career or Other — not the same thing as a
-    ``Resource`` ``Category``: resources are rated by ``rank_tier`` for
-    Near Me scoring, events aren't ranked at all, they're just filtered on
-    the Events tab and the map.
+    Study, Social, Outdoors, Career, Other, or Study group — not the same
+    thing as a ``Resource`` ``Category``: resources are rated by
+    ``rank_tier`` for Near Me scoring, events aren't ranked at all, they're
+    just filtered on the Events tab and the map.
+
+    ``club`` (Phase 14 Task 2, Group A) is nullable: a study session has no
+    club — any signed-in student may host one, managed via
+    ``events.user_can_manage_event`` rather than ``clubs.user_can_post_events``.
+    A club event's ``club`` is never null and never becomes null; a
+    session's is always null from creation. ``meeting_mode``,
+    ``visibility``, ``course_tag`` and ``external_link`` only mean
+    something for a session — see ``resources/events.py``'s module
+    docstring for the visibility/registration rules built on top of them.
     """
 
     class Status(models.TextChoices):
@@ -681,8 +693,20 @@ class Event(models.Model):
         OUTDOORS = "outdoors", "Outdoors"
         CAREER = "career", "Career"
         OTHER = "other", "Other"
+        STUDY_GROUP = "study_group", "Study group"
 
-    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="events")
+    class MeetingMode(models.TextChoices):
+        IN_PERSON = "in_person", "In person"
+        ONLINE = "online", "Online"
+        HYBRID = "hybrid", "Hybrid"
+
+    class Visibility(models.TextChoices):
+        OPEN = "open", "Open"
+        FRIENDS_ONLY = "friends_only", "Friends only"
+
+    club = models.ForeignKey(
+        Club, on_delete=models.CASCADE, null=True, blank=True, related_name="events"
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -707,13 +731,40 @@ class Event(models.Model):
     waitlist_cap = models.PositiveIntegerField(default=0)
     members_only = models.BooleanField(default=False)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    meeting_mode = models.CharField(
+        max_length=10, choices=MeetingMode.choices, default=MeetingMode.IN_PERSON
+    )
+    visibility = models.CharField(
+        max_length=20, choices=Visibility.choices, default=Visibility.OPEN
+    )
+    course_tag = models.CharField(max_length=50, blank=True)
+    external_link = models.URLField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["start_time"]
 
     def __str__(self) -> str:
-        return f"{self.title} ({self.club.name})"
+        place = self.club.name if self.club_id else "study session"
+        return f"{self.title} ({place})"
+
+    def clean(self):
+        # Mirrors save()'s checks so a form (the admin's "Add Event" form
+        # included) shows a normal validation error instead of an
+        # unhandled exception — same reasoning Tip.clean()/save() already
+        # use for this project's other "permanent invariant" checks.
+        super().clean()
+        self._check_invariants()
+
+    def save(self, *args, **kwargs):
+        self._check_invariants()
+        super().save(*args, **kwargs)
+
+    def _check_invariants(self):
+        if self.external_link and not self.external_link.startswith("https://"):
+            raise ValidationError(EXTERNAL_LINK_MUST_BE_HTTPS)
+        if self.members_only and self.club_id is None:
+            raise ValidationError(MEMBERS_ONLY_REQUIRES_CLUB)
 
 
 class EventRegistration(models.Model):
@@ -748,6 +799,13 @@ class EventRegistration(models.Model):
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="registrations")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REGISTERED)
     waitlist_position = models.PositiveIntegerField(null=True, blank=True)
+    # Phase 14 Task 9 (Group A): set by events.send_session_reminders() once
+    # this registrant has gotten their "starts soon" notification, so a
+    # repeat run of that command never double-notifies. Meaningless for a
+    # club event — nothing sends club-event reminders — but living on every
+    # registration row rather than a second model keeps "have we reminded
+    # this person yet" a single boolean lookup, not a join.
+    reminder_sent = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
