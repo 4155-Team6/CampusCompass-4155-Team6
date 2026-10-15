@@ -297,6 +297,8 @@ def near_me(request):
                     "walk_minutes": round(r.walk_minutes, 1),
                     "availability": r.availability,
                     "is_closed": r.is_closed,
+                    "access_level": r.access_level,
+                    "access_changes_soon": r.access_changes_soon,
                     "directions": directions_url(
                         r.resource.latitude, r.resource.longitude
                     )._asdict(),
