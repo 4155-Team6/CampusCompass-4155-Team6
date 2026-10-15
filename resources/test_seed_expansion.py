@@ -344,7 +344,9 @@ def _run_access_step_only():
 def test_access_step_logs_a_skip_when_the_loader_is_absent(monkeypatch):
     import sys
 
-    monkeypatch.delitem(sys.modules, "resources.access_loader", raising=False)
+    # None in sys.modules makes the import fail with ModuleNotFoundError named
+    # "resources.access_loader", whether or not the real module exists on disk.
+    monkeypatch.setitem(sys.modules, "resources.access_loader", None)
     out, _err = _run_access_step_only()
     assert "access schedule: skipped (loader not built yet)" in out
 
@@ -395,3 +397,19 @@ def test_a_loader_error_fails_the_command_and_names_the_step(monkeypatch):
     monkeypatch.setitem(sys.modules, "resources.access_loader", fake)
     with pytest.raises(CommandError, match="_access.*loader is broken"):
         _run_access_step_only()
+
+
+@pytest.mark.django_db
+def test_a_missing_import_inside_the_loader_is_not_mistaken_for_an_absent_loader():
+    """The skip applies only when the loader module itself is missing. A
+    ModuleNotFoundError for some other name (the loader exists but one of its own
+    imports is broken) must fail the command, not be logged as a skip."""
+    from resources import seed_demo_expansion
+
+    broken = mock.Mock()
+    broken.import_module.side_effect = ModuleNotFoundError(
+        "No module named 'some_dependency'", name="some_dependency"
+    )
+    with mock.patch.object(seed_demo_expansion, "importlib", broken):
+        with pytest.raises(CommandError, match="_access.*some_dependency"):
+            _run_access_step_only()
