@@ -1323,7 +1323,10 @@ def test_hours_boundaries_open_at_opening_closed_at_closing():
 def test_ranking_full_seed_dataset_under_one_second(django_assert_max_num_queries):
     call_command("seed_demo", stdout=io.StringIO())
     started = time.perf_counter()
-    with django_assert_max_num_queries(3):
+    # 3 for resources, categories and tip signals, plus 2 for the building
+    # access snapshot (calendar periods and access windows, Phase 13). The
+    # budget does not grow with the number of buildings.
+    with django_assert_max_num_queries(5):
         ranked = ranking.rank_resources(*_ORIGIN)
     assert time.perf_counter() - started < 1
     assert len(ranked) == Resource.objects.count()

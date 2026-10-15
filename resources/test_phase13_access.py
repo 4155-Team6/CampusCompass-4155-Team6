@@ -14,7 +14,8 @@ from django.urls import reverse
 
 from resources import access
 from resources.access import access_now, access_snapshot, access_status_payload
-from resources.models import Building, BuildingAccessWindow, CalendarPeriod
+from resources.models import Building, BuildingAccessWindow, CalendarPeriod, Category, Resource
+from resources.ranking import CLOSED_PENALTY, rank_resources
 
 EASTERN = ZoneInfo("America/New_York")
 _names = itertools.count(1)
@@ -361,3 +362,75 @@ def test_inside_typical_hours_helper():
     assert access.inside_typical_hours(time(0), time(0), time(15))
     assert access.inside_typical_hours(time(22), time(2), time(1))
     assert not access.inside_typical_hours(time(22), time(2), time(12))
+
+
+# --- T15 ranking ---------------------------------------------------------------
+
+ORIGIN = (Decimal("35.305808"), Decimal("-80.732184"))
+
+
+def make_resource(building, name="Quiet Room", **overrides):
+    category, _ = Category.objects.get_or_create(name="Study", defaults={"rank_tier": 3})
+    fields = {"name": name, "building": building, "latitude": ORIGIN[0], "longitude": ORIGIN[1]}
+    fields.update(overrides)
+    resource = Resource.objects.create(**fields)
+    resource.categories.add(category)
+    return resource
+
+
+def score_of(resource, when):
+    ranked = rank_resources(*ORIGIN, resources=Resource.objects.filter(pk=resource.pk), now=when)
+    return ranked[0]
+
+
+def test_restricted_building_applies_exactly_the_closed_penalty(term_building):
+    resource = make_resource(term_building)
+    evening = score_of(resource, at(10, 20, 20))
+    late = score_of(resource, at(10, 20, 22, 30))
+    noon = score_of(resource, at(10, 20, 12))
+    assert evening.score == noon.score  # id_required never penalises
+    assert evening.access_level == "id_required" and not evening.is_closed
+    assert late.access_level == "restricted" and late.is_closed
+    assert evening.score - late.score == pytest.approx(CLOSED_PENALTY)
+
+
+def test_unknown_building_applies_no_penalty(periods):
+    resource = make_resource(make_building())
+    ranked = score_of(resource, at(10, 20, 12))
+    assert ranked.access_level is None and not ranked.is_closed
+
+
+def test_resource_own_closed_hours_still_penalise_inside_an_open_building(term_building):
+    resource = make_resource(term_building, typical_open_time=time(8), typical_close_time=time(9))
+    ranked = score_of(resource, at(10, 20, 12))
+    assert ranked.access_level == "open"
+    assert ranked.is_closed
+
+
+def test_standalone_resource_uses_only_its_own_hours(periods):
+    bench = make_resource(None, name="Bench", typical_open_time=time(8), typical_close_time=time(9))
+    ranked = score_of(bench, at(10, 20, 12))
+    assert ranked.access_level is None and ranked.is_closed
+    on_holiday = score_of(bench, at(9, 7, 8, 30))
+    assert not on_holiday.is_closed  # holidays only restrict buildings
+
+
+def test_ranking_queries_do_not_grow_with_the_building_count(
+    periods, django_assert_max_num_queries
+):
+    for index in range(54):
+        building = make_building(typical_open_time=time(8), typical_close_time=time(17))
+        add_window(building, "term", "weekday", time(7), time(19), "open")
+        make_resource(building, name=f"Resource {index}")
+        make_resource(building, name=f"Second {index}")
+    with django_assert_max_num_queries(5):
+        ranked = rank_resources(*ORIGIN, now=at(10, 20, 12))
+    assert len(ranked) == 108
+
+
+def test_near_me_rows_carry_access_keys_and_keep_is_closed(term_building, client):
+    make_resource(term_building)
+    response = client.get(reverse("near_me"), {"lat": "35.3058", "lng": "-80.7321"})
+    row = response.json()["results"][0]
+    assert "is_closed" in row
+    assert "access_level" in row and "access_changes_soon" in row
