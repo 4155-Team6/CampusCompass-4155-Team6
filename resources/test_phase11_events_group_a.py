@@ -13,6 +13,7 @@ from django.utils import timezone
 from resources.clubs import approve_club, register_club
 from resources.events import past_events_for, upcoming_events_for
 from resources.models import Building, ClubMembership, Event
+from resources.views import map_payload
 
 User = get_user_model()
 _counter = itertools.count(1)
@@ -107,3 +108,50 @@ def test_friends_only_past_session_visible_to_host_only(db):
     assert session in past_events_for(host)
     assert session not in past_events_for(other)
     assert session not in past_events_for(None)
+
+
+# --- T4 map_payload include_past --------------------------------------------------
+
+
+def test_map_payload_default_has_no_past_events_and_new_keys(club, building):
+    make_event(club, building=building, ends_in_hours=-24)
+    upcoming = make_event(club, building=building, ends_in_hours=48, title="Soon")
+    payload = map_payload()
+    assert payload["include_past"] is False
+    assert [e["id"] for e in payload["events"]] == [upcoming.id]
+    entry = payload["events"][0]
+    assert set(entry) == {
+        "id",
+        "title",
+        "club_name",
+        "building_id",
+        "start_time",
+        "end_time",
+        "is_past",
+        "detail_url",
+    }
+    assert entry["is_past"] is False
+    assert entry["end_time"] == upcoming.end_time.isoformat()
+
+
+def test_map_payload_include_past_window_cancelled_and_ordering(club, building):
+    three_days = make_event(club, building=building, ends_in_hours=-72, title="three days")
+    one_day = make_event(club, building=building, ends_in_hours=-24, title="one day")
+    make_event(club, building=building, ends_in_hours=-24 * 8, title="eight days")
+    make_event(
+        club, building=building, ends_in_hours=-24, title="cancelled", status=Event.Status.CANCELLED
+    )
+    make_event(club, building=None, ends_in_hours=-24, title="no building")
+    soon = make_event(club, building=building, ends_in_hours=48, title="soon")
+    payload = map_payload(include_past=True)
+    assert payload["include_past"] is True
+    assert [e["id"] for e in payload["events"]] == [soon.id, one_day.id, three_days.id]
+    assert [e["is_past"] for e in payload["events"]] == [False, True, True]
+
+
+def test_map_payload_include_past_respects_viewer_visibility(club, building):
+    hidden = make_event(club, building=building, ends_in_hours=-24, members_only=True)
+    assert hidden.id not in [e["id"] for e in map_payload(viewer=None, include_past=True)["events"]]
+    member = User.objects.create_user(username="member")
+    ClubMembership.objects.create(user=member, club=club, status=ClubMembership.Status.ACTIVE)
+    assert hidden.id in [e["id"] for e in map_payload(viewer=member, include_past=True)["events"]]

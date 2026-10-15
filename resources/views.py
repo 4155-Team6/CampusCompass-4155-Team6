@@ -40,7 +40,7 @@ from .clubs import (
     user_has_club_permission,
 )
 from .directions import directions_url
-from .events import visible_events_for
+from .events import PAST_EVENT_MAP_WINDOW_DAYS, past_events_for, visible_events_for
 from .favorites import favorite_ids as get_favorite_ids
 from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
 from .models import (
@@ -59,7 +59,7 @@ from .rate_limit import SubmissionLimitExceeded
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
 
 
-def map_payload(*, favorite_ids=None, viewer=None) -> dict:
+def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     """Return the map's data as plain JSON-serialisable structures.
 
     Coordinates are converted from ``Decimal`` to ``float`` here because
@@ -81,6 +81,12 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
     are included (task 10); an event with only free-text
     ``location_detail`` has no pin here, though it still appears on the
     Events tab.
+
+    ``include_past`` (Phase 11 task 4) additionally lists events that
+    ended within the last ``PAST_EVENT_MAP_WINDOW_DAYS`` days, from
+    ``events.past_events_for`` so the viewer-visibility rule is not
+    re-implemented here. Every event entry carries ``end_time`` and
+    ``is_past``; upcoming ones come first, then past ones newest first.
     """
     favorite_ids = favorite_ids or {}
     favorited_buildings = favorite_ids.get(Favorite.TargetType.BUILDING, set())
@@ -158,6 +164,18 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
         .select_related("club", "building")
         .order_by("start_time")
     )
+    event_rows = list(upcoming)
+    if include_past:
+        recent_past = (
+            past_events_for(viewer, now=now)
+            .filter(
+                building__isnull=False,
+                end_time__gte=now - timedelta(days=PAST_EVENT_MAP_WINDOW_DAYS),
+            )
+            .select_related("club", "building")
+            .order_by("-end_time")
+        )
+        event_rows.extend(recent_past)
     events = [
         {
             "id": event.id,
@@ -165,9 +183,11 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
             "club_name": event.club.name if event.club_id else "Study session",
             "building_id": event.building_id,
             "start_time": event.start_time.isoformat(),
+            "end_time": event.end_time.isoformat(),
+            "is_past": event.end_time < now,
             "detail_url": reverse("event_detail", args=[event.id]),
         }
-        for event in upcoming
+        for event in event_rows
     ]
 
     return {
@@ -176,6 +196,7 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
         "resources": resources,
         "parking": parking,
         "events": events,
+        "include_past": include_past,
     }
 
 
