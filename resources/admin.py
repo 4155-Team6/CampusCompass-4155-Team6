@@ -30,6 +30,7 @@ from .models import (
     Resource,
     StudentProfile,
     Tip,
+    TipVote,
 )
 from .widgets import LatLngMapWidget
 
@@ -183,9 +184,26 @@ class ClubMembershipAdmin(admin.ModelAdmin):
 
 @admin.register(Tip)
 class TipAdmin(admin.ModelAdmin):
-    list_display = ("user", "resource", "availability_signal", "created_at")
-    list_filter = ("availability_signal",)
-    search_fields = ("user__username", "resource__name", "text")
+    list_display = (
+        "user",
+        "resource",
+        "building",
+        "tip_type",
+        "status",
+        "availability_signal",
+        "expires_at",
+        "created_at",
+    )
+    list_filter = ("tip_type", "status", "availability_signal")
+    search_fields = ("user__username", "resource__name", "building__name", "text")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(TipVote)
+class TipVoteAdmin(admin.ModelAdmin):
+    list_display = ("user", "tip", "kind", "created_at")
+    list_filter = ("kind",)
+    search_fields = ("user__username",)
     readonly_fields = ("created_at",)
 
 
