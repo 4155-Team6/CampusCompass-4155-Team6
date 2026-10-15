@@ -17,7 +17,8 @@ row is created and left alone afterwards, so re-running on every deploy does not
 Building and parking contacts follow the same rule: only a blank contact field is filled.
 """
 
-from datetime import timedelta
+import importlib
+from datetime import date, timedelta
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -27,6 +28,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from resources import seed_demo_expansion_data as data
+from resources.access_schedule_data import (
+    ACCESS_SCHEDULES,
+    CALENDAR_PERIODS,
+    SOURCE_RETRIEVED,
+    SOURCE_URL,
+)
 from resources.events import register_for_event
 from resources.models import (
     Building,
@@ -84,6 +91,7 @@ class ExpansionSeeder:
             self._users,
             self._places,
             self._contacts,
+            self._access,
             self._clubs,
             self._club_info,
             self._tips,
@@ -215,6 +223,30 @@ class ExpansionSeeder:
             setattr(obj, key, value)
         obj.save(update_fields=list(blank))
         return 1
+
+    # ------------------------------------------------------------------ access
+    def _access(self):
+        """Load building access windows and calendar periods through Group C's
+        ``resources.access_loader.load_access_schedule`` (plan T16 interface), if
+        that module exists yet. Its absence is logged, not an error; any error
+        raised by the loader itself propagates so ``run`` reports this step.
+        The loader is create-if-absent, so re-running is a no-op and an
+        admin-edited window survives."""
+        try:
+            loader = importlib.import_module("resources.access_loader")
+        except ModuleNotFoundError as error:
+            if error.name != "resources.access_loader":
+                raise  # the loader exists but one of its own imports is missing
+            self._say("access schedule: skipped (loader not built yet)")
+            return
+        result = loader.load_access_schedule(
+            schedules=ACCESS_SCHEDULES,
+            periods=CALENDAR_PERIODS,
+            source_url=SOURCE_URL,
+            retrieved_on=date.fromisoformat(SOURCE_RETRIEVED),
+            stdout=self.cmd.stdout,
+        )
+        self._say(f"access schedule: {result}")
 
     # ------------------------------------------------------------------ clubs
     def _clubs(self):

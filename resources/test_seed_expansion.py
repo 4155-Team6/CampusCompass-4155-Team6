@@ -303,3 +303,95 @@ class LeanSeedTests(TestCase):
         assert User.objects.filter(username__startswith="test-").count() == 3
         assert Club.objects.count() == 8
         assert not Resource.objects.filter(name="Student Union Theater").exists()
+
+
+# --- T16: the optional access-schedule step ----------------------------------------
+
+_OTHER_STEPS = (
+    "_users",
+    "_places",
+    "_contacts",
+    "_clubs",
+    "_club_info",
+    "_tips",
+    "_reports",
+    "_events",
+    "_registrations",
+    "_screenings",
+    "_quiet_system_notifications",
+    "_notifications",
+)
+
+
+def _run_access_step_only():
+    """Run ExpansionSeeder.run() with every other step stubbed out."""
+    from django.core.management.base import BaseCommand
+
+    out, err = StringIO(), StringIO()
+    command = BaseCommand(stdout=out, stderr=err)
+    patches = [mock.patch.object(ExpansionSeeder, name, lambda self: None) for name in _OTHER_STEPS]
+    for patch in patches:
+        patch.start()
+    try:
+        ExpansionSeeder(command, {}, {}).run()
+    finally:
+        for patch in patches:
+            patch.stop()
+    return out.getvalue(), err.getvalue()
+
+
+@pytest.mark.django_db
+def test_access_step_logs_a_skip_when_the_loader_is_absent(monkeypatch):
+    import sys
+
+    monkeypatch.delitem(sys.modules, "resources.access_loader", raising=False)
+    out, _err = _run_access_step_only()
+    assert "access schedule: skipped (loader not built yet)" in out
+
+
+@pytest.mark.django_db
+def test_access_step_calls_the_loader_once_with_the_documented_arguments(monkeypatch):
+    import sys
+    import types
+    from datetime import date
+
+    from resources.access_schedule_data import (
+        ACCESS_SCHEDULES,
+        CALENDAR_PERIODS,
+        SOURCE_RETRIEVED,
+        SOURCE_URL,
+    )
+
+    calls = []
+    fake = types.ModuleType("resources.access_loader")
+
+    def load_access_schedule(**kwargs):
+        calls.append(kwargs)
+        return {"windows_created": 0}
+
+    fake.load_access_schedule = load_access_schedule
+    monkeypatch.setitem(sys.modules, "resources.access_loader", fake)
+    _run_access_step_only()
+    assert len(calls) == 1
+    kwargs = calls[0]
+    assert kwargs["schedules"] is ACCESS_SCHEDULES
+    assert kwargs["periods"] is CALENDAR_PERIODS
+    assert kwargs["source_url"] == SOURCE_URL
+    assert kwargs["retrieved_on"] == date.fromisoformat(SOURCE_RETRIEVED)
+    assert set(kwargs) == {"schedules", "periods", "source_url", "retrieved_on", "stdout"}
+
+
+@pytest.mark.django_db
+def test_a_loader_error_fails_the_command_and_names_the_step(monkeypatch):
+    import sys
+    import types
+
+    fake = types.ModuleType("resources.access_loader")
+
+    def load_access_schedule(**kwargs):
+        raise RuntimeError("loader is broken")
+
+    fake.load_access_schedule = load_access_schedule
+    monkeypatch.setitem(sys.modules, "resources.access_loader", fake)
+    with pytest.raises(CommandError, match="_access.*loader is broken"):
+        _run_access_step_only()
