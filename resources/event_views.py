@@ -125,20 +125,36 @@ def events_list(request):
 EVENT_VIEWS = ("list", "week", "month")
 
 
+# Paging far outside any real calendar (?month=9999-12, ?week=0001-01-01) overflowed
+# the date arithmetic below and returned a 500, so a year outside this range is
+# treated like any other bad value.
+MIN_PAGE_YEAR = 1900
+MAX_PAGE_YEAR = 2200
+
+
 def _parse_month(value, today):
-    """``?month=YYYY-MM`` as that month's first day; this month if missing or bad."""
+    """``?month=YYYY-MM`` as that month's first day; this month if missing, bad
+    or outside MIN_PAGE_YEAR..MAX_PAGE_YEAR."""
     try:
         year, month = (int(part) for part in value.split("-"))
-        return date(year, month, 1)
+        parsed = date(year, month, 1)
     except (AttributeError, ValueError):
         return today.replace(day=1)
+    if not MIN_PAGE_YEAR <= parsed.year <= MAX_PAGE_YEAR:
+        return today.replace(day=1)
+    return parsed
 
 
 def _parse_day(value, today):
+    """``?week=YYYY-MM-DD``; today if missing, bad or outside
+    MIN_PAGE_YEAR..MAX_PAGE_YEAR."""
     try:
-        return date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
     except (TypeError, ValueError):
         return today
+    if not MIN_PAGE_YEAR <= parsed.year <= MAX_PAGE_YEAR:
+        return today
+    return parsed
 
 
 def _sunday_of(day):

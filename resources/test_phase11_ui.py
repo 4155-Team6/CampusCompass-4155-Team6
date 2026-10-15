@@ -83,6 +83,18 @@ def test_near_me_results_are_filtered_by_the_active_chips():
     assert "shown.map(nearMeItem)" in render
 
 
+def test_near_me_shows_the_top_20_only_after_the_chip_filter():
+    from resources.views import NEAR_ME_LIMIT
+
+    code = _map_js_code()
+    render = code[code.index("function renderNearMe") : code.index("var NearMeControl")]
+    assert "var NEAR_ME_SHOWN = 20;" in code
+    assert NEAR_ME_LIMIT >= 100  # the server returns more than the map shows
+    filtered = render.index("nearMe.results.filter(")
+    assert render.index(".slice(0, NEAR_ME_SHOWN)") > filtered
+    assert render.index(".slice(0, NEAR_ME_SHOWN)") < render.index("shown.map(nearMeItem)")
+
+
 # --- Task 6: dark theme -------------------------------------------------------
 
 
@@ -209,6 +221,44 @@ def test_bad_view_and_date_params_fall_back_instead_of_failing(client):
     assert response.status_code == 200
     response = client.get(reverse("events"), {"view": "month", "month": "2026-13"})
     assert response.status_code == 200
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"view": "month", "month": "9999-12"},
+        {"view": "month", "month": "0001-01"},
+        {"view": "week", "week": "9999-12-31"},
+        {"view": "week", "week": "0001-01-01"},
+    ],
+)
+def test_extreme_years_in_paging_params_fall_back_instead_of_a_500(client, params):
+    # These used to raise "year out of range" in the month grid / week builder.
+    response = client.get(reverse("events"), params)
+    assert response.status_code == 200
+
+
+def test_paging_years_outside_the_supported_range_fall_back_to_today():
+    from datetime import date
+
+    from resources.event_views import (
+        MAX_PAGE_YEAR,
+        MIN_PAGE_YEAR,
+        _parse_day,
+        _parse_month,
+    )
+
+    today = date(2026, 10, 15)
+    assert (MIN_PAGE_YEAR, MAX_PAGE_YEAR) == (1900, 2200)
+    assert _parse_month("9999-12", today) == date(2026, 10, 1)
+    assert _parse_month("1899-12", today) == date(2026, 10, 1)
+    assert _parse_month("1900-01", today) == date(1900, 1, 1)
+    assert _parse_month("2200-12", today) == date(2200, 12, 1)
+    assert _parse_day("0001-01-01", today) == today
+    assert _parse_day("2201-01-01", today) == today
+    assert _parse_day("2200-12-31", today) == date(2200, 12, 31)
 
 
 def test_week_starts_on_sunday():
