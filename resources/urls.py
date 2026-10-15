@@ -1,6 +1,6 @@
 from django.urls import path
 
-from resources import club_pages, event_views, pwa, student_views, views
+from resources import calendar_views, club_pages, event_views, pwa, student_views, views
 
 urlpatterns = [
     path("clubs/register/", views.register_club_view, name="club_register"),
@@ -11,6 +11,7 @@ urlpatterns = [
     path("events/", event_views.events_list, name="events"),
     path("events/mine/", event_views.my_events, name="my_events"),
     path("events/<int:pk>/", event_views.event_detail, name="event_detail"),
+    path("events/<int:pk>/calendar.ics", calendar_views.event_ics_download, name="event_ics"),
     path("events/<int:pk>/register/", event_views.event_register, name="event_register"),
     path("events/<int:pk>/unregister/", event_views.event_unregister, name="event_unregister"),
     path("events/<int:pk>/edit/", event_views.event_edit, name="event_edit"),

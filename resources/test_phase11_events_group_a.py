@@ -10,11 +10,12 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 from django.utils import timezone
 
-from resources.calendar_links import event_ics, google_calendar_url
+from resources.calendar_links import add_to_calendar_links, event_ics, google_calendar_url
 from resources.clubs import approve_club, register_club
-from resources.events import past_events_for, upcoming_events_for
+from resources.events import past_events_for, upcoming_events_for, visible_events_for
 from resources.models import Building, ClubMembership, Event
 from resources.views import map_payload
 
@@ -290,3 +291,59 @@ def test_ics_escapes_a_backslash(club):
         club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN), title="Path C:\\temp"
     )
     assert "SUMMARY:Path C:\\\\temp\r\n" in event_ics(event, event_url=EVENT_URL)
+
+
+# --- T6 download endpoint and add_to_calendar_links ------------------------------
+
+
+def test_ics_download_for_a_visible_club_event(club, building, client):
+    event = make_event(club, building=building, ends_in_hours=48, title="Chess Night")
+    response = client.get(reverse("event_ics", args=[event.pk]))
+    assert response.status_code == 200
+    assert response["Content-Type"] == "text/calendar; charset=utf-8"
+    assert response["Content-Disposition"] == 'attachment; filename="chess-night.ics"'
+    assert response.content.decode().startswith("BEGIN:VCALENDAR\r\n")
+    assert f"/events/{event.pk}/" in response.content.decode()
+
+
+def test_ics_download_filename_falls_back_when_title_has_no_ascii(club, client):
+    event = make_event(club, ends_in_hours=48, title="中文")
+    response = client.get(reverse("event_ics", args=[event.pk]))
+    assert 'filename="campus-compass-event.ics"' in response["Content-Disposition"]
+
+
+def test_ics_download_hidden_event_and_missing_event_are_404(club, client):
+    hidden = make_event(club, ends_in_hours=48, members_only=True)
+    assert client.get(reverse("event_ics", args=[hidden.pk])).status_code == 404
+    assert client.get(reverse("event_ics", args=[999999])).status_code == 404
+
+
+def test_ics_download_for_clubless_session_requires_sign_in(db, client):
+    host = User.objects.create_user(username="host")
+    session = make_event(None, created_by=host, event_type=Event.EventType.STUDY_GROUP)
+    url = reverse("event_ics", args=[session.pk])
+    response = client.get(url)
+    assert response.status_code == 302
+    assert response["Location"].startswith(reverse("login"))
+    assert f"next={url}" in response["Location"]
+    client.force_login(host)
+    assert client.get(url).status_code == 200
+
+
+def test_ics_download_serves_cancelled_events_and_rejects_post(club, client):
+    event = make_event(club, ends_in_hours=48, status=Event.Status.CANCELLED)
+    url = reverse("event_ics", args=[event.pk])
+    assert "STATUS:CANCELLED" in client.get(url).content.decode()
+    assert client.post(url).status_code == 405
+
+
+def test_add_to_calendar_links_run_no_queries(club, building, rf, django_assert_num_queries):
+    for _ in range(20):
+        make_event(club, building=building, ends_in_hours=48)
+    events = list(visible_events_for(None))
+    request = rf.get("/")
+    with django_assert_num_queries(0):
+        links = [add_to_calendar_links(event, request=request) for event in events]
+    assert len(links) == 20
+    assert links[0]["ics_url"] == f"http://testserver/events/{events[0].pk}/calendar.ics"
+    assert links[0]["google_url"].startswith("https://calendar.google.com/calendar/render?")
