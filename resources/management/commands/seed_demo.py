@@ -8,6 +8,7 @@ re-running does not create duplicates.
 
 Usage:
     python manage.py seed_demo
+    python manage.py seed_demo --full   # adds the expanded demo data
 """
 
 from datetime import time as dtime
@@ -44,12 +45,23 @@ from resources.seed_demo_data import (
     TEST_ACCOUNT_PASSWORD,
     TEST_USERS,
 )
+from resources.seed_demo_expansion import seed_expansion
 
 User = get_user_model()
 
 
 class Command(BaseCommand):
     help = "Seed the database with real-building demo data for the team meeting."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--full",
+            action="store_true",
+            help=(
+                "Also load the expanded demo data (40 users, ~48 clubs, ~90 events, tips, "
+                "reports, contacts). Used by build.sh; the default stays small for tests."
+            ),
+        )
 
     def handle(self, *args, **options):
         categories = self._seed_categories()
@@ -63,6 +75,8 @@ class Command(BaseCommand):
         self._seed_event_registrations(users)
         self._seed_notifications(users)
         self._seed_notification_state(users)
+        if options.get("full"):
+            seed_expansion(self, users, buildings)
 
         self.stdout.write(self.style.SUCCESS("Demo data seeded."))
 
@@ -107,18 +121,22 @@ class Command(BaseCommand):
 
     def _seed_parking(self):
         for row in PARKING_FACILITIES:
+            # occupied_spaces is seeded once, as a starting point, then left
+            # alone: Phase 8's step_parking_occupancy command owns it from
+            # there on, and this command running again on every deploy
+            # (build.sh) must never reset its simulated value back to the
+            # file's static one. Every other field stays synced as usual.
             fields = {
                 "facility_type": row["facility_type"],
                 "permit_type": row["permit_type"],
                 "total_spaces": row["total_spaces"],
-                "occupied_spaces": row["occupied_spaces"],
                 "rate_details": row["rate_details"],
                 "latitude": row["latitude"],
                 "longitude": row["longitude"],
             }
             facility, created = ParkingFacility.objects.get_or_create(
                 name=row["name"],
-                defaults=fields,
+                defaults={**fields, "occupied_spaces": row["occupied_spaces"]},
             )
             updated = False if created else self._apply_fields(facility, fields)
             self._log(created, "parking facility", facility.name, updated=updated)

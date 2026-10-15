@@ -1,0 +1,15 @@
+{% extends "admin/index.html" %}
+
+{% block content %}
+  {{ block.super }}
+  <div class="module">
+    <h2>Analytics</h2>
+    <table>
+      <tbody>
+        <tr>
+          <th scope="row"><a href="{% url 'admin:favorites_analytics' %}">Most favourited resources and buildings</a></th>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

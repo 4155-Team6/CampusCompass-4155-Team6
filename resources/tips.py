@@ -23,6 +23,7 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from resources.models import (
@@ -33,6 +34,8 @@ from resources.models import (
 )
 
 UNKNOWN_TIP_TYPE = "Not a valid tip type."
+UNKNOWN_FEED_CURSOR = "That page of tips is no longer available. Reload the feed."
+FEED_LIMIT_TOO_SMALL = "limit must be at least 1."
 UNKNOWN_AVAILABILITY_SIGNAL = "Not a valid availability signal."
 UNKNOWN_VOTE_KIND = "Not a valid vote kind."
 UNKNOWN_EXPIRY_PRESET = "Not a valid expiry choice."
@@ -40,6 +43,10 @@ TIP_ALREADY_RESOLVED = "This tip has already been marked resolved."
 TIP_EXPIRED = "This tip has expired and can no longer be voted on."
 ONLY_AUTHOR_OR_ADMIN_CAN_REACTIVATE = "Only the tip's author or a site admin can reactivate it."
 TIP_NOT_RESOLVED = "Only a resolved tip can be reactivated."
+
+# Phase 11 task 8: the tips feed's page size.
+TIPS_FEED_DEFAULT_LIMIT = 20
+TIPS_FEED_MAX_LIMIT = 50
 
 # A resolved vote from someone other than the tip's author needs this many
 # distinct voters (not counting the author) before the tip resolves on its
@@ -265,3 +272,109 @@ def latest_signals(resource_ids, *, now=None) -> dict:
         if resource_id not in result:
             result[resource_id] = (signal, created_at)
     return result
+
+
+def _feed_cursor(before):
+    """``(created_at, id)`` of the tip a feed page should continue after."""
+    row = Tip.objects.filter(pk=before).values_list("created_at", "id").first()
+    if row is None:
+        raise ValidationError(UNKNOWN_FEED_CURSOR)
+    return row
+
+
+def tips_feed(
+    *,
+    viewer=None,
+    tip_types=None,
+    building_id=None,
+    resource_id=None,
+    before=None,
+    limit=TIPS_FEED_DEFAULT_LIMIT,
+    now=None,
+) -> dict:
+    """The tips feed: active, unexpired tips newest first, as plain JSON data.
+
+    Reuses ``Tip.objects.active`` (status active and not past ``expires_at``)
+    rather than re-deriving it, and never reads ``Notification``. Pages with a
+    ``(created_at, id)`` cursor: pass the previous page's ``next_before`` as
+    ``before``. ``limit`` is clamped to TIPS_FEED_MAX_LIMIT.
+
+    Authors are not exposed: tips are anonymous everywhere in the app (owner
+    decision), so ``author`` is always None and no user field is read.
+
+    ``my_vote`` is the viewer's vote kind, or None for an anonymous viewer or
+    no vote. Raises ValidationError for an unknown tip type, a limit below 1,
+    or a ``before`` that is not a tip id. Costs at most three queries (cursor,
+    tips with vote counts, the viewer's votes) however many tips exist.
+    """
+    now = now or timezone.now()
+    if limit < 1:
+        raise ValidationError(FEED_LIMIT_TOO_SMALL)
+    limit = min(limit, TIPS_FEED_MAX_LIMIT)
+
+    tips = (
+        Tip.objects.active(now=now)
+        .select_related("resource", "building")
+        .annotate(
+            confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)),
+            resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
+        )
+        .order_by("-created_at", "-id")
+    )
+    if tip_types:
+        tip_types = list(tip_types)
+        unknown = [value for value in tip_types if value not in _VALID_TIP_TYPES]
+        if unknown:
+            valid = ", ".join(sorted(_VALID_TIP_TYPES))
+            raise ValidationError(f"{UNKNOWN_TIP_TYPE} Choose from: {valid}.")
+        tips = tips.filter(tip_type__in=tip_types)
+    if building_id is not None:
+        tips = tips.filter(building_id=building_id)
+    if resource_id is not None:
+        tips = tips.filter(resource_id=resource_id)
+    if before is not None:
+        created_at, tip_id = _feed_cursor(before)
+        tips = tips.filter(Q(created_at__lt=created_at) | Q(created_at=created_at, id__lt=tip_id))
+
+    page = list(tips[: limit + 1])
+    has_more = len(page) > limit
+    page = page[:limit]
+
+    my_votes = {}
+    if page and getattr(viewer, "is_authenticated", False):
+        my_votes = dict(
+            TipVote.objects.filter(user=viewer, tip_id__in=[tip.id for tip in page]).values_list(
+                "tip_id", "kind"
+            )
+        )
+
+    return {
+        "as_of": timezone.localtime(now).isoformat(),
+        "items": [
+            {
+                "id": tip.id,
+                "tip_type": tip.tip_type,
+                "tip_type_label": tip.get_tip_type_display(),
+                "text": tip.text,
+                "floor_room": tip.floor_room,
+                "availability_signal": tip.availability_signal,
+                "resource": (
+                    {"id": tip.resource_id, "name": tip.resource.name} if tip.resource_id else None
+                ),
+                "building": (
+                    {"id": tip.building_id, "name": tip.building.name} if tip.building_id else None
+                ),
+                "author": None,
+                "created_at": timezone.localtime(tip.created_at).isoformat(),
+                "expires_at": (
+                    timezone.localtime(tip.expires_at).isoformat() if tip.expires_at else None
+                ),
+                "confirm_count": tip.confirm_count,
+                "resolved_count": tip.resolved_count,
+                "my_vote": my_votes.get(tip.id),
+            }
+            for tip in page
+        ],
+        "has_more": has_more,
+        "next_before": page[-1].id if has_more else None,
+    }

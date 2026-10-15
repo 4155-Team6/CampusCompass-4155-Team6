@@ -26,6 +26,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
+from .access import access_now, access_snapshot, access_status_payload
 from .clubs import (
     accept_nomination,
     add_member,
@@ -39,7 +40,8 @@ from .clubs import (
     transfer_presidency,
     user_has_club_permission,
 )
-from .events import visible_events_for
+from .directions import directions_url
+from .events import PAST_EVENT_MAP_WINDOW_DAYS, past_events_for, visible_events_for
 from .favorites import favorite_ids as get_favorite_ids
 from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
 from .models import (
@@ -59,7 +61,7 @@ from .seed_demo_data import TEST_ACCOUNT_PASSWORD
 from .tip_display import tip_summaries
 
 
-def map_payload(*, favorite_ids=None, viewer=None) -> dict:
+def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     """Return the map's data as plain JSON-serialisable structures.
 
     Coordinates are converted from ``Decimal`` to ``float`` here because
@@ -86,6 +88,12 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
     ``top_tip_type`` (Phase 10 task 8): how many active tips are attached
     to it directly, and the most severe of their types (``None`` when
     there are none) — see ``tip_display.tip_summaries``.
+
+    ``include_past`` (Phase 11 task 4) additionally lists events that
+    ended within the last ``PAST_EVENT_MAP_WINDOW_DAYS`` days, from
+    ``events.past_events_for`` so the viewer-visibility rule is not
+    re-implemented here. Every event entry carries ``end_time`` and
+    ``is_past``; upcoming ones come first, then past ones newest first.
     """
     favorite_ids = favorite_ids or {}
     # Phase 10 task 8: active tip count and most severe active tip type per
@@ -105,6 +113,11 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
         for category in Category.objects.all()
     ]
 
+    # One snapshot for every building (two queries), so the map's access
+    # status costs the same however many buildings there are.
+    access_at = timezone.now()
+    building_rows = list(Building.objects.all())
+    access_snap = access_snapshot(access_at, [b.id for b in building_rows])
     buildings = [
         {
             "id": building.id,
@@ -118,8 +131,10 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
             "is_favorited": building.id in favorited_buildings,
             "tip_count": building_tips.get(building.id, no_tips)["count"],
             "top_tip_type": building_tips.get(building.id, no_tips)["top_type"],
+            "directions": directions_url(building.latitude, building.longitude)._asdict(),
+            "access": access_status_payload(access_now(building, access_at, snapshot=access_snap)),
         }
-        for building in Building.objects.all()
+        for building in building_rows
     ]
 
     resources = [
@@ -136,6 +151,7 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
             "is_favorited": resource.id in favorited_resources,
             "tip_count": resource_tips.get(resource.id, no_tips)["count"],
             "top_tip_type": resource_tips.get(resource.id, no_tips)["top_type"],
+            "directions": directions_url(resource.latitude, resource.longitude)._asdict(),
         }
         for resource in Resource.objects.prefetch_related("categories")
     ]
@@ -152,6 +168,7 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
             "lat": float(facility.latitude),
             "lng": float(facility.longitude),
             "is_favorited": facility.id in favorited_parking,
+            "directions": directions_url(facility.latitude, facility.longitude)._asdict(),
         }
         for facility in ParkingFacility.objects.all()
     ]
@@ -162,22 +179,38 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
         .filter(
             status=Event.Status.ACTIVE,
             building__isnull=False,
-            start_time__gte=now,
+            # end_time, not start_time: an event happening right now is neither
+            # past (end_time < now) nor to be dropped from the map.
+            end_time__gte=now,
             start_time__lte=now + timedelta(days=7),
         )
         .select_related("club", "building")
         .order_by("start_time")
     )
+    event_rows = list(upcoming)
+    if include_past:
+        recent_past = (
+            past_events_for(viewer, now=now)
+            .filter(
+                building__isnull=False,
+                end_time__gte=now - timedelta(days=PAST_EVENT_MAP_WINDOW_DAYS),
+            )
+            .select_related("club", "building")
+            .order_by("-end_time")
+        )
+        event_rows.extend(recent_past)
     events = [
         {
             "id": event.id,
             "title": event.title,
-            "club_name": event.club.name,
+            "club_name": event.club.name if event.club_id else "Study session",
             "building_id": event.building_id,
             "start_time": event.start_time.isoformat(),
+            "end_time": event.end_time.isoformat(),
+            "is_past": event.end_time < now,
             "detail_url": reverse("event_detail", args=[event.id]),
         }
-        for event in upcoming
+        for event in event_rows
     ]
 
     return {
@@ -186,6 +219,8 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
         "resources": resources,
         "parking": parking,
         "events": events,
+        "include_past": include_past,
+        "access_as_of": access_at.isoformat(),
     }
 
 
@@ -286,6 +321,11 @@ def near_me(request):
                     "walk_minutes": round(r.walk_minutes, 1),
                     "availability": r.availability,
                     "is_closed": r.is_closed,
+                    "access_level": r.access_level,
+                    "access_changes_soon": r.access_changes_soon,
+                    "directions": directions_url(
+                        r.resource.latitude, r.resource.longitude
+                    )._asdict(),
                 }
                 for r in ranked
             ],
