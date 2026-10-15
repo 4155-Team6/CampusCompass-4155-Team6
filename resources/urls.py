@@ -1,10 +1,19 @@
 from django.urls import path
 
-from resources import calendar_views, club_pages, event_views, pwa, student_views, views
+from resources import (
+    calendar_views,
+    club_pages,
+    event_views,
+    feed_views,
+    pwa,
+    student_views,
+    views,
+)
 
 urlpatterns = [
     path("clubs/register/", views.register_club_view, name="club_register"),
     path("api/near-me/", views.near_me, name="near_me"),
+    path("api/tips/feed/", feed_views.tips_feed_view, name="tips_feed"),
     # Phase 5A (Group B): nav tabs, place pages, clubs browse. Sign-in and
     # sign-out are Group D's StudentLoginView / LogoutView, wired in
     # campus_compass/urls.py; Group B supplies registration/login.html.
