@@ -70,6 +70,26 @@ class Category(models.Model):
         return self.name
 
 
+CONTACT_EMAIL_UNSAFE = "Enter a plain email address: no spaces, no ?, &, # or %, and exactly one @."
+
+
+def contact_email_problem(value: str) -> str | None:
+    """Why ``value`` is unsafe to put after ``mailto:``, or None when fine.
+
+    Django's EmailValidator accepts characters such as ``?`` and ``=``, which
+    would let a stored address smuggle a second query string (a bcc header)
+    into the report mailto: link. Checked in clean() rather than as a field
+    validator so it needs no migration. Blank is fine.
+    """
+    if not value:
+        return None
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        return CONTACT_EMAIL_UNSAFE
+    if any(ch in value for ch in "?&#%") or value.count("@") != 1:
+        return CONTACT_EMAIL_UNSAFE
+    return None
+
+
 class Building(models.Model):
     """A physical campus building that can contain resources.
 
@@ -147,6 +167,12 @@ class Building(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    def clean(self):
+        super().clean()
+        problem = contact_email_problem(self.contact_email)
+        if problem:
+            raise ValidationError({"contact_email": problem})
 
 
 class Resource(models.Model):
@@ -272,6 +298,12 @@ class ParkingFacility(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    def clean(self):
+        super().clean()
+        problem = contact_email_problem(self.contact_email)
+        if problem:
+            raise ValidationError({"contact_email": problem})
 
 
 class Report(models.Model):

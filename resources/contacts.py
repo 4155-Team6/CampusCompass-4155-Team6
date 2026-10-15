@@ -12,11 +12,13 @@ from datetime import date
 from typing import NamedTuple
 from urllib.parse import quote
 
-from .models import Building, ParkingFacility, Report, Resource
+from .models import Building, ParkingFacility, Report, Resource, contact_email_problem
 
-# Keeps the mailto: link under the ~2,000 character limit some mail clients
-# and browsers enforce.
-MAX_REPORT_CHARS_IN_MAILTO = 1500
+# Keeps the whole mailto: link, counted after percent-encoding, at or under the
+# ~2,000 character limit some mail clients and browsers enforce.
+MAX_MAILTO_LENGTH = 1999  # the plan's criterion is "under 2,000"
+MAX_SUBJECT_ENCODED_LENGTH = 300
+ELLIPSIS = "\u2026"
 
 
 class TargetContact(NamedTuple):
@@ -116,18 +118,45 @@ def contacts_for_reports(reports) -> dict[tuple[str, int], TargetContact | None]
     return found
 
 
+def _quote(text: str) -> str:
+    return quote(text, safe="")
+
+
+def _truncate_encoded(text: str, budget: int) -> str:
+    """``text`` cut on a character boundary so ``_quote`` of the result is at
+    most ``budget`` characters, with a trailing ellipsis when anything was cut.
+    A character is never split, so an escape is never cut mid-way."""
+    if len(_quote(text)) <= budget:
+        return text
+    room = budget - len(_quote(ELLIPSIS))
+    kept, used = [], 0
+    for char in text:
+        size = len(_quote(char))
+        if used + size > room:
+            break
+        kept.append(char)
+        used += size
+    return "".join(kept) + ELLIPSIS
+
+
 def report_mailto(contact: TargetContact, description: str, *, reported_on: date) -> str:
-    """A ``mailto:`` link that forwards a report, or "" without an email.
+    """A ``mailto:`` link that forwards a report, or "" without a usable email.
 
     Subject and body are percent-encoded with ``safe=""`` so a newline, ``&``
     or ``?`` in a report cannot inject a mail header or a second parameter.
-    The description is cut to MAX_REPORT_CHARS_IN_MAILTO characters before
-    encoding. The reporter's username and email are never included.
+    The description is cut by its *encoded* length so the whole link stays at
+    most MAX_MAILTO_LENGTH characters whatever it contains (emoji and
+    newlines encode to 9 to 12 characters each). A stored address that fails
+    ``contact_email_problem`` yields no link rather than a malformed one. The
+    reporter's username and email are never included.
     """
-    if not contact.email:
+    if not contact.email or contact_email_problem(contact.email):
         return ""
-    if len(description) > MAX_REPORT_CHARS_IN_MAILTO:
-        description = description[: MAX_REPORT_CHARS_IN_MAILTO - 1] + "…"
-    subject = f"Campus Compass report: {contact.target_label}"
-    body = f"{description}\n\nReported through Campus Compass on {reported_on.isoformat()}."
-    return f"mailto:{contact.email}?subject={quote(subject, safe='')}&body={quote(body, safe='')}"
+    subject = _truncate_encoded(
+        f"Campus Compass report: {contact.target_label}", MAX_SUBJECT_ENCODED_LENGTH
+    )
+    footer = f"\n\nReported through Campus Compass on {reported_on.isoformat()}."
+    prefix = f"mailto:{contact.email}?subject={_quote(subject)}&body="
+    budget = MAX_MAILTO_LENGTH - len(prefix) - len(_quote(footer))
+    body = _truncate_encoded(description, max(budget, len(_quote(ELLIPSIS)))) + footer
+    return prefix + _quote(body)

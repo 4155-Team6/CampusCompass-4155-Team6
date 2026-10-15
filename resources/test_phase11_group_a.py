@@ -354,3 +354,50 @@ def test_contact_fields_never_appear_in_student_facing_json(campus):
     for row in near["results"]:
         assert not [name for name in row if name.startswith("contact_")]
     assert "atkins@uncc.example" not in str(payload) + str(near)
+
+
+# --- Tester round 1: BUG-2 (email structure) and BUG-3 (link length) ---------------
+
+
+@pytest.mark.parametrize(
+    "email",
+    ["x?bcc=evil@y.com", "a b@y.com", "a&b@y.com", "a#b@y.com", "a%40b@y.com", "a@b@y.com"],
+)
+def test_contact_email_that_could_alter_the_mailto_is_rejected(campus, email):
+    building, _resource, parking = campus
+    for obj in (building, parking):
+        obj.contact_email = email
+        with pytest.raises(ValidationError) as error:
+            obj.full_clean()
+        assert "contact_email" in error.value.message_dict
+
+
+def test_report_mailto_refuses_an_unsafe_stored_address(campus):
+    building, _resource, _parking = campus
+    # Written past clean() (queryset update), as a script or old row could.
+    Building.objects.filter(pk=building.pk).update(contact_email="x?bcc=evil@y.com")
+    contact = contact_for_target("building", building.pk)
+    assert contact.email == "x?bcc=evil@y.com"
+    assert report_mailto(contact, "Broken door", reported_on=date(2026, 10, 20)) == ""
+
+
+@pytest.mark.parametrize("description", ["\U0001f600" * 1500, "\n" * 1500, "中" * 1500])
+def test_mailto_stays_within_2000_characters_for_heavy_encoding(campus, description):
+    building, _resource, _parking = campus
+    _set_contact(building)
+    contact = contact_for_target("building", building.pk)
+    link = report_mailto(contact, description, reported_on=date(2026, 10, 20))
+    assert len(link) <= 2000
+    query = parse_qs(urlsplit(link).query)
+    assert set(query) == {"subject", "body"}
+    assert "…" in query["body"][0]  # visible truncation marker
+    assert query["body"][0].endswith("Reported through Campus Compass on 2026-10-20.")
+
+
+def test_mailto_with_a_very_long_label_is_still_within_the_limit(campus):
+    building, _resource, _parking = campus
+    _set_contact(building)
+    building.name = "N" * 190
+    contact = contact_for_target("building", building.pk)._replace(target_label="\U0001f600" * 190)
+    link = report_mailto(contact, "short", reported_on=date(2026, 10, 20))
+    assert len(link) <= 2000
