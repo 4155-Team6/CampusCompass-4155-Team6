@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from django.utils import timezone
 
+from .access import inside_typical_hours
 from .models import Resource
 from .tips import latest_signals
 from .utils import distance_miles
@@ -78,11 +79,9 @@ def is_closed(resource: Resource, now: datetime.time) -> bool:
     times (00:00-00:00, say) mean open around the clock.
     """
     opens, closes = resource.typical_open_time, resource.typical_close_time
-    if opens is None or closes is None or opens == closes:
+    if opens is None or closes is None:
         return False
-    if opens < closes:
-        return not (opens <= now < closes)
-    return closes <= now < opens
+    return not inside_typical_hours(opens, closes, now)
 
 
 def score(
