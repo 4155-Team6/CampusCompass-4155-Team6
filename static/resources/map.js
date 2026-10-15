@@ -69,6 +69,31 @@
     plug: "var(--charge)",
   };
 
+  // Tip types (Phase 10 task 8), matching Tip.TipType. map_payload gives each
+  // building and resource tip_count and top_tip_type (its most severe active
+  // tip: issue over heads_up over the rest, resources/tip_display.py).
+  var TIP_TYPE_LABELS = {
+    issue: "Issue",
+    heads_up: "Heads up",
+    accessibility: "Accessibility",
+    availability: "Availability",
+    recommendation: "Recommendation",
+  };
+
+  function tipCountText(count) {
+    return count + (count === 1 ? " active tip" : " active tips");
+  }
+
+  /** Pin badge markup: active tip count, coloured by the most severe type. */
+  function tipPinHtml(place) {
+    if (!place.tip_count || !TIP_TYPE_LABELS[place.top_tip_type]) return "";
+    return (
+      '<span class="cc-tip-pin cc-tip-badge--' + place.top_tip_type + '" title="' +
+      tipCountText(place.tip_count) + ", most severe: " + TIP_TYPE_LABELS[place.top_tip_type] +
+      '">' + place.tip_count + "</span>"
+    );
+  }
+
   function svg(key) {
     return (
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -243,6 +268,11 @@
     );
   }
 
+  /** "N active tips" for a resource popup or building panel (Phase 10 task 8). */
+  function tipSummary(place) {
+    return el("p", { className: "cc-meta" }, [tipCountText(place.tip_count)]);
+  }
+
   function parkingTypeLabel(facility) {
     if (facility.facility_type === "deck") return "Deck";
     if (facility.facility_type === "lot") return "Lot";
@@ -378,7 +408,8 @@
     return L.divIcon({
       className: "cc-marker",
       html:
-        '<span class="cc-pin" style="--pin:' + colorFor(key) + '">' + svg(key) + "</span>",
+        '<span class="cc-pin" style="--pin:' + colorFor(key) + '">' + svg(key) + "</span>" +
+        tipPinHtml(r),
       iconSize: [size, size],
       iconAnchor: [size / 2, size / 2],
       popupAnchor: [0, -size / 2],
@@ -399,6 +430,7 @@
         el("strong", {}, [r.name]),
         el("span", {}, [details]),
         r.description ? el("p", { className: "cc-meta cc-meta--muted" }, [r.description]) : null,
+        tipSummary(r),
         el("span", { className: "cc-popup-actions" }, [
           el("a", { className: "cc-link cc-popup-link", href: detailUrl(mapDataset.resourceUrl, r.id) }, [
             "Details",
@@ -420,7 +452,8 @@
         html:
           '<span class="cc-pin cc-pin--building">' +
           svg("building") +
-          '</span><span class="cc-badge" hidden></span>',
+          '</span><span class="cc-badge" hidden></span>' +
+          tipPinHtml(b),
         iconSize: [SIZE_BUILDING, SIZE_BUILDING],
         iconAnchor: [SIZE_BUILDING / 2, SIZE_BUILDING / 2],
       }),
@@ -731,6 +764,7 @@
       el("p", { className: "cc-meta" }, [meta]),
       b.hours ? el("p", { className: "cc-meta cc-meta--muted" }, [b.hours]) : null,
       b.description ? el("p", { className: "cc-meta cc-meta--muted" }, [b.description]) : null,
+      tipSummary(b),
       el("h3", { className: "cc-group-label" }, ["Inside (" + inside.length + ")"]),
     ];
 

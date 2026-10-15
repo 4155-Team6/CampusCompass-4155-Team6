@@ -1,0 +1,47 @@
+{% comment %}
+  Tip form (Phase 10 task 7, Group B), shared by the resource and building
+  pages. Expects ``tip_form`` and ``action`` (the submit URL). The
+  availability question only applies to availability tips; the server
+  ignores it for every other type.
+{% endcomment %}
+<form method="post" action="{{ action }}" class="cc-form cc-card">
+  {% csrf_token %}
+  {% if tip_form.non_field_errors %}
+    <ul class="errorlist" role="alert">
+      {% for error in tip_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  <fieldset class="cc-choices">
+    <legend>{{ tip_form.tip_type.label }}</legend>
+    {% for radio in tip_form.tip_type %}
+      <label>{{ radio.tag }} <span class="cc-tip-badge cc-tip-badge--{{ radio.data.value }}">{{ radio.choice_label }}</span></label>
+    {% endfor %}
+    {{ tip_form.tip_type.errors }}
+  </fieldset>
+  <fieldset class="cc-choices">
+    <legend>{{ tip_form.availability_signal.label }}</legend>
+    {% for radio in tip_form.availability_signal %}
+      <label>{{ radio.tag }} {{ radio.choice_label }}</label>
+    {% endfor %}
+    {{ tip_form.availability_signal.errors }}
+  </fieldset>
+  {% if tip_form.resource %}
+    <p>
+      <label for="{{ tip_form.resource.id_for_label }}">{{ tip_form.resource.label }}</label>
+      {{ tip_form.resource }}
+      {{ tip_form.resource.errors }}
+    </p>
+  {% endif %}
+  <p>
+    <label for="{{ tip_form.text.id_for_label }}">{{ tip_form.text.label }}</label>
+    {{ tip_form.text }}
+    {{ tip_form.text.errors }}
+  </p>
+  <p>
+    <label for="{{ tip_form.expiry.id_for_label }}">{{ tip_form.expiry.label }}</label>
+    {{ tip_form.expiry }}
+    {{ tip_form.expiry.errors }}
+  </p>
+  <button type="submit" class="cc-button">Send tip</button>
+</form>
+<p class="cc-muted">Tips are anonymous: nobody sees who left one.</p>

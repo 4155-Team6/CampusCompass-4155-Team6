@@ -949,8 +949,9 @@ def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
     # +1 over the pre-Phase-7 count for the single events.visible_events_for
     # query map_payload now runs for the map's event pins (task 10), +2 for
     # the notification bell's unread-count filter (feature/notification-
-    # badge) that base.html runs on every signed-in page view, map included.
-    with django_assert_max_num_queries(11):
+    # badge) that base.html runs on every signed-in page view, map included,
+    # +1 for Phase 10 task 8's single tip_summaries query (pin tip counts).
+    with django_assert_max_num_queries(12):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -964,8 +965,9 @@ def test_map_page_query_count_does_not_grow_with_resources(client, django_assert
             name=f"Vending {i}", latitude=Decimal("35.3"), longitude=Decimal("-80.7")
         )
         resource.categories.add(category)
-    # +1 over the pre-Phase-7 count — see the signed-in test above.
-    with django_assert_max_num_queries(8):
+    # +1 over the pre-Phase-7 count and +1 for Phase 10's tip_summaries —
+    # see the signed-in test above.
+    with django_assert_max_num_queries(9):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -2873,8 +2875,9 @@ def test_resource_page_has_a_real_tip_form_for_a_signed_in_student(client):
     assert f'<form method="post" action="{reverse("submit_tip", args=[resource.pk])}"' in main
     for signal in ("empty", "moderate", "full"):
         assert f'value="{signal}"' in main
-    assert "Recent reports" in main
-    assert "No reports yet." in main
+    # Phase 10 task 7: "Recent reports" became the typed, filterable list.
+    assert "Active tips" in main
+    assert "No active tips right now." in main
     assert "Tips are anonymous" in main
     assert '<button type="submit" class="cc-button">Send tip</button>' in main
 
@@ -2897,7 +2900,12 @@ def test_submitting_a_tip_creates_it_and_redirects_to_the_resource(client):
     client.force_login(student)
     response = client.post(
         reverse("submit_tip", args=[resource.pk]),
-        {"availability_signal": "full", "text": "No seats left."},
+        {
+            "tip_type": "availability",
+            "availability_signal": "full",
+            "text": "No seats left.",
+            "expiry": "default",
+        },
     )
     assert response.status_code == 302
     assert response.url == reverse("resource_detail", args=[resource.pk])
@@ -3038,10 +3046,15 @@ def test_favorite_toggle_returns_json_when_asked_instead_of_redirecting(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_building_page_has_no_tip_form(client):
-    content = client.get(reverse("building_detail", args=[_building().pk])).content.decode()
-    assert "Leave a tip" not in content
-    assert "availability_signal" not in content
+def test_building_page_has_a_tip_form(client):
+    """Phase 10 (master plan §11): buildings may receive tips now, replacing
+    the design reference's "not tipped". The form posts to the building's
+    own tip route."""
+    building = _building()
+    client.force_login(_student())
+    content = client.get(reverse("building_detail", args=[building.pk])).content.decode()
+    assert "Leave a tip" in content
+    assert f'action="{reverse("submit_building_tip", args=[building.pk])}"' in content
 
 
 def test_map_has_a_favourite_star_on_buildings_resources_and_parking():

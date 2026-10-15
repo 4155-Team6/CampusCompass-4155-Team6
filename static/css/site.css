@@ -20,6 +20,14 @@
   --accent-bg: #e2ede8;
   --accent-ink: #ffffff;
   --warn: #a4442b;
+  /* Tip types (Phase 10 tasks 7-8): badges on detail pages and map pins.
+     Always drawn with white text, so they stay the same in the map's dark
+     mode rather than lightening the way map.css's pin colours do. */
+  --tip-issue: #a4442b;
+  --tip-heads-up: #b26a00;
+  --tip-accessibility: #7a4fb0;
+  --tip-availability: #2b5c9b;
+  --tip-recommendation: #2f7d4f;
   --text: var(--ink);
   /* Height of the site nav: the top bar on wide screens and the bottom tab
      bar on phones (plus the phone's safe-area inset). map.css sizes the map
@@ -692,4 +700,48 @@ main {
 .cc-chip:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Link chips (the tip type filter) mark the current choice with
+   aria-current rather than aria-pressed. */
+a.cc-chip {
+  text-decoration: none;
+}
+
+.cc-chip[aria-current="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---- Phase 10 tasks 7-8: tip type badges, tip form and tip list ---- */
+
+.cc-tip-badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--tip-color, var(--ink-2));
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cc-tip-badge--issue { --tip-color: var(--tip-issue); }
+.cc-tip-badge--heads_up { --tip-color: var(--tip-heads-up); }
+.cc-tip-badge--accessibility { --tip-color: var(--tip-accessibility); }
+.cc-tip-badge--availability { --tip-color: var(--tip-availability); }
+.cc-tip-badge--recommendation { --tip-color: var(--tip-recommendation); }
+
+.cc-tip-list {
+  margin-top: 0.75rem;
+}
+
+.cc-tip-body {
+  flex: 1 1 16rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
 }

@@ -4,7 +4,9 @@
   Building page (Phase 5A, Group B; resources.student_views.building_detail).
   Shows the free-text hours only: the structured open/close times feed the
   Near Me ranking and are never shown to students.
-  Buildings get no tip form (design reference decision).
+  Buildings take tips from Phase 10 on (master plan §11 overrides the
+  design reference's "not tipped"); the form can also name one resource
+  inside the building. Shared partials: _tip_form.html, _tip_list.html.
 {% endcomment %}
 
 {% block title %}{{ building.name }} — Campus Compass{% endblock %}
@@ -39,6 +41,20 @@
   {% else %}
     <p class="cc-muted">No resources listed in this building yet.</p>
   {% endif %}
+
+  <section class="cc-tips" aria-labelledby="tip-heading">
+    <h2 id="tip-heading">Leave a tip</h2>
+    {% if request.user.is_authenticated %}
+      {% url 'submit_building_tip' building.pk as tip_action %}
+      {% include "resources/_tip_form.html" with action=tip_action %}
+    {% else %}
+      <p class="cc-muted cc-card">
+        <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> to leave a tip.
+      </p>
+    {% endif %}
+
+    {% include "resources/_tip_list.html" %}
+  </section>
 
   <div class="cc-actions">
     <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type=building&amp;target_id={{ building.pk }}">Report a problem</a>
