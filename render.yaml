@@ -33,3 +33,37 @@ services:
         sync: false
       - key: PYTHON_VERSION
         value: "3.12.13"
+
+  # Phase 8 Task 1-2 (Group A): steps every tracked ParkingFacility's
+  # simulated occupancy on a schedule, so numbers visibly move in
+  # production (resources/parking.py). Render has no free tier for Cron
+  # Jobs -- web services and the database do, cron jobs don't -- so this is
+  # the cheapest paid tier that runs one; see docs/setup.md before
+  # deploying this blueprint if that's a problem.
+  - type: cron
+    name: campus-compass-step-parking-occupancy
+    runtime: python
+    plan: starter
+    buildCommand: "./build.sh"
+    schedule: "*/10 * * * *"
+    startCommand: "python manage.py step_parking_occupancy"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: campus-compass-db
+          property: connectionString
+      - key: SECRET_KEY
+        fromService:
+          type: web
+          name: campus-compass
+          envVarKey: SECRET_KEY
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        # This job never serves HTTP -- it only runs manage.py commands --
+        # so the value doesn't matter, it just has to be non-empty (see
+        # settings.py's ALLOWED_HOSTS guard, which otherwise hard-errors
+        # outside DEBUG the same way it does for a real deployed host).
+        value: "localhost"
+      - key: PYTHON_VERSION
+        value: "3.12.13"

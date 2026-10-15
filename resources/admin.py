@@ -7,12 +7,18 @@ registration-logic admin actions yet), and NotificationState
 (feature/notification-badge). Coordinate-holding models use
 `LatLngMapWidget` (see `widgets.py`). Reports get a shared queue filtered
 by target type; conflicting reports remain separate rows.
+
+Also adds one non-ModelAdmin page: /admin/analytics/favorites/ (Phase 8
+Task 4, Group A) — see the bottom of this file.
 """
 
 from django import forms
 from django.contrib import admin
+from django.shortcuts import render
+from django.urls import path
 
 from .clubs import approve_club, ensure_president, force_transfer_presidency, seed_default_roles
+from .favorites import most_favorited
 from .forms import ClubAdminForm
 from .models import (
     Building,
@@ -248,3 +254,42 @@ class EventRegistrationAdmin(admin.ModelAdmin):
     list_filter = ("status", "event__club")
     search_fields = ("user__username", "event__title")
     readonly_fields = ("created_at",)
+
+
+# --- Favourites analytics (Phase 8 Task 4, Group A) --------------------------
+#
+# Not a ModelAdmin — there's no one model backing "the ten most-favourited
+# resources and buildings," it's an aggregate across Favorite. Django's
+# documented way to add a page like that to the admin is to extend
+# AdminSite.get_urls() (docs: "Adding views to admin sites"); this project
+# never subclasses AdminSite, so rather than introduce one just for a single
+# page, this wraps the existing admin.site.get_urls in place. admin.site.
+# admin_view() below is what gives the page the same staff-login gate as
+# every other admin page.
+
+
+def favorites_analytics_view(request):
+    context = {
+        **admin.site.each_context(request),
+        "title": "Most favourited",
+        "top_resources": most_favorited(Favorite.TargetType.RESOURCE, limit=10),
+        "top_buildings": most_favorited(Favorite.TargetType.BUILDING, limit=10),
+    }
+    return render(request, "admin/favorites_analytics.html", context)
+
+
+_default_get_urls = admin.site.get_urls
+
+
+def _get_urls_with_analytics():
+    custom = [
+        path(
+            "analytics/favorites/",
+            admin.site.admin_view(favorites_analytics_view),
+            name="favorites_analytics",
+        ),
+    ]
+    return custom + _default_get_urls()
+
+
+admin.site.get_urls = _get_urls_with_analytics
