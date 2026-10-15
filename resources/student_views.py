@@ -21,9 +21,11 @@ and ``favorites_for``/``toggle_favorite`` (``resources/tips.py``,
 ``resources/favorites.py``), per
 docs/pipeline/group-b/07-pwa-and-phase6-plan.md §4.2 B-5B. ``favorite_toggle``
 below also serves the map's popup/panel stars (``static/resources/map.js``)
-over fetch, returning JSON instead of redirecting when asked to. The map's
-live latest-signal popups (``map_payload`` doesn't carry tip data yet) are
-still a separate, not-yet-built follow-up.
+over fetch, returning JSON instead of redirecting when asked to.
+
+Phase 10 task 7 (Group B) extends tips to both detail pages: a typed tip
+form, a type filter, and Confirm/Resolved votes through Group A's
+``cast_vote``. Display shaping lives in ``resources/tip_display.py``.
 """
 
 from django.contrib import messages
@@ -50,7 +52,8 @@ from .models import (
 )
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
 from .student_forms import TipForm
-from .tips import create_tip
+from .tip_display import tips_for_page
+from .tips import cast_vote, create_tip
 
 NOTIFICATION_PAGE_SIZE = 20
 
@@ -118,41 +121,79 @@ def profile(request):
     )
 
 
-def building_detail(request, pk):
-    """A building's page: what it is, its hours, and the resources inside."""
-    building = get_object_or_404(Building, pk=pk)
+def _tip_context(request, tips, tip_form):
+    """The tip section shared by both detail pages (Phase 10 task 7): the
+    form, the type filter (``?type=``) and the active tips with their vote
+    counts. ``tips`` is that page's ``Tip`` queryset."""
+    selected_type = request.GET.get("type", "")
+    if selected_type not in Tip.TipType.values:
+        selected_type = ""
+    return {
+        "tip_form": tip_form,
+        "tips": tips_for_page(tips, tip_type=selected_type or None),
+        "tip_type_choices": Tip.TipType.choices,
+        "selected_tip_type": selected_type,
+    }
+
+
+def _render_building(request, building, tip_form):
     resources = building.resources.prefetch_related("categories").order_by("name")
     is_favorited = False
     if request.user.is_authenticated:
         is_favorited = building.pk in favorite_ids(request.user)[Favorite.TargetType.BUILDING]
-    return render(
-        request,
-        "resources/building_detail.html",
-        {"building": building, "resources": resources, "is_favorited": is_favorited},
-    )
+    context = {"building": building, "resources": resources, "is_favorited": is_favorited}
+    context.update(_tip_context(request, building.tips.all(), tip_form))
+    return render(request, "resources/building_detail.html", context)
+
+
+def _render_resource(request, resource, tip_form):
+    is_favorited = False
+    if request.user.is_authenticated:
+        is_favorited = resource.pk in favorite_ids(request.user)[Favorite.TargetType.RESOURCE]
+    context = {"resource": resource, "is_favorited": is_favorited}
+    context.update(_tip_context(request, resource.tip_set.all(), tip_form))
+    return render(request, "resources/resource_detail.html", context)
+
+
+def building_detail(request, pk):
+    """A building's page: what it is, its hours, the resources inside, and
+    its tips. Buildings take tips from Phase 10 on (master plan §11
+    override of "not tipped or rated"); rating is still not supported."""
+    building = get_object_or_404(Building, pk=pk)
+    return _render_building(request, building, TipForm(building=building))
 
 
 def resource_detail(request, pk):
     """A resource's page: categories, where it is, hours, description, the
-    tip form, and the 10 newest tips ("Recent reports": signal label,
-    optional text, relative time, no author — tips are anonymous).
+    tip form, and its 10 newest active tips (type badge, optional text,
+    relative time, vote counts, no author — tips are anonymous).
     """
     resource = get_object_or_404(
         Resource.objects.select_related("building").prefetch_related("categories"), pk=pk
     )
-    is_favorited = False
-    if request.user.is_authenticated:
-        is_favorited = resource.pk in favorite_ids(request.user)[Favorite.TargetType.RESOURCE]
-    return render(
-        request,
-        "resources/resource_detail.html",
-        {
-            "resource": resource,
-            "tip_form": TipForm(),
-            "recent_tips": resource.tip_set.all()[:10],
-            "is_favorited": is_favorited,
-        },
-    )
+    return _render_resource(request, resource, TipForm())
+
+
+def _create_tip_from_form(request, form, **target):
+    """Shared by both submit views. Returns True once the tip exists;
+    otherwise the reason is on ``form`` as an error."""
+    if not form.is_valid():
+        return False
+    data = form.cleaned_data
+    try:
+        create_tip(
+            user=request.user,
+            tip_type=data["tip_type"],
+            availability_signal=data["availability_signal"],
+            text=data["text"],
+            expiry_preset=data["expiry"],
+            **target,
+        )
+    except ValidationError as error:
+        form.add_error(None, error)
+        return False
+    messages.success(request, "Thanks — your tip was added.")
+    return True
 
 
 @login_required
@@ -167,38 +208,50 @@ def submit_tip(request, pk):
     """
     resource = get_object_or_404(Resource, pk=pk)
     form = TipForm(request.POST)
-    if form.is_valid():
-        try:
-            create_tip(
-                user=request.user,
-                # Placeholder until master Phase 10 task 7 (Group B) replaces
-                # this form with a real type picker — this keeps today's
-                # availability-only form working under the new required
-                # tip_type parameter without changing its behaviour.
-                tip_type=Tip.TipType.AVAILABILITY,
-                resource=resource,
-                availability_signal=form.cleaned_data["availability_signal"],
-                text=form.cleaned_data["text"],
-            )
-        except ValidationError as error:
-            form.add_error(None, error)
-        else:
-            messages.success(request, "Thanks — your tip was added.")
-            return redirect("resource_detail", pk=resource.pk)
+    if _create_tip_from_form(request, form, resource=resource):
+        return redirect("resource_detail", pk=resource.pk)
+    return _render_resource(request, resource, form)
 
-    is_favorited = False
-    if request.user.is_authenticated:
-        is_favorited = resource.pk in favorite_ids(request.user)[Favorite.TargetType.RESOURCE]
-    return render(
-        request,
-        "resources/resource_detail.html",
-        {
-            "resource": resource,
-            "tip_form": form,
-            "recent_tips": resource.tip_set.all()[:10],
-            "is_favorited": is_favorited,
-        },
-    )
+
+@login_required
+@require_POST
+def submit_building_tip(request, pk):
+    """Records a ``Tip`` from the building page's form: about the building,
+    and optionally one resource inside it as well."""
+    building = get_object_or_404(Building, pk=pk)
+    form = TipForm(request.POST, building=building)
+    target = {"building": building}
+    if form.is_valid() and form.cleaned_data.get("resource"):
+        target["resource"] = form.cleaned_data["resource"]
+    if _create_tip_from_form(request, form, **target):
+        return redirect("building_detail", pk=building.pk)
+    return _render_building(request, building, form)
+
+
+@login_required
+@require_POST
+def tip_vote(request, pk):
+    """Confirm or Resolved on one tip, from either detail page's tip list.
+
+    Group A's ``cast_vote`` does the work (one vote per user, the
+    resolution rule, the confirm extension); this only reports its
+    rejections (already resolved, expired) as an error message and goes
+    back to the page the vote came from.
+    """
+    tip = get_object_or_404(Tip, pk=pk)
+    try:
+        cast_vote(user=request.user, tip=tip, kind=request.POST.get("kind", ""))
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+
+    next_url = request.POST.get("next", "")
+    if url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(next_url)
+    if tip.resource_id:
+        return redirect("resource_detail", pk=tip.resource_id)
+    return redirect("building_detail", pk=tip.building_id)
 
 
 @login_required

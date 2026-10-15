@@ -5,9 +5,9 @@
   A resource with no building is a normal standalone spot, not missing data.
   Shows the free-text hours only: the structured open/close times feed the
   Near Me ranking and are never shown to students.
-  "Recent reports" lists the 10 newest tips (signal, optional text,
-  relative time, no author — tips are anonymous, owner decision), per
-  docs/pipeline/group-b/07-pwa-and-phase6-plan.md §4.2 B-5B task 2.
+  The tip form and "Active tips" list are shared with the building page
+  (_tip_form.html, _tip_list.html; Phase 10 task 7). Tips are anonymous
+  (owner decision).
 {% endcomment %}
 
 {% block title %}{{ resource.name }} — Campus Compass{% endblock %}
@@ -38,46 +38,15 @@
   <section class="cc-tips" aria-labelledby="tip-heading">
     <h2 id="tip-heading">Leave a tip</h2>
     {% if request.user.is_authenticated %}
-      <form method="post" action="{% url 'submit_tip' resource.pk %}" class="cc-form cc-card">
-        {% csrf_token %}
-        {% if tip_form.non_field_errors %}
-          <ul class="errorlist" role="alert">
-            {% for error in tip_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
-          </ul>
-        {% endif %}
-        <fieldset class="cc-choices">
-          <legend>How busy is it right now?</legend>
-          {% for radio in tip_form.availability_signal %}
-            <label>{{ radio.tag }} {{ radio.choice_label }}</label>
-          {% endfor %}
-          {{ tip_form.availability_signal.errors }}
-        </fieldset>
-        <p>
-          <label for="{{ tip_form.text.id_for_label }}">Anything else? (optional)</label>
-          {{ tip_form.text }}
-        </p>
-        <button type="submit" class="cc-button">Send tip</button>
-      </form>
-      <p class="cc-muted">Tips are anonymous: nobody sees who left one.</p>
+      {% url 'submit_tip' resource.pk as tip_action %}
+      {% include "resources/_tip_form.html" with action=tip_action %}
     {% else %}
       <p class="cc-muted cc-card">
         <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> to leave a tip.
       </p>
     {% endif %}
 
-    <h2>Recent reports</h2>
-    {% if recent_tips %}
-      <ul class="cc-rows">
-        {% for tip in recent_tips %}
-          <li>
-            <strong>{{ tip.get_availability_signal_display }}</strong>{% if tip.text %} — {{ tip.text }}{% endif %}
-            <span class="cc-muted">{{ tip.created_at|timesince }} ago</span>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="cc-muted">No reports yet.</p>
-    {% endif %}
+    {% include "resources/_tip_list.html" %}
   </section>
 
   <div class="cc-actions">

@@ -42,6 +42,10 @@ urlpatterns = [
     path("buildings/<int:pk>/", student_views.building_detail, name="building_detail"),
     path("resources/<int:pk>/", student_views.resource_detail, name="resource_detail"),
     path("resources/<int:pk>/tip/", student_views.submit_tip, name="submit_tip"),
+    # Phase 10 task 7 (Group B): buildings take tips too, and every tip
+    # takes Confirm/Resolved votes through Group A's cast_vote.
+    path("buildings/<int:pk>/tip/", student_views.submit_building_tip, name="submit_building_tip"),
+    path("tips/<int:pk>/vote/", student_views.tip_vote, name="tip_vote"),
     # Phase 5B task 4 (Group A/B): the favourite star on building/resource
     # pages, one POST route for both target kinds (parking stays 404 — Q12).
     path("favorites/toggle/", student_views.favorite_toggle, name="favorite_toggle"),

@@ -605,6 +605,27 @@ a.cc-link:hover {
   box-shadow: 0 0 0 2px var(--surface);
 }
 
+/* Tip badge (Phase 10 task 8): top-left of a building or resource pin, so it
+   never collides with .cc-badge's hidden-resource count at the top-right.
+   Shows the active tip count, coloured by the most severe active tip type
+   (.cc-tip-badge--<type> in site.css sets --tip-color). */
+.cc-tip-pin {
+  position: absolute;
+  top: -0.35rem;
+  left: -0.45rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--tip-color, var(--ink-2));
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.1rem;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
 .leaflet-popup-content {
   margin: 0.7rem 0.9rem;
   font-size: 0.85rem;

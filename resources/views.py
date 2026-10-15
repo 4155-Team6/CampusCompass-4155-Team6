@@ -58,6 +58,7 @@ from .models import (
 from .ranking import rank_resources
 from .rate_limit import SubmissionLimitExceeded
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
+from .tip_display import tip_summaries
 
 
 def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
@@ -83,6 +84,11 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     ``location_detail`` has no pin here, though it still appears on the
     Events tab.
 
+    Each building and resource also carries ``tip_count`` and
+    ``top_tip_type`` (Phase 10 task 8): how many active tips are attached
+    to it directly, and the most severe of their types (``None`` when
+    there are none) — see ``tip_display.tip_summaries``.
+
     ``include_past`` (Phase 11 task 4) additionally lists events that
     ended within the last ``PAST_EVENT_MAP_WINDOW_DAYS`` days, from
     ``events.past_events_for`` so the viewer-visibility rule is not
@@ -90,6 +96,10 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     ``is_past``; upcoming ones come first, then past ones newest first.
     """
     favorite_ids = favorite_ids or {}
+    # Phase 10 task 8: active tip count and most severe active tip type per
+    # building and resource, from one query (tip_display.tip_summaries).
+    building_tips, resource_tips = tip_summaries()
+    no_tips = {"count": 0, "top_type": None}
     favorited_buildings = favorite_ids.get(Favorite.TargetType.BUILDING, set())
     favorited_resources = favorite_ids.get(Favorite.TargetType.RESOURCE, set())
     favorited_parking = favorite_ids.get(Favorite.TargetType.PARKING, set())
@@ -119,6 +129,8 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "lat": float(building.latitude),
             "lng": float(building.longitude),
             "is_favorited": building.id in favorited_buildings,
+            "tip_count": building_tips.get(building.id, no_tips)["count"],
+            "top_tip_type": building_tips.get(building.id, no_tips)["top_type"],
             "directions": directions_url(building.latitude, building.longitude)._asdict(),
             "access": access_status_payload(access_now(building, access_at, snapshot=access_snap)),
         }
@@ -137,6 +149,8 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "lat": float(resource.latitude),
             "lng": float(resource.longitude),
             "is_favorited": resource.id in favorited_resources,
+            "tip_count": resource_tips.get(resource.id, no_tips)["count"],
+            "top_tip_type": resource_tips.get(resource.id, no_tips)["top_type"],
             "directions": directions_url(resource.latitude, resource.longitude)._asdict(),
         }
         for resource in Resource.objects.prefetch_related("categories")
