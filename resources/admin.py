@@ -7,15 +7,26 @@ registration-logic admin actions yet), and NotificationState
 (feature/notification-badge). Coordinate-holding models use
 `LatLngMapWidget` (see `widgets.py`). Reports get a shared queue filtered
 by target type; conflicting reports remain separate rows.
+
+Also adds one non-ModelAdmin page: /admin/analytics/favorites/ (Phase 8
+Task 4, Group A) — see the bottom of this file.
 """
 
 from django import forms
 from django.contrib import admin
+from django.shortcuts import render
+from django.urls import path
+from django.utils import timezone
+from django.utils.html import format_html
 
 from .clubs import approve_club, ensure_president, force_transfer_presidency, seed_default_roles
+from .contacts import contact_for_target, contacts_for_reports, report_mailto
+from .favorites import most_favorited
 from .forms import ClubAdminForm
 from .models import (
     Building,
+    BuildingAccessWindow,
+    CalendarPeriod,
     Category,
     Club,
     ClubMembership,
@@ -66,10 +77,37 @@ class CategoryAdmin(admin.ModelAdmin):
     search_fields = ("name",)
 
 
+class BuildingAccessWindowInline(admin.TabularInline):
+    """Edit a building's door-access windows on its own page; takes effect on
+    the next request (access_now caches nothing)."""
+
+    model = BuildingAccessWindow
+    extra = 0
+
+
+@admin.register(CalendarPeriod)
+class CalendarPeriodAdmin(admin.ModelAdmin):
+    """Breaks and holidays that switch every building's access schedule."""
+
+    list_display = ("name", "kind", "start_date", "end_date", "unconfirmed")
+    list_filter = ("kind", "unconfirmed")
+    search_fields = ("name",)
+    date_hierarchy = "start_date"
+    ordering = ("start_date",)
+
+
 @admin.register(Building)
 class BuildingAdmin(admin.ModelAdmin):
     form = BuildingAdminForm
-    list_display = ("name", "campus_number", "building_type", "latitude", "longitude")
+    inlines = [BuildingAccessWindowInline]
+    list_display = (
+        "name",
+        "campus_number",
+        "building_type",
+        "latitude",
+        "longitude",
+        "contact_email",
+    )
     list_filter = ("building_type",)
     search_fields = ("name", "campus_number")
 
@@ -93,6 +131,7 @@ class ParkingFacilityAdmin(admin.ModelAdmin):
         "occupied_spaces",
         "latitude",
         "longitude",
+        "contact_email",
     )
     list_filter = ("facility_type",)
     search_fields = ("name",)
@@ -109,14 +148,59 @@ class ReportAdmin(admin.ModelAdmin):
         "target_id",
         "status",
         "description",
+        "target_contact",
+        "contact_email_link",
         "user",
         "resolved_by",
         "created_at",
     )
     list_filter = ("target_type", "status")
     search_fields = ("description",)
-    readonly_fields = ("created_at",)
+    readonly_fields = ("created_at", "target_contact", "contact_email_link")
     ordering = ("-created_at",)
+
+    def get_changelist_instance(self, request):
+        """Resolve every listed report's contact in at most 3 queries (one per
+        target type) and hang it on the row, so the two contact columns do not
+        each issue a lookup per row."""
+        changelist = super().get_changelist_instance(request)
+        reports = list(changelist.result_list)
+        contacts = contacts_for_reports(reports)
+        for report in reports:
+            report._target_contact = contacts[(report.target_type, report.target_id)]
+        return changelist
+
+    def _contact(self, obj):
+        """The report's TargetContact (None if the target is gone). Falls back
+        to a single lookup on the change form, where no list preload ran."""
+        if hasattr(obj, "_target_contact"):
+            return obj._target_contact
+        return contact_for_target(obj.target_type, obj.target_id)
+
+    @admin.display(description="Target contact")
+    def target_contact(self, obj):
+        if obj.pk is None:
+            return "-"
+        contact = self._contact(obj)
+        if contact is None:
+            return "Target no longer exists"
+        if not contact.has_contact:
+            return "No contact on file"
+        return ", ".join(part for part in (contact.name, contact.email, contact.phone) if part)
+
+    @admin.display(description="Email the contact")
+    def contact_email_link(self, obj):
+        if obj.pk is None:
+            return "-"
+        contact = self._contact(obj)
+        if contact is None:
+            return "-"
+        link = report_mailto(
+            contact, obj.description, reported_on=timezone.localtime(obj.created_at).date()
+        )
+        if not link:
+            return "-"
+        return format_html('<a href="{}">Email {}</a>', link, contact.email)
 
 
 class ClubRoleInline(admin.TabularInline):
@@ -234,9 +318,11 @@ class EventAdmin(admin.ModelAdmin):
         "status",
         "members_only",
         "capacity",
+        "meeting_mode",
+        "visibility",
     )
-    list_filter = ("event_type", "status", "members_only", "club")
-    search_fields = ("title", "description", "club__name")
+    list_filter = ("event_type", "status", "members_only", "club", "meeting_mode", "visibility")
+    search_fields = ("title", "description", "club__name", "course_tag")
     readonly_fields = ("created_at",)
 
 
@@ -246,3 +332,42 @@ class EventRegistrationAdmin(admin.ModelAdmin):
     list_filter = ("status", "event__club")
     search_fields = ("user__username", "event__title")
     readonly_fields = ("created_at",)
+
+
+# --- Favourites analytics (Phase 8 Task 4, Group A) --------------------------
+#
+# Not a ModelAdmin — there's no one model backing "the ten most-favourited
+# resources and buildings," it's an aggregate across Favorite. Django's
+# documented way to add a page like that to the admin is to extend
+# AdminSite.get_urls() (docs: "Adding views to admin sites"); this project
+# never subclasses AdminSite, so rather than introduce one just for a single
+# page, this wraps the existing admin.site.get_urls in place. admin.site.
+# admin_view() below is what gives the page the same staff-login gate as
+# every other admin page.
+
+
+def favorites_analytics_view(request):
+    context = {
+        **admin.site.each_context(request),
+        "title": "Most favourited",
+        "top_resources": most_favorited(Favorite.TargetType.RESOURCE, limit=10),
+        "top_buildings": most_favorited(Favorite.TargetType.BUILDING, limit=10),
+    }
+    return render(request, "admin/favorites_analytics.html", context)
+
+
+_default_get_urls = admin.site.get_urls
+
+
+def _get_urls_with_analytics():
+    custom = [
+        path(
+            "analytics/favorites/",
+            admin.site.admin_view(favorites_analytics_view),
+            name="favorites_analytics",
+        ),
+    ]
+    return custom + _default_get_urls()
+
+
+admin.site.get_urls = _get_urls_with_analytics

@@ -1,0 +1,27 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<p>Counts every student's favourite across the whole app, not one person's.</p>
+
+<h2>Most favourited resources</h2>
+{% if top_resources %}
+  <ol>
+    {% for obj, count in top_resources %}
+      <li>{{ obj.name }} — {{ count }} favourite{{ count|pluralize }}</li>
+    {% endfor %}
+  </ol>
+{% else %}
+  <p>No resources have been favourited yet.</p>
+{% endif %}
+
+<h2>Most favourited buildings</h2>
+{% if top_buildings %}
+  <ol>
+    {% for obj, count in top_buildings %}
+      <li>{{ obj.name }} — {{ count }} favourite{{ count|pluralize }}</li>
+    {% endfor %}
+  </ol>
+{% else %}
+  <p>No buildings have been favourited yet.</p>
+{% endif %}
+{% endblock %}

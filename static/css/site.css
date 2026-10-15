@@ -3,8 +3,10 @@
    The map page adds static/css/map.css on top of this. */
 
 /* Colour tokens follow docs/pipeline/shared/mockups/design-reference.html,
-   the same palette map.css uses on the map page. Light only: dark mode stays
-   on the map page (map.css), not site-wide (owner decision). */
+   the same palette map.css uses on the map page. Dark theme (Phase 11 task
+   6) redefines the same tokens below: it follows the device setting unless
+   static/theme.js has set data-theme="light" or "dark" on <html> from the
+   Profile page's toggle. */
 :root {
   --uncc-green: #005035;
   --uncc-gold: #a49665;
@@ -34,6 +36,40 @@
      from this, so the tab bar never covers the bottom sheet or map controls. */
   --cc-nav-height: 3.5rem;
   color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131513;
+    --surface: #1c1f1d;
+    --surface-2: #252925;
+    --line: #333833;
+    --line-strong: #4a504a;
+    --ink: #e9eae5;
+    --ink-2: #a9aba3;
+    --ink-3: #8d8f87;
+    --accent: #5fbf8d;
+    --accent-bg: #1e3329;
+    --accent-ink: #0e1610;
+    --warn: #d97a5c;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #131513;
+  --surface: #1c1f1d;
+  --surface-2: #252925;
+  --line: #333833;
+  --line-strong: #4a504a;
+  --ink: #e9eae5;
+  --ink-2: #a9aba3;
+  --ink-3: #8d8f87;
+  --accent: #5fbf8d;
+  --accent-bg: #1e3329;
+  --accent-ink: #0e1610;
+  --warn: #d97a5c;
+  color-scheme: dark;
 }
 
 * {
@@ -702,8 +738,10 @@ main {
   outline-offset: 2px;
 }
 
-/* Link chips (the tip type filter) mark the current choice with
-   aria-current rather than aria-pressed. */
+/* ---- Phase 11 task 2: Events list / week / month ---- */
+
+/* Link chips (the Events view switch and the tip type filter) mark the current
+   choice with aria-current rather than aria-pressed. */
 a.cc-chip {
   text-decoration: none;
 }
@@ -744,4 +782,122 @@ a.cc-chip {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.25rem 0.5rem;
+}
+
+.cc-view-switch {
+  margin: 0 0 1rem;
+}
+
+/* No ?view= chosen: the page carries both the list and the month grid.
+   Narrow screens get the list (the plan's default there), wide ones the
+   grid, and the matching chip shows as current. */
+.cc-events--auto .cc-event-month {
+  display: none;
+}
+
+.cc-view-switch--auto .cc-view-chip--list {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (min-width: 721px) {
+  .cc-events--auto .cc-event-month {
+    display: block;
+  }
+
+  .cc-events--auto .cc-event-list {
+    display: none;
+  }
+
+  .cc-view-switch--auto .cc-view-chip--list {
+    background: var(--surface-2);
+    border-color: transparent;
+    color: var(--ink-2);
+    font-weight: normal;
+  }
+
+  .cc-view-switch--auto .cc-view-chip--month {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+}
+
+.cc-cal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cc-cal-head h2 {
+  margin: 0.5rem 0;
+  font-size: 1.1rem;
+}
+
+.cc-cal-scroll {
+  overflow-x: auto;
+}
+
+.cc-cal {
+  width: 100%;
+  min-width: 32rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: var(--surface);
+}
+
+.cc-cal th {
+  padding: 0.35rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.cc-cal td {
+  height: 5.5rem;
+  padding: 0.3rem;
+  border: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.cc-cal-out {
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.cc-cal-date {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.cc-cal-today .cc-cal-date,
+.cc-week-day.cc-cal-today .cc-group-label {
+  color: var(--accent);
+}
+
+.cc-cal-event {
+  display: block;
+  margin-top: 0.2rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cc-cal-event--cancelled {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.cc-week {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

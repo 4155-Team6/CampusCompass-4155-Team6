@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Club page, chosen layout (phone)</title>
+<!-- Visual reference only. Inline styles, static content, no behavior. Do not copy this
+     markup into Django templates; rebuild it with the project's CSS variables and
+     components (see ../design-spec.md). -->
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:#005035}
+</style>
+</head>
+<body>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#f7f7f4;color:#1b1c1a;overflow:hidden;display:flex;flex-direction:column">
+  <div style="background:#005035;color:#fff;padding:16px;flex-shrink:0">
+    <div style="display:flex;gap:12px;align-items:center">
+      <div style="width:52px;height:52px;border-radius:12px;background:#a49665;color:#1b1c1a;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;flex-shrink:0">R</div>
+      <div style="flex-grow:1;min-width:0"><div style="font-size:11px;letter-spacing:.06em;font-weight:700;opacity:.9">ACADEMIC</div><h1 style="margin:0;font-size:19px">Charlotte Robotics Club</h1><div style="font-size:12px;margin-top:2px">64 members · Thu 6:00pm</div></div>
+    </div>
+    <button style="width:100%;margin-top:12px;background:#fff;color:#005035;border:0;border-radius:8px;padding:10px;font-size:14px;font-weight:700;min-height:44px">Request to join</button>
+  </div>
+  <div style="background:#fff;border-bottom:1px solid #deded7;display:flex;gap:0;padding:0 8px;flex-shrink:0;overflow:hidden">
+    <span style="padding:12px 10px;font-size:13px;font-weight:700;color:#005035;border-bottom:3px solid #005035">Overview</span>
+    <span style="padding:12px 10px;font-size:13px;color:#55564f">Events</span>
+    <span style="padding:12px 10px;font-size:13px;color:#55564f">Members</span>
+    <span style="padding:12px 10px;font-size:13px;color:#55564f">News <span style="background:#a4442b;color:#fff;border-radius:999px;padding:1px 6px;font-size:11px">1</span></span>
+  </div>
+  <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;flex-grow:1;min-height:0">
+    <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:11px;font-weight:700;color:#55564f;letter-spacing:.05em">CLUB INFO</div><div style="font-size:13px;margin-top:2px">Officers · Quick facts · Members 64</div></div><span style="font-size:18px;color:#55564f">⌄</span></div>
+    </div>
+    <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:12px">
+      <div style="font-size:11px;font-weight:700;color:#a4442b;letter-spacing:.05em">PINNED</div>
+      <div style="font-size:14px;font-weight:600;margin-top:2px">Competition build week starts Monday</div>
+    </div>
+    <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:12px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px"><h2 style="margin:0;font-size:14px">Upcoming events</h2><a href="#" style="font-size:12px">See all 3</a></div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><div style="width:44px;text-align:center;background:#e2ede8;border-radius:8px;padding:5px 0;color:#005035"><div style="font-size:10px;font-weight:700">OCT</div><div style="font-size:16px;font-weight:700">15</div></div><div style="flex-grow:1;min-width:0"><div style="font-size:13px;font-weight:600">Weekly meeting and build</div><div style="font-size:12px;color:#55564f">6:00pm · 14 of 30 spots</div></div><button style="background:#005035;color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;min-height:40px">Register</button></div>
+      <div style="display:flex;gap:10px;align-items:center"><div style="width:44px;text-align:center;background:#e2ede8;border-radius:8px;padding:5px 0;color:#005035"><div style="font-size:10px;font-weight:700">OCT</div><div style="font-size:16px;font-weight:700">22</div></div><div style="flex-grow:1;min-width:0"><div style="font-size:13px;font-weight:600">Intro to soldering</div><div style="font-size:12px;color:#55564f">5:30pm · Full</div></div><button style="background:#fff;color:#005035;border:1px solid #005035;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;min-height:40px">Waitlist</button></div>
+    </div>
+    <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:12px">
+      <h2 style="margin:0 0 6px;font-size:14px">About</h2>
+      <p style="margin:0;font-size:13px;line-height:1.45;color:#55564f">We design, build and program robots for student competitions. No experience needed.</p>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:space-around;align-items:center;height:64px;background:#fff;border-top:1px solid #deded7;flex-shrink:0">
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;font-size:11px;color:#55564f;text-decoration:none;min-width:56px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span>Explore</span></a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;font-size:11px;color:#005035;text-decoration:none;font-weight:600;min-width:56px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5.5 5.5 0 0 1 5.5 5.8"/></svg><span>Clubs</span></a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;font-size:11px;color:#55564f;text-decoration:none;min-width:56px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Events</span></a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;font-size:11px;color:#55564f;text-decoration:none;min-width:56px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg><span>Saved</span></a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;font-size:11px;color:#55564f;text-decoration:none;min-width:56px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></a>
+  </div>
+</div>
+</body>
+</html>

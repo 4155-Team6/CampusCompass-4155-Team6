@@ -1,4 +1,4 @@
-"""Near Me ranking (Phase 4, Group B).
+"""Near Me ranking (Phase 4; Group A owns it, per the master plan's task groups).
 
 Scores every resource against a starting point and returns them best first:
 
@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from django.utils import timezone
 
+from .access import access_now, access_snapshot, inside_typical_hours
 from .models import Resource
 from .tips import latest_signals
 from .utils import distance_miles
@@ -56,7 +57,13 @@ class RankedResource:
     distance_miles: float
     walk_minutes: float
     availability: str | None
+    # True when the closed penalty was applied (the building is restricted, or
+    # the resource's own typical hours say closed), not just "closed hours".
     is_closed: bool
+    # The building's door access now ("open" / "id_required" / "restricted"),
+    # None for a standalone resource or a building with no published access.
+    access_level: str | None = None
+    access_changes_soon: bool = False
 
 
 def walk_minutes(miles: float) -> float:
@@ -78,11 +85,9 @@ def is_closed(resource: Resource, now: datetime.time) -> bool:
     times (00:00-00:00, say) mean open around the clock.
     """
     opens, closes = resource.typical_open_time, resource.typical_close_time
-    if opens is None or closes is None or opens == closes:
+    if opens is None or closes is None:
         return False
-    if opens < closes:
-        return not (opens <= now < closes)
-    return closes <= now < opens
+    return not inside_typical_hours(opens, closes, now)
 
 
 def score(
@@ -103,6 +108,12 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
     (one category, say). ``now`` is a timezone-aware datetime and defaults to
     the current campus time. Ties go to the nearer resource, then by name.
 
+    A resource inside a building is penalised as closed when the building's
+    door access (``access.access_now``) is ``restricted`` OR its own typical
+    hours say closed. ``id_required`` and unknown access never penalise, and a
+    standalone resource only has its own hours. Access for every candidate
+    building comes from one ``access_snapshot`` (two queries in total).
+
     Availability comes from ``tips.latest_signals`` — one bulk query for
     every resource being ranked, not one ``Tip`` query per resource — and
     only counts an active, unexpired availability tip (``Tip.expires_at``
@@ -116,6 +127,9 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
 
     resource_list = list(resources.select_related("building").prefetch_related("categories"))
     signals = latest_signals([r.id for r in resource_list], now=now)
+    building_ids = {r.building_id for r in resource_list if r.building_id is not None}
+    snapshot = access_snapshot(now, building_ids)
+    access_by_building = {}
 
     ranked = []
     for resource in resource_list:
@@ -124,6 +138,15 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
         tier = best_tier(resource)
         signal, _reported_at = signals.get(resource.id, (None, None))
         closed = is_closed(resource, current_time)
+        access_level, changes_soon = None, False
+        if resource.building is not None:
+            if resource.building_id not in access_by_building:
+                access_by_building[resource.building_id] = access_now(
+                    resource.building, now, snapshot=snapshot
+                )
+            status = access_by_building[resource.building_id]
+            access_level, changes_soon = status.level, status.changes_soon
+            closed = closed or status.level == "restricted"
         ranked.append(
             RankedResource(
                 resource=resource,
@@ -133,6 +156,8 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
                 walk_minutes=minutes,
                 availability=signal,
                 is_closed=closed,
+                access_level=access_level,
+                access_changes_soon=changes_soon,
             )
         )
 

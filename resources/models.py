@@ -70,6 +70,26 @@ class Category(models.Model):
         return self.name
 
 
+CONTACT_EMAIL_UNSAFE = "Enter a plain email address: no spaces, no ?, &, # or %, and exactly one @."
+
+
+def contact_email_problem(value: str) -> str | None:
+    """Why ``value`` is unsafe to put after ``mailto:``, or None when fine.
+
+    Django's EmailValidator accepts characters such as ``?`` and ``=``, which
+    would let a stored address smuggle a second query string (a bcc header)
+    into the report mailto: link. Checked in clean() rather than as a field
+    validator so it needs no migration. Blank is fine.
+    """
+    if not value:
+        return None
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        return CONTACT_EMAIL_UNSAFE
+    if any(ch in value for ch in "?&#%") or value.count("@") != 1:
+        return CONTACT_EMAIL_UNSAFE
+    return None
+
+
 class Building(models.Model):
     """A physical campus building that can contain resources.
 
@@ -118,11 +138,41 @@ class Building(models.Model):
     cafm_num = models.CharField(max_length=50, blank=True)
     last_synced_at = models.DateTimeField(null=True, blank=True)
 
+    # Where this building's BuildingAccessWindow rows came from (Phase 13).
+    # "not_published" is an explicit statement that the access page lists no
+    # schedule for this building; "unknown" is the default for a building
+    # nobody has looked up yet. Neither is a closed building: access_now
+    # reports an unknown level rather than inventing "restricted".
+    class AccessScheduleStatus(models.TextChoices):
+        UNKNOWN = "unknown", "Unknown"
+        PUBLISHED = "published", "Published on the access page"
+        OWN_PAGE = "own_page", "Published on the facility's own page"
+        NOT_PUBLISHED = "not_published", "Access schedule not published"
+
+    access_schedule_status = models.CharField(
+        max_length=20, choices=AccessScheduleStatus.choices, default=AccessScheduleStatus.UNKNOWN
+    )
+    access_source_url = models.URLField(blank=True)
+    access_retrieved_on = models.DateField(null=True, blank=True)
+
+    # Who an admin forwards a problem report to (Phase 11 task 9). Never shown
+    # to students and never in any public JSON. The app sends no email; the
+    # admin report queue only builds a mailto: link from contact_email.
+    contact_name = models.CharField(max_length=200, blank=True)
+    contact_email = models.EmailField(blank=True)
+    contact_phone = models.CharField(max_length=30, blank=True)
+
     class Meta:
         ordering = ["name"]
 
     def __str__(self) -> str:
         return self.name
+
+    def clean(self):
+        super().clean()
+        problem = contact_email_problem(self.contact_email)
+        if problem:
+            raise ValidationError({"contact_email": problem})
 
 
 class Resource(models.Model):
@@ -235,12 +285,25 @@ class ParkingFacility(models.Model):
     arcgis_objectid = models.IntegerField(null=True, blank=True)
     last_synced_at = models.DateTimeField(null=True, blank=True)
 
+    # Who an admin forwards a problem report to (Phase 11 task 9). Never shown
+    # to students and never in any public JSON. The app sends no email; the
+    # admin report queue only builds a mailto: link from contact_email.
+    contact_name = models.CharField(max_length=200, blank=True)
+    contact_email = models.EmailField(blank=True)
+    contact_phone = models.CharField(max_length=30, blank=True)
+
     class Meta:
         verbose_name_plural = "parking facilities"
         ordering = ["name"]
 
     def __str__(self) -> str:
         return self.name
+
+    def clean(self):
+        super().clean()
+        problem = contact_email_problem(self.contact_email)
+        if problem:
+            raise ValidationError({"contact_email": problem})
 
 
 class Report(models.Model):
@@ -773,15 +836,17 @@ class Notification(models.Model):
 # Phase 7 models
 # ---------------------------------------------------------------------------
 
+# Event.clean() message constants (Phase 14). Defined here, not in events.py,
+# for the same reason Tip's equivalents are defined here rather than in
+# tips.py: events.py already imports Event from this module, so the reverse
+# import would be circular.
+EXTERNAL_LINK_MUST_BE_HTTPS = "The link must start with https://."
+MEMBERS_ONLY_REQUIRES_CLUB = "Only a club event can be members-only."
+
 
 class Event(models.Model):
-    """A club-hosted event students can find and register for.
-
-    Only the two models land here (Phase 7 Tasks 1-2) — registration logic
-    (capacity/waitlist enforcement, overlap warnings, the members-only
-    visibility rule, cancellation notifications, the end-of-event
-    registered -> completed flip) is a separate, not-yet-built task. All
-    fields stay editable after creation per the plan.
+    """A club-hosted event, or a club-less study session, students can find
+    and register for.
 
     ``building`` is nullable: an off-campus or outdoor event uses free-text
     ``location_detail`` instead, the same standalone-vs-building split
@@ -791,10 +856,19 @@ class Event(models.Model):
     event must outlive the FK.
 
     ``event_type`` (feature/event-type-filter) is a flat category — Food,
-    Study, Social, Outdoors, Career or Other — not the same thing as a
-    ``Resource`` ``Category``: resources are rated by ``rank_tier`` for
-    Near Me scoring, events aren't ranked at all, they're just filtered on
-    the Events tab and the map.
+    Study, Social, Outdoors, Career, Other, or Study group — not the same
+    thing as a ``Resource`` ``Category``: resources are rated by
+    ``rank_tier`` for Near Me scoring, events aren't ranked at all, they're
+    just filtered on the Events tab and the map.
+
+    ``club`` (Phase 14 Task 2, Group A) is nullable: a study session has no
+    club — any signed-in student may host one, managed via
+    ``events.user_can_manage_event`` rather than ``clubs.user_can_post_events``.
+    A club event's ``club`` is never null and never becomes null; a
+    session's is always null from creation. ``meeting_mode``,
+    ``visibility``, ``course_tag`` and ``external_link`` only mean
+    something for a session — see ``resources/events.py``'s module
+    docstring for the visibility/registration rules built on top of them.
     """
 
     class Status(models.TextChoices):
@@ -809,8 +883,20 @@ class Event(models.Model):
         OUTDOORS = "outdoors", "Outdoors"
         CAREER = "career", "Career"
         OTHER = "other", "Other"
+        STUDY_GROUP = "study_group", "Study group"
 
-    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="events")
+    class MeetingMode(models.TextChoices):
+        IN_PERSON = "in_person", "In person"
+        ONLINE = "online", "Online"
+        HYBRID = "hybrid", "Hybrid"
+
+    class Visibility(models.TextChoices):
+        OPEN = "open", "Open"
+        FRIENDS_ONLY = "friends_only", "Friends only"
+
+    club = models.ForeignKey(
+        Club, on_delete=models.CASCADE, null=True, blank=True, related_name="events"
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -835,13 +921,40 @@ class Event(models.Model):
     waitlist_cap = models.PositiveIntegerField(default=0)
     members_only = models.BooleanField(default=False)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    meeting_mode = models.CharField(
+        max_length=10, choices=MeetingMode.choices, default=MeetingMode.IN_PERSON
+    )
+    visibility = models.CharField(
+        max_length=20, choices=Visibility.choices, default=Visibility.OPEN
+    )
+    course_tag = models.CharField(max_length=50, blank=True)
+    external_link = models.URLField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["start_time"]
 
     def __str__(self) -> str:
-        return f"{self.title} ({self.club.name})"
+        place = self.club.name if self.club_id else "study session"
+        return f"{self.title} ({place})"
+
+    def clean(self):
+        # Mirrors save()'s checks so a form (the admin's "Add Event" form
+        # included) shows a normal validation error instead of an
+        # unhandled exception — same reasoning Tip.clean()/save() already
+        # use for this project's other "permanent invariant" checks.
+        super().clean()
+        self._check_invariants()
+
+    def save(self, *args, **kwargs):
+        self._check_invariants()
+        super().save(*args, **kwargs)
+
+    def _check_invariants(self):
+        if self.external_link and not self.external_link.startswith("https://"):
+            raise ValidationError(EXTERNAL_LINK_MUST_BE_HTTPS)
+        if self.members_only and self.club_id is None:
+            raise ValidationError(MEMBERS_ONLY_REQUIRES_CLUB)
 
 
 class EventRegistration(models.Model):
@@ -876,6 +989,13 @@ class EventRegistration(models.Model):
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="registrations")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REGISTERED)
     waitlist_position = models.PositiveIntegerField(null=True, blank=True)
+    # Phase 14 Task 9 (Group A): set by events.send_session_reminders() once
+    # this registrant has gotten their "starts soon" notification, so a
+    # repeat run of that command never double-notifies. Meaningless for a
+    # club event — nothing sends club-event reminders — but living on every
+    # registration row rather than a second model keeps "have we reminded
+    # this person yet" a single boolean lookup, not a join.
+    reminder_sent = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -888,3 +1008,140 @@ class EventRegistration(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user.username} @ {self.event.title} ({self.status})"
+
+
+# --- Phase 13: building door access (Group A) --------------------------------
+
+ACCESS_WINDOW_END_BEFORE_START = "The end time must be after the start time."
+ACCESS_WINDOW_OVERLAP = "This window overlaps another {schedule} window for the same day."
+CALENDAR_PERIOD_END_BEFORE_START = "The end date cannot be before the start date."
+
+
+class BuildingAccessWindow(models.Model):
+    """One span of door access for a building: open to all, 49er ID needed,
+    or locked (``restricted``).
+
+    This is door access, not staffed service hours. Only ``open`` and
+    ``id_required`` windows are normally stored: time that no window covers is
+    ``restricted``, which is how the Safety and Security access page defines
+    it. ``schedule_type`` says whether the window applies in a regular term or
+    during a break (see ``CalendarPeriod``). A window cannot cross midnight; a
+    facility open overnight needs two rows.
+
+    ``day_type`` is a group (``weekday`` / ``weekend``) or one specific day. A
+    specific day outranks the group for that day, so one Friday row can shorten
+    an otherwise Monday-Friday schedule.
+    """
+
+    class ScheduleType(models.TextChoices):
+        TERM = "term", "Regular term"
+        BREAK = "break", "Break"
+
+    class DayType(models.TextChoices):
+        WEEKDAY = "weekday", "Monday to Friday"
+        WEEKEND = "weekend", "Saturday and Sunday"
+        MONDAY = "monday", "Monday"
+        TUESDAY = "tuesday", "Tuesday"
+        WEDNESDAY = "wednesday", "Wednesday"
+        THURSDAY = "thursday", "Thursday"
+        FRIDAY = "friday", "Friday"
+        SATURDAY = "saturday", "Saturday"
+        SUNDAY = "sunday", "Sunday"
+
+    class AccessLevel(models.TextChoices):
+        OPEN = "open", "Open to all"
+        ID_REQUIRED = "id_required", "49er ID required"
+        RESTRICTED = "restricted", "Restricted"
+
+    building = models.ForeignKey(Building, on_delete=models.CASCADE, related_name="access_windows")
+    schedule_type = models.CharField(max_length=10, choices=ScheduleType.choices)
+    day_type = models.CharField(max_length=10, choices=DayType.choices)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    access_level = models.CharField(max_length=15, choices=AccessLevel.choices)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["building", "schedule_type", "day_type", "start_time"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_time__gt=models.F("start_time")),
+                name="accesswindow_end_after_start",
+            ),
+            models.UniqueConstraint(
+                fields=["building", "schedule_type", "day_type", "start_time"],
+                name="accesswindow_unique_start",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"{self.building} {self.schedule_type} {self.day_type} "
+            f"{self.start_time:%H:%M}-{self.end_time:%H:%M} {self.access_level}"
+        )
+
+    def clean(self):
+        """Reject an end at or before the start, and an overlap with another
+        window of the same building, schedule type and day type (half-open
+        intervals, so back-to-back windows are fine)."""
+        super().clean()
+        if self.start_time is None or self.end_time is None:
+            return
+        if self.end_time <= self.start_time:
+            raise ValidationError({"end_time": ACCESS_WINDOW_END_BEFORE_START})
+        if self.building_id is None:
+            return
+        overlapping = BuildingAccessWindow.objects.filter(
+            building_id=self.building_id,
+            schedule_type=self.schedule_type,
+            day_type=self.day_type,
+            start_time__lt=self.end_time,
+            end_time__gt=self.start_time,
+        ).exclude(pk=self.pk)
+        if overlapping.exists():
+            raise ValidationError(
+                ACCESS_WINDOW_OVERLAP.format(schedule=self.get_schedule_type_display().lower())
+            )
+
+
+class CalendarPeriod(models.Model):
+    """A date range that changes door access for every building: a ``holiday``
+    (all buildings restricted) or a ``break`` (use each building's break
+    windows). Dates are inclusive. Overlapping periods are allowed; the
+    precedence holiday, then break, then term resolves them.
+
+    ``unconfirmed`` marks a break the registrar's calendar names but the access
+    page does not confirm applies (for example a no-classes day), so the UI can
+    say so.
+    """
+
+    class Kind(models.TextChoices):
+        BREAK = "break", "Break"
+        HOLIDAY = "holiday", "Holiday (university closed)"
+
+    name = models.CharField(max_length=200)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    source = models.CharField(max_length=300, blank=True)
+    unconfirmed = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["start_date", "name"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_date__gte=models.F("start_date")),
+                name="calendarperiod_end_not_before_start",
+            ),
+            models.UniqueConstraint(
+                fields=["name", "start_date", "end_date"], name="calendarperiod_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.start_date} to {self.end_date})"
+
+    def clean(self):
+        super().clean()
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValidationError({"end_date": CALENDAR_PERIOD_END_BEFORE_START})

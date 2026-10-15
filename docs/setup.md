@@ -150,14 +150,23 @@ channel log.
 
 The deployment is defined by:
 
-- `render.yaml` — blueprint defining one free web service and one free managed
-  Postgres database. Source of truth for the build and start commands
-  (`buildCommand: ./build.sh`, `startCommand: gunicorn campus_compass.wsgi:application`).
+- `render.yaml` — blueprint defining one free web service, one free managed
+  Postgres database, and one **paid** Cron Job (`campus-compass-step-parking-
+  occupancy`, Phase 8 Task 2). Source of truth for the build and start
+  commands (`buildCommand: ./build.sh`, `startCommand: gunicorn
+  campus_compass.wsgi:application`).
 - `build.sh` — installs dependencies, runs `collectstatic`, runs `migrate`.
   Migrations run at build time because Render's free tier has no
   `preDeployCommand`.
 - WhiteNoise serves static files from the app process, so no separate static
   host is needed.
+- Render has no free tier for Cron Jobs (unlike the web service and
+  database, which do), so the parking-occupancy job on the `starter` plan is
+  the one part of this blueprint that costs money. If that's not wanted,
+  remove that service from `render.yaml` before deploying the blueprint —
+  the app works without it, just with static (not time-varying) simulated
+  parking numbers until something else steps them (`python manage.py
+  step_parking_occupancy`, run by hand or any other scheduler).
 
 Render redeploys automatically on every push to `main`. Watch the Deploys tab
 after pushing anything that touches dependencies or settings.
