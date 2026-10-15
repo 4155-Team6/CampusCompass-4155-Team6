@@ -315,3 +315,25 @@ def test_feed_empty_state_is_200_with_no_items(db, client):
     response = client.get(reverse("tips_feed"))
     assert response.status_code == 200
     assert response.json()["items"] == []
+
+
+# --- Tester round 1: tip type normalisation ------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", ["Tip", "TIP", " tip", "tip ", "\ttip\n"])
+def test_notify_refuses_case_and_whitespace_variants_of_tip(kind):
+    user = make_user()
+    with pytest.raises(ValueError):
+        notify(user=user, type=kind, message="x")
+    assert Notification.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_updates_exclude_case_variants_of_tip_written_around_notify():
+    user = make_user()
+    keep = make_note(user, "waitlist", 10)
+    make_note(user, "Tip", 5)
+    make_note(user, "TIP", 4)
+    assert list(updates_for(user)) == [keep]
+    assert unread_updates_count(user) == 1

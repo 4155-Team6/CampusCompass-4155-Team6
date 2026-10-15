@@ -26,7 +26,10 @@ def notify(*, user, type, message, link_url=""):
     Raises ValueError for a type in TIP_NOTIFICATION_TYPES, so a future
     caller cannot silently write a row that no list will ever show.
     """
-    if type in TIP_NOTIFICATION_TYPES:
+    # Types are free text, so "Tip" or " tip" must not slip past the guard.
+    # Stored types are written as given by notify(); updates_for matches
+    # case-insensitively as a second line of defence for rows written elsewhere.
+    if str(type).strip().lower() in TIP_NOTIFICATION_TYPES:
         raise ValueError(TIP_NOTIFICATION_REFUSED)
     return Notification.objects.create(
         user=user,
@@ -46,11 +49,12 @@ def updates_for(user):
     """
     if not getattr(user, "is_authenticated", False):
         return Notification.objects.none()
-    return (
-        Notification.objects.filter(user=user)
-        .exclude(type__in=TIP_NOTIFICATION_TYPES)
-        .order_by("-created_at", "-id")
-    )
+    updates = Notification.objects.filter(user=user)
+    for tip_type in TIP_NOTIFICATION_TYPES:
+        # iexact: "Tip"/"TIP" rows are tips too. Trimming cannot be done in the
+        # ORM filter; notify() refuses a padded " tip" at write time.
+        updates = updates.exclude(type__iexact=tip_type)
+    return updates.order_by("-created_at", "-id")
 
 
 def unread_updates_count(user) -> int:
