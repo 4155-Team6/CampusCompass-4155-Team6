@@ -24,8 +24,10 @@
   color-scheme: light;
 }
 
+/* Dark theme: the device setting, unless the Profile toggle (static/theme.js)
+   set data-theme on <html> (Phase 11 task 6). */
 @media (prefers-color-scheme: dark) {
-  .map-page {
+  :root:not([data-theme="light"]) .map-page {
     --bg: #131513;
     --surface: #1c1f1d;
     --surface-2: #252925;
@@ -33,7 +35,7 @@
     --line-strong: #4a504a;
     --ink: #e9eae5;
     --ink-2: #a9aba3;
-    --ink-3: #7c7e76;
+    --ink-3: #8d8f87;
     --accent: #5fbf8d;
     --accent-bg: #1e3329;
     --accent-ink: #0e1610;
@@ -47,6 +49,29 @@
     color-scheme: dark;
     color: var(--ink);
   }
+}
+
+:root[data-theme="dark"] .map-page {
+  --bg: #131513;
+  --surface: #1c1f1d;
+  --surface-2: #252925;
+  --line: #333833;
+  --line-strong: #4a504a;
+  --ink: #e9eae5;
+  --ink-2: #a9aba3;
+  --ink-3: #8d8f87;
+  --accent: #5fbf8d;
+  --accent-bg: #1e3329;
+  --accent-ink: #0e1610;
+  --rest: #62bc85;
+  --food: #d99a3c;
+  --quiet: #6c9fd8;
+  --park: #9a9c92;
+  --charge: #b08ae0;
+  --warn: #d97a5c;
+  --event: #e08fc0;
+  color-scheme: dark;
+  color: var(--ink);
 }
 
 .map-page main {
@@ -106,9 +131,13 @@
 
 /* OSM only ships light tiles; invert and mute them for dark mode. */
 @media (prefers-color-scheme: dark) {
-  .map-page .leaflet-tile-pane {
+  :root:not([data-theme="light"]) .map-page .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) saturate(0.3) brightness(0.8) contrast(0.85);
   }
+}
+
+:root[data-theme="dark"] .map-page .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.3) brightness(0.8) contrast(0.85);
 }
 
 .cc-map {
