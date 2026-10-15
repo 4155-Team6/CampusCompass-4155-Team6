@@ -129,13 +129,8 @@ class Building(models.Model):
         OWN_PAGE = "own_page", "Published on the facility's own page"
         NOT_PUBLISHED = "not_published", "Access schedule not published"
 
-    # blank=True so a form that omits the field (the admin's add form posted
-    # by older tests and scripts) falls back to the default instead of failing.
     access_schedule_status = models.CharField(
-        max_length=20,
-        choices=AccessScheduleStatus.choices,
-        default=AccessScheduleStatus.UNKNOWN,
-        blank=True,
+        max_length=20, choices=AccessScheduleStatus.choices, default=AccessScheduleStatus.UNKNOWN
     )
     access_source_url = models.URLField(blank=True)
     access_retrieved_on = models.DateField(null=True, blank=True)

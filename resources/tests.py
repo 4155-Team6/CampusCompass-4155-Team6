@@ -409,6 +409,14 @@ def test_admin_building_create_saves_clicked_coordinates(admin_client):
             "cafm_num": "",
             "last_synced_at_0": "",
             "last_synced_at_1": "",
+            # Phase 13: the building page now has a required status select and
+            # an access-windows inline, whose management form every real
+            # admin POST carries.
+            "access_schedule_status": "unknown",
+            "access_windows-TOTAL_FORMS": "0",
+            "access_windows-INITIAL_FORMS": "0",
+            "access_windows-MIN_NUM_FORMS": "0",
+            "access_windows-MAX_NUM_FORMS": "1000",
             "_save": "Save",
         },
     )
