@@ -248,7 +248,11 @@ class StudentLoginView(LoginView):
     }
 
 
-NEAR_ME_LIMIT = 20
+# The map filters Near Me results by category chips client-side (Phase 11 task 5),
+# so the server must return more than the map shows: with only the top 20 a rarer
+# category could have no match among them. map.js shows the top
+# NEAR_ME_SHOWN (20) after that filtering.
+NEAR_ME_LIMIT = 100
 
 
 def _json_error(message, status=400):
