@@ -131,22 +131,24 @@ def access_snapshot(at: datetime | None = None, building_ids=None) -> AccessSnap
     """
     first_date = _localize(at).date()
     last_date = first_date + timedelta(days=ACCESS_LOOKAHEAD_DAYS)
+    wanted = None if building_ids is None else frozenset(building_ids)
+    if wanted is not None and not wanted:
+        # No buildings to answer for, so nothing needs loading.
+        return AccessSnapshot(first_date, last_date, (), {}, wanted)
+
     periods = tuple(
         CalendarPeriod.objects.filter(end_date__gte=first_date, start_date__lte=last_date)
     )
-
     windows: dict = {}
-    wanted = None if building_ids is None else frozenset(building_ids)
-    if wanted is None or wanted:
-        rows = BuildingAccessWindow.objects.all()
-        if wanted is not None:
-            rows = rows.filter(building_id__in=wanted)
-        for row in rows.order_by("start_time"):
-            by_schedule = windows.setdefault(row.building_id, {})
-            by_day = by_schedule.setdefault(row.schedule_type, {})
-            by_day.setdefault(row.day_type, []).append(
-                AccessSpan(row.start_time, row.end_time, row.access_level, row.note)
-            )
+    rows = BuildingAccessWindow.objects.all()
+    if wanted is not None:
+        rows = rows.filter(building_id__in=wanted)
+    for row in rows.order_by("start_time"):
+        by_schedule = windows.setdefault(row.building_id, {})
+        by_day = by_schedule.setdefault(row.schedule_type, {})
+        by_day.setdefault(row.day_type, []).append(
+            AccessSpan(row.start_time, row.end_time, row.access_level, row.note)
+        )
     return AccessSnapshot(first_date, last_date, periods, windows, wanted)
 
 
