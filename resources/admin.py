@@ -75,7 +75,14 @@ class CategoryAdmin(admin.ModelAdmin):
 @admin.register(Building)
 class BuildingAdmin(admin.ModelAdmin):
     form = BuildingAdminForm
-    list_display = ("name", "campus_number", "building_type", "latitude", "longitude")
+    list_display = (
+        "name",
+        "campus_number",
+        "building_type",
+        "latitude",
+        "longitude",
+        "contact_email",
+    )
     list_filter = ("building_type",)
     search_fields = ("name", "campus_number")
 
@@ -99,6 +106,7 @@ class ParkingFacilityAdmin(admin.ModelAdmin):
         "occupied_spaces",
         "latitude",
         "longitude",
+        "contact_email",
     )
     list_filter = ("facility_type",)
     search_fields = ("name",)

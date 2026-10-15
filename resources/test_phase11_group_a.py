@@ -9,6 +9,7 @@ test_phase*_group_a.py files.
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.test import Client
 from django.urls import reverse
 
@@ -135,3 +136,17 @@ def test_near_me_results_carry_directions_and_keep_existing_keys(campus):
     assert f"destination={float(resource.latitude):.6f},{float(resource.longitude):.6f}" in (
         row["directions"]["google"]
     )
+
+
+# --- T10 contact fields ----------------------------------------------------------
+
+
+def test_building_and_parking_contacts_default_blank_and_validate_email(campus):
+    building, _resource, parking = campus
+    for obj in (building, parking):
+        obj.refresh_from_db()
+        assert (obj.contact_name, obj.contact_email, obj.contact_phone) == ("", "", "")
+        obj.contact_email = "not-an-email"
+        with pytest.raises(ValidationError) as error:
+            obj.full_clean()
+        assert "contact_email" in error.value.message_dict

@@ -118,6 +118,13 @@ class Building(models.Model):
     cafm_num = models.CharField(max_length=50, blank=True)
     last_synced_at = models.DateTimeField(null=True, blank=True)
 
+    # Who an admin forwards a problem report to (Phase 11 task 9). Never shown
+    # to students and never in any public JSON. The app sends no email; the
+    # admin report queue only builds a mailto: link from contact_email.
+    contact_name = models.CharField(max_length=200, blank=True)
+    contact_email = models.EmailField(blank=True)
+    contact_phone = models.CharField(max_length=30, blank=True)
+
     class Meta:
         ordering = ["name"]
 
@@ -234,6 +241,13 @@ class ParkingFacility(models.Model):
 
     arcgis_objectid = models.IntegerField(null=True, blank=True)
     last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    # Who an admin forwards a problem report to (Phase 11 task 9). Never shown
+    # to students and never in any public JSON. The app sends no email; the
+    # admin report queue only builds a mailto: link from contact_email.
+    contact_name = models.CharField(max_length=200, blank=True)
+    contact_email = models.EmailField(blank=True)
+    contact_phone = models.CharField(max_length=30, blank=True)
 
     class Meta:
         verbose_name_plural = "parking facilities"
