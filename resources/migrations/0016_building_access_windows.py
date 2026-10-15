@@ -19,7 +19,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='building',
             name='access_schedule_status',
-            field=models.CharField(choices=[('unknown', 'Unknown'), ('published', 'Published on the access page'), ('own_page', "Published on the facility's own page"), ('not_published', 'Access schedule not published')], default='unknown', max_length=20),
+            field=models.CharField(choices=[('unknown', 'Unknown'), ('published', 'Published on the access page'), ('own_page', "Published on the facility's own page"), ('not_published', 'Access schedule not published')], default='unknown', max_length=20, blank=True),
         ),
         migrations.AddField(
             model_name='building',
