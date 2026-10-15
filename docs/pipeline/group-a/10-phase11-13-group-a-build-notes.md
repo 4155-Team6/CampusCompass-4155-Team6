@@ -1,0 +1,284 @@
+# Group A — Phases 11, 12 and 13 build notes (Group A's slice)
+
+Branch: `group-a/phase11-13`, off `origin/main` at `c897fd1`.
+Plan: `09-phase11-13-group-a-plan.md`. Group: A.
+Tasks built (numbering as in the plan): T1-T2 (Phase 12 task 2), T3-T6
+(Phase 11 tasks 3-4), T10-T11 (Phase 11 task 9), T13-T16 (Phase 13 tasks 2-4),
+T7-T9 (Phase 11 task 7 plus the tips feed). Built in the order the owner set:
+directions, contacts, past events and .ics, access, then Updates versus tips.
+
+Not built (blocked, see Pending): T12 (contacts seed), the T16 `_access` seed
+step, the two T7 wiring edits.
+
+## What was built
+
+- `resources/directions.py` — `directions_url(lat, lng)` returns Google and
+  Apple walking-directions URLs; exact 6-decimal plain notation, rejects bool,
+  None, NaN, inf, out-of-range and non-numeric input.
+- `resources/events.py` — `past_events_for`, `upcoming_events_for`,
+  `PAST_EVENT_MAP_WINDOW_DAYS = 7`. A query only; no status is written.
+- `resources/calendar_links.py` — hand-written RFC 5545 `event_ics`,
+  `google_calendar_url`, `add_to_calendar_links` (zero queries when club and
+  building are loaded). UTC times, CRLF, 75-octet folding that never splits a
+  UTF-8 character, escaping, stable `UID`, no ORGANIZER/attendee.
+- `resources/calendar_views.py` + route `events/<pk>/calendar.ics`
+  (name `event_ics`).
+- `resources/contacts.py` — `contact_for_target`, `contacts_for_reports` (bulk,
+  at most 3 queries), `report_mailto`; `ReportAdmin` gets `target_contact` and
+  `contact_email_link` columns.
+- `resources/models.py` — `contact_name/email/phone` on `Building` and
+  `ParkingFacility`; `BuildingAccessWindow`, `CalendarPeriod`; three
+  `Building.access_*` fields (D9). Admin: windows inline on `BuildingAdmin`,
+  `CalendarPeriodAdmin`.
+- `resources/access.py` — `access_snapshot`, `access_now`,
+  `access_status_payload`, shared `inside_typical_hours` (`ranking.is_closed`
+  now calls it; signature and results unchanged).
+- `resources/ranking.py` — building access feeds the closed penalty (D7);
+  `RankedResource.access_level` and `access_changes_soon`.
+- `resources/notifications.py` — `updates_for`, `unread_updates_count`,
+  `TIP_NOTIFICATION_TYPES`; `notify()` raises `ValueError` for type `tip`.
+- `resources/tips.py` — `tips_feed`; `resources/feed_views.py` — route
+  `api/tips/feed/` (name `tips_feed`).
+- `resources/views.py` (additive keys, each in its own `views.py:` commit):
+  `directions` on map entries and near_me rows (`cab52cf`); `include_past`,
+  `end_time`, `is_past`, `include_past` echo (`abc6a39`); near_me
+  `access_level` / `access_changes_soon` (`9c9788a`); building `access` and
+  top-level `access_as_of` (`f215e11`).
+
+## Migrations
+
+| File | Depends on | Notes |
+|---|---|---|
+| `0015_building_parking_contacts` | `0014_study_sessions` | six `AddField`s, no data step |
+| `0016_building_access_windows` | `0015_building_parking_contacts` | 3 `Building` fields, 2 new models |
+
+Checked against `origin/main`, `origin/group-b/phase11` and
+`origin/group-b/phase10-tips-ui` (`git ls-tree`) before generating each and
+again after every phase: main's leaf is `0014`; neither Group B branch has
+anything past `0013`. `resources/test_migration_graph.py` passes
+(single leaf). Whoever merges second renumbers.
+
+## Acceptance criteria -> test
+
+All tests are in `resources/`. Files: `test_phase11_group_a.py` (A),
+`test_phase11_events_group_a.py` (B), `test_phase13_access.py` (C),
+`test_phase11_updates_tips_group_a.py` (D).
+
+| Criterion | Test |
+|---|---|
+| T1 exact Google/Apple URLs | A `test_directions_url_exact_urls` |
+| Decimal / float / str equal | A `test_directions_url_accepts_decimal_float_and_str_equally` |
+| no scientific notation | A `test_directions_url_never_uses_scientific_notation` |
+| ValueError inputs | A `test_directions_url_rejects_bad_coordinates` (9 params) |
+| boundaries | A `test_directions_url_accepts_boundaries` |
+| no key / user id | A `test_directions_url_carries_no_key_or_user_identifier` |
+| map entries carry own directions | A `test_map_payload_entries_carry_directions_with_their_own_coordinates` |
+| near_me directions, existing keys kept | A `test_near_me_results_carry_directions_and_keep_existing_keys` |
+| T3 past/upcoming, no write | B `test_past_event_is_past_not_upcoming_and_status_is_unchanged` |
+| end == now is upcoming | B `test_event_ending_exactly_now_is_upcoming_not_past` |
+| cancelled excluded unless asked | B `test_cancelled_past_event_needs_include_cancelled` |
+| archived past in, archived future in neither | B `test_archived_past_event_is_past_and_archived_future_event_is_in_neither` |
+| members-only visibility | B `test_members_only_past_event_visible_to_active_member_only` |
+| friends-only session host only | B `test_friends_only_past_session_visible_to_host_only` |
+| T4 default payload, new keys | B `test_map_payload_default_has_no_past_events_and_new_keys` |
+| include_past window / cancelled / order | B `test_map_payload_include_past_window_cancelled_and_ordering` |
+| include_past visibility | B `test_map_payload_include_past_respects_viewer_visibility` |
+| T5 structure, no METHOD/ORGANIZER | B `test_ics_has_required_structure_and_no_method_or_organizer` |
+| UTC + DST (T180000Z / T190000Z) | B `test_ics_times_are_utc_and_follow_daylight_saving` |
+| escaping and 75-octet folding | B `test_ics_escapes_text_and_folds_at_75_octets`, `test_ics_escapes_a_backslash` |
+| club-less online session | B `test_ics_for_online_study_session_without_club_or_building` |
+| UID stable, DTSTAMP follows now | B `test_ics_uid_is_stable_and_dtstamp_follows_now` |
+| STATUS | B `test_ics_status_confirmed_and_cancelled` |
+| no user identity | B `test_ics_contains_no_user_identity` |
+| Google link parse / 1,000 cap | B `test_google_calendar_url_parses_and_truncates_details` |
+| T6 200 / type / attachment / body | B `test_ics_download_for_a_visible_club_event` |
+| hidden 404, missing 404 | B `test_ics_download_hidden_event_and_missing_event_are_404` |
+| club-less anonymous 302 to login | B `test_ics_download_for_clubless_session_requires_sign_in` |
+| cancelled served, POST 405 | B `test_ics_download_serves_cancelled_events_and_rejects_post` |
+| filename fallback | B `test_ics_download_filename_falls_back_when_title_has_no_ascii` |
+| `add_to_calendar_links` zero queries | B `test_add_to_calendar_links_run_no_queries` |
+| T10 fields blank, email validated | A `test_building_and_parking_contacts_default_blank_and_validate_email` |
+| T11 resource uses building contact | A `test_resource_in_a_building_uses_the_buildings_contact` |
+| standalone -> none, mailto "" | A `test_standalone_resource_has_no_contact_and_no_mailto` |
+| deleted target -> None | A `test_contact_for_deleted_or_unknown_target_is_none` |
+| mailto encoding, two params | A `test_mailto_encodes_hostile_description_and_keeps_two_parameters` |
+| 5,000 chars under 2,000 | A `test_mailto_for_a_5000_character_description_stays_under_2000` |
+| reporter never in link | A `test_mailto_never_contains_the_reporters_identity` |
+| admin list constant queries, contacts shown | A `test_admin_report_list_shows_contacts_with_constant_queries` |
+| blank contact: "No contact on file", no link | A `test_admin_report_on_blank_contact_says_no_contact_and_has_no_link` |
+| deleted target renders 200 | A `test_admin_report_on_deleted_target_renders_200` |
+| change form | A `test_admin_report_change_form_shows_contact_and_link` |
+| no email sent | A `test_submitting_and_resolving_a_report_sends_no_email` |
+| no `contact_*` in student JSON | A `test_contact_fields_never_appear_in_student_facing_json` |
+| T13 overlap / adjacency | C `test_overlapping_windows_fail_full_clean_but_adjacent_ones_pass` |
+| end <= start (clean and DB) | C `test_end_before_start_fails_full_clean_and_the_database` |
+| duplicate start IntegrityError | C `test_duplicate_window_start_raises_integrity_error` |
+| CalendarPeriod end < start | C `test_calendar_period_end_before_start_fails_full_clean_and_the_database` |
+| Building access defaults | C `test_building_access_fields_default_to_unknown` |
+| admin renders | C `test_admin_inline_and_period_admin_render` |
+| T14 Tue noon open/term | C `test_term_weekday_noon_is_open_with_term_basis` |
+| Tue 20:00 id_required | C `test_term_evening_is_id_required_not_restricted` |
+| 22:00 restricted, 19:29/19:30 | C `test_upper_bound_is_exclusive` |
+| changes_soon 19:10 / 18:59 / 19:00 | C `test_changes_soon_window_is_thirty_minutes_inclusive` |
+| UTC input as local | C `test_utc_input_is_evaluated_in_campus_time` |
+| naive raises | C `test_naive_datetime_raises` |
+| Saturday restricted | C `test_saturday_without_weekend_window_is_restricted` |
+| break + period_name, Sat 28 Nov | C `test_break_uses_break_windows_and_names_the_period` |
+| holiday beats break | C `test_holiday_beats_break` |
+| Labor Day, every building | C `test_holiday_restricts_every_building_including_typical_hours_only` |
+| unconfirmed on/off | C `test_unconfirmed_break_applies_and_is_flagged` |
+| no break windows -> term | C `test_break_without_break_windows_falls_back_to_term` |
+| Friday override | C `test_specific_day_outranks_weekday` |
+| admin edit effective next call | C `test_admin_edit_takes_effect_on_the_next_call` |
+| typical hours / past midnight | C `test_typical_hours_fallback_when_there_are_no_windows` |
+| unknown level None | C `test_unknown_building_is_none_never_restricted` |
+| next change across days | C `test_next_change_looks_across_days_and_into_a_holiday` |
+| payload shape, today_windows | C `test_today_windows_and_payload_shape` |
+| window note | C `test_window_note_is_exposed` |
+| snapshot queries | C `test_snapshot_query_budget_and_guards` |
+| T15 penalty exactly CLOSED_PENALTY | C `test_restricted_building_applies_exactly_the_closed_penalty` |
+| unknown building no penalty | C `test_unknown_building_applies_no_penalty` |
+| own hours still penalise | C `test_resource_own_closed_hours_still_penalise_inside_an_open_building` |
+| standalone unchanged | C `test_standalone_resource_uses_only_its_own_hours` |
+| queries do not grow with buildings | C `test_ranking_queries_do_not_grow_with_the_building_count` |
+| near_me access keys | C `test_near_me_rows_carry_access_keys_and_keep_is_closed` |
+| T16 map access keys, access_as_of | C `test_map_payload_building_entries_carry_access_and_as_of` |
+| map access queries constant | C `test_map_payload_access_queries_do_not_grow_with_buildings` |
+| `makemigrations --check` clean, graph | `makemigrations --check --dry-run`, `test_migration_graph.py` |
+| T7 updates_for excludes tips, nothing deleted | D `test_updates_for_excludes_tip_rows_and_deletes_nothing` |
+| unread count / state / later tip | D `test_unread_updates_count_follows_the_single_seen_timestamp` |
+| anonymous 0 | D `test_unread_updates_count_for_anonymous_is_zero` |
+| notify(tip) ValueError, no row | D `test_notify_refuses_the_tip_type_and_writes_no_row` |
+| one read state field | D `test_there_is_exactly_one_read_state_field` |
+| notifications_view lists 3 rows | D `test_notifications_view_lists_only_updates_and_still_resets_seen_at` (**SKIPPED**, pending wiring) |
+| T8 active/unexpired newest first | D `test_feed_returns_only_active_unexpired_tips_newest_first` |
+| type filter, bogus raises | D `test_feed_filters_by_type_building_and_resource_and_rejects_unknown_type` |
+| pagination 45 / 20 / 20 / 5 | D `test_feed_paginates_without_overlap_or_gap` |
+| constant queries (<= 4) | D `test_feed_query_count_is_constant` |
+| vote counts, my_vote | D `test_feed_counts_votes_and_reports_my_vote` |
+| no email key, never a Notification | D `test_feed_never_includes_notifications_or_identity` |
+| T9 limit clamps to 50, anonymous | D `test_feed_endpoint_clamps_limit_and_serves_anonymous` |
+| 400 for abc / bogus | D `test_feed_endpoint_bad_input_is_a_plain_400` |
+| signed-in my_vote | D `test_feed_endpoint_my_vote_and_type_filter` |
+| empty state 200 | D `test_feed_empty_state_is_200_with_no_items` |
+
+## Acceptance criteria NOT met or only partly met
+
+- **T7 "`notifications_view` renders 3 rows, none containing a tip"**: not met.
+  The one-line wiring in `student_views.py` was ruled out for this round (Group
+  B's phase10-tips-ui rewrites that file). The test is written and skipped.
+  Until the wiring lands the bell page and badge still show tip rows.
+- **T7 "the bell badge counts only Updates"**: not met for the same reason
+  (`notification_extras.unread_notification_count` unchanged).
+- **T7 seed follow-through (`test_bell_shows_a_small_unread_badge_...`, three
+  demo accounts keep 1-3 Updates)**: not applicable on this base; that test
+  and `EXTRA_NOTIFICATIONS` only exist on the unmerged
+  `origin/feature/demo-data-expansion`. Existing seed rows are created with
+  `Notification.objects.get_or_create`, not `notify()`, so seeding cannot raise.
+- **T12 (contacts seed, three seed tests) and `test_every_building_has_a_contact`
+  un-skip**: not built. `seed_demo_expansion.py`, `seed_demo_expansion_data.py`,
+  `test_seed_expansion.py` and `seed_demo --full` do not exist on `origin/main`;
+  they live only on `origin/feature/demo-data-expansion`, which is not merged.
+  Consequently "after `seed_demo --full` no building has a blank contact",
+  "an admin-edited contact survives a reseed" and the T16 seed criterion
+  ("second run creates no window/period") are **unmet**, and the idempotency
+  checks below ran plain `seed_demo` only.
+- T16 loader: interface only (Group C's `access_loader.py`), as planned.
+
+## Verification run
+
+Run after each phase and at the end (Postgres via `.env`, python 3.12 venv):
+`black --check .`, `ruff check .`, `manage.py check`,
+`makemigrations --check --dry-run`, full `pytest` (final: 604 passed, 1
+skipped), `check_seed_drift` (no drift), `test_migration_graph.py`, and plain
+`seed_demo` twice on a throwaway database `seedcheck_tmp` (migrate, seed,
+seed: run 2 created 0 rows; it re-saves the three `NotificationState` rows as
+before; database dropped afterwards). `seed_demo --full` could not be run (no
+such option here).
+
+## .ics: NOT opened in a calendar app
+
+No iCalendar parser (`icalendar`, `vobject`, `ics`) is installed, so there was
+no round-trip parse and none was added (it would be a new dependency). The file
+is validated structurally in tests only (CRLF, folding, escaping, UTC stamps,
+UID, DTSTAMP, STATUS, no ORGANIZER). It was **not** opened in Apple Calendar or
+Google Calendar, per the owner's instruction. Manual check for the owner:
+
+1. Run the app, sign in, open any club event, and request
+   `/events/<id>/calendar.ics` (it downloads as `<title>.ics`).
+2. Apple Calendar: double-click the file, pick a throwaway calendar (not your
+   real one) in the dialog, confirm title, start/end (UTC shown in your local
+   zone), location and notes. Delete the event afterwards.
+3. Google Calendar: Settings > Import & export > Import, choose the file, import
+   into a test calendar. Then request the same file again and import it again to
+   confirm it updates rather than duplicates (stable `UID`).
+4. Click the "Add to Google Calendar" link produced by
+   `calendar_links.google_calendar_url` and confirm the prefilled form.
+
+## Cross-group flags
+
+- **Group B (Tre) — wiring pending, "pending after Group B merges"**:
+  (1) `resources/student_views.py:notifications_view` should build its queryset
+  from `updates_for(request.user)`; (2)
+  `resources/templatetags/notification_extras.unread_notification_count` should
+  return `unread_updates_count(user)`. Both are one-liners; the skipped test
+  above documents the target. Neither file was touched.
+- Group B pages to build on: `map_payload["buildings"][*]["access"]`,
+  `access_as_of`, `directions`, `include_past` / `is_past` / `end_time`,
+  `near_me` `access_level`, `add_to_calendar_links(event, request=request)`
+  (events must come from `visible_events_for`, which select-relates club and
+  building), `updates_for`, `/api/tips/feed/`. `events_list` should adopt
+  `past_events_for` / `upcoming_events_for`.
+- **Group B's Building admin test**: `test_admin_building_create_saves_clicked_coordinates`
+  in `tests.py` had to post `access_schedule_status` and the new inline's
+  management-form fields (a real admin POST always carries them). Any Group B
+  branch with its own hand-built Building admin POST will need the same.
+- Group C: `access_loader.load_access_schedule` signature is in plan T16;
+  `Building.access_schedule_status` / `access_source_url` / `access_retrieved_on`
+  are the fields it sets. `CalendarPeriod.unconfirmed` is the inverse of
+  `confirmed_for_access`.
+- Group D: nothing.
+
+## Flags and judgment calls
+
+1. **Tip author is `null`, not a username.** The plan's sample shows
+   `"author": "test-0004"` and says to mirror the resource page, but that page
+   (and Tre's phase10 `_tip_list.html`) prints no author: "tips are anonymous,
+   owner decision". The key is kept (always `null`) so the contract shape
+   holds; no user field is read.
+2. **Existing query ceiling raised**:
+   `test_ranking_full_seed_dataset_under_one_second` 3 -> 5 for the two
+   mandated snapshot queries (T15 says existing tests pass unmodified; this
+   one cannot). The budget does not grow with building count (tested).
+   `access_snapshot` makes zero queries when given no buildings, which keeps the
+   map page's existing ceilings (8, 11) unchanged.
+3. **Term day with only break windows** (plan silent): falls back to typical
+   hours / unknown rather than inventing `restricted`.
+4. **Past-midnight typical hours in `today_windows`** are two spans, the last
+   ending 23:59:59 (`AccessSpan.end` of 23:59:59 means end of day).
+5. `access_now` raises `ValueError` for a snapshot built for another local date
+   or another building set, rather than silently answering from the wrong data.
+6. `mailto` truncation is 1,500 characters before encoding as specified; a
+   description made of characters that percent-encode to 9 octets (newlines)
+   can exceed 2,000 characters. The acceptance case (5,000 plain characters) is
+   under. Not changed because it is the specified rule.
+7. Commit `a9f2fef` (T15) contains `test_near_me_rows_carry_access_keys_...`,
+   which only passes with the following `views.py:` commit `9c9788a`; the tests
+   are green from `9c9788a` on. Commits `49d97aa` and `ac88488` are a try and
+   its revert (a `blank=True` attempt on `access_schedule_status`), left as
+   history rather than rewritten.
+8. `ReportAdmin` preloads contacts in `get_changelist_instance` and hangs them
+   on each row; the change form falls back to one `contact_for_target` lookup.
+
+## Pending
+
+- The two wiring edits above (student_views.py, notification_extras.py) and
+  un-skipping `test_notifications_view_lists_only_updates_and_still_resets_seen_at`.
+- T12: contacts seeder "fill blanks only" and its three tests; the T16
+  `_access` seed step; un-skipping `test_every_building_has_a_contact`; the
+  Phase 7 seed follow-through for demo bell accounts. All need
+  `origin/feature/demo-data-expansion` merged first (not a Group B branch, but
+  an unmerged owner branch, so not merged here without a decision).
+- `seed_demo --full` idempotency check (twice, second creates nothing).
+- Manual `.ics` import checks (above).
+- Group B adoption of `past_events_for` and the new payload keys.
