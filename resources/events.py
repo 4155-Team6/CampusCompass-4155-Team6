@@ -63,6 +63,10 @@ FRIENDS_ONLY_SESSION = "This session is only open to the host's friends."
 # get a reminder notification.
 SESSION_REMINDER_LEAD_MINUTES = 30
 
+# Phase 11 task 3: how far back the map shows events that already happened, so
+# the map does not fill up with history (map_payload's include_past).
+PAST_EVENT_MAP_WINDOW_DAYS = 7
+
 _OPEN_STATUSES = (EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED)
 
 
@@ -132,6 +136,33 @@ def visible_events_for(user):
     else:
         club_visible = Q(club__status=Club.Status.APPROVED, members_only=False)
     return Event.objects.filter(club_visible | session_visible).select_related("club", "building")
+
+
+def past_events_for(user, *, now=None, include_cancelled=False):
+    """``visible_events_for(user)`` narrowed to events that have ended.
+
+    Past is purely ``end_time < now`` (strict, the same test
+    ``complete_past_events`` uses), independent of ``status``: an event
+    that just ended is still ``active``. A query, not a data move — no
+    status is written. Both active and archived events qualify (an event
+    that already happened stays viewable even if its creator later left),
+    and cancelled ones are left out unless ``include_cancelled``. An
+    archived event that has *not* ended is not past, so it is in neither
+    this nor ``upcoming_events_for``.
+    """
+    now = now or timezone.now()
+    statuses = [Event.Status.ACTIVE, Event.Status.ARCHIVED]
+    if include_cancelled:
+        statuses.append(Event.Status.CANCELLED)
+    return visible_events_for(user).filter(end_time__lt=now, status__in=statuses)
+
+
+def upcoming_events_for(user, *, now=None):
+    """``visible_events_for(user)`` limited to active events that have not
+    ended (``end_time >= now``; an event ending exactly now still counts).
+    Archived and cancelled events are never upcoming."""
+    now = now or timezone.now()
+    return visible_events_for(user).filter(status=Event.Status.ACTIVE, end_time__gte=now)
 
 
 def study_sessions_for(
