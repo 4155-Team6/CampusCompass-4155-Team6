@@ -216,9 +216,11 @@ class EventAdmin(admin.ModelAdmin):
         "status",
         "members_only",
         "capacity",
+        "meeting_mode",
+        "visibility",
     )
-    list_filter = ("event_type", "status", "members_only", "club")
-    search_fields = ("title", "description", "club__name")
+    list_filter = ("event_type", "status", "members_only", "club", "meeting_mode", "visibility")
+    search_fields = ("title", "description", "club__name", "course_tag")
     readonly_fields = ("created_at",)
 
 

@@ -1,4 +1,5 @@
-"""Event registration logic (Phase 7 Tasks 3-8, Group A).
+"""Event registration logic (Phase 7 Tasks 3-8, and Phase 14's club-less
+study sessions, Group A).
 
 ``EventRegistration`` is unique on ``(user, event)`` (see the model's
 docstring), so every status change here updates that same row rather than
@@ -11,17 +12,30 @@ pattern ``resources/clubs.py`` already uses for club succession (BUG-12):
 two students registering for the last seat at the same moment must not
 both succeed.
 
-``user_can_post_events`` (``resources/clubs.py``) gates every
-event-management action here (cancel, remove/admit an attendee, reactivate)
-— an owner decision made when this module was planned: no new permission
-field, reusing the flag the plan already named for the creation form (task
-11). ``resources/clubs.py`` calls back into this module from
+``user_can_manage_event`` gates every event-management action here (cancel,
+remove/admit an attendee, reactivate): a club event still goes through
+``clubs.user_can_post_events`` unchanged, but a club-less study session has
+no officer role to check, so its host (``Event.created_by``) may always
+manage their own session, full stop (Phase 14 Task 2, owner decision — see
+``docs/pipeline/group-a/07-phase14-group-a-plan.md`` section 4). This
+replaces four previously-direct calls to ``user_can_post_events``.
+
+A study session (``Event.club is None``) is visible and joinable per
+``Event.visibility``: ``open`` to anyone, ``friends_only`` to its host only
+**for now** — Group D's ``Friendship`` model (Phase 14 Task 1) doesn't
+exist yet, so a friends-only session fails closed rather than leaking to a
+non-friend. ``docs/pipeline/group-a/07-phase14-group-a-plan.md`` section 3
+("Phase 14b") documents exactly what changes once ``Friendship`` lands.
+
+``resources/clubs.py`` calls back into this module from
 ``leave_club``/``remove_member`` (task 6's cancel-on-departure, task 7's
 archive-on-departure) via a *local* import inside those functions, not a
 top-of-file one — importing ``resources.clubs`` here at the top and
 ``resources.events`` there at the top would be a circular import; only one
 side needs to defer.
 """
+
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -43,8 +57,28 @@ REGISTRATION_FULL = "This event and its waitlist are full."
 CANNOT_MANAGE_EVENT = "You can't manage this event."
 NOT_REGISTERED = "You're not registered for this event."
 EVENT_NOT_ARCHIVED = "Only an archived event can be reactivated."
+FRIENDS_ONLY_SESSION = "This session is only open to the host's friends."
+
+# Phase 14 Task 9: how far ahead of a session's start_time its registrants
+# get a reminder notification.
+SESSION_REMINDER_LEAD_MINUTES = 30
 
 _OPEN_STATUSES = (EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED)
+
+
+def user_can_manage_event(actor, event: Event) -> bool:
+    """Whoever may cancel, edit, reactivate, or manage attendees for this
+    event. A club event defers to ``user_can_post_events`` unchanged; a
+    club-less study session has no officer role, so its host — and only
+    its host — may always manage it.
+    """
+    if event.club_id is None:
+        return (
+            actor is not None
+            and getattr(actor, "is_authenticated", False)
+            and actor.id == event.created_by_id
+        )
+    return user_can_post_events(actor, event.club)
 
 
 def _is_active_member(user, club) -> bool:
@@ -55,27 +89,88 @@ def _is_active_member(user, club) -> bool:
     ).exists()
 
 
-def visible_events_for(user):
-    """Every event this viewer may see or register for: an event whose
-    club isn't (or is no longer) approved is excluded outright — a club
-    can only post events through ``event_create``'s own ``visible()``
-    gate, but Django admin doesn't go through that view, and a club's
-    approval can change after an event exists, so this checks the club's
-    *current* status rather than trusting how the row got there. A
-    ``members_only`` event is further excluded unless the viewer holds an
-    active membership on its club (task 6). Callers decide for themselves
-    whether to also filter by status (cancelled/archived) or time window
-    (the map's "coming week").
+def _can_view_friends_only_session(user) -> Q:
+    """The ``Q`` for which club-less, friends_only sessions this viewer may
+    see. Fails closed — host only — until Group D's ``Friendship`` exists;
+    see this module's docstring and
+    ``docs/pipeline/group-a/07-phase14-group-a-plan.md`` section 3.
     """
-    events = Event.objects.filter(club__status=Club.Status.APPROVED).select_related(
-        "club", "building"
+    if user is not None and getattr(user, "is_authenticated", False):
+        return Q(created_by=user)
+    return Q(pk__in=[])  # anonymous: never the host of anything
+
+
+def visible_events_for(user):
+    """Every event this viewer may see or register for.
+
+    A club event whose club isn't (or is no longer) approved is excluded
+    outright — a club can only post events through ``event_create``'s own
+    ``visible()`` gate, but Django admin doesn't go through that view, and
+    a club's approval can change after an event exists, so this checks the
+    club's *current* status rather than trusting how the row got there. A
+    ``members_only`` club event is further excluded unless the viewer
+    holds an active membership on its club (task 6).
+
+    A club-less study session (``club_id`` is null) is a separate case,
+    not a club event with a missing club: an ``open`` session is visible
+    to anyone; a ``friends_only`` one only to its host, for now (Phase 14
+    Task 2/4 — see ``_can_view_friends_only_session``).
+
+    Callers decide for themselves whether to also filter by status
+    (cancelled/archived) or time window (the map's "coming week").
+    """
+    session_visible = Q(club__isnull=True) & (
+        Q(visibility=Event.Visibility.OPEN) | _can_view_friends_only_session(user)
     )
     if user is not None and getattr(user, "is_authenticated", False):
         member_club_ids = ClubMembership.objects.filter(
             user=user, status=ClubMembership.Status.ACTIVE
         ).values_list("club_id", flat=True)
-        return events.filter(Q(members_only=False) | Q(club_id__in=member_club_ids))
-    return events.filter(members_only=False)
+        club_visible = Q(club__status=Club.Status.APPROVED) & (
+            Q(members_only=False) | Q(club_id__in=member_club_ids)
+        )
+    else:
+        club_visible = Q(club__status=Club.Status.APPROVED, members_only=False)
+    return Event.objects.filter(club_visible | session_visible).select_related("club", "building")
+
+
+def study_sessions_for(
+    user, *, query=None, course_tag=None, meeting_mode=None, building_id=None, open_only=False
+):
+    """Every session (``club_id`` is null) this viewer may see, via
+    ``visible_events_for``, further filtered for Group B's Study page
+    (Phase 14 Task 7) so that view never has to re-derive the visibility
+    rule. ``open_only`` means "has an open seat" (capacity not yet
+    reached, or no capacity set) — unrelated to ``Event.Visibility.OPEN``,
+    which is about who may see the session at all, not whether it still
+    has room.
+    """
+    sessions = visible_events_for(user).filter(club__isnull=True)
+    if query:
+        sessions = sessions.filter(Q(title__icontains=query) | Q(description__icontains=query))
+    if course_tag:
+        sessions = sessions.filter(course_tag__iexact=course_tag)
+    if meeting_mode:
+        sessions = sessions.filter(meeting_mode=meeting_mode)
+    if building_id:
+        sessions = sessions.filter(building_id=building_id)
+    sessions = list(sessions)
+    if open_only:
+        # Per-session registered count, not a queryset annotation: the
+        # Study page is expected to list a handful of sessions at a time,
+        # and this keeps the capacity check identical to every other place
+        # in this module that counts registered seats, rather than
+        # duplicating that logic as a separate annotated-queryset path.
+        sessions = [
+            s
+            for s in sessions
+            if s.capacity is None
+            or EventRegistration.objects.filter(
+                event=s, status=EventRegistration.Status.REGISTERED
+            ).count()
+            < s.capacity
+        ]
+    return sessions
 
 
 def overlapping_registrations(user, event: Event):
@@ -102,7 +197,8 @@ def register_for_event(*, user, event: Event) -> EventRegistration:
     full. Raises for a members-only event the user isn't an active member
     of (task 6), a past attendee an officer removed (task 5), an event
     that isn't accepting registrations (cancelled/archived/already ended),
-    or an already-open registration.
+    an already-open registration, or (Phase 14) a friends-only study
+    session joined by anyone but its host.
     """
     with transaction.atomic():
         event = Event.objects.select_for_update().get(pk=event.pk)
@@ -112,6 +208,16 @@ def register_for_event(*, user, event: Event) -> EventRegistration:
             raise ValidationError(EVENT_ALREADY_ENDED)
         if event.members_only and not _is_active_member(user, event.club):
             raise ValidationError(MEMBERS_ONLY_EVENT)
+        if (
+            event.club_id is None
+            and event.visibility == Event.Visibility.FRIENDS_ONLY
+            and (user is None or user.id != event.created_by_id)
+        ):
+            # Fails closed the same way visible_events_for's friends-only
+            # branch does — until Group D's Friendship exists, only the
+            # host may join their own friends-only session. See this
+            # module's docstring.
+            raise ValidationError(FRIENDS_ONLY_SESSION)
 
         existing = EventRegistration.objects.filter(user=user, event=event).first()
         if existing is not None:
@@ -195,10 +301,16 @@ def unregister_from_event(*, user, event: Event) -> EventRegistration:
 
 
 def officer_remove_attendee(*, actor, event: Event, user) -> EventRegistration:
-    """An officer removes an attendee; they can't register again for this
-    event afterward (task 5).
+    """An officer (or, for a club-less session, its host) removes an
+    attendee; they can't register again for this event afterward (task 5).
+
+    Notifies the removed user (Phase 14 Task 9) — a deliberate, additive
+    change that now also applies to a club event's removals, not just a
+    session's: nothing previously notified a removed club-event attendee,
+    and nothing in Phase 7's acceptance criteria forbids adding that
+    (``docs/pipeline/group-a/07-phase14-group-a-plan.md`` section 4).
     """
-    if not user_can_post_events(actor, event.club):
+    if not user_can_manage_event(actor, event):
         raise ValidationError(CANNOT_MANAGE_EVENT)
     with transaction.atomic():
         event = Event.objects.select_for_update().get(pk=event.pk)
@@ -211,6 +323,11 @@ def officer_remove_attendee(*, actor, event: Event, user) -> EventRegistration:
         registration.save()
         if was_registered:
             _promote_next_waitlisted(event)
+        notify(
+            user=user,
+            type="event_removed",
+            message=f"You were removed from {event.title}.",
+        )
         return registration
 
 
@@ -220,7 +337,7 @@ def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
     Notifies them the same way a waitlist promotion does — this is the
     other path onto the register, besides a seat opening up naturally.
     """
-    if not user_can_post_events(actor, event.club):
+    if not user_can_manage_event(actor, event):
         raise ValidationError(CANNOT_MANAGE_EVENT)
     with transaction.atomic():
         event = Event.objects.select_for_update().get(pk=event.pk)
@@ -247,7 +364,7 @@ def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
 
 def cancel_event(*, actor, event: Event) -> Event:
     """Cancels the event and notifies every open registrant (task 7)."""
-    if not user_can_post_events(actor, event.club):
+    if not user_can_manage_event(actor, event):
         raise ValidationError(CANNOT_MANAGE_EVENT)
     with transaction.atomic():
         event = Event.objects.select_for_update().get(pk=event.pk)
@@ -256,11 +373,12 @@ def cancel_event(*, actor, event: Event) -> Event:
         registrants = EventRegistration.objects.filter(
             event=event, status__in=_OPEN_STATUSES
         ).select_related("user")
+        place = event.club.name if event.club_id else "study session"
         for registration in registrants:
             notify(
                 user=registration.user,
                 type="event_cancelled",
-                message=f"{event.title} ({event.club.name}) was cancelled.",
+                message=f"{event.title} ({place}) was cancelled.",
             )
         return event
 
@@ -270,7 +388,7 @@ def reactivate_event(*, actor, event: Event) -> Event:
     with authority reactivates them." Any current officer, not
     necessarily the one who created it: they may be the one who departed.
     """
-    if not user_can_post_events(actor, event.club):
+    if not user_can_manage_event(actor, event):
         raise ValidationError(CANNOT_MANAGE_EVENT)
     if event.status != Event.Status.ARCHIVED:
         raise ValidationError(EVENT_NOT_ARCHIVED)
@@ -293,6 +411,68 @@ def complete_past_events() -> int:
         status=EventRegistration.Status.REGISTERED,
         event__end_time__lt=timezone.now(),
     ).update(status=EventRegistration.Status.COMPLETED)
+
+
+def send_session_reminders() -> int:
+    """Notifies every student with an open registration (registered or
+    waitlisted — a waitlisted student still wants the heads-up) for a
+    club-less session starting within ``SESSION_REMINDER_LEAD_MINUTES``,
+    who hasn't already gotten one for it. Marks
+    ``EventRegistration.reminder_sent`` so a repeat run never
+    double-notifies. Returns how many reminders were sent.
+
+    Bulk read, no row locking — like ``complete_past_events``, this is a
+    one-way flag flip that never races a capacity decision. No scheduler
+    runs this automatically in this project (the same gap
+    ``complete_past_events`` already has — see its own docstring); exposed
+    as the ``send_session_reminders`` management command for a real
+    deploy's scheduler (Group E's territory, not resolved here).
+    """
+    now = timezone.now()
+    soon = now + timedelta(minutes=SESSION_REMINDER_LEAD_MINUTES)
+    due = EventRegistration.objects.filter(
+        status__in=_OPEN_STATUSES,
+        reminder_sent=False,
+        event__club__isnull=True,
+        event__status=Event.Status.ACTIVE,
+        event__start_time__gte=now,
+        event__start_time__lte=soon,
+    ).select_related("event", "user")
+    count = 0
+    for registration in due:
+        notify(
+            user=registration.user,
+            type="session_reminder",
+            message=(
+                f"{registration.event.title} starts in " f"{SESSION_REMINDER_LEAD_MINUTES} minutes."
+            ),
+        )
+        count += 1
+    due.update(reminder_sent=True)
+    return count
+
+
+def session_counts_for_building(building) -> dict:
+    """``{"studying_now": int, "coming_up": int}`` — open (``registered``)
+    registrations for active, club-less sessions at this building. "Studying
+    now" is a session currently in progress (``start_time <= now <
+    end_time``); "coming up" is one that hasn't started yet. A session that
+    has already ended counts toward neither. Aggregate counts only — no
+    names; see ``docs/pipeline/group-a/07-phase14-group-a-plan.md`` section
+    3 for ``studying_friends_at_building``, the names-reveal half, blocked
+    on Group D's ``Friendship``. Phase 16's bookable study rooms would add
+    to "studying now" too, once that model exists — it doesn't yet.
+    """
+    now = timezone.now()
+    registered = EventRegistration.objects.filter(
+        status=EventRegistration.Status.REGISTERED,
+        event__club__isnull=True,
+        event__status=Event.Status.ACTIVE,
+        event__building=building,
+    ).select_related("event")
+    studying_now = sum(1 for r in registered if r.event.start_time <= now < r.event.end_time)
+    coming_up = sum(1 for r in registered if r.event.start_time > now)
+    return {"studying_now": studying_now, "coming_up": coming_up}
 
 
 def cancel_members_only_registrations_on_departure(user, club) -> None:

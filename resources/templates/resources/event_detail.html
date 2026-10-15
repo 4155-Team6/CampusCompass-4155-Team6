@@ -133,7 +133,9 @@
   {% endif %}
 
   <div class="cc-actions">
-    <a class="cc-button cc-button--quiet" href="{% url 'club_detail' event.club.pk %}">{{ event.club.name }}</a>
+    {% if event.club %}
+      <a class="cc-button cc-button--quiet" href="{% url 'club_detail' event.club.pk %}">{{ event.club.name }}</a>
+    {% endif %}
     <a class="cc-button cc-button--quiet" href="{% url 'events' %}">All events</a>
   </div>
 </section>
