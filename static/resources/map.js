@@ -1077,9 +1077,8 @@
     } else {
       params.set("building", nearMe.origin);
     }
-    Object.keys(selectedCategoryIds).forEach(function (id) {
-      params.append("category", id);
-    });
+    // No category params: the chips filter these results client-side in
+    // renderNearMe (Phase 11 task 5), so changing a chip never re-fetches.
 
     nearMe.loading = "Ranking places…";
     nearMe.error = null;
@@ -1197,8 +1196,15 @@
       var fallback = nearMe.origin == null ? " Pick a building to rank from instead." : "";
       nodes.push(el("p", { className: "cc-hint" }, [nearMe.error + fallback]));
     } else if (nearMe.results) {
+      // Category chips narrow the results already returned (Phase 11 task 5).
+      var shown = nearMe.results.filter(function (result) {
+        var r = resourcesById[result.id];
+        return r && matchesFilter(r);
+      });
       if (!nearMe.results.length) {
-        nodes.push(el("p", { className: "cc-hint" }, ["Nothing to rank for these categories yet."]));
+        nodes.push(el("p", { className: "cc-hint" }, ["Nothing to rank yet."]));
+      } else if (!shown.length) {
+        nodes.push(el("p", { className: "cc-hint" }, ["None of the nearby places match the selected categories."]));
       } else {
         if (nearMe.origin === "location" && nearMe.results[0].distance_miles > OFF_CAMPUS_MILES) {
           nodes.push(
@@ -1208,7 +1214,7 @@
           );
         }
         nodes.push(el("p", { className: "cc-meta cc-meta--muted" }, ["Best first. Tap a place to see why."]));
-        nodes.push(el("ol", { className: "cc-list" }, nearMe.results.map(nearMeItem)));
+        nodes.push(el("ol", { className: "cc-list" }, shown.map(nearMeItem)));
       }
     }
     setSheet(nodes);
@@ -1241,10 +1247,8 @@
     clearChip.hidden = !hasFilter();
     refreshPins();
     renderEmptyOverlay();
-    if (nearMe) {
-      if (nearMe.origin != null && !(nearMe.origin === "location" && nearMe.lat == null)) fetchNearMe();
-      else renderNearMe();
-    } else if (openBuilding) openBuildingPanel(openBuilding);
+    if (nearMe) renderNearMe();
+    else if (openBuilding) openBuildingPanel(openBuilding);
     else if (openParking) openParkingPanel(openParking);
     else if (query || hasFilter()) renderResults();
     else renderIdle();

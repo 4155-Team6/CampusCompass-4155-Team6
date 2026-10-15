@@ -7,6 +7,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Campus Compass{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  {# Not deferred: applies a saved dark/light choice before first paint (Phase 11 task 6). #}
+  <script src="{% static 'theme.js' %}"></script>
   {% comment %}
     Installable web app (Phase 3 task 9, Group B): manifest, icons, iOS
     home-screen tags and the service worker registration. resources/pwa.py
@@ -28,7 +30,8 @@
   {% comment %}
     Site nav (Phase 5A, Group B): a top bar above 720px, a bottom tab bar
     below it (static/css/site.css). The four tabs follow the design
-    reference: Map, Events, Saved, Profile. Signing in and out lives on the
+    reference: Explore (Phase 11 task 1; was "Map"), Events, Saved,
+    Profile. Signing in and out lives on the
     Profile page, not in the nav (owner decision). Its height is the one
     --cc-nav-height custom property, which map.css also uses to keep the
     map, bottom sheet and Near me button clear of it.
@@ -58,7 +61,7 @@
     <a class="cc-clubs-link" href="{% url 'club_list' %}"{% if current == "club_list" %} aria-current="page"{% endif %}>Clubs</a>
     <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>
-      <span>Map</span>
+      <span>Explore</span>
     </a>
     <a class="cc-tab" href="{% url 'events' %}"{% if current == "events" %} aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>

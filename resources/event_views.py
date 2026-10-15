@@ -8,6 +8,10 @@ the same pattern ``resources/views.py``'s ``submit_report`` already uses
 for Group D's functions.
 """
 
+import calendar
+from datetime import date, datetime, time, timedelta
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -66,12 +70,12 @@ def events_list(request):
         visible = visible.filter(end_time__gte=timezone.now())
 
     sort = request.GET.get("sort", "date")
-    visible = visible.order_by("-created_at" if sort == "newest" else "start_time")
     visible = visible.select_related("club", "building")
+    listed = visible.order_by("-created_at" if sort == "newest" else "start_time")
 
     grouped = []
     current_date, current_group = None, None
-    for event in visible:
+    for event in listed:
         event_date = timezone.localtime(event.start_time).date()
         if event_date != current_date:
             current_date = event_date
@@ -82,20 +86,118 @@ def events_list(request):
     club_ids_with_events = visible_events_for(request.user).values_list("club_id", flat=True)
     clubs_with_events = Club.objects.filter(pk__in=club_ids_with_events).order_by("name")
 
-    return render(
-        request,
-        "resources/events.html",
-        {
-            "grouped_events": grouped,
-            "query": query,
-            "selected_club_id": selected_club_id,
-            "clubs_with_events": clubs_with_events,
-            "show_past": show_past,
-            "sort": sort,
-            "selected_type": selected_type,
-            "event_type_choices": Event.EventType.choices,
-        },
+    # Phase 11 task 2: list, week or month. With no ?view=, the page carries
+    # both the list and the month grid and CSS picks one by screen width
+    # (events.html), so the list stays the default on narrow screens. Every
+    # view draws from the same filtered `visible` queryset, so an event shows
+    # the same way in all three.
+    view = request.GET.get("view", "")
+    if view not in EVENT_VIEWS:
+        view = ""
+    today = timezone.localdate()
+    month_start = _parse_month(request.GET.get("month"), today)
+    week_start = _sunday_of(_parse_day(request.GET.get("week"), today))
+    # Everything except the view/date choice, so switching views or paging
+    # keeps the search, club, type, past and sort filters.
+    keep = urlencode([(k, v) for k, v in request.GET.items() if k not in ("view", "month", "week")])
+
+    context = {
+        "grouped_events": grouped,
+        "query": query,
+        "selected_club_id": selected_club_id,
+        "clubs_with_events": clubs_with_events,
+        "show_past": show_past,
+        "sort": sort,
+        "selected_type": selected_type,
+        "event_type_choices": Event.EventType.choices,
+        "view": view,
+        "keep_params": keep,
+        "month_param": month_start.strftime("%Y-%m"),
+        "week_param": week_start.isoformat(),
+    }
+    if view in ("", "month"):
+        context["month"] = _month_grid(visible, month_start, today)
+    if view == "week":
+        context["week"] = _week_days(visible, week_start, today)
+    return render(request, "resources/events.html", context)
+
+
+EVENT_VIEWS = ("list", "week", "month")
+
+
+def _parse_month(value, today):
+    """``?month=YYYY-MM`` as that month's first day; this month if missing or bad."""
+    try:
+        year, month = (int(part) for part in value.split("-"))
+        return date(year, month, 1)
+    except (AttributeError, ValueError):
+        return today.replace(day=1)
+
+
+def _parse_day(value, today):
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        return today
+
+
+def _sunday_of(day):
+    return day - timedelta(days=(day.weekday() + 1) % 7)
+
+
+def _events_by_day(events, first, last):
+    """``{date: [event, ...]}`` for events starting on ``first``..``last``
+    (local dates, inclusive), soonest first within each day."""
+    start = timezone.make_aware(datetime.combine(first, time.min))
+    end = timezone.make_aware(datetime.combine(last + timedelta(days=1), time.min))
+    by_day = {}
+    for event in events.filter(start_time__gte=start, start_time__lt=end).order_by("start_time"):
+        by_day.setdefault(timezone.localtime(event.start_time).date(), []).append(event)
+    return by_day
+
+
+def _month_grid(events, month_start, today):
+    """Sunday-first weeks covering ``month_start``'s month, each day with
+    its events, plus the previous/next month for paging."""
+    weeks = calendar.Calendar(firstweekday=calendar.SUNDAY).monthdatescalendar(
+        month_start.year, month_start.month
     )
+    by_day = _events_by_day(events, weeks[0][0], weeks[-1][-1])
+    previous = (month_start - timedelta(days=1)).replace(day=1)
+    following = (month_start + timedelta(days=32)).replace(day=1)
+    return {
+        "start": month_start,
+        "weeks": [
+            [
+                {
+                    "date": day,
+                    "in_month": day.month == month_start.month,
+                    "is_today": day == today,
+                    "events": by_day.get(day, []),
+                }
+                for day in week
+            ]
+            for week in weeks
+        ],
+        "previous": previous.strftime("%Y-%m"),
+        "next": following.strftime("%Y-%m"),
+    }
+
+
+def _week_days(events, week_start, today):
+    """The seven days from ``week_start`` (a Sunday), each with its events,
+    plus the previous/next week for paging."""
+    days = [week_start + timedelta(days=i) for i in range(7)]
+    by_day = _events_by_day(events, days[0], days[-1])
+    return {
+        "start": week_start,
+        "end": days[-1],
+        "days": [
+            {"date": day, "is_today": day == today, "events": by_day.get(day, [])} for day in days
+        ],
+        "previous": (week_start - timedelta(days=7)).isoformat(),
+        "next": (week_start + timedelta(days=7)).isoformat(),
+    }
 
 
 @require_safe
