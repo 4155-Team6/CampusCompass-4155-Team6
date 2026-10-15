@@ -380,3 +380,21 @@ afterwards; the real dev database was not touched):
   above); not done.
 - Group B adoption of `past_events_for` and the new payload keys.
 - Follow-up for the owner: `Event` end <= start validation in the admin/ORM.
+
+## Tester round 2 (seed)
+
+Report: `12-phase11-13-seed-bug-report.md`.
+
+| Finding | Commit | Test |
+|---|---|---|
+| BUG-1 absent-loader test depended on the file not existing (now `sys.modules[...] = None`; verified all three `_access` tests pass with a dummy `resources/access_loader.py` present, then removed) | "Fix seed BUG-1/BUG-2" | `test_access_step_logs_a_skip_when_the_loader_is_absent`, `test_access_step_calls_the_loader_once_with_the_documented_arguments`, `test_a_loader_error_fails_the_command_and_names_the_step` |
+| BUG-2 guard `error.name != "resources.access_loader"` untested (verified to fail with the guard removed) | same | `test_a_missing_import_inside_the_loader_is_not_mistaken_for_an_absent_loader` |
+| BUG-4 whitespace-only contact is blank (verified to fail on the old rule) | "Fix seed BUG-4" | `test_whitespace_only_contact_counts_as_blank_and_a_real_value_is_kept` |
+| BUG-3 per-field fill, behaviour unchanged, documented | docs commit | none (documentation) |
+| BUG-4 cleared contact is refilled each deploy, documented | docs commit | none (documentation) |
+
+**Owner decision to confirm:** fill-per-field (as the plan states) means a
+partially edited contact gets its blanks filled with demo values. The
+alternative is to skip a row once any contact field is set. Behaviour was kept
+as planned. A "do not seed" flag for deliberately empty contacts is a follow-up
+(it needs a model field, so not done here).

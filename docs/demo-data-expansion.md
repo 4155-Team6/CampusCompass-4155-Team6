@@ -36,3 +36,16 @@ All of these were tested against a throwaway copy of the models that added exact
 - The extra categories and resources are not in `check_seed_drift` yet. Extending it is a Group E task in Phase 15.
 - Each phase should add its own section to the generator, as Phase 15 already says.
 - Files: `resources/seed_demo_expansion_data.py` (data), `resources/seed_demo_expansion.py` (loader), `resources/test_seed_expansion.py` (tests).
+
+## Contacts and re-seeding: two things to know
+
+- **Fill is per field.** The seed fills each blank contact field on its own. If an
+  admin sets only the name, the next `seed_demo --full` fills the blank email and
+  phone with the demo values, so a real name can sit next to a demo email or phone.
+  Set all three fields when you replace a contact. (A whitespace-only value counts
+  as blank.)
+- **A cleared contact comes back.** `seed_demo --full` runs on every deploy
+  (`build.sh`), so a contact an admin deliberately blanks is refilled with the demo
+  value on the next deploy. To keep one effectively empty, enter a placeholder such
+  as "No contact (see Student Affairs)". A real "do not seed" flag is a follow-up
+  for the owner; it would need a model field.
