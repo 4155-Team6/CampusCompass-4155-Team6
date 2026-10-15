@@ -9,8 +9,12 @@ test_phase*_group_a.py files.
 from decimal import Decimal
 
 import pytest
+from django.test import Client
+from django.urls import reverse
 
 from resources.directions import directions_url
+from resources.models import Building, Category, ParkingFacility, Resource
+from resources.views import map_payload
 
 # --- T1 directions_url -------------------------------------------------------
 
@@ -73,3 +77,61 @@ def test_directions_url_carries_no_key_or_user_identifier():
     for url in directions_url(35.3, -80.7):
         lowered = url.lower()
         assert "key=" not in lowered and "apikey" not in lowered and "user" not in lowered
+
+
+# --- T2 payload keys -----------------------------------------------------------
+
+
+@pytest.fixture
+def campus(db):
+    building = Building.objects.create(
+        name="Atkins",
+        campus_number="0004",
+        latitude=Decimal("35.305808"),
+        longitude=Decimal("-80.732184"),
+        building_type="academic",
+    )
+    category = Category.objects.create(name="Study", icon_key="study", rank_tier=3)
+    resource = Resource.objects.create(
+        name="Quiet Floor",
+        building=building,
+        latitude=Decimal("35.305900"),
+        longitude=Decimal("-80.732100"),
+    )
+    resource.categories.add(category)
+    parking = ParkingFacility.objects.create(
+        name="Lot 5",
+        facility_type="lot",
+        permit_type="student",
+        total_spaces=100,
+        occupied_spaces=10,
+        latitude=Decimal("35.310000"),
+        longitude=Decimal("-80.730000"),
+    )
+    return building, resource, parking
+
+
+def test_map_payload_entries_carry_directions_with_their_own_coordinates(campus):
+    payload = map_payload()
+    for key in ("buildings", "resources", "parking"):
+        assert payload[key], key
+        for entry in payload[key]:
+            assert set(entry["directions"]) == {"google", "apple"}
+            assert (
+                f"destination={entry['lat']:.6f},{entry['lng']:.6f}"
+                in entry["directions"]["google"]
+            )
+            assert f"daddr={entry['lat']:.6f},{entry['lng']:.6f}" in entry["directions"]["apple"]
+
+
+def test_near_me_results_carry_directions_and_keep_existing_keys(campus):
+    _building, resource, _parking = campus
+    response = Client().get(reverse("near_me"), {"lat": "35.3058", "lng": "-80.7321"})
+    assert response.status_code == 200
+    row = response.json()["results"][0]
+    assert {"score", "tier", "is_closed", "distance_miles", "walk_minutes", "availability"} <= set(
+        row
+    )
+    assert f"destination={float(resource.latitude):.6f},{float(resource.longitude):.6f}" in (
+        row["directions"]["google"]
+    )

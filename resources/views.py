@@ -39,6 +39,7 @@ from .clubs import (
     transfer_presidency,
     user_has_club_permission,
 )
+from .directions import directions_url
 from .events import visible_events_for
 from .favorites import favorite_ids as get_favorite_ids
 from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
@@ -106,6 +107,7 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
             "lat": float(building.latitude),
             "lng": float(building.longitude),
             "is_favorited": building.id in favorited_buildings,
+            "directions": directions_url(building.latitude, building.longitude)._asdict(),
         }
         for building in Building.objects.all()
     ]
@@ -122,6 +124,7 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
             "lat": float(resource.latitude),
             "lng": float(resource.longitude),
             "is_favorited": resource.id in favorited_resources,
+            "directions": directions_url(resource.latitude, resource.longitude)._asdict(),
         }
         for resource in Resource.objects.prefetch_related("categories")
     ]
@@ -138,6 +141,7 @@ def map_payload(*, favorite_ids=None, viewer=None) -> dict:
             "lat": float(facility.latitude),
             "lng": float(facility.longitude),
             "is_favorited": facility.id in favorited_parking,
+            "directions": directions_url(facility.latitude, facility.longitude)._asdict(),
         }
         for facility in ParkingFacility.objects.all()
     ]
@@ -272,6 +276,9 @@ def near_me(request):
                     "walk_minutes": round(r.walk_minutes, 1),
                     "availability": r.availability,
                     "is_closed": r.is_closed,
+                    "directions": directions_url(
+                        r.resource.latitude, r.resource.longitude
+                    )._asdict(),
                 }
                 for r in ranked
             ],
