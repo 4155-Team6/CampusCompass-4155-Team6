@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('resources', '0012_notificationstate'),
+        ('resources', '0013_tip_overhaul'),
     ]
 
     operations = [
