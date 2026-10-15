@@ -434,3 +434,38 @@ def test_near_me_rows_carry_access_keys_and_keep_is_closed(term_building, client
     row = response.json()["results"][0]
     assert "is_closed" in row
     assert "access_level" in row and "access_changes_soon" in row
+
+
+def test_map_payload_building_entries_carry_access_and_as_of(term_building):
+    from resources.views import map_payload
+
+    payload = map_payload()
+    assert payload["access_as_of"]
+    entry = next(b for b in payload["buildings"] if b["id"] == term_building.id)
+    assert set(entry["access"]) == {
+        "level",
+        "changes_soon",
+        "next_change_at",
+        "next_level",
+        "basis",
+        "unconfirmed",
+        "period_name",
+        "note",
+        "today_windows",
+    }
+    assert entry["hours"] == term_building.hours  # free-text hours untouched
+
+
+def test_map_payload_access_queries_do_not_grow_with_buildings(
+    periods, django_assert_max_num_queries
+):
+    from resources.views import map_payload
+
+    for _ in range(3):
+        add_window(make_building(), "term", "weekday", time(7), time(19), "open")
+    with django_assert_max_num_queries(12) as small:
+        map_payload()
+    for _ in range(40):
+        add_window(make_building(), "term", "weekday", time(7), time(19), "open")
+    with django_assert_max_num_queries(len(small.captured_queries)):
+        map_payload()

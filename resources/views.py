@@ -26,6 +26,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
+from .access import access_now, access_snapshot, access_status_payload
 from .clubs import (
     accept_nomination,
     add_member,
@@ -102,6 +103,11 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
         for category in Category.objects.all()
     ]
 
+    # One snapshot for every building (two queries), so the map's access
+    # status costs the same however many buildings there are.
+    access_at = timezone.now()
+    building_rows = list(Building.objects.all())
+    access_snap = access_snapshot(access_at, [b.id for b in building_rows])
     buildings = [
         {
             "id": building.id,
@@ -114,8 +120,9 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "lng": float(building.longitude),
             "is_favorited": building.id in favorited_buildings,
             "directions": directions_url(building.latitude, building.longitude)._asdict(),
+            "access": access_status_payload(access_now(building, access_at, snapshot=access_snap)),
         }
-        for building in Building.objects.all()
+        for building in building_rows
     ]
 
     resources = [
@@ -197,6 +204,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
         "parking": parking,
         "events": events,
         "include_past": include_past,
+        "access_as_of": access_at.isoformat(),
     }
 
 
