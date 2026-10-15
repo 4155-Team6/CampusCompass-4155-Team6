@@ -974,6 +974,9 @@
   var NEAR_ME_ZOOM = 17;
   // A location farther than this from every result is probably off campus.
   var OFF_CAMPUS_MILES = 1.5;
+  // The server returns up to 100 ranked places (views.NEAR_ME_LIMIT); the sheet
+  // shows this many once the category chips have filtered them.
+  var NEAR_ME_SHOWN = 20;
 
   var resourcesById = {};
   data.resources.forEach(function (r) {
@@ -1200,7 +1203,7 @@
       var shown = nearMe.results.filter(function (result) {
         var r = resourcesById[result.id];
         return r && matchesFilter(r);
-      });
+      }).slice(0, NEAR_ME_SHOWN);
       if (!nearMe.results.length) {
         nodes.push(el("p", { className: "cc-hint" }, ["Nothing to rank yet."]));
       } else if (!shown.length) {
