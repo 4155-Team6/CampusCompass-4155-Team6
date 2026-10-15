@@ -25,6 +25,8 @@ from .favorites import most_favorited
 from .forms import ClubAdminForm
 from .models import (
     Building,
+    BuildingAccessWindow,
+    CalendarPeriod,
     Category,
     Club,
     ClubMembership,
@@ -75,9 +77,29 @@ class CategoryAdmin(admin.ModelAdmin):
     search_fields = ("name",)
 
 
+class BuildingAccessWindowInline(admin.TabularInline):
+    """Edit a building's door-access windows on its own page; takes effect on
+    the next request (access_now caches nothing)."""
+
+    model = BuildingAccessWindow
+    extra = 0
+
+
+@admin.register(CalendarPeriod)
+class CalendarPeriodAdmin(admin.ModelAdmin):
+    """Breaks and holidays that switch every building's access schedule."""
+
+    list_display = ("name", "kind", "start_date", "end_date", "unconfirmed")
+    list_filter = ("kind", "unconfirmed")
+    search_fields = ("name",)
+    date_hierarchy = "start_date"
+    ordering = ("start_date",)
+
+
 @admin.register(Building)
 class BuildingAdmin(admin.ModelAdmin):
     form = BuildingAdminForm
+    inlines = [BuildingAccessWindowInline]
     list_display = (
         "name",
         "campus_number",

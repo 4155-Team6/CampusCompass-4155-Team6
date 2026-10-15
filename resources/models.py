@@ -118,6 +118,23 @@ class Building(models.Model):
     cafm_num = models.CharField(max_length=50, blank=True)
     last_synced_at = models.DateTimeField(null=True, blank=True)
 
+    # Where this building's BuildingAccessWindow rows came from (Phase 13).
+    # "not_published" is an explicit statement that the access page lists no
+    # schedule for this building; "unknown" is the default for a building
+    # nobody has looked up yet. Neither is a closed building: access_now
+    # reports an unknown level rather than inventing "restricted".
+    class AccessScheduleStatus(models.TextChoices):
+        UNKNOWN = "unknown", "Unknown"
+        PUBLISHED = "published", "Published on the access page"
+        OWN_PAGE = "own_page", "Published on the facility's own page"
+        NOT_PUBLISHED = "not_published", "Access schedule not published"
+
+    access_schedule_status = models.CharField(
+        max_length=20, choices=AccessScheduleStatus.choices, default=AccessScheduleStatus.UNKNOWN
+    )
+    access_source_url = models.URLField(blank=True)
+    access_retrieved_on = models.DateField(null=True, blank=True)
+
     # Who an admin forwards a problem report to (Phase 11 task 9). Never shown
     # to students and never in any public JSON. The app sends no email; the
     # admin report queue only builds a mailto: link from contact_email.
@@ -959,3 +976,140 @@ class EventRegistration(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user.username} @ {self.event.title} ({self.status})"
+
+
+# --- Phase 13: building door access (Group A) --------------------------------
+
+ACCESS_WINDOW_END_BEFORE_START = "The end time must be after the start time."
+ACCESS_WINDOW_OVERLAP = "This window overlaps another {schedule} window for the same day."
+CALENDAR_PERIOD_END_BEFORE_START = "The end date cannot be before the start date."
+
+
+class BuildingAccessWindow(models.Model):
+    """One span of door access for a building: open to all, 49er ID needed,
+    or locked (``restricted``).
+
+    This is door access, not staffed service hours. Only ``open`` and
+    ``id_required`` windows are normally stored: time that no window covers is
+    ``restricted``, which is how the Safety and Security access page defines
+    it. ``schedule_type`` says whether the window applies in a regular term or
+    during a break (see ``CalendarPeriod``). A window cannot cross midnight; a
+    facility open overnight needs two rows.
+
+    ``day_type`` is a group (``weekday`` / ``weekend``) or one specific day. A
+    specific day outranks the group for that day, so one Friday row can shorten
+    an otherwise Monday-Friday schedule.
+    """
+
+    class ScheduleType(models.TextChoices):
+        TERM = "term", "Regular term"
+        BREAK = "break", "Break"
+
+    class DayType(models.TextChoices):
+        WEEKDAY = "weekday", "Monday to Friday"
+        WEEKEND = "weekend", "Saturday and Sunday"
+        MONDAY = "monday", "Monday"
+        TUESDAY = "tuesday", "Tuesday"
+        WEDNESDAY = "wednesday", "Wednesday"
+        THURSDAY = "thursday", "Thursday"
+        FRIDAY = "friday", "Friday"
+        SATURDAY = "saturday", "Saturday"
+        SUNDAY = "sunday", "Sunday"
+
+    class AccessLevel(models.TextChoices):
+        OPEN = "open", "Open to all"
+        ID_REQUIRED = "id_required", "49er ID required"
+        RESTRICTED = "restricted", "Restricted"
+
+    building = models.ForeignKey(Building, on_delete=models.CASCADE, related_name="access_windows")
+    schedule_type = models.CharField(max_length=10, choices=ScheduleType.choices)
+    day_type = models.CharField(max_length=10, choices=DayType.choices)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    access_level = models.CharField(max_length=15, choices=AccessLevel.choices)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["building", "schedule_type", "day_type", "start_time"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_time__gt=models.F("start_time")),
+                name="accesswindow_end_after_start",
+            ),
+            models.UniqueConstraint(
+                fields=["building", "schedule_type", "day_type", "start_time"],
+                name="accesswindow_unique_start",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"{self.building} {self.schedule_type} {self.day_type} "
+            f"{self.start_time:%H:%M}-{self.end_time:%H:%M} {self.access_level}"
+        )
+
+    def clean(self):
+        """Reject an end at or before the start, and an overlap with another
+        window of the same building, schedule type and day type (half-open
+        intervals, so back-to-back windows are fine)."""
+        super().clean()
+        if self.start_time is None or self.end_time is None:
+            return
+        if self.end_time <= self.start_time:
+            raise ValidationError({"end_time": ACCESS_WINDOW_END_BEFORE_START})
+        if self.building_id is None:
+            return
+        overlapping = BuildingAccessWindow.objects.filter(
+            building_id=self.building_id,
+            schedule_type=self.schedule_type,
+            day_type=self.day_type,
+            start_time__lt=self.end_time,
+            end_time__gt=self.start_time,
+        ).exclude(pk=self.pk)
+        if overlapping.exists():
+            raise ValidationError(
+                ACCESS_WINDOW_OVERLAP.format(schedule=self.get_schedule_type_display().lower())
+            )
+
+
+class CalendarPeriod(models.Model):
+    """A date range that changes door access for every building: a ``holiday``
+    (all buildings restricted) or a ``break`` (use each building's break
+    windows). Dates are inclusive. Overlapping periods are allowed; the
+    precedence holiday, then break, then term resolves them.
+
+    ``unconfirmed`` marks a break the registrar's calendar names but the access
+    page does not confirm applies (for example a no-classes day), so the UI can
+    say so.
+    """
+
+    class Kind(models.TextChoices):
+        BREAK = "break", "Break"
+        HOLIDAY = "holiday", "Holiday (university closed)"
+
+    name = models.CharField(max_length=200)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    source = models.CharField(max_length=300, blank=True)
+    unconfirmed = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["start_date", "name"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_date__gte=models.F("start_date")),
+                name="calendarperiod_end_not_before_start",
+            ),
+            models.UniqueConstraint(
+                fields=["name", "start_date", "end_date"], name="calendarperiod_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.start_date} to {self.end_date})"
+
+    def clean(self):
+        super().clean()
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValidationError({"end_date": CALENDAR_PERIOD_END_BEFORE_START})
