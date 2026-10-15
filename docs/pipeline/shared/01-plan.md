@@ -371,6 +371,19 @@ place of straight-line distance; edit history on resources; Web Push
 notifications; Center City campus. Do not begin any of this while an acceptance
 criterion above is unmet.
 
+**In-app walking routes (moved here from Phase 12, 15 Oct 2026).** Only if time
+allows after the feature freeze checks pass:
+- `[Group A]` Server-side endpoint that asks a routing service for a walking route
+  and returns a polyline, distance and duration. The API key stays server-side;
+  results are cached by (origin cell, destination).
+- `[Group B]` Draw the route on the Leaflet map with minutes and miles, a "Clear
+  route" action, and the Phase 12 "Open in Maps" button kept as fallback.
+- `[Group E]` Routing key as an environment variable on Render; fallback if the
+  service is unreachable.
+- Acceptance: with the routing service unreachable, an error shows and the Open in
+  Maps button still works; route distance and time match the service response; no
+  API key appears in any page source or browser-visible request.
+
 ---
 
 ## 5. Milestones
@@ -553,7 +566,8 @@ list, past events are viewable, and the app has a dark theme.
 
 ### Phase 12 — Walking directions
 **Deliverable:** from a building, resource or parking facility, a student can get
-walking directions, first by handing off to a maps app, then in-app.
+walking directions by handing off to a maps app. In-app routes (the former tier 2)
+moved to Phase 9 stretch on 15 Oct.
 
 **Tasks**
 1. `[Group B]` Tier 1: "Directions" button on building, resource and parking
@@ -561,21 +575,12 @@ walking directions, first by handing off to a maps app, then in-app.
    with the destination coordinates; the user's current location is the origin.
    No new model, no API key.
 2. `[Group A]` `directions_url(lat, lng)` helper returning both URLs, unit-tested.
-3. `[Group A]` Tier 2: server-side endpoint that asks a routing service for a
-   walking route and returns a polyline, distance and duration. The API key stays
-   server-side; results are cached by (origin cell, destination).
-4. `[Group B]` Tier 2: draw the route on the Leaflet map with minutes and miles, a
-   "Clear route" action, and the tier 1 "Open in Maps" button kept as fallback.
-5. `[Group E]` Routing key as an environment variable on Render; fallback if the
-   service is unreachable.
 
 **Acceptance criteria**
 - Tapping Directions on iOS opens Apple Maps and on Android or desktop opens
   Google Maps, destination pre-filled.
-- With the routing service unreachable, tier 2 shows an error and the tier 1
-  button still works.
-- Route distance and time match the routing service response.
-- No API key appears in any page source or request visible to the browser.
+- `directions_url` returns both URLs for any valid coordinates, covered by unit tests.
+- The Directions button needs no API key and works with no routing service.
 
 ---
 
@@ -814,11 +819,11 @@ issues shown; week 12 refinement and finalization; week 13 final project readine
 | 9 (12 Oct) | Core feature development; week 9 video | Video using features that already work; Phase 10 tips; Phase 12 tier 1; Explore rename; start Phase 14 models; **start Phase 15: generator with users, friendships and tips** |
 | 10 (19 Oct) | Feature completion, full integration | Phase 14 friends, study sessions, Study page (generator gains sessions and check-ins); Phase 11 calendar views and `.ics`; Phase 13 access schedules |
 | 11 (26 Oct) | Testing and bug fixing | Tests for Phases 10-14 against generated data, with GitHub issues; bug fixes |
-| 12 (2 Nov) | Refinement and finalization | Phase 12 tier 2; dark theme; UI polish and error handling; Phases 16 and 17 only if tests are green |
+| 12 (2 Nov) | Refinement and finalization | dark theme; UI polish and error handling; Phases 16 and 17 only if tests are green |
 | 13 (9 Nov) | Final readiness | Feature freeze on 9 Nov: bug fixes only, clean-clone check, README, release tag, poster and presentation |
 
-Cut order if time runs short: Phase 17, Phase 16, tier 2 routing, Near Me friend
-bonus. Feature freeze means no new features after 9 Nov, only bug fixes, testing and
+Cut order if time runs short: Phase 17, Phase 16, Near Me friend bonus. In-app
+routes are no longer scheduled (Phase 9 stretch). Feature freeze means no new features after 9 Nov, only bug fixes, testing and
 release prep.
 
 ## 11. Revision log (what this addendum changes)
@@ -848,3 +853,123 @@ integrating the library's real reservation system.
 | 16 Nov | Final project submission, project presentations, poster submission |
 | 30 Nov | Peer review |
 | 8 Dec, 2:00-4:30pm | Poster presentations |
+
+---
+---
+
+# Revision 3.1 addendum (appended 15 Oct 2026)
+
+> Revisions 2 and 3 above are unchanged. This addendum adds contacts, a clubs
+> discovery phase and an expanded demo dataset. Where it overrides a Revision 3
+> statement, the override is listed in section 14 and nowhere else. The design
+> reference for Phase 18 is in `docs/design/clubs/`. The expanded demo data is
+> already merged behind `seed_demo --full` (see `docs/demo-data-expansion.md`).
+
+## 13. Additions to existing phases
+
+### Phase 11 — add two tasks
+9. `[Group A]` Contacts. Add `contact_name`, `contact_email`, `contact_phone` to
+   `Building` and `ParkingFacility` (a resource uses its building's contact). The
+   admin report queue shows the target's contact and a `mailto:` link prefilled with
+   the report text. The app sends no email.
+10. `[Group C]` Seed fictional "(demo)" contacts for every building and parking
+    facility (done in `seed_demo --full`; replace with real office contacts in the
+    admin).
+
+**Added acceptance:** every building and parking facility has a contact; a report in
+the admin queue shows its target's contact and a working `mailto:` link; the app
+sends no email.
+
+### Phase 15 — changes
+- Task 1: replace "10-15 clearly fictional test users" with "40 clearly fictional
+  test users, 10 of which can log in".
+- Add task 4: `[Group C]` Expanded demo content is loaded by `seed_demo --full`
+  (`resources/seed_demo_expansion*.py`, already merged). Each phase extends it in
+  the same pull request that adds its models.
+- Add acceptance: after `seed_demo --full` there are at least 48 clubs, 70 events,
+  100 tips and 18 reports; a second run creates nothing; plain `seed_demo` is
+  unchanged.
+
+## 14. New phase
+
+### Phase 18 — Clubs discovery, club page and Manage tab
+**Deliverable:** students find clubs by interest, see which are active this week,
+and club leaders manage their club from one tab. Design reference:
+`docs/design/clubs/` (pictures in `screens/`, rules in `design-spec.md`). Every
+`[Group B]` task and the Manage task below are built to it.
+
+**Tasks**
+1. `[Group A]` Club fields: `category` (academic, arts, cultural, faith, gaming,
+   outdoors, professional, service, social, sports, other), `description`,
+   `contact_email`, `meeting_info`. The migration backfills `category = other`.
+2. `[Group A]` Role default: Officer gains `can_edit_club_info`. A data migration
+   updates existing Officer roles. Treasurer keeps it.
+3. `[Group A]` `featured_clubs(now)`: approved clubs with an active event starting in
+   the next 7 days, each with its soonest event, ordered by soonest, at most 8.
+   Needs no sign-in.
+4. `[Group A]` `Event.resource` (nullable FK). Resource detail lists upcoming events
+   there; event detail links back.
+5. `[Group A]` `Screening` model (`resource`, `title`, `rating`, `runtime_minutes`,
+   `synopsis`, `start_time`), an "Entertainment" category and a "Student Union
+   Theater" resource.
+6. `[Group B]` Navigation: Explore, Clubs, Events, Saved, Profile, with the people
+   icon on Clubs.
+7. `[Group B]` Clubs home: search, Featured this week carousel, Browse by interest
+   tiles, All clubs card grid with category chips and paging.
+8. `[Group B]` Club page: green header strip, tabs (Overview, Events, Members,
+   Announcements, Manage), persistent left sidebar on desktop, collapsible "Club
+   info" row on phone.
+9. `[Group D]` Manage tab: club info, events, members, join requests, announcements
+   and danger zone, each shown only if the role allows it, each action checked on
+   the server, one test per flag.
+10. `[Group B]` Showtimes section on the Student Union Theater page.
+11. `[Group E]` Extend `check_seed_drift` to cover the expanded seed; tests for the
+    featured query and the role matrix.
+
+**Acceptance criteria**
+- A signed-out visitor sees up to 8 featured clubs, each with an event in the next
+  7 days, and none that are pending.
+- Selecting an interest tile shows only that category; All clubs shows every
+  approved club, paged.
+- An Officer sees Club info and Events in Manage and nothing about members; a Vice
+  President also sees Members and Join requests; only the President sees the danger
+  zone.
+- A direct request to a Manage action without the flag returns 403 and changes
+  nothing.
+- The screens match the reference images at 390x844 and 1280x800.
+
+## 15. Sequencing and notes for the coder
+
+Week 10 (19 Oct): Phase 18 tasks 1, 2, 3, 6 and 7 (data and Clubs home). Week 11
+(26 Oct): tasks 4, 5, 8, 9 and 10 (club page and Manage), alongside testing. Cut
+order becomes: Phase 17, Phase 18 tasks 4, 5 and 10 (resource events and showtimes),
+Phase 16, Near Me friend bonus. Phase 18 tasks 1 to 3 and 6 to 9 stay. Feature freeze is still 9 Nov.
+
+**Notes for the coder (add to section 8):** UI work is built against the design
+reference in `docs/design/<area>/design-spec.md`. Open the listed pictures before
+writing templates, use the existing CSS variables and components, and compare
+screenshots at 390x844 and 1280x800 against the reference before reporting done.
+Group B architect and coder prompts for Phase 18 start with this note plus the exact
+image filenames for the task; the tester prompt adds a screenshot comparison. If
+the design changes, re-export into `docs/design/clubs/` in the same pull request.
+
+## 16. Revision log (Revision 3.1)
+
+| Revision 3 statement | Now |
+|---|---|
+| Club has `name`, `status`, roles | Club also has category, description, contact email and meeting info (Phase 18) |
+| Officer role posts events only | Officer also edits club info |
+| Events attach to a building or free text | Events may also link to a resource (Phase 18) |
+| Buildings carry no contact | Buildings and parking facilities carry a contact used by the report queue (Phase 11) |
+| Phase 12 tier 2 (in-app routes) is scheduled work | Moved back to Phase 9 stretch; Phase 12 is the Directions button only |
+| Demo generator makes 10-15 users | 40 users, 48 clubs, 91 events and more via `seed_demo --full` |
+
+## 17. Decisions still open (Revision 3.1)
+
+| Question | Recommendation |
+|---|---|
+| Treasurer keeps `can_edit_club_info`? | Yes. It already has it and removing it would be a regression. |
+| Campus-wide events | Host them under an official "Student Activities Board" club now. Add `Event.kind` later only if a separate label is wanted. |
+| Showtimes | A `Screening` model, not events, so 40+ showtimes do not flood the Events tab. |
+| "Entertainment" `rank_tier` | 3 (same as Quiet Study) so it appears in Near Me without outranking Rest or Food. Use null to leave it out of ranking. |
+| Building contacts | Fictional "(demo)" now; replace with the offices' published contacts in the admin. |

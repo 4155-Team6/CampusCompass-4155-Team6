@@ -7,6 +7,6 @@ set -o errexit  # abort the build on the first failing command
 pip install -r requirements.txt
 python manage.py collectstatic --no-input
 # Render free tier has no preDeployCommand; migrations and seed run here
-# in the build step. seed_demo is idempotent and updates drifted rows.
+# in the build step. seed_demo is idempotent and updates drifted rows; --full adds the expanded demo data.
 python manage.py migrate
-python manage.py seed_demo
+python manage.py seed_demo --full
