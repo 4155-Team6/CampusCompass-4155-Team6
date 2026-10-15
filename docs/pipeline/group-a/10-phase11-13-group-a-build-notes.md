@@ -282,3 +282,46 @@ Google Calendar, per the owner's instruction. Manual check for the owner:
 - `seed_demo --full` idempotency check (twice, second creates nothing).
 - Manual `.ics` import checks (above).
 - Group B adoption of `past_events_for` and the new payload keys.
+
+## Tester round 1
+
+Report: `11-phase11-13-group-a-bug-report.md`. Fixes, one commit each.
+
+| Finding | Fix commit | Test(s) |
+|---|---|---|
+| BUG-1 changes_soon / next_change_at across DST (compare in UTC) | `85bbbf2` | `test_fall_back_hour_gap_is_measured_in_real_minutes`, `test_fall_back_repeated_hour_second_pass_is_handled`, `test_spring_forward_gap_is_measured_in_real_minutes` (both DST ones fail on the old code) |
+| BUG-6 lookahead boundary untested | `85bbbf2` | `test_change_on_the_last_lookahead_day_is_reported` (verified to fail with `range(ACCESS_LOOKAHEAD_DAYS)`) |
+| BUG-2 contact_email can alter the mailto | `073cae8` | `test_contact_email_that_could_alter_the_mailto_is_rejected`, `test_report_mailto_refuses_an_unsafe_stored_address` |
+| BUG-3 mailto length by encoded size | `073cae8` | `test_mailto_stays_within_2000_characters_for_heavy_encoding` (emoji, newlines, CJK), `test_mailto_with_a_very_long_label_is_still_within_the_limit` |
+| BUG-4 DEL / C1 / line separators in .ics | `16daaad` | `test_ics_drops_del_and_c1_and_turns_line_separators_into_escaped_newlines` |
+| Event end <= start: omit DTEND | `16daaad` | `test_ics_omits_dtend_when_end_is_not_after_start`, `test_ics_includes_dtend_when_end_is_after_start` |
+| BUG-5 in-progress event missing from map | views.py commit "fix BUG-5" | `test_in_progress_event_is_upcoming_not_past_on_the_helpers`, `test_in_progress_event_is_on_the_map_and_not_flagged_past` |
+| tip type case / whitespace | "Fix tip type normalisation" commit | `test_notify_refuses_case_and_whitespace_variants_of_tip`, `test_updates_exclude_case_variants_of_tip_written_around_notify` |
+
+Details and judgment calls:
+- BUG-2: validation lives in `Building.clean()` / `ParkingFacility.clean()` via
+  `models.contact_email_problem` (no field validator, no migration);
+  `report_mailto` also returns "" for an address that fails it.
+- BUG-3: the whole link is capped at 1,999 characters (the plan says "under
+  2,000"); subject capped at 300 encoded characters; cuts are on character
+  boundaries with a trailing ellipsis. The old 1,500-character cap is gone.
+- BUG-5: the map's list now filters `end_time >= now` (was `start_time >=
+  now`), so a live event appears with `is_past` false even without
+  `include_past`. `event_views.events_list` was not touched.
+- `.ics`: with `end <= start`, Google `dates` uses start/start.
+- Tip types: `notify()` refuses on `str(type).strip().lower()`; `updates_for`
+  matches case-insensitively (`iexact`). A padded `" tip"` row written around
+  `notify()` still cannot be matched by the ORM; none exists.
+- **Flake `test_specific_day_outranks_weekday`**: could not reproduce (15
+  isolated runs plus 3 more, all passed). The test and code use fixed 2026
+  instants and an explicit ordering; nothing reads the wall clock or today's
+  weekday. The tester's mutation list includes "specific-day order", which that
+  test is meant to catch, so its failures in those runs were most likely
+  legitimate mutation kills rather than flakiness. No change made.
+
+Follow-ups for the owner (not done):
+- `Event` allows `end_time <= start_time` through the ORM and admin (only the
+  Group B form validates). Event validation is out of scope here; the `.ics`
+  now simply omits DTEND.
+- Everything under Pending above is unchanged (wiring edits; T12 and the
+  access seed step blocked on `feature/demo-data-expansion`).

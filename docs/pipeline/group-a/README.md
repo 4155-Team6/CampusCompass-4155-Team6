@@ -2,7 +2,7 @@
 
 ## State
 - **Phases 11-13 slice built** on `group-a/phase11-13` (off `origin/main`
-  `c897fd1`), not pushed, awaiting tester:
+  `c897fd1`), not pushed. Tester round 1 fixed (see build notes, "Tester round 1"); awaiting re-test:
   `09-phase11-13-group-a-plan.md`, `10-phase11-13-group-a-build-notes.md`.
   Migrations `0015_building_parking_contacts`, `0016_building_access_windows`.
   Pending: the two wiring edits in `student_views.py` /
