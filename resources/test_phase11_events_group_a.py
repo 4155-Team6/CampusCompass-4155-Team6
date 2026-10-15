@@ -3,13 +3,16 @@ past events, the map's include_past, and Add to calendar (.ics and Google link).
 Its own file so it does not conflict with test_phase11_group_a.py."""
 
 import itertools
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
+from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
+from resources.calendar_links import event_ics, google_calendar_url
 from resources.clubs import approve_club, register_club
 from resources.events import past_events_for, upcoming_events_for
 from resources.models import Building, ClubMembership, Event
@@ -155,3 +158,135 @@ def test_map_payload_include_past_respects_viewer_visibility(club, building):
     member = User.objects.create_user(username="member")
     ClubMembership.objects.create(user=member, club=club, status=ClubMembership.Status.ACTIVE)
     assert hidden.id in [e["id"] for e in map_payload(viewer=member, include_past=True)["events"]]
+
+
+# --- T5 .ics and Google link -------------------------------------------------------
+
+EASTERN = ZoneInfo("America/New_York")
+EVENT_URL = "https://campus.example/events/1/"
+
+
+def local_event(club, *, start, end=None, **overrides):
+    """An event at a given America/New_York wall-clock time (one hour long by default)."""
+    return make_event(
+        club,
+        start_time=start,
+        end_time=end or start + timedelta(hours=1),
+        **overrides,
+    )
+
+
+def unfold(ics):
+    """Undo RFC 5545 folding and split into content lines (also asserts CRLF)."""
+    assert ics.endswith("\r\n")
+    assert "\n" not in ics.replace("\r\n", "")
+    return ics.replace("\r\n ", "").split("\r\n")[:-1]
+
+
+def test_ics_has_required_structure_and_no_method_or_organizer(club, building):
+    event = local_event(
+        club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN), building=building
+    )
+    lines = unfold(event_ics(event, event_url=EVENT_URL, now=datetime(2026, 10, 1, tzinfo=EASTERN)))
+    assert lines[:5] == [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Campus Compass//Events//EN",
+        "CALSCALE:GREGORIAN",
+        "BEGIN:VEVENT",
+    ]
+    assert lines[-2:] == ["END:VEVENT", "END:VCALENDAR"]
+    assert not [line for line in lines if line.startswith(("METHOD", "ORGANIZER", "ATTENDEE"))]
+    assert "LOCATION:Atkins" in lines
+    assert f"URL:{EVENT_URL}" in lines
+    assert "DESCRIPTION:Hosted by Chess Club" in lines
+
+
+def test_ics_times_are_utc_and_follow_daylight_saving(club):
+    before_dst_change = local_event(club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN))
+    ics = event_ics(before_dst_change, event_url=EVENT_URL)
+    assert "DTSTART:20261020T180000Z\r\n" in ics
+    assert "DTEND:20261020T190000Z\r\n" in ics
+    after = local_event(club, start=datetime(2026, 11, 2, 14, 0, tzinfo=EASTERN))
+    assert "DTSTART:20261102T190000Z\r\n" in event_ics(after, event_url=EVENT_URL)
+
+
+def test_ics_escapes_text_and_folds_at_75_octets(club):
+    title = 'Chess, "Open" Night; bring boards\nsecond line ' + "caf\u00e9 " * 25
+    event = local_event(club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN), title=title)
+    ics = event_ics(event, event_url=EVENT_URL)
+    assert ics.endswith("\r\n")
+    physical = ics.split("\r\n")[:-1]
+    assert all(len(line.encode("utf-8")) <= 75 for line in physical)
+    summary = next(line for line in unfold(ics) if line.startswith("SUMMARY:"))
+    assert "\\," in summary and "\\;" in summary and "\\n" in summary
+    assert "\n" not in summary
+    # Folding never splits a multi-byte character.
+    ics.encode("utf-8").decode("utf-8")
+    assert "caf\u00e9" in summary
+
+
+def test_ics_for_online_study_session_without_club_or_building(db):
+    host = User.objects.create_user(username="host")
+    session = make_event(
+        None,
+        created_by=host,
+        event_type=Event.EventType.STUDY_GROUP,
+        external_link="https://zoom.example/j/123",
+        location_detail="",
+        building=None,
+    )
+    lines = unfold(event_ics(session, event_url=EVENT_URL))
+    assert "LOCATION:https://zoom.example/j/123" in lines
+    assert not [line for line in lines if line.startswith("ORGANIZER")]
+    assert any(line.startswith("DESCRIPTION:Study session") for line in lines)
+
+
+def test_ics_uid_is_stable_and_dtstamp_follows_now(club):
+    event = local_event(club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN))
+    first = event_ics(event, event_url=EVENT_URL, now=datetime(2026, 10, 1, 12, 0, tzinfo=EASTERN))
+    second = event_ics(event, event_url=EVENT_URL, now=datetime(2026, 10, 2, 12, 0, tzinfo=EASTERN))
+    uid = f"UID:event-{event.pk}@campus-compass\r\n"
+    assert uid in first and uid in second
+    assert "DTSTAMP:20261001T160000Z\r\n" in first
+    assert "DTSTAMP:20261002T160000Z\r\n" in second
+
+
+def test_ics_status_confirmed_and_cancelled(club):
+    event = local_event(club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN))
+    assert "STATUS:CONFIRMED\r\n" in event_ics(event, event_url=EVENT_URL)
+    event.status = Event.Status.CANCELLED
+    assert "STATUS:CANCELLED\r\n" in event_ics(event, event_url=EVENT_URL)
+
+
+def test_ics_contains_no_user_identity(club):
+    event = local_event(club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN))
+    ics = event_ics(event, event_url=EVENT_URL)
+    assert event.created_by.username not in ics
+    assert "@" not in ics.replace("@campus-compass", "")
+
+
+def test_google_calendar_url_parses_and_truncates_details(club, building):
+    event = local_event(
+        club,
+        start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN),
+        building=building,
+        description="x" * 5000,
+    )
+    url = google_calendar_url(event, event_url=EVENT_URL)
+    parts = urlsplit(url)
+    query = parse_qs(parts.query)
+    assert parts.netloc == "calendar.google.com"
+    assert query["action"] == ["TEMPLATE"]
+    assert query["dates"] == ["20261020T180000Z/20261020T190000Z"]
+    assert len(query["details"][0]) <= 1000
+    assert query["details"][0].endswith(EVENT_URL)
+    assert query["location"] == ["Atkins"]
+    assert query["text"] == ["Event"]
+
+
+def test_ics_escapes_a_backslash(club):
+    event = local_event(
+        club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN), title="Path C:\\temp"
+    )
+    assert "SUMMARY:Path C:\\\\temp\r\n" in event_ics(event, event_url=EVENT_URL)
