@@ -14,6 +14,7 @@ half-seeded site that nothing flags.
 
 Rows an admin can edit by hand (event ``status``, ``NotificationState``) are written when a
 row is created and left alone afterwards, so re-running on every deploy does not undo them.
+Building and parking contacts follow the same rule: only a blank contact field is filled.
 """
 
 from datetime import timedelta
@@ -183,22 +184,37 @@ class ExpansionSeeder:
 
     # ------------------------------------------------------------------ contacts
     def _contacts(self):
+        """Fill blank contact fields only, so a contact an admin set is never
+        overwritten by a deploy (every deploy re-runs the seed). Deliberately not
+        ``_apply_fields``, which overwrites any differing value."""
         wanted = ("contact_name", "contact_email", "contact_phone")
         if all(has_field(Building, f) for f in wanted):
-            changed = 0
+            filled = 0
             for name, building in self.buildings.items():
-                fields = data.BUILDING_CONTACTS.get(name, data.DEFAULT_BUILDING_CONTACT)
-                changed += bool(self.cmd._apply_fields(building, fields))
-            self._say(f"building contacts: {changed} updated")
+                defaults = data.BUILDING_CONTACTS.get(name, data.DEFAULT_BUILDING_CONTACT)
+                filled += self._fill_blank_fields(building, defaults)
+            self._say(f"building contacts: {filled} filled (blank fields only)")
         else:
             self._say("building contacts: skipped (Building has no contact fields yet)")
         if all(has_field(ParkingFacility, f) for f in wanted):
-            changed = 0
+            filled = 0
             for facility in ParkingFacility.objects.all():
-                changed += bool(self.cmd._apply_fields(facility, data.DEFAULT_PARKING_CONTACT))
-            self._say(f"parking contacts: {changed} updated")
+                filled += self._fill_blank_fields(facility, data.DEFAULT_PARKING_CONTACT)
+            self._say(f"parking contacts: {filled} filled (blank fields only)")
         else:
             self._say("parking contacts: skipped (ParkingFacility has no contact fields yet)")
+
+    @staticmethod
+    def _fill_blank_fields(obj, defaults):
+        """Set each field in ``defaults`` that is blank on ``obj``; never change a
+        non-blank value. Returns 1 if the row was saved, else 0."""
+        blank = {key: value for key, value in defaults.items() if not getattr(obj, key)}
+        if not blank:
+            return 0
+        for key, value in blank.items():
+            setattr(obj, key, value)
+        obj.save(update_fields=list(blank))
+        return 1
 
     # ------------------------------------------------------------------ clubs
     def _clubs(self):

@@ -21,6 +21,7 @@ from resources.models import (
     EventRegistration,
     Notification,
     NotificationState,
+    ParkingFacility,
     Report,
     Resource,
     Tip,
@@ -65,6 +66,10 @@ def row_dump():
             .order_by("pk")
             .values()
         ),
+        # Contacts are an admin-editable field: the seed fills blanks only, so a
+        # re-run must not change any building or parking row (T12).
+        "buildings": list(Building.objects.order_by("pk").values()),
+        "parking": list(ParkingFacility.objects.order_by("pk").values()),
         "event_status": list(
             Event.objects.order_by("pk").values("pk", "title", "status", "capacity", "club_id")
         ),
@@ -231,11 +236,41 @@ class SeedExpansionTests(TestCase):
         assert Report.objects.count() >= 18
         assert Report.objects.filter(created_at__lt=timezone.now() - timedelta(days=14)).exists()
 
-    @pytest.mark.skipif(
-        not has_field(Building, "contact_email"), reason="Building contacts not built yet"
-    )
     def test_every_building_has_a_contact(self):
         assert not Building.objects.filter(contact_email="").exists()
+        assert not Building.objects.filter(contact_name="").exists()
+        assert not Building.objects.filter(contact_phone="").exists()
+
+    def test_every_parking_facility_has_a_contact(self):
+        assert ParkingFacility.objects.exists()
+        assert not ParkingFacility.objects.filter(contact_email="").exists()
+        assert not ParkingFacility.objects.filter(contact_name="").exists()
+        assert not ParkingFacility.objects.filter(contact_phone="").exists()
+
+    def test_a_contact_edited_in_admin_survives_a_reseed(self):
+        building = Building.objects.order_by("pk").first()
+        facility = ParkingFacility.objects.order_by("pk").first()
+        spare_building = Building.objects.order_by("pk").last()
+        edited = {
+            "contact_name": "Real Office",
+            "contact_email": "real@uncc.example",
+            "contact_phone": "704-555-9999",
+        }
+        for obj in (building, facility):
+            for key, value in edited.items():
+                setattr(obj, key, value)
+            obj.save()
+        # A contact an admin blanked is filled again; an edited one is not touched.
+        Building.objects.filter(pk=spare_building.pk).update(contact_email="")
+
+        call_command("seed_demo", "--full", verbosity=0)
+
+        for obj in (building, facility):
+            obj.refresh_from_db()
+            for key, value in edited.items():
+                assert getattr(obj, key) == value
+        spare_building.refresh_from_db()
+        assert spare_building.contact_email != ""
 
     def test_nobody_exceeds_the_submission_cap(self):
         since = timezone.now() - SUBMISSION_WINDOW
