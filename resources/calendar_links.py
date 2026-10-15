@@ -36,11 +36,16 @@ def _utc_stamp(moment: datetime.datetime) -> str:
 def _escape_text(value: str) -> str:
     """Escape a TEXT value: backslash, semicolon, comma and newlines.
 
-    Other control characters are dropped, because a stray one would corrupt
-    the line structure of the file.
+    Newline-like characters (CR, NEL, U+2028, U+2029) become the escaped
+    newline; every other control character (C0 except TAB, DEL, C1) is
+    dropped, because a stray one would corrupt the line structure of the file
+    or be read as a line break by some parsers.
     """
-    value = value.replace("\r\n", "\n").replace("\r", "\n")
-    value = "".join(ch for ch in value if ch == "\n" or ch >= " ")
+    for line_break in ("\r\n", "\r", "\x85", "\u2028", "\u2029"):
+        value = value.replace(line_break, "\n")
+    value = "".join(
+        ch for ch in value if ch == "\n" or ch == "\t" or (ch >= " " and not "\x7f" <= ch <= "\x9f")
+    )
     value = value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
     return value.replace("\n", "\\n")
 
@@ -65,6 +70,13 @@ def _fold(line: str) -> str:
         current_octets += size
     pieces.append(current)
     return "\r\n ".join(pieces)
+
+
+def _has_valid_end(event: Event) -> bool:
+    """False when the end is missing or not after the start. The model does
+    not forbid that (a follow-up for the owner), and a DTEND before DTSTART
+    makes calendar apps reject or misplace the event, so it is left out."""
+    return event.end_time is not None and event.end_time > event.start_time
 
 
 def _location(event: Event) -> str:
@@ -100,7 +112,7 @@ def event_ics(event: Event, *, event_url: str, now=None) -> str:
         f"UID:event-{event.pk}@campus-compass",
         f"DTSTAMP:{_utc_stamp(now)}",
         f"DTSTART:{_utc_stamp(event.start_time)}",
-        f"DTEND:{_utc_stamp(event.end_time)}",
+        *([f"DTEND:{_utc_stamp(event.end_time)}"] if _has_valid_end(event) else []),
         f"SUMMARY:{_escape_text(event.title)}",
         f"LOCATION:{_escape_text(_location(event))}",
         f"DESCRIPTION:{_escape_text(chr(10).join(p for p in description_parts if p))}",
@@ -122,10 +134,11 @@ def google_calendar_url(event: Event, *, event_url: str) -> str:
     suffix = f"\n\n{event_url}"
     details = event.description[: max(GOOGLE_DETAILS_MAX_CHARS - len(suffix), 0)] + suffix
     details = details[:GOOGLE_DETAILS_MAX_CHARS]
+    end = event.end_time if _has_valid_end(event) else event.start_time
     params = [
         ("action", "TEMPLATE"),
         ("text", event.title),
-        ("dates", f"{_utc_stamp(event.start_time)}/{_utc_stamp(event.end_time)}"),
+        ("dates", f"{_utc_stamp(event.start_time)}/{_utc_stamp(end)}"),
         ("details", details),
         ("location", _location(event)),
     ]

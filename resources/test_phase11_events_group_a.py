@@ -347,3 +347,34 @@ def test_add_to_calendar_links_run_no_queries(club, building, rf, django_assert_
     assert len(links) == 20
     assert links[0]["ics_url"] == f"http://testserver/events/{events[0].pk}/calendar.ics"
     assert links[0]["google_url"].startswith("https://calendar.google.com/calendar/render?")
+
+
+# --- Tester round 1: BUG-4 (control characters) and DTEND guard ----------------
+
+
+def test_ics_drops_del_and_c1_and_turns_line_separators_into_escaped_newlines(club):
+    title = "A\x7fB\x85C\u2028D\u2029E\x00F\x1fG\tH"
+    start = datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN)
+    # Unsaved: Postgres itself refuses NUL in a text column.
+    event = Event(club=club, title=title, start_time=start, end_time=start + timedelta(hours=1))
+    ics = event_ics(event, event_url=EVENT_URL)
+    summary = next(line for line in unfold(ics) if line.startswith("SUMMARY:"))
+    assert summary == "SUMMARY:AB\\nC\\nD\\nEFG\tH"
+    for char in ("\x7f", "\x85", " ", " ", "\x00", "\x1f"):
+        assert char not in ics
+
+
+def test_ics_omits_dtend_when_end_is_not_after_start(club):
+    start = datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN)
+    for end in (start, start - timedelta(hours=1)):
+        event = local_event(club, start=start, end=end)
+        ics = event_ics(event, event_url=EVENT_URL)
+        assert "DTSTART:" in ics and "DTEND" not in ics
+        assert "dates=20261020T180000Z%2F20261020T180000Z" in google_calendar_url(
+            event, event_url=EVENT_URL
+        ).replace("/", "%2F")
+
+
+def test_ics_includes_dtend_when_end_is_after_start(club):
+    event = local_event(club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN))
+    assert "DTEND:20261020T190000Z\r\n" in event_ics(event, event_url=EVENT_URL)
