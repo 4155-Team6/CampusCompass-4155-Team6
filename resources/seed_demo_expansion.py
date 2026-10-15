@@ -14,9 +14,12 @@ half-seeded site that nothing flags.
 
 Rows an admin can edit by hand (event ``status``, ``NotificationState``) are written when a
 row is created and left alone afterwards, so re-running on every deploy does not undo them.
+Building and parking contacts follow the same rule: a contact is filled only when
+all three of its fields are blank.
 """
 
-from datetime import timedelta
+import importlib
+from datetime import date, timedelta
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
@@ -26,6 +29,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from resources import seed_demo_expansion_data as data
+from resources.access_schedule_data import (
+    ACCESS_SCHEDULES,
+    CALENDAR_PERIODS,
+    SOURCE_RETRIEVED,
+    SOURCE_URL,
+)
 from resources.events import register_for_event
 from resources.models import (
     Building,
@@ -45,6 +54,9 @@ from resources.models import (
 from resources.seed_demo_data import CLUBS, TEST_ACCOUNT_PASSWORD
 
 User = get_user_model()
+
+
+CONTACT_FIELDS = ("contact_name", "contact_email", "contact_phone")
 
 
 def has_field(model, name):
@@ -83,6 +95,7 @@ class ExpansionSeeder:
             self._users,
             self._places,
             self._contacts,
+            self._access,
             self._clubs,
             self._club_info,
             self._tips,
@@ -183,22 +196,63 @@ class ExpansionSeeder:
 
     # ------------------------------------------------------------------ contacts
     def _contacts(self):
-        wanted = ("contact_name", "contact_email", "contact_phone")
+        """Fill a contact only when it is entirely blank, so a contact an admin set
+        (even partly) is never touched by a deploy (every deploy re-runs the seed).
+        Deliberately not ``_apply_fields``, which overwrites any differing value."""
+        wanted = CONTACT_FIELDS
         if all(has_field(Building, f) for f in wanted):
-            changed = 0
+            filled = 0
             for name, building in self.buildings.items():
-                fields = data.BUILDING_CONTACTS.get(name, data.DEFAULT_BUILDING_CONTACT)
-                changed += bool(self.cmd._apply_fields(building, fields))
-            self._say(f"building contacts: {changed} updated")
+                defaults = data.BUILDING_CONTACTS.get(name, data.DEFAULT_BUILDING_CONTACT)
+                filled += self._fill_contact_if_all_blank(building, defaults)
+            self._say(f"building contacts: {filled} filled (all-blank contacts only)")
         else:
             self._say("building contacts: skipped (Building has no contact fields yet)")
         if all(has_field(ParkingFacility, f) for f in wanted):
-            changed = 0
+            filled = 0
             for facility in ParkingFacility.objects.all():
-                changed += bool(self.cmd._apply_fields(facility, data.DEFAULT_PARKING_CONTACT))
-            self._say(f"parking contacts: {changed} updated")
+                filled += self._fill_contact_if_all_blank(facility, data.DEFAULT_PARKING_CONTACT)
+            self._say(f"parking contacts: {filled} filled (all-blank contacts only)")
         else:
             self._say("parking contacts: skipped (ParkingFacility has no contact fields yet)")
+
+    @staticmethod
+    def _fill_contact_if_all_blank(obj, defaults):
+        """Write the seeded contact onto ``obj`` only when contact_name,
+        contact_email and contact_phone are ALL blank. If any of the three has a
+        value, leave all three alone, so a real name never ends up beside a demo
+        email or phone. Returns 1 if the row was saved, else 0."""
+        # Whitespace-only counts as blank: it is effectively an empty contact.
+        if any(str(getattr(obj, field) or "").strip() for field in CONTACT_FIELDS):
+            return 0
+        for key, value in defaults.items():
+            setattr(obj, key, value)
+        obj.save(update_fields=list(defaults))
+        return 1
+
+    # ------------------------------------------------------------------ access
+    def _access(self):
+        """Load building access windows and calendar periods through Group C's
+        ``resources.access_loader.load_access_schedule`` (plan T16 interface), if
+        that module exists yet. Its absence is logged, not an error; any error
+        raised by the loader itself propagates so ``run`` reports this step.
+        The loader is create-if-absent, so re-running is a no-op and an
+        admin-edited window survives."""
+        try:
+            loader = importlib.import_module("resources.access_loader")
+        except ModuleNotFoundError as error:
+            if error.name != "resources.access_loader":
+                raise  # the loader exists but one of its own imports is missing
+            self._say("access schedule: skipped (loader not built yet)")
+            return
+        result = loader.load_access_schedule(
+            schedules=ACCESS_SCHEDULES,
+            periods=CALENDAR_PERIODS,
+            source_url=SOURCE_URL,
+            retrieved_on=date.fromisoformat(SOURCE_RETRIEVED),
+            stdout=self.cmd.stdout,
+        )
+        self._say(f"access schedule: {result}")
 
     # ------------------------------------------------------------------ clubs
     def _clubs(self):

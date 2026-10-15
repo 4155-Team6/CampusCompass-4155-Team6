@@ -21,6 +21,7 @@ from resources.models import (
     EventRegistration,
     Notification,
     NotificationState,
+    ParkingFacility,
     Report,
     Resource,
     Tip,
@@ -65,6 +66,10 @@ def row_dump():
             .order_by("pk")
             .values()
         ),
+        # Contacts are an admin-editable field: the seed fills blanks only, so a
+        # re-run must not change any building or parking row (T12).
+        "buildings": list(Building.objects.order_by("pk").values()),
+        "parking": list(ParkingFacility.objects.order_by("pk").values()),
         "event_status": list(
             Event.objects.order_by("pk").values("pk", "title", "status", "capacity", "club_id")
         ),
@@ -231,11 +236,95 @@ class SeedExpansionTests(TestCase):
         assert Report.objects.count() >= 18
         assert Report.objects.filter(created_at__lt=timezone.now() - timedelta(days=14)).exists()
 
-    @pytest.mark.skipif(
-        not has_field(Building, "contact_email"), reason="Building contacts not built yet"
-    )
     def test_every_building_has_a_contact(self):
         assert not Building.objects.filter(contact_email="").exists()
+        assert not Building.objects.filter(contact_name="").exists()
+        assert not Building.objects.filter(contact_phone="").exists()
+
+    def test_every_parking_facility_has_a_contact(self):
+        assert ParkingFacility.objects.exists()
+        assert not ParkingFacility.objects.filter(contact_email="").exists()
+        assert not ParkingFacility.objects.filter(contact_name="").exists()
+        assert not ParkingFacility.objects.filter(contact_phone="").exists()
+
+    def test_a_contact_edited_in_admin_survives_a_reseed(self):
+        building = Building.objects.order_by("pk").first()
+        facility = ParkingFacility.objects.order_by("pk").first()
+        spare_building = Building.objects.order_by("pk").last()
+        edited = {
+            "contact_name": "Real Office",
+            "contact_email": "real@uncc.example",
+            "contact_phone": "704-555-9999",
+        }
+        for obj in (building, facility):
+            for key, value in edited.items():
+                setattr(obj, key, value)
+            obj.save()
+        # A contact an admin blanked entirely is filled again; an edited one is not touched.
+        Building.objects.filter(pk=spare_building.pk).update(
+            contact_name="", contact_email="", contact_phone=""
+        )
+
+        call_command("seed_demo", "--full", verbosity=0)
+
+        for obj in (building, facility):
+            obj.refresh_from_db()
+            for key, value in edited.items():
+                assert getattr(obj, key) == value
+        spare_building.refresh_from_db()
+        assert spare_building.contact_email != ""
+
+    def test_a_half_filled_contact_is_not_completed_by_a_reseed(self):
+        building, other = Building.objects.order_by("pk")[:2]
+        facility = ParkingFacility.objects.order_by("pk").first()
+        Building.objects.filter(pk=building.pk).update(
+            contact_name="Real Office", contact_email="", contact_phone=""
+        )
+        Building.objects.filter(pk=other.pk).update(
+            contact_name="  ", contact_email="real@uncc.example", contact_phone=""
+        )
+        ParkingFacility.objects.filter(pk=facility.pk).update(
+            contact_name="", contact_email="", contact_phone="704-555-9999"
+        )
+
+        call_command("seed_demo", "--full", verbosity=0)
+
+        building.refresh_from_db()
+        assert (building.contact_name, building.contact_email, building.contact_phone) == (
+            "Real Office",
+            "",
+            "",
+        )
+        other.refresh_from_db()
+        assert (other.contact_name, other.contact_email, other.contact_phone) == (
+            "  ",
+            "real@uncc.example",
+            "",
+        )
+        facility.refresh_from_db()
+        assert (facility.contact_name, facility.contact_email, facility.contact_phone) == (
+            "",
+            "",
+            "704-555-9999",
+        )
+
+    def test_an_all_blank_contact_including_whitespace_is_filled(self):
+        building = Building.objects.order_by("pk").first()
+        facility = ParkingFacility.objects.order_by("pk").first()
+        Building.objects.filter(pk=building.pk).update(
+            contact_name="  ", contact_email="", contact_phone="\t"
+        )
+        ParkingFacility.objects.filter(pk=facility.pk).update(
+            contact_name="", contact_email=" ", contact_phone=""
+        )
+
+        call_command("seed_demo", "--full", verbosity=0)
+
+        for obj in (building, facility):
+            obj.refresh_from_db()
+            assert obj.contact_name.strip()
+            assert obj.contact_email.strip()
+            assert obj.contact_phone.strip()
 
     def test_nobody_exceeds_the_submission_cap(self):
         since = timezone.now() - SUBMISSION_WINDOW
@@ -268,3 +357,154 @@ class LeanSeedTests(TestCase):
         assert User.objects.filter(username__startswith="test-").count() == 3
         assert Club.objects.count() == 8
         assert not Resource.objects.filter(name="Student Union Theater").exists()
+
+
+# --- T16: the optional access-schedule step ----------------------------------------
+
+_OTHER_STEPS = (
+    "_users",
+    "_places",
+    "_contacts",
+    "_clubs",
+    "_club_info",
+    "_tips",
+    "_reports",
+    "_events",
+    "_registrations",
+    "_screenings",
+    "_quiet_system_notifications",
+    "_notifications",
+)
+
+
+def _run_access_step_only():
+    """Run ExpansionSeeder.run() with every other step stubbed out."""
+    from django.core.management.base import BaseCommand
+
+    out, err = StringIO(), StringIO()
+    command = BaseCommand(stdout=out, stderr=err)
+    patches = [mock.patch.object(ExpansionSeeder, name, lambda self: None) for name in _OTHER_STEPS]
+    for patch in patches:
+        patch.start()
+    try:
+        ExpansionSeeder(command, {}, {}).run()
+    finally:
+        for patch in patches:
+            patch.stop()
+    return out.getvalue(), err.getvalue()
+
+
+@pytest.mark.django_db
+def test_access_step_logs_a_skip_when_the_loader_is_absent(monkeypatch):
+    import sys
+
+    # None in sys.modules makes the import fail with ModuleNotFoundError named
+    # "resources.access_loader", whether or not the real module exists on disk.
+    monkeypatch.setitem(sys.modules, "resources.access_loader", None)
+    out, _err = _run_access_step_only()
+    assert "access schedule: skipped (loader not built yet)" in out
+
+
+@pytest.mark.django_db
+def test_access_step_calls_the_loader_once_with_the_documented_arguments(monkeypatch):
+    import sys
+    import types
+    from datetime import date
+
+    from resources.access_schedule_data import (
+        ACCESS_SCHEDULES,
+        CALENDAR_PERIODS,
+        SOURCE_RETRIEVED,
+        SOURCE_URL,
+    )
+
+    calls = []
+    fake = types.ModuleType("resources.access_loader")
+
+    def load_access_schedule(**kwargs):
+        calls.append(kwargs)
+        return {"windows_created": 0}
+
+    fake.load_access_schedule = load_access_schedule
+    monkeypatch.setitem(sys.modules, "resources.access_loader", fake)
+    _run_access_step_only()
+    assert len(calls) == 1
+    kwargs = calls[0]
+    assert kwargs["schedules"] is ACCESS_SCHEDULES
+    assert kwargs["periods"] is CALENDAR_PERIODS
+    assert kwargs["source_url"] == SOURCE_URL
+    assert kwargs["retrieved_on"] == date.fromisoformat(SOURCE_RETRIEVED)
+    assert set(kwargs) == {"schedules", "periods", "source_url", "retrieved_on", "stdout"}
+
+
+@pytest.mark.django_db
+def test_a_loader_error_fails_the_command_and_names_the_step(monkeypatch):
+    import sys
+    import types
+
+    fake = types.ModuleType("resources.access_loader")
+
+    def load_access_schedule(**kwargs):
+        raise RuntimeError("loader is broken")
+
+    fake.load_access_schedule = load_access_schedule
+    monkeypatch.setitem(sys.modules, "resources.access_loader", fake)
+    with pytest.raises(CommandError, match="_access.*loader is broken"):
+        _run_access_step_only()
+
+
+@pytest.mark.django_db
+def test_a_missing_import_inside_the_loader_is_not_mistaken_for_an_absent_loader():
+    """The skip applies only when the loader module itself is missing. A
+    ModuleNotFoundError for some other name (the loader exists but one of its own
+    imports is broken) must fail the command, not be logged as a skip."""
+    from resources import seed_demo_expansion
+
+    broken = mock.Mock()
+    broken.import_module.side_effect = ModuleNotFoundError(
+        "No module named 'some_dependency'", name="some_dependency"
+    )
+    with mock.patch.object(seed_demo_expansion, "importlib", broken):
+        with pytest.raises(CommandError, match="_access.*some_dependency"):
+            _run_access_step_only()
+
+
+@pytest.mark.django_db
+def test_contact_is_filled_only_when_all_three_fields_are_blank():
+    defaults = {
+        "contact_name": "Demo Office",
+        "contact_email": "demo@example.edu",
+        "contact_phone": "704-555-0100",
+    }
+    half_filled = Building.objects.create(
+        name="Seed Hall",
+        campus_number="9",
+        latitude=35.3,
+        longitude=-80.7,
+        building_type="academic",
+        contact_name="   ",
+        contact_email="real@uncc.example",
+        contact_phone="",
+    )
+    assert ExpansionSeeder._fill_contact_if_all_blank(half_filled, defaults) == 0
+    half_filled.refresh_from_db()
+    assert half_filled.contact_name == "   "
+    assert half_filled.contact_email == "real@uncc.example"
+    assert half_filled.contact_phone == ""
+
+    all_blank = Building.objects.create(
+        name="Seed Annex",
+        campus_number="10",
+        latitude=35.3,
+        longitude=-80.7,
+        building_type="academic",
+        contact_name=" ",
+        contact_email="",
+        contact_phone="\t",
+    )
+    assert ExpansionSeeder._fill_contact_if_all_blank(all_blank, defaults) == 1
+    all_blank.refresh_from_db()
+    assert all_blank.contact_name == "Demo Office"
+    assert all_blank.contact_email == "demo@example.edu"
+    assert all_blank.contact_phone == "704-555-0100"
+    assert ExpansionSeeder._fill_contact_if_all_blank(all_blank, defaults) == 0

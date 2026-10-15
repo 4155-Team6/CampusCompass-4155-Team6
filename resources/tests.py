@@ -409,6 +409,14 @@ def test_admin_building_create_saves_clicked_coordinates(admin_client):
             "cafm_num": "",
             "last_synced_at_0": "",
             "last_synced_at_1": "",
+            # Phase 13: the building page now has a required status select and
+            # an access-windows inline, whose management form every real
+            # admin POST carries.
+            "access_schedule_status": "unknown",
+            "access_windows-TOTAL_FORMS": "0",
+            "access_windows-INITIAL_FORMS": "0",
+            "access_windows-MIN_NUM_FORMS": "0",
+            "access_windows-MAX_NUM_FORMS": "1000",
             "_save": "Save",
         },
     )
@@ -1315,7 +1323,10 @@ def test_hours_boundaries_open_at_opening_closed_at_closing():
 def test_ranking_full_seed_dataset_under_one_second(django_assert_max_num_queries):
     call_command("seed_demo", stdout=io.StringIO())
     started = time.perf_counter()
-    with django_assert_max_num_queries(3):
+    # 3 for resources, categories and tip signals, plus 2 for the building
+    # access snapshot (calendar periods and access windows, Phase 13). The
+    # budget does not grow with the number of buildings.
+    with django_assert_max_num_queries(5):
         ranked = ranking.rank_resources(*_ORIGIN)
     assert time.perf_counter() - started < 1
     assert len(ranked) == Resource.objects.count()
