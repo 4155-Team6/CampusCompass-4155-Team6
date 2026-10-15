@@ -1,0 +1,38 @@
+# Demo data expansion
+
+`python manage.py seed_demo --full` loads the expanded demo data on top of the original seed. `build.sh` uses `--full`, so every deploy looks populated. Plain `seed_demo` stays small, which the existing tests rely on. Everything is idempotent: a second run creates nothing.
+
+## What it creates (checked by `resources/test_seed_expansion.py`)
+
+| Data | Plain seed | With --full |
+|---|---|---|
+| Users | 3 | 40 (`test-0001` to `test-0040`, all "Testuser"). Ten can log in with the shared demo password; the rest have unusable passwords, which keeps seeding fast |
+| Clubs | 8 | 48 (43 approved, 5 pending) across 11 categories |
+| Active memberships | about 10 | 558, with every role filled, plus 36 pending join requests for the Manage tab |
+| Events | 10 | 91: club events, campus events hosted by the Student Activities Board, 7 study sessions (one always in progress), 16 past events, one cancelled |
+| Registrations | 3 | 511, including two on waitlists |
+| Tips | 12 | 132, including every Phase 10 tip type and 357 confirm votes |
+| Reports | 0 | 18 (2 more are in the data and load once `Report` can target a tip), covering open, in progress, resolved and dismissed, two older than 14 days |
+| Resources | 71 | 80: eight Atkins study areas and the Student Union Theater |
+| Notifications | 7 | 60, with a small unread badge for test-0001 to test-0003 |
+
+## Fields it fills when they exist
+
+The loader skips what is not built yet and logs it. These start working the day the migration lands:
+
+- `Club.category`, `description`, `contact_email`, `meeting_info`
+- `contact_name`, `contact_email`, `contact_phone` on `Building` and `ParkingFacility`
+- `Event.resource`
+- `Screening` (title, rating, runtime_minutes, synopsis, start_time): 42 showtimes over 14 days at the Student Union Theater
+
+All of these were tested against a throwaway copy of the models that added exactly those fields.
+
+## Notes
+
+- A failing section does not stop the others, but the command then exits non-zero and names the failed sections, so `build.sh` stops the deploy instead of shipping a half-seeded site. Sections run in their own transactions, so a failed one leaves no partial rows.
+- Re-running is safe for hand edits: existing events keep their `status` (their times are re-anchored to today), and notification state is only written when it is first created. The exception is `test-0001` to `test-0003`, whose bell is reset on every run so they keep the small unread badge.
+- Times are relative to the day you run the command, so redeploy or rerun before a demo to put the "this week" events in the right week.
+- Contacts are fictional (`example.edu`, 555-01xx). Replace them with real office contacts in the admin.
+- The extra categories and resources are not in `check_seed_drift` yet. Extending it is a Group E task in Phase 15.
+- Each phase should add its own section to the generator, as Phase 15 already says.
+- Files: `resources/seed_demo_expansion_data.py` (data), `resources/seed_demo_expansion.py` (loader), `resources/test_seed_expansion.py` (tests).

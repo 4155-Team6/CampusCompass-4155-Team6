@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clubs list A: card grid</title>
+<!-- Visual reference only. Inline styles, static content, no behavior. Do not copy this
+     markup into Django templates; rebuild it with the project's CSS variables and
+     components (see ../design-spec.md). -->
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:#005035}
+</style>
+</head>
+<body>
+<div style="width:640px;height:720px;box-sizing:border-box;background:#f7f7f4;color:#1b1c1a;overflow:hidden;display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;gap:4px;height:56px;padding:0 16px;background:#fff;border-bottom:1px solid #deded7;flex-shrink:0">
+    <span style="font-weight:700;color:#005035;margin-right:auto;font-size:15px">Campus Compass</span>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 12px;font-size:11px;color:#55564f;text-decoration:none"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span>Explore</span></a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 12px;font-size:11px;color:#005035;background:#e2ede8;border-radius:8px;text-decoration:none;font-weight:600"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5.5 5.5 0 0 1 5.5 5.8"/></svg><span>Clubs</span></a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 12px;font-size:11px;color:#55564f;text-decoration:none"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Events</span></a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 12px;font-size:11px;color:#55564f;text-decoration:none"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg><span>Saved</span></a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 12px;font-size:11px;color:#55564f;text-decoration:none"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></a>
+  </div>
+  <div style="padding:20px 24px;display:flex;flex-direction:column;gap:14px;flex-grow:1;min-height:0">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px">
+      <div>
+        <h1 style="margin:0;font-size:26px">Clubs</h1>
+        <p style="margin:4px 0 0;font-size:14px;color:#55564f">48 approved clubs. Find yours.</p>
+      </div>
+      <button style="background:#005035;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600;min-height:44px">Register a club</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <input type="search" aria-label="Search clubs" placeholder="Search clubs by name" style="flex-grow:1;min-height:44px;box-sizing:border-box;border:1px solid #c4c4bb;border-radius:8px;padding:0 12px;font-size:14px;background:#fff">
+      <select aria-label="Sort" style="min-height:44px;border:1px solid #c4c4bb;border-radius:8px;padding:0 10px;font-size:13px;background:#fff"><option>Most members</option></select>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <span style="background:#005035;color:#fff;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:600">All</span>
+      <span style="background:#fff;border:1px solid #c4c4bb;border-radius:999px;padding:7px 12px;font-size:12px">Academic</span>
+      <span style="background:#fff;border:1px solid #c4c4bb;border-radius:999px;padding:7px 12px;font-size:12px">Cultural</span>
+      <span style="background:#fff;border:1px solid #c4c4bb;border-radius:999px;padding:7px 12px;font-size:12px">Service</span>
+      <span style="background:#fff;border:1px solid #c4c4bb;border-radius:999px;padding:7px 12px;font-size:12px">Sports and rec</span>
+      <span style="background:#fff;border:1px solid #c4c4bb;border-radius:999px;padding:7px 12px;font-size:12px">Arts</span>
+      <span style="background:#fff;border:1px solid #c4c4bb;border-radius:999px;padding:7px 12px;font-size:12px">Professional</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+      <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:10px;align-items:center"><div style="width:40px;height:40px;border-radius:10px;background:#005035;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">R</div><div><div style="font-weight:600;font-size:14px">Charlotte Robotics Club</div><div style="font-size:12px;color:#55564f">Academic · 64 members</div></div></div>
+        <p style="margin:0;font-size:13px;color:#55564f">Builds and competes with student robots every semester.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:#005035;font-weight:600">Next: Thu 6:00pm</span><span style="font-size:12px;background:#e2ede8;color:#005035;border-radius:6px;padding:4px 8px;font-weight:600">Member</span></div>
+      </div>
+      <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:10px;align-items:center"><div style="width:40px;height:40px;border-radius:10px;background:#a49665;color:#1b1c1a;display:flex;align-items:center;justify-content:center;font-weight:700">C</div><div><div style="font-weight:600;font-size:14px">Niner Chess Society</div><div style="font-size:12px;color:#55564f">Sports and rec · 41 members</div></div></div>
+        <p style="margin:0;font-size:13px;color:#55564f">Casual games and monthly rated tournaments for every level.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:#005035;font-weight:600">Next: Fri 5:30pm</span><button style="font-size:12px;background:#fff;border:1px solid #005035;color:#005035;border-radius:6px;padding:6px 10px;font-weight:600;min-height:32px">Request to join</button></div>
+      </div>
+      <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:10px;align-items:center"><div style="width:40px;height:40px;border-radius:10px;background:#2f4f6f;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">V</div><div><div style="font-weight:600;font-size:14px">Volunteer Network</div><div style="font-size:12px;color:#55564f">Service · 112 members</div></div></div>
+        <p style="margin:0;font-size:13px;color:#55564f">Weekend service projects across Charlotte.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:#005035;font-weight:600">Next: Sat 9:00am</span><button style="font-size:12px;background:#fff;border:1px solid #005035;color:#005035;border-radius:6px;padding:6px 10px;font-weight:600;min-height:32px">Request to join</button></div>
+      </div>
+      <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:10px;align-items:center"><div style="width:40px;height:40px;border-radius:10px;background:#7a3b2e;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">S</div><div><div style="font-weight:600;font-size:14px">Salsa and Social Dance</div><div style="font-size:12px;color:#55564f">Arts · 58 members</div></div></div>
+        <p style="margin:0;font-size:13px;color:#55564f">Free beginner lessons, then open dancing.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:#55564f">No events this week</span><button style="font-size:12px;background:#fff;border:1px solid #005035;color:#005035;border-radius:6px;padding:6px 10px;font-weight:600;min-height:32px">Request to join</button></div>
+      </div>
+      <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:10px;align-items:center"><div style="width:40px;height:40px;border-radius:10px;background:#4a4a6a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">A</div><div><div style="font-weight:600;font-size:14px">Association of Computing</div><div style="font-size:12px;color:#55564f">Professional · 96 members</div></div></div>
+        <p style="margin:0;font-size:13px;color:#55564f">Talks, interview prep and hack nights.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:#005035;font-weight:600">Next: Wed 7:00pm</span><span style="font-size:12px;background:#e2ede8;color:#005035;border-radius:6px;padding:4px 8px;font-weight:600">Officer</span></div>
+      </div>
+      <div style="background:#fff;border:1px solid #deded7;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:10px;align-items:center"><div style="width:40px;height:40px;border-radius:10px;background:#005035;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">I</div><div><div style="font-weight:600;font-size:14px">International Students Union</div><div style="font-size:12px;color:#55564f">Cultural · 87 members</div></div></div>
+        <p style="margin:0;font-size:13px;color:#55564f">Food nights, language swaps and welcome events.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:#005035;font-weight:600">Next: Tue 6:30pm</span><button style="font-size:12px;background:#fff;border:1px solid #005035;color:#005035;border-radius:6px;padding:6px 10px;font-weight:600;min-height:32px">Request to join</button></div>
+      </div>
+    </div>
+    <div style="margin-top:auto;display:flex;justify-content:center"><span style="font-size:13px;color:#55564f">Showing 6 of 48 · Load more</span></div>
+  </div>
+</div>
+</body>
+</html>
