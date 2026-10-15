@@ -216,7 +216,12 @@ class ExpansionSeeder:
     def _fill_blank_fields(obj, defaults):
         """Set each field in ``defaults`` that is blank on ``obj``; never change a
         non-blank value. Returns 1 if the row was saved, else 0."""
-        blank = {key: value for key, value in defaults.items() if not getattr(obj, key)}
+        # Whitespace-only counts as blank: it is effectively an empty contact.
+        blank = {
+            key: value
+            for key, value in defaults.items()
+            if getattr(obj, key) is None or not str(getattr(obj, key)).strip()
+        }
         if not blank:
             return 0
         for key, value in blank.items():

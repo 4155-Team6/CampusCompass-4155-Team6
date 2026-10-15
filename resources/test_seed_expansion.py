@@ -413,3 +413,28 @@ def test_a_missing_import_inside_the_loader_is_not_mistaken_for_an_absent_loader
     with mock.patch.object(seed_demo_expansion, "importlib", broken):
         with pytest.raises(CommandError, match="_access.*some_dependency"):
             _run_access_step_only()
+
+
+@pytest.mark.django_db
+def test_whitespace_only_contact_counts_as_blank_and_a_real_value_is_kept():
+    building = Building.objects.create(
+        name="Seed Hall",
+        campus_number="9",
+        latitude=35.3,
+        longitude=-80.7,
+        building_type="academic",
+        contact_name="   ",
+        contact_email="real@uncc.example",
+        contact_phone="",
+    )
+    defaults = {
+        "contact_name": "Demo Office",
+        "contact_email": "demo@example.edu",
+        "contact_phone": "704-555-0100",
+    }
+    assert ExpansionSeeder._fill_blank_fields(building, defaults) == 1
+    building.refresh_from_db()
+    assert building.contact_name == "Demo Office"
+    assert building.contact_email == "real@uncc.example"
+    assert building.contact_phone == "704-555-0100"
+    assert ExpansionSeeder._fill_blank_fields(building, defaults) == 0
