@@ -469,3 +469,53 @@ def test_map_payload_access_queries_do_not_grow_with_buildings(
         add_window(make_building(), "term", "weekday", time(7), time(19), "open")
     with django_assert_max_num_queries(len(small.captured_queries)):
         map_payload()
+
+
+# --- Tester round 1: DST and lookahead boundary --------------------------------
+
+
+def test_fall_back_hour_gap_is_measured_in_real_minutes(periods):
+    """2026-11-01 01:50 EDT to the 02:00 EST close is 70 real minutes, not 10."""
+    building = make_building(typical_open_time=time(22), typical_close_time=time(2))
+    status = access_now(building, datetime(2026, 11, 1, 1, 50, tzinfo=EASTERN))
+    assert status.level == "open"
+    assert status.next_change_at == datetime(2026, 11, 1, 2, 0, tzinfo=EASTERN)
+    assert status.changes_soon is False
+
+
+def test_fall_back_repeated_hour_second_pass_is_handled(periods):
+    """01:50 EST (fold=1, the repeated hour) is 10 real minutes before 02:00."""
+    building = make_building(typical_open_time=time(22), typical_close_time=time(2))
+    second_pass = datetime(2026, 11, 1, 1, 50, fold=1, tzinfo=EASTERN)
+    status = access_now(building, second_pass)
+    assert status.level == "open"
+    assert status.changes_soon is True
+
+
+def test_spring_forward_gap_is_measured_in_real_minutes(periods):
+    """2027-03-14 02:xx does not exist; 01:50 EST to a 03:00 EDT close is 10 real
+    minutes (naive wall clock says 70)."""
+    building = make_building()
+    add_window(building, "term", "sunday", time(0), time(3), "open")
+    near = access_now(building, datetime(2027, 3, 14, 1, 50, tzinfo=EASTERN))
+    assert near.level == "open"
+    assert near.changes_soon is True
+    # A 02:30 close lands in the nonexistent hour; 01:50 EST is then 100 real
+    # minutes before it would take effect, not 40.
+    other = make_building()
+    add_window(other, "term", "sunday", time(0), time(2, 30), "open")
+    far = access_now(other, datetime(2027, 3, 14, 1, 50, tzinfo=EASTERN))
+    assert far.changes_soon is False
+
+
+def test_change_on_the_last_lookahead_day_is_reported(periods):
+    """A change exactly ACCESS_LOOKAHEAD_DAYS ahead must be found (guards the
+    range(ACCESS_LOOKAHEAD_DAYS + 1) boundary)."""
+    building = make_building()
+    add_window(building, "term", "monday", time(9), time(17), "open")
+    # Monday 19 Oct 18:00 is closed; the next opening is Monday 26 Oct 09:00,
+    # exactly seven days ahead.
+    status = access_now(building, at(10, 19, 18))
+    assert status.level == "restricted"
+    assert status.next_change_at == at(10, 26, 9)
+    assert status.next_level == "open"

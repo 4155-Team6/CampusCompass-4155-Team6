@@ -16,7 +16,7 @@ Precedence on a local (America/New_York) date: a ``holiday`` period beats a
 ``[start, end)``; time that no window covers is ``restricted``.
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
@@ -259,7 +259,9 @@ def access_now(building, at: datetime | None = None, *, snapshot=None) -> Access
             day_plan = plan if offset == 0 else _plan_for_date(building, day, snapshot)
             for point in _breakpoints(day_plan):
                 moment = datetime.combine(day, point, tzinfo=CAMPUS_TIME_ZONE)
-                if moment <= local:
+                # Compare in UTC: two aware datetimes sharing one ZoneInfo are
+                # compared by wall clock, which is wrong across a DST change.
+                if moment.astimezone(UTC) <= local.astimezone(UTC):
                     continue
                 point_level, _ = _level_and_note(day_plan, point)
                 if point_level != level:
@@ -268,9 +270,9 @@ def access_now(building, at: datetime | None = None, *, snapshot=None) -> Access
             if next_change_at is not None:
                 break
 
-    changes_soon = next_change_at is not None and next_change_at - local <= timedelta(
-        minutes=ACCESS_CHANGE_SOON_MINUTES
-    )
+    changes_soon = next_change_at is not None and next_change_at.astimezone(UTC) - local.astimezone(
+        UTC
+    ) <= timedelta(minutes=ACCESS_CHANGE_SOON_MINUTES)
     return AccessStatus(
         level=level,
         changes_soon=changes_soon,
