@@ -5,10 +5,10 @@
   `c897fd1`), not pushed. Tester round 1 fixed (see build notes, "Tester round 1"); awaiting re-test:
   `09-phase11-13-group-a-plan.md`, `10-phase11-13-group-a-build-notes.md`.
   Migrations `0015_building_parking_contacts`, `0016_building_access_windows`.
-  Pending: the two wiring edits in `student_views.py` /
-  `notification_extras.py` (after Group B merges), T12 and the access seed step
-  (blocked on the unmerged `feature/demo-data-expansion`). Details in the build
-  notes.
+  T12 (contacts seed) and the T16 `_access` seed step are built
+  (demo data is on main). Pending: the two wiring edits in `student_views.py` /
+  `notification_extras.py` (after Group B merges), Group C's `access_loader`,
+  and the manual `.ics` check. Details in the build notes.
 - Current phase: Phase 7 Tasks 3-8 (event registration logic) built on
   `group-a/phase7-registration-logic`, off `main`
   (`03-phase7-registration-build-notes.md`). Tasks 1-2 (the models) and

@@ -325,3 +325,58 @@ Follow-ups for the owner (not done):
   now simply omits DTEND.
 - Everything under Pending above is unchanged (wiring edits; T12 and the
   access seed step blocked on `feature/demo-data-expansion`).
+
+## T12 and T16 built (after the demo-data PR merged to main)
+
+origin/main was merged into the branch (merge commit, no conflicts, no new
+migration: chain is still `0014` -> `0015` -> `0016`, single leaf).
+
+| Criterion | Commit | Test |
+|---|---|---|
+| T12 seed fills blank contact fields only (not `_apply_fields`) | `ee82648` | `test_a_contact_edited_in_admin_survives_a_reseed` |
+| Every building has a contact after `--full` (skipif removed) | `ee82648` | `test_every_building_has_a_contact` |
+| Every parking facility has a contact | `ee82648` | `test_every_parking_facility_has_a_contact` |
+| Second run changes no building or parking row | `ee82648` | `test_second_run_changes_no_existing_row` (`row_dump` now includes `buildings` and `parking`) |
+| A blanked contact is filled again | `ee82648` | `test_a_contact_edited_in_admin_survives_a_reseed` |
+| T16 loader absent: logged skip, no failure | `dfbad81` | `test_access_step_logs_a_skip_when_the_loader_is_absent` |
+| Loader present: called once with the documented arguments | `dfbad81` | `test_access_step_calls_the_loader_once_with_the_documented_arguments` |
+| Loader error fails the command and names `_access` | `dfbad81` | `test_a_loader_error_fails_the_command_and_names_the_step` |
+
+How `_access` calls the loader (plan T16 signature, matched by keyword):
+`load_access_schedule(schedules=ACCESS_SCHEDULES, periods=CALENDAR_PERIODS,
+source_url=SOURCE_URL, retrieved_on=<date>, stdout=cmd.stdout)`; `status` and
+`replace` are left at their defaults. **Unsure:** the plan does not say whether
+`retrieved_on` is a `date` or an ISO string. The step passes
+`date.fromisoformat(SOURCE_RETRIEVED)` because the target is
+`Building.access_retrieved_on` (a `DateField`); Group C's loader must accept a
+`date` (or the one line in `_access` changes). A missing loader is detected by
+`ModuleNotFoundError.name == "resources.access_loader"`; a missing import
+inside an existing loader still raises.
+
+Docs: `docs/demo-data-expansion.md` and the seeder module docstring now say
+contacts fill blanks only.
+
+Verification on a clean throwaway Postgres database (`seedcheck_tmp`, dropped
+afterwards; the real dev database was not touched):
+- migrate, then `seed_demo --full` run 1: exit 0, 54 building and 29 parking
+  contacts filled, `access schedule: skipped (loader not built yet)`.
+- One Building and one ParkingFacility contact edited directly via the ORM,
+  then run 2: exit 0, 0 `[created]`, 0 contacts filled; both edits intact.
+- Full-table dump comparison (22 tables) between the runs: the only changed
+  table is `NotificationState`, 3 rows (the known demo-unread reset).
+- `check_seed_drift`: no drift. Plain `seed_demo` on a fresh database: exit 0.
+- Full suite on Postgres: 658 passed, 2 skipped (one is the pending
+  `notifications_view` wiring test; the other is `test_every_category_has_a_club`,
+  which needs `Club.category`). black, ruff, `manage.py check`,
+  `makemigrations --check --dry-run` clean.
+
+### Still pending
+- The two Group B wiring edits (`student_views.notifications_view` ->
+  `updates_for`; `notification_extras.unread_notification_count` ->
+  `unread_updates_count`) and un-skipping its test.
+- Group C's `resources/access_loader.py` (the `_access` step is ready for it
+  and is untested against the real loader).
+- Manual `.ics` import check in Apple Calendar and Google Calendar (steps
+  above); not done.
+- Group B adoption of `past_events_for` and the new payload keys.
+- Follow-up for the owner: `Event` end <= start validation in the admin/ORM.
