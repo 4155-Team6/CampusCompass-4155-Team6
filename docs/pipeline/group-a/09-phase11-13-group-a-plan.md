@@ -513,8 +513,9 @@ email is sent by the app.
     resolve targets for the page's rows with at most 3 bulk lookups (one per target
     type), never one per row.
 12. `[Group A]` Seed (same PR, per Phase 15): change `ExpansionSeeder._contacts`
-    to **fill only blank contact fields** (a value an admin set is never
-    overwritten); confirm `test_every_building_has_a_contact` now runs (it
+    to **fill a contact only when all three fields are blank** (a value an admin
+    set is never overwritten; changed from per-field fill on owner decision, see
+    D13); confirm `test_every_building_has_a_contact` now runs (it
     un-skips itself once the field exists) and passes; add
     `test_every_parking_facility_has_a_contact` and
     `test_a_contact_edited_in_admin_survives_a_reseed`. `test_every_category_has_a_club`
@@ -887,9 +888,13 @@ one line)**
   loader contract. Overturn: Group A writes the calendar-period half of the loader.
 - **D12 The master holiday rule stands** (every building `restricted` on a
   `holiday` period), despite R5.
-- **D13 The contacts seed fills blanks only**, so an admin's real contact survives
-  every deploy. Overturn: revert T12's `_contacts` change (the demo values then
-  re-assert themselves on each deploy).
+- **D13 The contacts seed fills all-blank contacts only**, so an admin's real
+  contact survives every deploy. *Changed on owner decision (was "fills blank
+  fields"): a contact is filled only when contact_name, contact_email and
+  contact_phone are all blank; if any has a value, all three are left alone.*
+  Overturn: revert to per-field filling in `_fill_contact_if_all_blank`, or revert
+  T12's `_contacts` change (the demo values then re-assert themselves on each
+  deploy).
 
 **Decisions needed from the owner that block approval**
 

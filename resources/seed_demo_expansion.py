@@ -14,7 +14,8 @@ half-seeded site that nothing flags.
 
 Rows an admin can edit by hand (event ``status``, ``NotificationState``) are written when a
 row is created and left alone afterwards, so re-running on every deploy does not undo them.
-Building and parking contacts follow the same rule: only a blank contact field is filled.
+Building and parking contacts follow the same rule: a contact is filled only when
+all three of its fields are blank.
 """
 
 import importlib
@@ -53,6 +54,9 @@ from resources.models import (
 from resources.seed_demo_data import CLUBS, TEST_ACCOUNT_PASSWORD
 
 User = get_user_model()
+
+
+CONTACT_FIELDS = ("contact_name", "contact_email", "contact_phone")
 
 
 def has_field(model, name):
@@ -192,41 +196,38 @@ class ExpansionSeeder:
 
     # ------------------------------------------------------------------ contacts
     def _contacts(self):
-        """Fill blank contact fields only, so a contact an admin set is never
-        overwritten by a deploy (every deploy re-runs the seed). Deliberately not
-        ``_apply_fields``, which overwrites any differing value."""
-        wanted = ("contact_name", "contact_email", "contact_phone")
+        """Fill a contact only when it is entirely blank, so a contact an admin set
+        (even partly) is never touched by a deploy (every deploy re-runs the seed).
+        Deliberately not ``_apply_fields``, which overwrites any differing value."""
+        wanted = CONTACT_FIELDS
         if all(has_field(Building, f) for f in wanted):
             filled = 0
             for name, building in self.buildings.items():
                 defaults = data.BUILDING_CONTACTS.get(name, data.DEFAULT_BUILDING_CONTACT)
-                filled += self._fill_blank_fields(building, defaults)
-            self._say(f"building contacts: {filled} filled (blank fields only)")
+                filled += self._fill_contact_if_all_blank(building, defaults)
+            self._say(f"building contacts: {filled} filled (all-blank contacts only)")
         else:
             self._say("building contacts: skipped (Building has no contact fields yet)")
         if all(has_field(ParkingFacility, f) for f in wanted):
             filled = 0
             for facility in ParkingFacility.objects.all():
-                filled += self._fill_blank_fields(facility, data.DEFAULT_PARKING_CONTACT)
-            self._say(f"parking contacts: {filled} filled (blank fields only)")
+                filled += self._fill_contact_if_all_blank(facility, data.DEFAULT_PARKING_CONTACT)
+            self._say(f"parking contacts: {filled} filled (all-blank contacts only)")
         else:
             self._say("parking contacts: skipped (ParkingFacility has no contact fields yet)")
 
     @staticmethod
-    def _fill_blank_fields(obj, defaults):
-        """Set each field in ``defaults`` that is blank on ``obj``; never change a
-        non-blank value. Returns 1 if the row was saved, else 0."""
+    def _fill_contact_if_all_blank(obj, defaults):
+        """Write the seeded contact onto ``obj`` only when contact_name,
+        contact_email and contact_phone are ALL blank. If any of the three has a
+        value, leave all three alone, so a real name never ends up beside a demo
+        email or phone. Returns 1 if the row was saved, else 0."""
         # Whitespace-only counts as blank: it is effectively an empty contact.
-        blank = {
-            key: value
-            for key, value in defaults.items()
-            if getattr(obj, key) is None or not str(getattr(obj, key)).strip()
-        }
-        if not blank:
+        if any(str(getattr(obj, field) or "").strip() for field in CONTACT_FIELDS):
             return 0
-        for key, value in blank.items():
+        for key, value in defaults.items():
             setattr(obj, key, value)
-        obj.save(update_fields=list(blank))
+        obj.save(update_fields=list(defaults))
         return 1
 
     # ------------------------------------------------------------------ access

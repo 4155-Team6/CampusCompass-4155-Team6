@@ -6,7 +6,7 @@
   `09-phase11-13-group-a-plan.md`, `10-phase11-13-group-a-build-notes.md`.
   Migrations `0015_building_parking_contacts`, `0016_building_access_windows`.
   T12 (contacts seed) and the T16 `_access` seed step are built
-  (demo data is on main). Seed tester round 2 fixed. Pending: the two wiring edits in `student_views.py` /
+  (demo data is on main). Seed tester round 2 fixed; contacts seed is all-blank only (owner decision, D13). Pending: the two wiring edits in `student_views.py` /
   `notification_extras.py` (after Group B merges), Group C's `access_loader`,
   and the manual `.ics` check. Details in the build notes.
 - Current phase: Phase 7 Tasks 3-8 (event registration logic) built on

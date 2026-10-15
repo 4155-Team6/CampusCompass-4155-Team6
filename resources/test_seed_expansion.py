@@ -260,8 +260,10 @@ class SeedExpansionTests(TestCase):
             for key, value in edited.items():
                 setattr(obj, key, value)
             obj.save()
-        # A contact an admin blanked is filled again; an edited one is not touched.
-        Building.objects.filter(pk=spare_building.pk).update(contact_email="")
+        # A contact an admin blanked entirely is filled again; an edited one is not touched.
+        Building.objects.filter(pk=spare_building.pk).update(
+            contact_name="", contact_email="", contact_phone=""
+        )
 
         call_command("seed_demo", "--full", verbosity=0)
 
@@ -271,6 +273,58 @@ class SeedExpansionTests(TestCase):
                 assert getattr(obj, key) == value
         spare_building.refresh_from_db()
         assert spare_building.contact_email != ""
+
+    def test_a_half_filled_contact_is_not_completed_by_a_reseed(self):
+        building, other = Building.objects.order_by("pk")[:2]
+        facility = ParkingFacility.objects.order_by("pk").first()
+        Building.objects.filter(pk=building.pk).update(
+            contact_name="Real Office", contact_email="", contact_phone=""
+        )
+        Building.objects.filter(pk=other.pk).update(
+            contact_name="  ", contact_email="real@uncc.example", contact_phone=""
+        )
+        ParkingFacility.objects.filter(pk=facility.pk).update(
+            contact_name="", contact_email="", contact_phone="704-555-9999"
+        )
+
+        call_command("seed_demo", "--full", verbosity=0)
+
+        building.refresh_from_db()
+        assert (building.contact_name, building.contact_email, building.contact_phone) == (
+            "Real Office",
+            "",
+            "",
+        )
+        other.refresh_from_db()
+        assert (other.contact_name, other.contact_email, other.contact_phone) == (
+            "  ",
+            "real@uncc.example",
+            "",
+        )
+        facility.refresh_from_db()
+        assert (facility.contact_name, facility.contact_email, facility.contact_phone) == (
+            "",
+            "",
+            "704-555-9999",
+        )
+
+    def test_an_all_blank_contact_including_whitespace_is_filled(self):
+        building = Building.objects.order_by("pk").first()
+        facility = ParkingFacility.objects.order_by("pk").first()
+        Building.objects.filter(pk=building.pk).update(
+            contact_name="  ", contact_email="", contact_phone="\t"
+        )
+        ParkingFacility.objects.filter(pk=facility.pk).update(
+            contact_name="", contact_email=" ", contact_phone=""
+        )
+
+        call_command("seed_demo", "--full", verbosity=0)
+
+        for obj in (building, facility):
+            obj.refresh_from_db()
+            assert obj.contact_name.strip()
+            assert obj.contact_email.strip()
+            assert obj.contact_phone.strip()
 
     def test_nobody_exceeds_the_submission_cap(self):
         since = timezone.now() - SUBMISSION_WINDOW
@@ -416,8 +470,13 @@ def test_a_missing_import_inside_the_loader_is_not_mistaken_for_an_absent_loader
 
 
 @pytest.mark.django_db
-def test_whitespace_only_contact_counts_as_blank_and_a_real_value_is_kept():
-    building = Building.objects.create(
+def test_contact_is_filled_only_when_all_three_fields_are_blank():
+    defaults = {
+        "contact_name": "Demo Office",
+        "contact_email": "demo@example.edu",
+        "contact_phone": "704-555-0100",
+    }
+    half_filled = Building.objects.create(
         name="Seed Hall",
         campus_number="9",
         latitude=35.3,
@@ -427,14 +486,25 @@ def test_whitespace_only_contact_counts_as_blank_and_a_real_value_is_kept():
         contact_email="real@uncc.example",
         contact_phone="",
     )
-    defaults = {
-        "contact_name": "Demo Office",
-        "contact_email": "demo@example.edu",
-        "contact_phone": "704-555-0100",
-    }
-    assert ExpansionSeeder._fill_blank_fields(building, defaults) == 1
-    building.refresh_from_db()
-    assert building.contact_name == "Demo Office"
-    assert building.contact_email == "real@uncc.example"
-    assert building.contact_phone == "704-555-0100"
-    assert ExpansionSeeder._fill_blank_fields(building, defaults) == 0
+    assert ExpansionSeeder._fill_contact_if_all_blank(half_filled, defaults) == 0
+    half_filled.refresh_from_db()
+    assert half_filled.contact_name == "   "
+    assert half_filled.contact_email == "real@uncc.example"
+    assert half_filled.contact_phone == ""
+
+    all_blank = Building.objects.create(
+        name="Seed Annex",
+        campus_number="10",
+        latitude=35.3,
+        longitude=-80.7,
+        building_type="academic",
+        contact_name=" ",
+        contact_email="",
+        contact_phone="\t",
+    )
+    assert ExpansionSeeder._fill_contact_if_all_blank(all_blank, defaults) == 1
+    all_blank.refresh_from_db()
+    assert all_blank.contact_name == "Demo Office"
+    assert all_blank.contact_email == "demo@example.edu"
+    assert all_blank.contact_phone == "704-555-0100"
+    assert ExpansionSeeder._fill_contact_if_all_blank(all_blank, defaults) == 0

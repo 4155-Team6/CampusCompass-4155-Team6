@@ -390,11 +390,31 @@ Report: `12-phase11-13-seed-bug-report.md`.
 | BUG-1 absent-loader test depended on the file not existing (now `sys.modules[...] = None`; verified all three `_access` tests pass with a dummy `resources/access_loader.py` present, then removed) | "Fix seed BUG-1/BUG-2" | `test_access_step_logs_a_skip_when_the_loader_is_absent`, `test_access_step_calls_the_loader_once_with_the_documented_arguments`, `test_a_loader_error_fails_the_command_and_names_the_step` |
 | BUG-2 guard `error.name != "resources.access_loader"` untested (verified to fail with the guard removed) | same | `test_a_missing_import_inside_the_loader_is_not_mistaken_for_an_absent_loader` |
 | BUG-4 whitespace-only contact is blank (verified to fail on the old rule) | "Fix seed BUG-4" | `test_whitespace_only_contact_counts_as_blank_and_a_real_value_is_kept` |
-| BUG-3 per-field fill, behaviour unchanged, documented | docs commit | none (documentation) |
+| BUG-3 per-field fill, documented (**superseded in round 3: all-blank only**) | docs commit | none (documentation) |
 | BUG-4 cleared contact is refilled each deploy, documented | docs commit | none (documentation) |
 
-**Owner decision to confirm:** fill-per-field (as the plan states) means a
-partially edited contact gets its blanks filled with demo values. The
-alternative is to skip a row once any contact field is set. Behaviour was kept
-as planned. A "do not seed" flag for deliberately empty contacts is a follow-up
-(it needs a model field, so not done here).
+**Owner decision (decided in round 3, below):** fill-per-field would have let a
+partially edited contact get its blanks filled with demo values. The owner chose
+all-blank only. A "do not seed" flag for deliberately empty contacts is still a
+follow-up (it needs a model field, so not done here).
+
+## Tester round 3 (owner decision on BUG-3): D13 is now "all-blank only"
+
+D13 changed from "fill blank fields" to **all-blank only**.
+`ExpansionSeeder._contacts` (via `_fill_contact_if_all_blank`) writes the seeded
+contact on a Building or ParkingFacility only when contact_name, contact_email and
+contact_phone are ALL blank (None or whitespace-only). If any of the three has a
+value, all three are left alone, so a real name never sits beside a demo email or
+phone. A deliberately cleared contact (all three blank) is still refilled on the
+next `--full`; the "do not seed" flag remains a follow-up.
+
+| Criterion | Test |
+|---|---|
+| An admin-edited contact survives a reseed | `test_a_contact_edited_in_admin_survives_a_reseed` |
+| A half-filled contact is not completed (name only / email only with a whitespace name / phone only on parking) | `test_a_half_filled_contact_is_not_completed_by_a_reseed` |
+| An all-blank contact, including whitespace-only values, is filled | `test_an_all_blank_contact_including_whitespace_is_filled`, `test_contact_is_filled_only_when_all_three_fields_are_blank` |
+| Every building and parking facility has a contact after `--full` | `test_every_building_has_a_contact`, `test_every_parking_facility_has_a_contact` |
+
+The round-2 test `test_whitespace_only_contact_counts_as_blank_and_a_real_value_is_kept`
+asserted the per-field rule, so it was replaced by
+`test_contact_is_filled_only_when_all_three_fields_are_blank`.
