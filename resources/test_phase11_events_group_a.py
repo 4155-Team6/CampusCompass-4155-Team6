@@ -378,3 +378,31 @@ def test_ics_omits_dtend_when_end_is_not_after_start(club):
 def test_ics_includes_dtend_when_end_is_after_start(club):
     event = local_event(club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN))
     assert "DTEND:20261020T190000Z\r\n" in event_ics(event, event_url=EVENT_URL)
+
+
+# --- Tester round 1: BUG-5 (event in progress) ---------------------------------
+
+
+def _in_progress(club, building):
+    now = timezone.now()
+    return make_event(
+        club,
+        building=building,
+        start_time=now - timedelta(hours=1),
+        end_time=now + timedelta(hours=1),
+        title="Live now",
+    )
+
+
+def test_in_progress_event_is_upcoming_not_past_on_the_helpers(club, building):
+    event = _in_progress(club, building)
+    assert event in upcoming_events_for(None)
+    assert event not in past_events_for(None)
+
+
+@pytest.mark.parametrize("include_past", [False, True])
+def test_in_progress_event_is_on_the_map_and_not_flagged_past(club, building, include_past):
+    event = _in_progress(club, building)
+    entries = map_payload(include_past=include_past)["events"]
+    entry = next(e for e in entries if e["id"] == event.id)
+    assert entry["is_past"] is False

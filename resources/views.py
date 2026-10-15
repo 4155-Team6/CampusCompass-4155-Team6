@@ -165,7 +165,9 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
         .filter(
             status=Event.Status.ACTIVE,
             building__isnull=False,
-            start_time__gte=now,
+            # end_time, not start_time: an event happening right now is neither
+            # past (end_time < now) nor to be dropped from the map.
+            end_time__gte=now,
             start_time__lte=now + timedelta(days=7),
         )
         .select_related("club", "building")
