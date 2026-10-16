@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.av{width:72px;height:72px;border-radius:50%;background:var(--accent-bg);color:var(--accent);font-weight:700;font-size:26px;display:flex;align-items:center;justify-content:center;border:2px solid var(--acc-line)}
+.set{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:none}
+.sw{width:44px;height:26px;border-radius:14px;background:var(--line-strong);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--surface)}
+.sw.on{background:var(--accent)}
+.sw.on::after{left:21px;background:var(--accent-ink)}
+.mrow{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.mrow:first-of-type{border-top:none}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 860px; background: var(--bg); display: flex; flex-direction: column">
+
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Explore</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a>
+      <a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a>
+    </nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 24px 40px 0; display: flex; gap: 28px; align-items: flex-start">
+
+    <aside style="width: 320px; flex: none; display: flex; flex-direction: column; gap: 16px">
+      <section class="card pad" style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 26px 18px">
+        <div style="position: relative"><span class="av">JK</span><a class="bell" href="#" aria-label="Change photo" style="position: absolute; right: -6px; bottom: -4px; width: 30px; height: 30px; border-radius: 50%"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></a></div>
+        <div><h1 class="h2" style="font-size: 20px">Jeremy Karr</h1><p style="margin-top: 6px; color: var(--ink-2)">CS junior. Run the chess club and always hunting for a quiet floor.</p><a href="#" style="color: var(--accent); font-weight: 650; font-size: 13px">Edit intro</a></div>
+        <div class="sep" style="width: 100%; margin: 6px 0"></div>
+        <div class="row" style="width: 100%; justify-content: space-around">
+          <div><p style="font-weight: 700; font-size: 20px">5</p><p class="fine">Saved</p></div>
+          <div><p style="font-weight: 700; font-size: 20px">3</p><p class="fine">Clubs</p></div>
+          <div><p style="font-weight: 700; font-size: 20px">2</p><p class="fine">Events</p></div>
+        </div>
+      </section>
+      <a class="btn" href="#" style="justify-content: flex-start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="m16 8 4 4-4 4M20 12H9"/></svg>Sign out</a>
+    </aside>
+
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+
+      <section class="card pad">
+        <h2 class="h2" style="margin-bottom: 4px">Appearance and alerts</h2>
+        <div class="set"><div style="flex: 1"><p style="font-weight: 650">Theme</p><p class="fine">Follows your device by default.</p></div>
+          <div class="seg"><a href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2"/></svg>Light</a><a href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10z"/></svg>Dark</a><a class="on" href="#">Match device</a></div></div>
+        <div class="set"><div style="flex: 1"><p style="font-weight: 650">Event reminders</p><p class="fine">A notice the day before an event you registered for.</p></div><span class="sw on"></span></div>
+        <div class="set"><div style="flex: 1"><p style="font-weight: 650">Tips on saved places</p><p class="fine">Show new tips for places you starred in the tips feed.</p></div><span class="sw on"></span></div>
+      </section>
+
+      <div style="display: flex; gap: 18px; align-items: flex-start">
+        <section class="card pad" style="flex: 1">
+          <div class="row" style="margin-bottom: 4px"><h2 class="h2" style="flex: 1">My clubs</h2><a href="#" style="color: var(--accent); font-weight: 650">Browse clubs</a></div>
+          <div class="mrow"><span class="ico quiet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg></span><div style="flex: 1"><p style="font-weight: 650">Niner Chess Collective</p><p class="fine">President</p></div><span class="pill acc">Officer</span></div>
+          <div class="mrow"><span class="ico quiet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg></span><div style="flex: 1"><p style="font-weight: 650">Charlotte Film Society</p><p class="fine">Member</p></div></div>
+          <div class="mrow"><span class="ico quiet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg></span><div style="flex: 1"><p style="font-weight: 650">Campus Gardening Club</p><p class="fine">Request pending</p></div><span class="pill food">Pending</span></div>
+        </section>
+
+        <section class="card pad" style="flex: 1">
+          <div class="row" style="margin-bottom: 4px"><h2 class="h2" style="flex: 1">My events</h2><a href="#" style="color: var(--accent); font-weight: 650">See all</a></div>
+          <div class="mrow"><div style="text-align: center; min-width: 46px; border: 1.5px solid var(--line-strong); border-radius: 9px; padding: 3px 0; background: var(--surface-2)"><p class="fine" style="font-weight: 700">FRI</p><p style="font-weight: 700; font-size: 16px">16</p></div><div style="flex: 1"><p style="font-weight: 650">CS club lunch and learn</p><p class="fine">12:00 PM  ·  Atkins</p></div><span class="pill rest">Going</span></div>
+          <div class="mrow"><div style="text-align: center; min-width: 46px; border: 1.5px solid var(--line-strong); border-radius: 9px; padding: 3px 0; background: var(--surface-2)"><p class="fine" style="font-weight: 700">MON</p><p style="font-weight: 700; font-size: 16px">19</p></div><div style="flex: 1"><p style="font-weight: 650">Résumé workshop</p><p class="fine">5:00 PM  ·  Fretwell 100</p></div><span class="pill warn">Cancelled</span></div>
+          <div class="mrow"><div style="text-align: center; min-width: 46px; border: 1.5px solid var(--line-strong); border-radius: 9px; padding: 3px 0; background: var(--surface-2)"><p class="fine" style="font-weight: 700">SUN</p><p style="font-weight: 700; font-size: 16px">18</p></div><div style="flex: 1"><p style="font-weight: 650">Hypothesis testing walkthrough</p><p class="fine">3:00 PM  ·  study group</p></div><span class="pill acc">Joined</span></div>
+        </section>
+      </div>
+
+      <section class="card pad">
+        <div class="row"><h2 class="h2" style="flex: 1">Photo and intro</h2><span class="pill mute">Optional</span></div>
+        <div class="row" style="gap: 18px; margin-top: 12px; align-items: center">
+          <span class="av">JK</span>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+            <a class="btn" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Upload photo</a>
+            <a class="btn" href="#">Remove</a>
+          </div>
+          <div class="row" style="gap: 8px; margin-left: auto"><p class="fine">Initials color</p>
+            <span class="av" style="width: 28px; height: 28px; font-size: 0; background: var(--accent)"></span><span class="av" style="width: 28px; height: 28px; font-size: 0; background: var(--quiet)"></span><span class="av" style="width: 28px; height: 28px; font-size: 0; background: var(--food)"></span><span class="av" style="width: 28px; height: 28px; font-size: 0; background: var(--warn)"></span></div>
+        </div>
+        <div class="input" style="margin-top: 14px; align-items: flex-start; min-height: 64px; color: var(--ink)">CS junior. Run the chess club and always hunting for a quiet floor.<span class="fine" style="margin-left: auto; padding-left: 12px">66 / 160</span></div>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

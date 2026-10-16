@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Events, phone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.strip a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:11px;border:1.5px solid var(--line);background:var(--surface);position:relative}
+.strip a span{font-size:10.5px;font-weight:650;color:var(--ink-3)}
+.strip a b{font-size:15px}
+.strip a.t{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
+.strip a.d::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);position:absolute;bottom:3px}
+.m{display:flex;gap:12px;padding:12px;align-items:center}
+.when{width:54px;text-align:center;flex:none;border:1.5px solid var(--line-strong);border-radius:10px;padding:5px 0;background:var(--surface-2)}
+.when b{display:block;font-size:14px;line-height:1.2}.when span{font-size:10.5px;font-weight:650;color:var(--ink-3)}
+.navbtn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:1.5px solid var(--line-strong);border-radius:10px;background:var(--surface)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 390px; height: 844px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+
+  <div class="row" style="padding: 12px 14px; background: var(--surface); border-bottom: 1px solid var(--line)">
+    <span class="logo" style="width: 28px; height: 28px; border-radius: 8px"><svg class="i" style="width: 18px; height: 18px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>
+    <p style="font-weight: 700; color: var(--accent); flex: 1">Campus Compass</p>
+    <span class="bell" style="width: 34px; height: 34px"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></span>
+  </div>
+
+  <div style="flex: 1; overflow: hidden; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+    <div class="seg" style="display: flex"><a class="on" href="#" style="flex: 1; justify-content: center">Events</a><a href="#" style="flex: 1; justify-content: center">Study groups</a></div>
+
+    <div class="row" style="gap: 8px">
+      <div class="input" style="flex: 1"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search events</div>
+      <a class="btn ghost" href="#" style="padding: 9px 11px" aria-label="Browse clubs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg></a>
+    </div>
+
+    <div class="row" style="gap: 8px"><span class="chip on">All</span><span class="chip">My clubs</span><span class="chip">Open seats</span><span class="chip">Sort: soonest</span></div>
+
+    <div class="row" style="gap: 8px">
+      <a class="navbtn" href="#" aria-label="Previous week"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>
+      <p style="flex: 1; text-align: center; font-weight: 700">Oct 11 to 17</p>
+      <a class="navbtn" href="#" aria-label="Next week"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    </div>
+
+    <div class="strip">
+      <a class="d" href="#"><span>S</span><b>11</b></a><a href="#"><span>M</span><b>12</b></a><a class="d" href="#"><span>T</span><b>13</b></a><a href="#"><span>W</span><b>14</b></a>
+      <a class="d" href="#"><span>T</span><b>15</b></a><a class="t d" href="#"><span>F</span><b>16</b></a><a class="d" href="#"><span>S</span><b>17</b></a>
+    </div>
+
+    <p class="lbl">Today, Fri 16 Oct</p>
+    <a class="card m" href="#">
+      <div class="when"><b>12:00</b><span>PM</span></div>
+      <div style="flex: 1; min-width: 0"><p style="font-weight: 650">CS club lunch and learn</p><p class="fine">Atkins, 2nd floor  ·  8 of 20</p></div>
+      <span class="pill acc">Going</span>
+    </a>
+    <a class="card m" href="#">
+      <div class="when"><b>4:00</b><span>PM</span></div>
+      <div style="flex: 1; min-width: 0"><p style="font-weight: 650">Hiking meetup</p><p class="fine">Student Union  ·  14 of 20</p></div>
+      <span class="btn pri sm">Register</span>
+    </a>
+    <p class="lbl">Sat 17 Oct</p>
+    <a class="card m" href="#">
+      <div class="when"><b>9:00</b><span>AM</span></div>
+      <div style="flex: 1; min-width: 0"><p style="font-weight: 650">Garden workday</p><p class="fine">Campus Gardening Club</p></div>
+      <span class="btn sm">Register</span>
+    </a>
+  </div>
+
+  <div class="tabbar">
+    <a class="tab" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Explore</a>
+    <a class="tab on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a>
+    <a class="tab" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a>
+    <a class="tab" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a>
+    <a class="tab" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log in</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:650;font-size:13px}
+.field .input{color:var(--ink)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 720px; background: var(--bg); display: flex; flex-direction: column">
+
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <span class="sp"></span>
+    <a class="btn ghost" href="#">Sign up</a>
+  </div>
+
+  <div style="flex: 1; display: flex; align-items: center; justify-content: center">
+    <section class="card pad" style="width: 420px; padding: 32px; display: flex; flex-direction: column; gap: 18px">
+      <div><h1 class="h1">Log in</h1><p class="mut" style="margin-top: 4px">Find a quiet spot, check events, save your places.</p></div>
+      <div class="field"><label for="u">Username</label><div class="input" id="u"><span>monkpeh</span></div></div>
+      <div class="field"><label for="p">Password</label><div class="input" id="p"><span style="flex: 1">••••••••••</span><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div></div>
+      <div class="row"><span class="fine" style="flex: 1">Forgot your password?</span><a href="#" style="color: var(--accent); font-weight: 650">Reset it</a></div>
+      <a class="btn pri" href="#" style="padding: 11px">Log in</a>
+      <div class="sep"></div>
+      <p class="mut" style="text-align: center">New here? <a href="#" style="color: var(--accent); font-weight: 650">Create an account</a></p>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

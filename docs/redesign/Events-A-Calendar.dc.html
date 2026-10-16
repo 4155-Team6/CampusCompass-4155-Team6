@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Events, big calendar with filter rail</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.rail-sec{display:flex;flex-direction:column;gap:8px}
+.chk{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;font-weight:560}
+.chk i{width:17px;height:17px;border-radius:5px;border:1.5px solid var(--line-strong);background:var(--surface);flex:none;display:flex;align-items:center;justify-content:center}
+.chk.on i{background:var(--accent);border-color:var(--accent)}
+.chk.on{background:var(--accent-bg);color:var(--accent)}
+.chk em{margin-left:auto;font-style:normal;font-size:12px;color:var(--ink-3)}
+.navbtn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1.5px solid var(--line-strong);border-radius:10px;background:var(--surface);font-weight:650;color:var(--ink)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 940px; background: var(--bg); display: flex; flex-direction: column">
+
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Explore</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a>
+      <a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a>
+    </nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 22px 40px 0; display: flex; flex-direction: column; gap: 16px; flex: 1">
+
+    <div class="row" style="gap: 12px">
+      <div style="flex: 1"><h1 class="h1">Events</h1><p class="mut">October 2026  ·  31 events on campus</p></div>
+      <a class="btn ghost" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Browse clubs</a>
+      <a class="btn pri" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Post event</a>
+    </div>
+
+    <div style="display: flex; gap: 24px; align-items: flex-start">
+
+      <!-- filter rail -->
+      <aside class="card pad" style="width: 262px; display: flex; flex-direction: column; gap: 18px; flex: none">
+        <div class="rail-sec">
+          <p class="lbl">Search</p>
+          <div class="input"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Event or club name</div>
+        </div>
+        <div class="rail-sec">
+          <p class="lbl">Sort</p>
+          <div class="input" style="color: var(--ink); justify-content: space-between">Soonest first<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+        </div>
+        <div class="sep"></div>
+        <div class="rail-sec">
+          <p class="lbl">Show</p>
+          <div class="chk on"><i><svg class="i" style="width: 12px; height: 12px; stroke: var(--accent-ink); stroke-width: 3" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></i>My clubs only</div>
+          <div class="chk"><i></i>Past events</div>
+          <div class="chk"><i></i>Has open seats</div>
+        </div>
+        <div class="sep"></div>
+        <div class="rail-sec">
+          <p class="lbl">Club</p>
+          <div class="chk on"><i><svg class="i" style="width: 12px; height: 12px; stroke: var(--accent-ink); stroke-width: 3" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></i>All clubs<em>31</em></div>
+          <div class="chk"><i></i>Charlotte Robotics Club<em>6</em></div>
+          <div class="chk"><i></i>Charlotte Hiking Society<em>4</em></div>
+          <div class="chk"><i></i>Charlotte Film Society<em>5</em></div>
+          <div class="chk"><i></i>Niner Chess Collective<em>4</em></div>
+          <a href="#" style="color: var(--accent); font-weight: 650; padding: 4px 8px">Show 14 more</a>
+        </div>
+      </aside>
+
+      <!-- calendar -->
+      <section style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <div class="row" style="gap: 10px">
+          <a class="navbtn" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>September</a>
+          <a class="navbtn" href="#" style="color: var(--accent); border-color: var(--accent)">Today</a>
+          <a class="navbtn" href="#">November<svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+          <h2 style="font-size: 20px; font-weight: 700; margin-left: 8px">October 2026</h2>
+          <span class="sp"></span>
+          <div class="seg"><a href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>List</a><a href="#">Week</a><a class="on" href="#">Month</a></div>
+        </div>
+
+        <div class="card" style="overflow: hidden">
+          <div class="dow"><p>Sun</p><p>Mon</p><p>Tue</p><p>Wed</p><p>Thu</p><p>Fri</p><p>Sat</p></div>
+          <div class="mgrid">
+            <div class="cell out"><p class="dn">27</p></div>
+            <div class="cell out"><p class="dn">28</p></div>
+            <div class="cell out"><p class="dn">29</p></div>
+            <div class="cell out"><p class="dn">30</p></div>
+            <div class="cell"><p class="dn">1</p></div>
+            <div class="cell"><p class="dn">2</p><a class="ev b past" href="#"><span>7p</span>Film night</a></div>
+            <div class="cell"><p class="dn">3</p></div>
+
+            <div class="cell"><p class="dn">4</p></div>
+            <div class="cell"><p class="dn">5</p></div>
+            <div class="cell"><p class="dn">6</p><a class="ev g past" href="#"><span>6p</span>Build night</a></div>
+            <div class="cell"><p class="dn">7</p></div>
+            <div class="cell"><p class="dn">8</p><a class="ev a past" href="#"><span>5p</span>Chess open play</a></div>
+            <div class="cell"><p class="dn">9</p></div>
+            <div class="cell"><p class="dn">10</p></div>
+
+            <div class="cell"><p class="dn">11</p></div>
+            <div class="cell"><p class="dn">12</p></div>
+            <div class="cell"><p class="dn">13</p><a class="ev g past" href="#"><span>10a</span>Garden workday</a></div>
+            <div class="cell"><p class="dn">14</p></div>
+            <div class="cell"><p class="dn">15</p><a class="ev b past" href="#"><span>6p</span>Study night</a></div>
+            <div class="cell today"><p class="dn">16</p><a class="ev g" href="#"><span>12p</span>Lunch and learn</a><a class="ev a" href="#"><span>4p</span>Hiking meetup</a></div>
+            <div class="cell"><p class="dn">17</p><a class="ev g" href="#"><span>9a</span>Garden workday</a></div>
+
+            <div class="cell"><p class="dn">18</p></div>
+            <div class="cell"><p class="dn">19</p><a class="ev b" href="#"><span>5p</span>Résumé workshop</a><a class="ev a" href="#"><span>7p</span>Debate practice</a></div>
+            <div class="cell"><p class="dn">20</p><a class="ev a" href="#"><span>5p</span>Chess open play</a></div>
+            <div class="cell"><p class="dn">21</p></div>
+            <div class="cell"><p class="dn">22</p><a class="ev b" href="#"><span>6p</span>Study night</a><a class="ev g" href="#"><span>7p</span>Film night</a><a class="more" href="#">+1 more</a></div>
+            <div class="cell"><p class="dn">23</p></div>
+            <div class="cell"><p class="dn">24</p><a class="ev a" href="#"><span>8a</span>Day hike</a></div>
+
+            <div class="cell"><p class="dn">25</p></div>
+            <div class="cell"><p class="dn">26</p></div>
+            <div class="cell"><p class="dn">27</p><a class="ev g" href="#"><span>6p</span>Build night</a></div>
+            <div class="cell"><p class="dn">28</p></div>
+            <div class="cell"><p class="dn">29</p><a class="ev b" href="#"><span>6p</span>Debate showcase</a></div>
+            <div class="cell"><p class="dn">30</p><a class="ev g" href="#"><span>7p</span>Film night</a></div>
+            <div class="cell"><p class="dn">31</p></div>
+          </div>
+        </div>
+        <p class="fine">Each event is a bordered chip you can tap. Past events are dimmed. Color is only a club grouping aid, the text carries the meaning.</p>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>
