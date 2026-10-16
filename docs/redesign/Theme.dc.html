@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Light and dark theme sheet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.pane{flex:1;border-radius:18px;border:1px solid var(--line-strong);background:var(--bg);color:var(--ink);padding:24px;display:flex;flex-direction:column;gap:16px}
+.sw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sw div{border-radius:10px;border:1px solid var(--line-strong);padding:26px 8px 6px;font-size:11px;font-weight:600;line-height:1.25}
+.vote{display:flex;flex-direction:column;align-items:center;min-width:38px;padding:4px 3px;border:1px solid var(--line-strong);border-radius:9px;font-weight:650;font-size:12.5px;color:var(--ink-2)}
+.vote.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+</style></helmet>
+<div style="width: 1280px; height: 760px; background: #cfd0c8; display: flex; flex-direction: column; gap: 14px; padding: 24px">
+
+  <div style="display: flex; gap: 24px; flex: 1">
+
+    <section class="pane" data-theme="light">
+      <div class="row"><h2 class="h2" style="font-size: 20px; flex: 1">Light</h2><span class="pill mute">default</span></div>
+      <div class="sw">
+        <div style="background: var(--bg)">bg</div><div style="background: var(--surface)">surface</div><div style="background: var(--surface-2)">surface-2</div>
+        <div style="background: var(--accent); color: var(--accent-ink)">accent</div><div style="background: var(--accent-bg); color: var(--accent)">accent-bg</div><div style="background: var(--warn); color: var(--on-warn)">warn</div>
+      </div>
+      <div class="row" style="gap: 8px; flex-wrap: wrap"><span class="pill rest">Moderate</span><span class="pill food">Heads-up</span><span class="pill quiet">Quiet</span><span class="pill warn">Full</span><span class="pill acc">Availability</span><span class="pill mute">Members only</span></div>
+      <div class="row" style="gap: 8px"><a class="btn pri" href="#">Register</a><a class="btn ghost" href="#">Browse clubs</a><a class="btn" href="#">Cancel</a><a class="btn danger" href="#">Leave</a></div>
+      <div class="card pad" style="display: flex; gap: 12px; align-items: flex-start">
+        <div class="vote on"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>8</div>
+        <div><span class="pill acc">Availability</span><p style="margin-top: 4px">Plenty of couches by the windows.</p><p class="fine">20 min ago  ·  expires in 2 h 40 min</p></div>
+      </div>
+      <div class="mgrid" style="grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 10px; overflow: hidden">
+        <div class="cell out" style="min-height: 70px"><p class="dn">30</p></div>
+        <div class="cell today" style="min-height: 70px"><p class="dn">16</p><a class="ev g" href="#"><span>12p</span>Lunch</a></div>
+        <div class="cell" style="min-height: 70px"><p class="dn">17</p><a class="ev b" href="#"><span>9a</span>Garden</a></div>
+      </div>
+    </section>
+
+    <section class="pane" data-theme="dark">
+      <div class="row"><h2 class="h2" style="font-size: 20px; flex: 1">Dark</h2><span class="pill mute">matches the existing dark tokens</span></div>
+      <div class="sw">
+        <div style="background: var(--bg)">bg</div><div style="background: var(--surface)">surface</div><div style="background: var(--surface-2)">surface-2</div>
+        <div style="background: var(--accent); color: var(--accent-ink)">accent</div><div style="background: var(--accent-bg); color: var(--accent)">accent-bg</div><div style="background: var(--warn); color: var(--on-warn)">warn</div>
+      </div>
+      <div class="row" style="gap: 8px; flex-wrap: wrap"><span class="pill rest">Moderate</span><span class="pill food">Heads-up</span><span class="pill quiet">Quiet</span><span class="pill warn">Full</span><span class="pill acc">Availability</span><span class="pill mute">Members only</span></div>
+      <div class="row" style="gap: 8px"><a class="btn pri" href="#">Register</a><a class="btn ghost" href="#">Browse clubs</a><a class="btn" href="#">Cancel</a><a class="btn danger" href="#">Leave</a></div>
+      <div class="card pad" style="display: flex; gap: 12px; align-items: flex-start">
+        <div class="vote on"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>8</div>
+        <div><span class="pill acc">Availability</span><p style="margin-top: 4px">Plenty of couches by the windows.</p><p class="fine">20 min ago  ·  expires in 2 h 40 min</p></div>
+      </div>
+      <div class="mgrid" style="grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 10px; overflow: hidden">
+        <div class="cell out" style="min-height: 70px"><p class="dn">30</p></div>
+        <div class="cell today" style="min-height: 70px"><p class="dn">16</p><a class="ev g" href="#"><span>12p</span>Lunch</a></div>
+        <div class="cell" style="min-height: 70px"><p class="dn">17</p><a class="ev b" href="#"><span>9a</span>Garden</a></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="card pad" data-theme="light" style="display: flex; gap: 28px; padding: 14px 20px">
+    <div style="flex: 1"><p class="lbl">Contrast checked (WCAG AA, 4.5:1 for small text)</p><p class="fine" style="margin-top: 4px">Light: muted text 4.6 to 5.3, pill text 4.9 to 5.5, accent button 9.6. Dark: muted text 4.5 to 5.6, pill text 5.0 to 7.3, accent button 8.2.</p></div>
+    <div style="flex: 1"><p class="lbl">Changes needed in the live site</p><p class="fine" style="margin-top: 4px">The light muted grey (#85867E) is 3.7:1 on white, so it moves to #6B6C65. Every <code>color: #fff</code> on a green fill becomes the accent-ink token, because the dark accent is light.</p></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
