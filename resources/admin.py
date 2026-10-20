@@ -29,6 +29,7 @@ from .models import (
     CalendarPeriod,
     Category,
     Club,
+    ClubAnnouncement,
     ClubMembership,
     ClubRole,
     Event,
@@ -263,11 +264,19 @@ class ClubRoleAdmin(admin.ModelAdmin):
         "club",
         "rank",
         "can_post_events",
+        "can_post_announcements",
         "can_edit_club_info",
         "can_manage_members",
         "can_approve_members",
     )
     list_filter = ("club", "rank")
+
+
+@admin.register(ClubAnnouncement)
+class ClubAnnouncementAdmin(admin.ModelAdmin):
+    list_display = ("title", "club", "author", "audience", "pinned", "created_at")
+    list_filter = ("audience", "pinned", "club")
+    search_fields = ("title", "body")
 
 
 @admin.register(ClubMembership)

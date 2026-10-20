@@ -16,6 +16,7 @@ instead of widening D's own gate.
 from django import template
 from django.db.models import F
 
+from resources.announcements import user_can_post_announcements
 from resources.clubs import user_can_post_events
 from resources.models import ClubMembership
 
@@ -38,6 +39,12 @@ def active_member_count(club):
 def can_post_events(user, club):
     """True when ``user`` may create/manage events for ``club``."""
     return user_can_post_events(user, club)
+
+
+@register.filter
+def can_post_announcements(user, club):
+    """True when ``user`` may post announcements for ``club``."""
+    return user_can_post_announcements(user, club)
 
 
 @register.filter

@@ -6,7 +6,7 @@ registered list so a new submission type can join without rewriting the
 quota logic.
 
 Call ``assert_can_submit(user)`` before inserting a new submission. Report,
-Club and Tip creation do this automatically in their own ``save``.
+Club, Tip and ClubAnnouncement creation do this automatically in ``save``.
 """
 
 from datetime import timedelta
@@ -66,8 +66,26 @@ def tip_submission_times(user, since):
     )
 
 
+def announcement_submission_times(user, since):
+    """Timestamps of this user's club announcements in the window."""
+    from resources.models import ClubAnnouncement
+
+    if user is None:
+        return []
+    return list(
+        ClubAnnouncement.objects.filter(author=user, created_at__gte=since).values_list(
+            "created_at", flat=True
+        )
+    )
+
+
 # Each callable is (user, since) -> iterable of timezone-aware datetimes.
-SUBMISSION_SOURCES = [report_submission_times, club_registration_times, tip_submission_times]
+SUBMISSION_SOURCES = [
+    report_submission_times,
+    club_registration_times,
+    tip_submission_times,
+    announcement_submission_times,
+]
 
 
 def collect_submission_times(user, now=None):

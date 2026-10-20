@@ -4,7 +4,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 
 from resources.clubs import DUPLICATE_CLUB_NAME_MESSAGE
-from resources.models import Building, Club, ParkingFacility, Report, Resource
+from resources.models import Building, Club, ClubAnnouncement, ParkingFacility, Report, Resource
 
 TARGET_MODELS = {
     Report.TargetType.BUILDING: Building,
@@ -103,3 +103,10 @@ class ReportForm(forms.Form):
         if not model.objects.filter(pk=pk).exists():
             raise forms.ValidationError("That place is no longer on the map.")
         return kind, pk
+
+
+class ClubAnnouncementForm(forms.ModelForm):
+    class Meta:
+        model = ClubAnnouncement
+        fields = ("title", "body", "audience", "pinned")
+        widgets = {"body": forms.Textarea(attrs={"rows": 4})}

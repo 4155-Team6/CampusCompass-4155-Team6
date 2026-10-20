@@ -324,6 +324,7 @@ class Report(models.Model):
         BUILDING = "building", "Building"
         RESOURCE = "resource", "Resource"
         PARKING = "parking", "Parking facility"
+        ANNOUNCEMENT = "announcement", "Club announcement"
 
     class Status(models.TextChoices):
         OPEN = "open", "Open"
@@ -474,6 +475,7 @@ class ClubRole(models.Model):
     title = models.CharField(max_length=100)
     rank = models.PositiveSmallIntegerField()
     can_post_events = models.BooleanField(default=False)
+    can_post_announcements = models.BooleanField(default=False)
     can_edit_club_info = models.BooleanField(default=False)
     can_manage_members = models.BooleanField(default=False)
     can_approve_members = models.BooleanField(default=False)
@@ -526,6 +528,53 @@ class ClubMembership(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} @ {self.club} ({self.status})"
+
+
+class ClubAnnouncement(models.Model):
+    """One-way officer post to a club. Group chat is deferred (Phase 17).
+
+    ``audience=members`` is visible only to active members; ``public`` is
+    visible to anyone on the club page. Pinned rows sort above newer
+    unpinned ones. Creating a row counts toward the shared submission cap.
+    """
+
+    class Audience(models.TextChoices):
+        MEMBERS = "members", "Members"
+        PUBLIC = "public", "Public"
+
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="announcements")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="club_announcements",
+    )
+    title = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    pinned = models.BooleanField(default=False)
+    audience = models.CharField(max_length=20, choices=Audience.choices, default=Audience.MEMBERS)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pinned", "-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.club.name})"
+
+    def clean(self):
+        super().clean()
+        if self._state.adding and self.author_id:
+            from resources.rate_limit import assert_can_submit
+
+            assert_can_submit(self.author)
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.author_id:
+            from resources.rate_limit import assert_can_submit
+
+            assert_can_submit(self.author)
+        super().save(*args, **kwargs)
 
 
 class Friendship(models.Model):
