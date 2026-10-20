@@ -47,6 +47,27 @@
     {% endif %}
   {% endwith %}
 
+  <h2>Announcements</h2>
+  {% if announcements %}
+    <ul class="cc-rows">
+      {% for announcement in announcements %}
+        <li>
+          <span>
+            {{ announcement.title }}
+            {% if announcement.pinned %}<span class="cc-muted">Pinned</span>{% endif %}
+            {% if announcement.audience == "members" %}<span class="cc-muted">Members</span>{% endif %}
+          </span>
+          <span class="cc-muted">{{ announcement.created_at|date:"M j" }}</span>
+        </li>
+        {% if announcement.body %}
+          <li class="cc-muted">{{ announcement.body }}</li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="cc-muted">No announcements yet.</p>
+  {% endif %}
+
   {% if user|is_active_member:club %}
     <h2>Members</h2>
     <ul class="cc-rows">
@@ -94,7 +115,7 @@
     </form>
   {% endif %}
 
-  {% if can_approve or can_manage or user|can_post_events:club %}
+  {% if can_approve or can_manage or user|can_post_events:club or user|can_post_announcements:club %}
   <section id="manage" class="cc-manage" aria-labelledby="manage-heading">
     <h2 id="manage-heading">Manage</h2>
 
@@ -102,6 +123,30 @@
       <div class="cc-actions">
         <a class="cc-button cc-button--quiet" href="{% url 'event_create' club.pk %}">Post an event</a>
       </div>
+    {% endif %}
+
+    {% if announcement_form %}
+      <h3>Post announcement</h3>
+      <form method="post" action="{% url 'club_post_announcement' club.pk %}" class="cc-form cc-card">
+        {% csrf_token %}
+        <p>
+          <label for="{{ announcement_form.title.id_for_label }}">{{ announcement_form.title.label }}</label>
+          {{ announcement_form.title }}
+        </p>
+        <p>
+          <label for="{{ announcement_form.body.id_for_label }}">{{ announcement_form.body.label }}</label>
+          {{ announcement_form.body }}
+        </p>
+        <p>
+          <label for="{{ announcement_form.audience.id_for_label }}">{{ announcement_form.audience.label }}</label>
+          {{ announcement_form.audience }}
+        </p>
+        <p>
+          {{ announcement_form.pinned }}
+          <label for="{{ announcement_form.pinned.id_for_label }}">{{ announcement_form.pinned.label }}</label>
+        </p>
+        <button type="submit" class="cc-button">Post announcement</button>
+      </form>
     {% endif %}
 
     {% if can_approve %}

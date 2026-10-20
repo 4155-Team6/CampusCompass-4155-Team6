@@ -27,6 +27,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from .access import access_now, access_snapshot, access_status_payload
+from .announcements import (
+    post_announcement,
+    user_can_post_announcements,
+    visible_announcements_for,
+)
 from .clubs import (
     accept_nomination,
     add_member,
@@ -43,7 +48,7 @@ from .clubs import (
 from .directions import directions_url
 from .events import PAST_EVENT_MAP_WINDOW_DAYS, past_events_for, visible_events_for
 from .favorites import favorite_ids as get_favorite_ids
-from .forms import AddMemberForm, ClubRegistrationForm, ReportForm
+from .forms import AddMemberForm, ClubAnnouncementForm, ClubRegistrationForm, ReportForm
 from .models import (
     Building,
     Category,
@@ -456,8 +461,38 @@ def club_detail(request, club_id):
                 )
                 else []
             ),
+            "announcements": visible_announcements_for(club, request.user),
+            "can_post_announcements": user_can_post_announcements(request.user, club),
+            "announcement_form": (
+                ClubAnnouncementForm() if user_can_post_announcements(request.user, club) else None
+            ),
         },
     )
+
+
+def club_post_announcement(request, club_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        form = ClubAnnouncementForm(request.POST)
+        if form.is_valid():
+            try:
+                post_announcement(
+                    actor=request.user,
+                    club=club,
+                    title=form.cleaned_data["title"],
+                    body=form.cleaned_data.get("body", ""),
+                    pinned=form.cleaned_data.get("pinned", False),
+                    audience=form.cleaned_data.get("audience"),
+                )
+                messages.success(request, "Announcement posted.")
+            except ValidationError as error:
+                messages.error(request, error.messages[0] if error.messages else str(error))
+        else:
+            messages.error(request, form.errors.as_text())
+    return redirect("club_detail", club_id=club.pk)
 
 
 def club_join(request, club_id):

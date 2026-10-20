@@ -72,6 +72,11 @@ urlpatterns = [
     # Group D's club page and membership actions. Group B's club_detail.html
     # renders the page, with a Manage section that posts to these routes.
     path("clubs/<int:club_id>/", views.club_detail, name="club_detail"),
+    path(
+        "clubs/<int:club_id>/announcements/",
+        views.club_post_announcement,
+        name="club_post_announcement",
+    ),
     path("clubs/<int:club_id>/join/", views.club_join, name="club_join"),
     path("clubs/<int:club_id>/leave/", views.club_leave, name="club_leave"),
     path("clubs/<int:club_id>/members/add/", views.club_add_member, name="club_add_member"),

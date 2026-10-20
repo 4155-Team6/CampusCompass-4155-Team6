@@ -12,7 +12,14 @@ from datetime import date
 from typing import NamedTuple
 from urllib.parse import quote
 
-from .models import Building, ParkingFacility, Report, Resource, contact_email_problem
+from .models import (
+    Building,
+    ClubAnnouncement,
+    ParkingFacility,
+    Report,
+    Resource,
+    contact_email_problem,
+)
 
 # Keeps the whole mailto: link, counted after percent-encoding, at or under the
 # ~2,000 character limit some mail clients and browsers enforce.
@@ -87,11 +94,16 @@ def contact_for_target(target_type: str, target_id: int) -> TargetContact | None
     if target_type == Report.TargetType.RESOURCE:
         resource = Resource.objects.select_related("building").filter(pk=target_id).first()
         return _from_resource(resource) if resource else None
+    if target_type == Report.TargetType.ANNOUNCEMENT:
+        announcement = ClubAnnouncement.objects.filter(pk=target_id).first()
+        if announcement is None:
+            return None
+        return TargetContact(announcement.title, "", "", "", "none")
     return None
 
 
 def contacts_for_reports(reports) -> dict[tuple[str, int], TargetContact | None]:
-    """Contacts for many reports with one query per target type (at most 3).
+    """Contacts for many reports with one query per target type.
 
     Returns {(target_type, target_id): TargetContact | None}; None means the
     target no longer exists. Used by the admin report list so it does not
@@ -115,6 +127,11 @@ def contacts_for_reports(reports) -> dict[tuple[str, int], TargetContact | None]
     if ids := wanted.get(Report.TargetType.RESOURCE):
         for resource in Resource.objects.select_related("building").filter(pk__in=ids):
             found[(Report.TargetType.RESOURCE, resource.pk)] = _from_resource(resource)
+    if ids := wanted.get(Report.TargetType.ANNOUNCEMENT):
+        for announcement in ClubAnnouncement.objects.filter(pk__in=ids):
+            found[(Report.TargetType.ANNOUNCEMENT, announcement.pk)] = TargetContact(
+                announcement.title, "", "", "", "none"
+            )
     return found
 
 
