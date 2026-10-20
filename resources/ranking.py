@@ -136,7 +136,9 @@ def _friend_session_building_ids(viewer, now):
     )
 
 
-def rank_resources(lat, lng, *, resources=None, now=None, limit=None, viewer=None) -> list[RankedResource]:
+def rank_resources(
+    lat, lng, *, resources=None, now=None, limit=None, viewer=None
+) -> list[RankedResource]:
     """Rank resources from a starting point, highest score first.
 
     ``resources`` defaults to every resource; pass a queryset to rank a subset
