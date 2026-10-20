@@ -44,6 +44,7 @@ from .models import (
     Tip,
     TipVote,
 )
+from .reports import is_stale
 from .widgets import LatLngMapWidget
 
 admin.site.register(StudentProfile)
@@ -148,6 +149,7 @@ class ReportAdmin(admin.ModelAdmin):
         "target_type",
         "target_id",
         "status",
+        "stale",
         "description",
         "target_contact",
         "contact_email_link",
@@ -157,8 +159,15 @@ class ReportAdmin(admin.ModelAdmin):
     )
     list_filter = ("target_type", "status")
     search_fields = ("description",)
-    readonly_fields = ("created_at", "target_contact", "contact_email_link")
+    readonly_fields = ("created_at", "stale", "target_contact", "contact_email_link")
     ordering = ("-created_at",)
+
+    @admin.display(description="Stale", boolean=True)
+    def stale(self, obj):
+        """True when the report is still open and older than REPORT_STALE_DAYS.
+        Display only — status is not changed.
+        """
+        return is_stale(obj)
 
     def get_changelist_instance(self, request):
         """Resolve every listed report's contact in at most 3 queries (one per
