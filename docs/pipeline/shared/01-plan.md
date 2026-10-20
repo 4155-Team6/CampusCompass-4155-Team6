@@ -674,14 +674,14 @@ place and time, as events people register for.
    cannot register again for that session.
 4. `[Group A]` Other ways to join, besides pressing Join: the host invites a friend
    (friend accepts or declines), and a shareable session link (login required,
-   honours visibility). A separate "studying here now" walk-in is not scheduled;
-   it is parked for team discussion.
+   honours visibility). Unscheduled "studying here now" walk-in is Phase 16
+   (it is presence at a building, not a scheduled session).
 5. `[Group A]` Visibility rule for friends' check-ins enforced in one query helper
    used by every view.
 6. `[Group A]` Building panel shows "N studying now, M coming up" as aggregate
    counts only; names appear only under the friend rule. "Studying now" counts
-   registrations for sessions in progress at that building, plus booked rooms in
-   progress once Phase 16 exists.
+   registrations for sessions in progress at that building. Booked rooms and
+   walk-in presence are added in Phase 16.
 7. `[Group B]` Study page (its own tab): browse open sessions and friends' sessions,
    create a session, see who is coming, Copy link, and Add to calendar. Search by
    keyword and filter by course tag, date, meeting mode (in person, online, hybrid),
@@ -769,6 +769,22 @@ only after Phase 14 is stable, and only if tests are green.
 8. `[Group C]` Seed about 10 clearly fictional demo rooms in Atkins Library and a
    few elsewhere, with bookings spread across the day. These are placeholders, not
    the library's real inventory.
+9. `[Group A]` Unscheduled "studying here now" walk-in (moved from Phase 14). A
+   signed-in student can check in at a building without creating a session. Do
+   not start this task until the team answers the questions below. It does not
+   reuse a scheduled `Event`.
+
+   Decide before building:
+   - **Who can see you?** Anyone at that building, friends only (same rule as
+     session check-in names), or only an anonymous count in "N studying now"?
+   - **How long does it last?** A Leave button, a timeout (and how long), until
+     the building closes, or until the student registers for a real session?
+   - **Where does it show?** Folded into the existing "N studying now" total, a
+     separate "here now" list, or both?
+   - **What is the row?** A new presence / walk-in model, or some other
+     short-lived record? Not a zero-length `Event`.
+   - **Limits.** One walk-in at a time per student? Can they walk in at a
+     building that has no study rooms? Does a walk-in notify anyone?
 
 **Acceptance criteria**
 - A staff user can create a room; a student cannot.
@@ -782,6 +798,8 @@ only after Phase 14 is stable, and only if tests are green.
 - The open-rooms list for a time frame excludes booked and blocked rooms.
 - Every demo room and booking is labelled as a demo reservation, not an official
   one.
+- Walk-in (task 9): write acceptance criteria only after the "Decide before
+  building" list is answered. Do not treat rooms (tasks 1-8) as blocked on it.
 
 ---
 
@@ -839,6 +857,7 @@ release prep.
 | Building `hours` is free text with optional typical open and close times | Structured access windows per building, term and break, with typical times kept as a fallback (Phase 13). |
 | Seed has 44 buildings | 54 buildings: 8 access-page buildings plus Hickory and Cedar added from PaTS data; 25 food places with weekly hours (2026-10-09). |
 | Clubs are the only source of events | Study sessions are events with no club (Phase 14), shown on a Study page and in the Events tab. |
+| Phase 14 task 4 includes a parked walk-in | Unscheduled "studying here now" walk-in is Phase 16 task 9. Phase 14 join paths are invite and share link only. |
 
 Still out of scope: live parking data from PaTS (a request is pending), photos on
 tips, crowd heat on pins, class-schedule import, group chat, turn-by-turn routing,

@@ -24,7 +24,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models.functions import Lower
+from django.db.models.functions import Greatest, Least, Lower
 from django.utils import timezone
 
 
@@ -528,6 +528,52 @@ class ClubMembership(models.Model):
         return f"{self.user} @ {self.club} ({self.status})"
 
 
+class Friendship(models.Model):
+    """A pair of students. One row per pair, either direction.
+
+    Status is pending / accepted / declined. Accepted is mutual: either
+    person is a friend of the other. The unique constraint on
+    Least/Greatest(requester, addressee) stops ``(A, B)`` and ``(B, A)``
+    from both existing. Group A reads this through ``are_friends`` and
+    ``friend_ids_of`` in ``resources.friends``.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="friendships_sent",
+    )
+    addressee = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="friendships_received",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                Least("requester", "addressee"),
+                Greatest("requester", "addressee"),
+                name="friendship_pair_unique",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(requester=models.F("addressee")),
+                name="friendship_not_self",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.requester} → {self.addressee} ({self.status})"
+
+
 class StudentProfile(models.Model):
     """Extra, UNCC-specific fields attached to a User account.
 
@@ -977,6 +1023,7 @@ class EventRegistration(models.Model):
     class Status(models.TextChoices):
         REGISTERED = "registered", "Registered"
         WAITLISTED = "waitlisted", "Waitlisted"
+        INVITED = "invited", "Invited"
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
         REMOVED_BY_OFFICER = "removed_by_officer", "Removed by officer"

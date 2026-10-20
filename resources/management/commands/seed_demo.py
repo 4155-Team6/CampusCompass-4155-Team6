@@ -26,6 +26,7 @@ from resources.models import (
     ClubMembership,
     Event,
     EventRegistration,
+    Friendship,
     Notification,
     NotificationState,
     ParkingFacility,
@@ -40,8 +41,11 @@ from resources.seed_demo_data import (
     PARKING_FACILITIES,
     RESOURCES,
     SAMPLE_EVENT_REGISTRATIONS,
+    SAMPLE_FRIENDSHIPS,
     SAMPLE_NOTIFICATIONS,
+    SAMPLE_SESSION_REGISTRATIONS,
     SAMPLE_TIPS,
+    STUDY_SESSIONS,
     TEST_ACCOUNT_PASSWORD,
     TEST_USERS,
 )
@@ -69,10 +73,13 @@ class Command(BaseCommand):
         self._seed_parking()
         self._seed_resources(buildings, categories)
         users = self._seed_users()
+        self._seed_friendships(users)
         self._seed_tips(users)
         clubs = self._seed_clubs(users)
         self._seed_events(clubs, buildings, users)
+        self._seed_study_sessions(buildings, users)
         self._seed_event_registrations(users)
+        self._seed_session_registrations(users)
         self._seed_notifications(users)
         self._seed_notification_state(users)
         if options.get("full"):
@@ -197,6 +204,69 @@ class Command(BaseCommand):
             f"  Demo login password for test-0001 / test-0002 / test-0003: {TEST_ACCOUNT_PASSWORD}"
         )
         return result
+
+    def _seed_friendships(self, users):
+        """Accepted and pending pairs among the three demo accounts.
+
+        Written as raw Friendship rows, not through request_friendship /
+        accept_friendship, so re-running seed_demo does not append extra
+        friend-request notifications (those helpers always notify).
+        """
+        for row in SAMPLE_FRIENDSHIPS:
+            requester, addressee = users[row["requester"]], users[row["addressee"]]
+            friendship, created = Friendship.objects.get_or_create(
+                requester=requester,
+                addressee=addressee,
+                defaults={"status": row["status"]},
+            )
+            if not created and friendship.status != row["status"]:
+                friendship.status = row["status"]
+                friendship.save(update_fields=["status"])
+            self._log(created, "friendship", f"{requester.username} / {addressee.username}")
+
+    def _seed_study_sessions(self, buildings, users):
+        now = timezone.now()
+        for row in STUDY_SESSIONS:
+            host = users[row["created_by"]]
+            building = buildings.get(row["building"]) if row.get("building") else None
+            start_time = now + timedelta(hours=row["start_offset_hours"])
+            end_time = start_time + timedelta(hours=row["duration_hours"])
+            fields = {
+                "club": None,
+                "created_by": host,
+                "event_type": Event.EventType.STUDY_GROUP,
+                "description": row.get("description", ""),
+                "building": building,
+                "location_detail": row.get("location_detail", ""),
+                "start_time": start_time,
+                "end_time": end_time,
+                "capacity": row.get("capacity"),
+                "waitlist_cap": row.get("waitlist_cap", 0),
+                "meeting_mode": row.get("meeting_mode", Event.MeetingMode.IN_PERSON),
+                "visibility": row.get("visibility", Event.Visibility.OPEN),
+                "course_tag": row.get("course_tag", ""),
+                "status": Event.Status.ACTIVE,
+            }
+            event, created = Event.objects.get_or_create(
+                club=None, title=row["title"], defaults=fields
+            )
+            updated = False if created else self._apply_fields(event, fields)
+            self._log(created, "study session", event.title, updated=updated)
+
+    def _seed_session_registrations(self, users):
+        for row in SAMPLE_SESSION_REGISTRATIONS:
+            user = users.get(row["user"])
+            event = Event.objects.filter(club__isnull=True, title=row["title"]).first()
+            if user is None or event is None:
+                self.stdout.write(
+                    self.style.WARNING(f"  skip session registration: {row['title']}")
+                )
+                continue
+            if EventRegistration.objects.filter(user=user, event=event).exists():
+                self._log(False, "session registration", f"{user.username} -> {event.title}")
+                continue
+            register_for_event(user=user, event=event)
+            self._log(True, "session registration", f"{user.username} -> {event.title}")
 
     def _seed_tips(self, users):
         if not hasattr(Resource, "tip_set"):

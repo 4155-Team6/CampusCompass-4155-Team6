@@ -43,6 +43,10 @@ AVAILABILITY_BONUS = {"empty": 5, "moderate": 0, "full": -8}
 # still beat an open tier-3 spot across campus.
 CLOSED_PENALTY = 20
 
+# Phase 14 task 10: a small bump when a friend is registered for an upcoming
+# (or in-progress) club-less session at this resource's building.
+FRIEND_REGISTERED_BONUS = 3
+
 # A resource with no category (or only untiered ones) ranks as the lowest tier.
 DEFAULT_TIER = 3
 
@@ -91,17 +95,48 @@ def is_closed(resource: Resource, now: datetime.time) -> bool:
 
 
 def score(
-    tier: int, minutes: float, availability: str | None = None, closed: bool = False
+    tier: int,
+    minutes: float,
+    availability: str | None = None,
+    closed: bool = False,
+    friend_registered: bool = False,
 ) -> float:
     """The ranking formula on its own, independent of the database."""
     total = (TIER_CEILING - tier) * TIER_WEIGHT - minutes * WALK_MINUTE_WEIGHT
     total += AVAILABILITY_BONUS.get(availability, 0)
     if closed:
         total -= CLOSED_PENALTY
+    if friend_registered:
+        total += FRIEND_REGISTERED_BONUS
     return total
 
 
-def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[RankedResource]:
+def _friend_session_building_ids(viewer, now):
+    """Building ids where a friend of ``viewer`` is registered for an
+    active club-less session that has not ended. One query. Empty when
+    the viewer is anonymous or has no friends.
+    """
+    if viewer is None or not getattr(viewer, "is_authenticated", False):
+        return set()
+    from resources.friends import friend_ids_of
+    from resources.models import Event, EventRegistration
+
+    friend_ids = list(friend_ids_of(viewer))
+    if not friend_ids:
+        return set()
+    return set(
+        EventRegistration.objects.filter(
+            user_id__in=friend_ids,
+            status=EventRegistration.Status.REGISTERED,
+            event__club__isnull=True,
+            event__status=Event.Status.ACTIVE,
+            event__end_time__gt=now,
+            event__building_id__isnull=False,
+        ).values_list("event__building_id", flat=True)
+    )
+
+
+def rank_resources(lat, lng, *, resources=None, now=None, limit=None, viewer=None) -> list[RankedResource]:
     """Rank resources from a starting point, highest score first.
 
     ``resources`` defaults to every resource; pass a queryset to rank a subset
@@ -119,6 +154,11 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
     only counts an active, unexpired availability tip (``Tip.expires_at``
     vs. "now"); a resolved or expired tip scores neutral, same as no tip
     at all.
+
+    ``viewer`` is optional. When signed in, a resource whose building has
+    a friend registered for an upcoming study session gets
+    ``FRIEND_REGISTERED_BONUS`` (Phase 14 task 10). Anonymous ranking is
+    unchanged and does no friendship queries.
     """
     if resources is None:
         resources = Resource.objects.all()
@@ -129,6 +169,7 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
     signals = latest_signals([r.id for r in resource_list], now=now)
     building_ids = {r.building_id for r in resource_list if r.building_id is not None}
     snapshot = access_snapshot(now, building_ids)
+    friend_buildings = _friend_session_building_ids(viewer, now)
     access_by_building = {}
 
     ranked = []
@@ -150,7 +191,13 @@ def rank_resources(lat, lng, *, resources=None, now=None, limit=None) -> list[Ra
         ranked.append(
             RankedResource(
                 resource=resource,
-                score=score(tier, minutes, signal, closed),
+                score=score(
+                    tier,
+                    minutes,
+                    signal,
+                    closed,
+                    friend_registered=resource.building_id in friend_buildings,
+                ),
                 tier=tier,
                 distance_miles=miles,
                 walk_minutes=minutes,

@@ -50,3 +50,53 @@ class EventForm(forms.ModelForm):
         if start and end and end <= start:
             raise forms.ValidationError({"end_time": "End time must be after the start time."})
         return cleaned
+
+
+class StudySessionForm(forms.ModelForm):
+    """Club-less session create/edit (Phase 14 Task 7). ``event_type`` and
+    ``club`` are forced in the view, not chosen here — a session is always
+    ``study_group`` with no club.
+    """
+
+    start_time = forms.DateTimeField(
+        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+        input_formats=["%Y-%m-%dT%H:%M"],
+    )
+    end_time = forms.DateTimeField(
+        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+        input_formats=["%Y-%m-%dT%H:%M"],
+    )
+
+    class Meta:
+        model = Event
+        fields = (
+            "title",
+            "description",
+            "building",
+            "location_detail",
+            "start_time",
+            "end_time",
+            "capacity",
+            "waitlist_cap",
+            "meeting_mode",
+            "visibility",
+            "course_tag",
+            "external_link",
+        )
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 4}),
+        }
+        help_texts = {
+            "building": "Leave blank for an online session or a place not on the map.",
+            "capacity": "Leave blank for no cap.",
+            "waitlist_cap": "How many can wait in line once capacity is reached.",
+            "external_link": "https only — Discord, Zoom, or similar.",
+            "course_tag": "Optional, like ITSC 4155.",
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("start_time"), cleaned.get("end_time")
+        if start and end and end <= start:
+            raise forms.ValidationError({"end_time": "End time must be after the start time."})
+        return cleaned

@@ -363,6 +363,7 @@ class LeanSeedTests(TestCase):
 
 _OTHER_STEPS = (
     "_users",
+    "_friendships",
     "_places",
     "_contacts",
     "_clubs",

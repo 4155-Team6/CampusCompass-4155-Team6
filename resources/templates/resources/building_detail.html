@@ -28,6 +28,17 @@
     </div>
   {% endif %}
 
+  <div class="cc-card">
+    <p>{{ session_counts.studying_now }} studying now · {{ session_counts.coming_up }} coming up</p>
+    {% if studying_friends %}
+      <ul class="cc-rows">
+        {% for row in studying_friends %}
+          <li>{{ row.user.username }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+
   <h2>Inside ({{ resources|length }})</h2>
   {% if resources %}
     <ul class="cc-rows">

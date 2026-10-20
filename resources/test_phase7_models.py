@@ -234,7 +234,8 @@ def test_a_student_can_hold_overlapping_registrations_for_different_events():
 def test_seed_demo_creates_events_for_the_real_seeded_clubs():
     call_command("seed_demo")
 
-    assert Event.objects.count() == 10
+    assert Event.objects.filter(club__isnull=False).count() == 10
+    assert Event.objects.filter(club__isnull=True, event_type=Event.EventType.STUDY_GROUP).count() == 2
     robotics = Club.objects.get(name="Charlotte Robotics Club")
     titles = set(Event.objects.filter(club=robotics).values_list("title", flat=True))
     assert titles == {"Intro to Arduino Workshop", "Robotics Officer Planning Meeting"}

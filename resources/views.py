@@ -310,7 +310,8 @@ def near_me(request):
     if category_ids:
         resources = resources.filter(categories__id__in=category_ids).distinct()
 
-    ranked = rank_resources(lat, lng, resources=resources, limit=NEAR_ME_LIMIT)
+    viewer = request.user if request.user.is_authenticated else None
+    ranked = rank_resources(lat, lng, resources=resources, limit=NEAR_ME_LIMIT, viewer=viewer)
     return JsonResponse(
         {
             "origin": origin,

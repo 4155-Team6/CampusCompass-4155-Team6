@@ -257,9 +257,8 @@ had to its own registration-logic branch).
      ```
    - "Host invites a friend" (task 4's other non-Join path) is entirely
      friend-dependent — no buildable-now slice. Deferred whole, see 14b.
-   - "The host invites a friend... or decline" / "walk-in" note: the
-     walk-in idea is explicitly parked for team discussion in the master
-     plan itself — not planned here at all, by design.
+   - "The host invites a friend... or decline": Phase 14b. Unscheduled
+     "studying here now" walk-in is Phase 16 (master plan), not this plan.
 
 5. **Session reminder notifications** (the one piece of plan task 9 that
    needs neither Friendship nor friend data — a reminder is about the
@@ -606,8 +605,8 @@ overturn any one of them with a one-line correction**
 - Any part of tasks 4, 5, 6, 9, 10 that requires knowing who is friends with
   whom — see Phase 14b.
 - Group chat — explicitly deferred in the master plan's own design notes.
-- The "studying here now" unscheduled walk-in — explicitly parked for team
-  discussion in the master plan, not designed here at all.
+- The "studying here now" unscheduled walk-in — moved to Phase 16 in the
+  master plan (presence at a building, not a scheduled session).
 - Phase 16's study rooms counting toward "studying now" — that model
   doesn't exist yet; `session_counts_for_building`'s docstring says so
   plainly rather than pretending to account for it.

@@ -5,8 +5,8 @@
   404s (not 403s) for a members-only event a non-member reaches directly —
   events.visible_events_for already filtered it out, same "hidden means
   404" rule the rest of the site uses for a pending/rejected club.
-  can_manage (Group A's user_can_post_events) gates every officer action:
-  cancel/reactivate, and removing or admitting an attendee.
+  can_manage (Group A's user_can_manage_event) gates every officer or
+  session-host action: cancel/reactivate, and removing or admitting an attendee.
 {% endcomment %}
 
 {% block title %}{{ event.title }} — Campus Compass{% endblock %}
@@ -22,7 +22,9 @@
     {% endif %}
   </div>
   <p class="cc-sub">
-    {{ event.club.name }}
+    {% if event.club %}{{ event.club.name }}{% else %}Study session{% endif %}
+    {% if event.course_tag %} · {{ event.course_tag }}{% endif %}
+    {% if event.club_id is None %} · {{ event.get_meeting_mode_display }} · {{ event.get_visibility_display }}{% endif %}
     {% if event.members_only %} · Members only{% endif %}
     {% if event.status == "cancelled" %} · <strong>Cancelled</strong>{% elif event.status == "archived" %} · <strong>Archived</strong>{% endif %}
   </p>
@@ -39,6 +41,9 @@
       <p><strong>Capacity:</strong> {{ registered_count }} registered, no cap</p>
     {% endif %}
     {% if event.description %}<p>{{ event.description }}</p>{% endif %}
+    {% if event.external_link %}
+      <p><a href="{{ event.external_link }}" rel="noopener noreferrer" target="_blank">Join link</a></p>
+    {% endif %}
   </div>
 
   {% if overlaps %}
@@ -59,6 +64,18 @@
           {% csrf_token %}
           <button type="submit" class="cc-button cc-button--quiet">Leave the waitlist</button>
         </form>
+      {% elif registration and registration.status == "invited" %}
+        <p class="cc-card">You're invited to this session.</p>
+        <div class="cc-actions">
+          <form method="post" action="{% url 'event_invite_accept' event.pk %}" class="cc-inline-form">
+            {% csrf_token %}
+            <button type="submit" class="cc-button">Accept invite</button>
+          </form>
+          <form method="post" action="{% url 'event_invite_decline' event.pk %}" class="cc-inline-form">
+            {% csrf_token %}
+            <button type="submit" class="cc-button cc-button--quiet">Decline</button>
+          </form>
+        </div>
       {% elif registration and registration.status == "removed_by_officer" %}
         <p class="cc-card">You were removed from this event by an organizer and can't register again.</p>
       {% else %}
@@ -72,6 +89,15 @@
     <div class="cc-actions">
       <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to register</a>
     </div>
+  {% endif %}
+
+  {% if checked_in %}
+    <h2>Who's coming</h2>
+    <ul class="cc-rows">
+      {% for row in checked_in %}
+        <li>{{ row.user.username }}</li>
+      {% endfor %}
+    </ul>
   {% endif %}
 
   {% if can_manage %}
@@ -129,14 +155,56 @@
       {% else %}
         <p class="cc-muted">No one waitlisted.</p>
       {% endif %}
+
+      {% if event.club_id is None %}
+        <h3>Invite a friend</h3>
+        {% if inviteable %}
+          <form method="post" action="{% url 'event_invite' event.pk %}" class="cc-form">
+            {% csrf_token %}
+            <p>
+              <label for="invite-user">Friend</label>
+              <select id="invite-user" name="user_id">
+                {% for person in inviteable %}
+                  <option value="{{ person.pk }}">{{ person.username }}</option>
+                {% endfor %}
+              </select>
+            </p>
+            <button type="submit" class="cc-button">Invite</button>
+          </form>
+        {% else %}
+          <p class="cc-muted">No friends left to invite.</p>
+        {% endif %}
+      {% endif %}
     </section>
   {% endif %}
 
   <div class="cc-actions">
+    <button type="button" class="cc-button cc-button--quiet" data-copy-url="{{ share_url }}">Copy link</button>
+    {% if calendar %}
+      <a class="cc-button cc-button--quiet" href="{{ calendar.ics_url }}">Add to calendar</a>
+    {% endif %}
     {% if event.club %}
       <a class="cc-button cc-button--quiet" href="{% url 'club_detail' event.club.pk %}">{{ event.club.name }}</a>
+    {% else %}
+      <a class="cc-button cc-button--quiet" href="{% url 'study' %}">Study groups</a>
     {% endif %}
     <a class="cc-button cc-button--quiet" href="{% url 'events' %}">All events</a>
   </div>
+  <p class="cc-muted">{{ share_url }}</p>
 </section>
+{% endblock %}
+
+{% block extra_body %}
+<script>
+  document.querySelectorAll("[data-copy-url]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var url = button.getAttribute("data-copy-url");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          button.textContent = "Copied";
+        });
+      }
+    });
+  });
+</script>
 {% endblock %}

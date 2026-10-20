@@ -4328,6 +4328,31 @@ EXTRA_SESSIONS = [
         "start_hour": 20.0,
         "external_link": "https://example.edu/demo/discrete-math-review",
     },
+    {
+        "club": None,
+        "title": "Friends-only OS study",
+        "event_type": "study_group",
+        "building": "Woodward Hall",
+        "resource": None,
+        "location_detail": "Room 130",
+        "duration_hours": 2.0,
+        "capacity": 6,
+        "waitlist_cap": 2,
+        "members_only": False,
+        "status": "active",
+        "description": "Friends of the host only — ITSC 3146 problem set.",
+        "created_by": "test-0007",
+        "course_tag": "ITSC 3146",
+        "meeting_mode": "in_person",
+        "visibility": "friends_only",
+        "start_offset_hours": 6.0,
+    },
+]
+
+EXTRA_FRIENDSHIPS = [
+    {"requester": "test-0001", "addressee": "test-0007", "status": "accepted"},
+    {"requester": "test-0004", "addressee": "test-0012", "status": "accepted"},
+    {"requester": "test-0008", "addressee": "test-0001", "status": "pending"},
 ]
 
 EXTRA_REGISTRATIONS = [
@@ -5400,6 +5425,7 @@ EXTRA_REGISTRATIONS = [
     {"user": "test-0037", "club": None, "title": "Discrete math review (online)"},
     {"user": "test-0010", "club": None, "title": "Discrete math review (online)"},
     {"user": "test-0015", "club": None, "title": "Discrete math review (online)"},
+    {"user": "test-0001", "club": None, "title": "Friends-only OS study"},
     {"user": "test-0003", "club": "Charlotte Robotics Club", "title": "Intro to Arduino Workshop"},
     {"user": "test-0009", "club": "Charlotte Robotics Club", "title": "Intro to Arduino Workshop"},
     {"user": "test-0007", "club": "Charlotte Robotics Club", "title": "Intro to Arduino Workshop"},

@@ -15,26 +15,35 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
+from .calendar_links import add_to_calendar_links
 from .clubs import user_can_post_events
-from .event_forms import EventForm
+from .event_forms import EventForm, StudySessionForm
 from .events import (
+    accept_session_invite,
     admit_past_capacity,
     cancel_event,
     complete_past_events,
+    decline_session_invite,
+    invite_to_session,
     officer_remove_attendee,
     overlapping_registrations,
     reactivate_event,
     register_for_event,
+    study_sessions_for,
     unregister_from_event,
+    user_can_manage_event,
+    visible_checked_in_attendees,
     visible_events_for,
 )
-from .models import Club, Event, EventRegistration
+from .friends import friend_ids_of
+from .models import Building, Club, Event, EventRegistration
 
 User = get_user_model()
 
@@ -219,9 +228,11 @@ def _week_days(events, week_start, today):
 @require_safe
 def event_detail(request, pk):
     event = get_object_or_404(
-        visible_events_for(request.user).select_related("club", "building"), pk=pk
+        visible_events_for(request.user).select_related("club", "building", "created_by"), pk=pk
     )
-    can_manage = user_can_post_events(request.user, event.club)
+    if event.club_id is None and not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    can_manage = user_can_manage_event(request.user, event)
     registration = None
     overlaps = []
     if request.user.is_authenticated:
@@ -247,6 +258,24 @@ def event_detail(request, pk):
     registered_count = EventRegistration.objects.filter(
         event=event, status=EventRegistration.Status.REGISTERED
     ).count()
+    checked_in = list(visible_checked_in_attendees(request.user, event))
+    inviteable = []
+    if can_manage and event.club_id is None and request.user.is_authenticated:
+        taken_ids = set(
+            EventRegistration.objects.filter(
+                event=event,
+                status__in=[
+                    EventRegistration.Status.REGISTERED,
+                    EventRegistration.Status.WAITLISTED,
+                    EventRegistration.Status.INVITED,
+                ],
+            ).values_list("user_id", flat=True)
+        )
+        inviteable = list(
+            User.objects.filter(pk__in=friend_ids_of(request.user))
+            .exclude(pk__in=taken_ids)
+            .order_by("username")
+        )
 
     return render(
         request,
@@ -259,6 +288,10 @@ def event_detail(request, pk):
             "attendees": attendees,
             "waitlist": waitlist,
             "registered_count": registered_count,
+            "checked_in": checked_in,
+            "inviteable": inviteable,
+            "share_url": request.build_absolute_uri(request.path),
+            "calendar": add_to_calendar_links(event, request=request),
         },
     )
 
@@ -325,16 +358,17 @@ def event_create(request, club_id):
 @login_required
 def event_edit(request, pk):
     event = get_object_or_404(Event, pk=pk)
-    if not user_can_post_events(request.user, event.club):
+    if not user_can_manage_event(request.user, event):
         raise PermissionDenied
+    form_class = StudySessionForm if event.club_id is None else EventForm
     if request.method == "POST":
-        form = EventForm(request.POST, instance=event)
+        form = form_class(request.POST, instance=event)
         if form.is_valid():
             form.save()
             messages.success(request, "Event updated.")
             return redirect("event_detail", pk=event.pk)
     else:
-        form = EventForm(instance=event)
+        form = form_class(instance=event)
     return render(
         request, "resources/event_form.html", {"form": form, "club": event.club, "event": event}
     )
@@ -422,3 +456,116 @@ def my_events(request):
     for registration in registrations:
         by_status[registration.status].append(registration)
     return render(request, "resources/my_events.html", {"by_status": by_status})
+
+
+@require_safe
+def study_list(request):
+    """Study page (Phase 14 Task 7): club-less sessions this viewer may
+    see, with keyword/course/mode/building/open-seat/friends-host filters.
+    """
+    query = request.GET.get("q", "").strip()
+    course_tag = request.GET.get("course_tag", "").strip()
+    meeting_mode = request.GET.get("meeting_mode", "")
+    if meeting_mode not in dict(Event.MeetingMode.choices):
+        meeting_mode = ""
+    building_id = request.GET.get("building")
+    selected_building_id = int(building_id) if building_id and building_id.isdigit() else None
+    open_only = request.GET.get("open") == "1"
+    hosted_by_friends = request.GET.get("friends") == "1"
+    sessions = study_sessions_for(
+        request.user,
+        query=query or None,
+        course_tag=course_tag or None,
+        meeting_mode=meeting_mode or None,
+        building_id=selected_building_id,
+        open_only=open_only,
+        hosted_by_friends=hosted_by_friends,
+    )
+    when = request.GET.get("when", "")
+    now = timezone.now()
+    if when == "today":
+        day_start = timezone.localtime(now).replace(hour=0, minute=0, second=0, microsecond=0)
+        day_end = day_start + timedelta(days=1)
+        sessions = [s for s in sessions if day_start <= timezone.localtime(s.start_time) < day_end]
+    elif when == "week":
+        sessions = [s for s in sessions if now <= s.start_time < now + timedelta(days=7)]
+    else:
+        when = ""
+    sessions = [s for s in sessions if s.status != Event.Status.ARCHIVED]
+    if request.GET.get("past") != "1":
+        sessions = [s for s in sessions if s.end_time >= now]
+    sessions.sort(key=lambda session: session.start_time)
+    return render(
+        request,
+        "resources/study.html",
+        {
+            "sessions": sessions,
+            "query": query,
+            "course_tag": course_tag,
+            "meeting_mode": meeting_mode,
+            "selected_building_id": selected_building_id,
+            "open_only": open_only,
+            "hosted_by_friends": hosted_by_friends,
+            "when": when,
+            "meeting_mode_choices": Event.MeetingMode.choices,
+            "buildings": Building.objects.order_by("name"),
+        },
+    )
+
+
+@login_required
+def session_create(request):
+    """Any signed-in student may host a club-less study session."""
+    if request.method == "POST":
+        form = StudySessionForm(request.POST)
+        if form.is_valid():
+            event = form.save(commit=False)
+            event.club = None
+            event.created_by = request.user
+            event.event_type = Event.EventType.STUDY_GROUP
+            event.save()
+            messages.success(request, "Session created.")
+            return redirect("event_detail", pk=event.pk)
+    else:
+        form = StudySessionForm()
+    return render(request, "resources/event_form.html", {"form": form, "club": None, "event": None})
+
+
+@login_required
+@require_POST
+def event_invite(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    target = get_object_or_404(User, pk=request.POST.get("user_id"))
+    try:
+        invite_to_session(actor=request.user, event=event, user=target)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+    else:
+        messages.success(request, f"Invite sent to {target.username}.")
+    return redirect("event_detail", pk=event.pk)
+
+
+@login_required
+@require_POST
+def event_invite_accept(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    try:
+        accept_session_invite(actor=request.user, event=event)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+    else:
+        messages.success(request, "You're registered.")
+    return redirect("event_detail", pk=event.pk)
+
+
+@login_required
+@require_POST
+def event_invite_decline(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    try:
+        decline_session_invite(actor=request.user, event=event)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+    else:
+        messages.success(request, "Invite declined.")
+    return redirect("event_detail", pk=event.pk)
