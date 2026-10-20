@@ -363,6 +363,7 @@ class LeanSeedTests(TestCase):
 
 _OTHER_STEPS = (
     "_users",
+    "_friendships",
     "_places",
     "_contacts",
     "_clubs",
@@ -383,7 +384,10 @@ def _run_access_step_only():
 
     out, err = StringIO(), StringIO()
     command = BaseCommand(stdout=out, stderr=err)
-    patches = [mock.patch.object(ExpansionSeeder, name, lambda self: None) for name in _OTHER_STEPS]
+    patches = [
+        mock.patch.object(ExpansionSeeder, name, lambda self: None)
+        for name in _OTHER_STEPS
+    ]
     for patch in patches:
         patch.start()
     try:

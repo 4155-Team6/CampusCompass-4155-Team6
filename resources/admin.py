@@ -34,6 +34,7 @@ from .models import (
     Event,
     EventRegistration,
     Favorite,
+    Friendship,
     Notification,
     NotificationState,
     ParkingFacility,
@@ -264,6 +265,13 @@ class ClubRoleAdmin(admin.ModelAdmin):
 class ClubMembershipAdmin(admin.ModelAdmin):
     list_display = ("user", "club", "role", "status")
     list_filter = ("status", "club")
+
+
+@admin.register(Friendship)
+class FriendshipAdmin(admin.ModelAdmin):
+    list_display = ("requester", "addressee", "status", "created_at")
+    list_filter = ("status",)
+    search_fields = ("requester__username", "addressee__username")
 
 
 @admin.register(Tip)

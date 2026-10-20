@@ -93,6 +93,7 @@ class ExpansionSeeder:
     def run(self):
         steps = (
             self._users,
+            self._friendships,
             self._places,
             self._contacts,
             self._access,
@@ -161,6 +162,28 @@ class ExpansionSeeder:
             )
             self.users[row["username"]] = user
         self._say(f"users: {created_count} created, {len(data.EXTRA_USERS)} total")
+
+    def _friendships(self):
+        """Accepted/pending pairs among expansion users. Raw rows so
+        request_friendship's notifications do not flood the bell.
+        """
+        Friendship = optional_model("Friendship")
+        if Friendship is None:
+            self._say("friendships: skipped (Friendship model not built yet)")
+            return
+        created_count = 0
+        for row in data.EXTRA_FRIENDSHIPS:
+            requester = self.users.get(row["requester"])
+            addressee = self.users.get(row["addressee"])
+            if requester is None or addressee is None:
+                continue
+            _row, created = Friendship.objects.get_or_create(
+                requester=requester,
+                addressee=addressee,
+                defaults={"status": row["status"]},
+            )
+            created_count += created
+        self._say(f"friendships: {created_count} created")
 
     # ------------------------------------------------------------------ places
     def _places(self):

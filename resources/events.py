@@ -21,11 +21,12 @@ manage their own session, full stop (Phase 14 Task 2, owner decision — see
 replaces four previously-direct calls to ``user_can_post_events``.
 
 A study session (``Event.club is None``) is visible and joinable per
-``Event.visibility``: ``open`` to anyone, ``friends_only`` to its host only
-**for now** — Group D's ``Friendship`` model (Phase 14 Task 1) doesn't
-exist yet, so a friends-only session fails closed rather than leaking to a
-non-friend. ``docs/pipeline/group-a/07-phase14-group-a-plan.md`` section 3
-("Phase 14b") documents exactly what changes once ``Friendship`` lands.
+``Event.visibility``: ``open`` to anyone, ``friends_only`` to its host and
+the host's accepted friends (``resources.friends.are_friends`` /
+``friend_ids_of``). A stranger who guesses the URL still 404s through
+``visible_events_for``. Near Me applies a small friend-registered bonus
+in ``resources.ranking`` when a friend is checked in to an upcoming
+session at that resource's building.
 
 ``resources/clubs.py`` calls back into this module from
 ``leave_club``/``remove_member`` (task 6's cancel-on-departure, task 7's
@@ -40,9 +41,11 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
 from resources.clubs import user_can_post_events
+from resources.friends import are_friends, friend_ids_of
 from resources.models import Club, ClubMembership, Event, EventRegistration
 from resources.notifications import notify
 
@@ -58,6 +61,11 @@ CANNOT_MANAGE_EVENT = "You can't manage this event."
 NOT_REGISTERED = "You're not registered for this event."
 EVENT_NOT_ARCHIVED = "Only an archived event can be reactivated."
 FRIENDS_ONLY_SESSION = "This session is only open to the host's friends."
+INVITE_NOT_A_SESSION = "You can only invite someone to a study session."
+INVITE_NOT_A_FRIEND = "You can only invite a friend."
+ALREADY_INVITED = "They're already invited or registered."
+NO_PENDING_INVITE = "There is no pending invite for this session."
+CANNOT_INVITE_SELF = "You cannot invite yourself."
 
 # Phase 14 Task 9: how far ahead of a session's start_time its registrants
 # get a reminder notification.
@@ -95,12 +103,11 @@ def _is_active_member(user, club) -> bool:
 
 def _can_view_friends_only_session(user) -> Q:
     """The ``Q`` for which club-less, friends_only sessions this viewer may
-    see. Fails closed — host only — until Group D's ``Friendship`` exists;
-    see this module's docstring and
-    ``docs/pipeline/group-a/07-phase14-group-a-plan.md`` section 3.
+    see: their own, plus any hosted by an accepted friend. Anonymous and
+    non-friends get an empty ``Q`` so a friends-only session never leaks.
     """
     if user is not None and getattr(user, "is_authenticated", False):
-        return Q(created_by=user)
+        return Q(created_by=user) | Q(created_by_id__in=friend_ids_of(user))
     return Q(pk__in=[])  # anonymous: never the host of anything
 
 
@@ -117,8 +124,8 @@ def visible_events_for(user):
 
     A club-less study session (``club_id`` is null) is a separate case,
     not a club event with a missing club: an ``open`` session is visible
-    to anyone; a ``friends_only`` one only to its host, for now (Phase 14
-    Task 2/4 — see ``_can_view_friends_only_session``).
+    to anyone; a ``friends_only`` one to its host and the host's accepted
+    friends (Phase 14 Task 4 — see ``_can_view_friends_only_session``).
 
     Callers decide for themselves whether to also filter by status
     (cancelled/archived) or time window (the map's "coming week").
@@ -166,7 +173,14 @@ def upcoming_events_for(user, *, now=None):
 
 
 def study_sessions_for(
-    user, *, query=None, course_tag=None, meeting_mode=None, building_id=None, open_only=False
+    user,
+    *,
+    query=None,
+    course_tag=None,
+    meeting_mode=None,
+    building_id=None,
+    open_only=False,
+    hosted_by_friends=False,
 ):
     """Every session (``club_id`` is null) this viewer may see, via
     ``visible_events_for``, further filtered for Group B's Study page
@@ -174,9 +188,15 @@ def study_sessions_for(
     rule. ``open_only`` means "has an open seat" (capacity not yet
     reached, or no capacity set) — unrelated to ``Event.Visibility.OPEN``,
     which is about who may see the session at all, not whether it still
-    has room.
+    has room. ``hosted_by_friends`` keeps only sessions whose host is an
+    accepted friend of the viewer.
     """
     sessions = visible_events_for(user).filter(club__isnull=True)
+    if hosted_by_friends:
+        if user is None or not getattr(user, "is_authenticated", False):
+            sessions = sessions.none()
+        else:
+            sessions = sessions.filter(created_by_id__in=friend_ids_of(user))
     if query:
         sessions = sessions.filter(Q(title__icontains=query) | Q(description__icontains=query))
     if course_tag:
@@ -229,7 +249,8 @@ def register_for_event(*, user, event: Event) -> EventRegistration:
     of (task 6), a past attendee an officer removed (task 5), an event
     that isn't accepting registrations (cancelled/archived/already ended),
     an already-open registration, or (Phase 14) a friends-only study
-    session joined by anyone but its host.
+    session joined by anyone who is not the host or an accepted friend
+    of the host.
     """
     with transaction.atomic():
         event = Event.objects.select_for_update().get(pk=event.pk)
@@ -242,12 +263,11 @@ def register_for_event(*, user, event: Event) -> EventRegistration:
         if (
             event.club_id is None
             and event.visibility == Event.Visibility.FRIENDS_ONLY
-            and (user is None or user.id != event.created_by_id)
+            and (
+                user is None
+                or (user.id != event.created_by_id and not are_friends(user, event.created_by))
+            )
         ):
-            # Fails closed the same way visible_events_for's friends-only
-            # branch does — until Group D's Friendship exists, only the
-            # host may join their own friends-only session. See this
-            # module's docstring.
             raise ValidationError(FRIENDS_ONLY_SESSION)
 
         existing = EventRegistration.objects.filter(user=user, event=event).first()
@@ -256,8 +276,9 @@ def register_for_event(*, user, event: Event) -> EventRegistration:
                 raise ValidationError(REMOVED_CANNOT_REREGISTER)
             if existing.status in _OPEN_STATUSES:
                 raise ValidationError(ALREADY_REGISTERED)
-            # cancelled or completed: falls through and reuses this row —
-            # the unique (user, event) constraint allows no other way.
+            # cancelled, completed, or invited: falls through and reuses
+            # this row — the unique (user, event) constraint allows no
+            # other way.
 
         registered_count = EventRegistration.objects.filter(
             event=event, status=EventRegistration.Status.REGISTERED
@@ -489,10 +510,9 @@ def session_counts_for_building(building) -> dict:
     now" is a session currently in progress (``start_time <= now <
     end_time``); "coming up" is one that hasn't started yet. A session that
     has already ended counts toward neither. Aggregate counts only — no
-    names; see ``docs/pipeline/group-a/07-phase14-group-a-plan.md`` section
-    3 for ``studying_friends_at_building``, the names-reveal half, blocked
-    on Group D's ``Friendship``. Phase 16's bookable study rooms would add
-    to "studying now" too, once that model exists — it doesn't yet.
+    names; ``studying_friends_at_building`` is the names-reveal half for a
+    signed-in viewer. Phase 16's bookable study rooms would add to
+    "studying now" too, once that model exists — it doesn't yet.
     """
     now = timezone.now()
     registered = EventRegistration.objects.filter(
@@ -504,6 +524,110 @@ def session_counts_for_building(building) -> dict:
     studying_now = sum(1 for r in registered if r.event.start_time <= now < r.event.end_time)
     coming_up = sum(1 for r in registered if r.event.start_time > now)
     return {"studying_now": studying_now, "coming_up": coming_up}
+
+
+def visible_checked_in_attendees(viewer, event: Event):
+    """Registrations (status=registered) for ``event`` whose user the
+    viewer may see by name: themselves, or a friend — and only once the
+    viewer has their own registered row for this same event. Returns an
+    empty queryset for a viewer with no registration, regardless of who
+    else is registered.
+    """
+    registered = EventRegistration.objects.filter(
+        event=event, status=EventRegistration.Status.REGISTERED
+    ).select_related("user")
+    if viewer is None or not getattr(viewer, "is_authenticated", False):
+        return registered.none()
+    if not registered.filter(user=viewer).exists():
+        return registered.none()
+    return registered.filter(Q(user=viewer) | Q(user_id__in=friend_ids_of(viewer)))
+
+
+def studying_friends_at_building(viewer, building):
+    """Friends of ``viewer`` currently checked in (registered, session in
+    progress) at this building. Names only — the aggregate counts in
+    ``session_counts_for_building`` already cover the non-friend total.
+    """
+    if viewer is None or not getattr(viewer, "is_authenticated", False):
+        return EventRegistration.objects.none()
+    now = timezone.now()
+    return EventRegistration.objects.filter(
+        user_id__in=friend_ids_of(viewer),
+        status=EventRegistration.Status.REGISTERED,
+        event__club__isnull=True,
+        event__status=Event.Status.ACTIVE,
+        event__building=building,
+        event__start_time__lte=now,
+        event__end_time__gt=now,
+    ).select_related("user", "event")
+
+
+def _notify_session_invite(actor, event: Event, user) -> None:
+    notify(
+        user=user,
+        type="session_invite",
+        message=f"{actor.username} invited you to {event.title}.",
+        link_url=reverse("event_detail", args=[event.pk]),
+    )
+
+
+def invite_to_session(*, actor, event: Event, user) -> EventRegistration:
+    """The host invites an accepted friend to a club-less session.
+
+    Reuses a cancelled/completed row the same way ``register_for_event``
+    does. Does not consume a seat until the friend accepts.
+    """
+    if event.club_id is not None:
+        raise ValidationError(INVITE_NOT_A_SESSION)
+    if not user_can_manage_event(actor, event):
+        raise ValidationError(CANNOT_MANAGE_EVENT)
+    if user is None or getattr(user, "pk", None) == actor.pk:
+        raise ValidationError(CANNOT_INVITE_SELF)
+    if not are_friends(actor, user):
+        raise ValidationError(INVITE_NOT_A_FRIEND)
+    if event.status != Event.Status.ACTIVE:
+        raise ValidationError(EVENT_NOT_ACCEPTING_REGISTRATIONS)
+
+    existing = EventRegistration.objects.filter(user=user, event=event).first()
+    if existing is not None:
+        if existing.status == EventRegistration.Status.REMOVED_BY_OFFICER:
+            raise ValidationError(REMOVED_CANNOT_REREGISTER)
+        if existing.status in (
+            EventRegistration.Status.REGISTERED,
+            EventRegistration.Status.WAITLISTED,
+            EventRegistration.Status.INVITED,
+        ):
+            raise ValidationError(ALREADY_INVITED)
+        existing.status = EventRegistration.Status.INVITED
+        existing.waitlist_position = None
+        existing.save()
+        _notify_session_invite(actor, event, user)
+        return existing
+
+    row = EventRegistration.objects.create(
+        user=user, event=event, status=EventRegistration.Status.INVITED
+    )
+    _notify_session_invite(actor, event, user)
+    return row
+
+
+def accept_session_invite(*, actor, event: Event) -> EventRegistration:
+    """The invited student accepts and is registered (or waitlisted)."""
+    existing = EventRegistration.objects.filter(user=actor, event=event).first()
+    if existing is None or existing.status != EventRegistration.Status.INVITED:
+        raise ValidationError(NO_PENDING_INVITE)
+    return register_for_event(user=actor, event=event)
+
+
+def decline_session_invite(*, actor, event: Event) -> EventRegistration:
+    """The invited student declines. The host can invite them again later."""
+    existing = EventRegistration.objects.filter(user=actor, event=event).first()
+    if existing is None or existing.status != EventRegistration.Status.INVITED:
+        raise ValidationError(NO_PENDING_INVITE)
+    existing.status = EventRegistration.Status.CANCELLED
+    existing.waitlist_position = None
+    existing.save()
+    return existing
 
 
 def cancel_members_only_registrations_on_departure(user, club) -> None:

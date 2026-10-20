@@ -1747,6 +1747,51 @@ EVENTS = [
 ]
 
 # ---------------------------------------------------------------------------
+# Club-less study sessions (Phase 14). Times are offsets from now so one
+# session is always in progress. Keyed on title (club is always None).
+# ---------------------------------------------------------------------------
+
+STUDY_SESSIONS = [
+    {
+        "title": "ITSC 2214 midterm group",
+        "created_by": "test-0001",
+        "building": "Atkins",
+        "location_detail": "2nd floor group rooms",
+        "course_tag": "ITSC 2214",
+        "meeting_mode": "in_person",
+        "visibility": "open",
+        "start_offset_hours": -1,
+        "duration_hours": 3,
+        "capacity": 8,
+        "waitlist_cap": 3,
+        "description": "Open study group. Bring notes and questions.",
+    },
+    {
+        "title": "Friends-only calc review",
+        "created_by": "test-0001",
+        "building": "Fretwell",
+        "location_detail": "Room 118",
+        "course_tag": "MATH 1242",
+        "meeting_mode": "in_person",
+        "visibility": "friends_only",
+        "start_offset_hours": 4,
+        "duration_hours": 2,
+        "capacity": 6,
+        "waitlist_cap": 2,
+        "description": "Friends of Jordan only.",
+    },
+]
+
+SAMPLE_FRIENDSHIPS = [
+    {"requester": "test-0001", "addressee": "test-0002", "status": "accepted"},
+    {"requester": "test-0003", "addressee": "test-0001", "status": "pending"},
+]
+
+SAMPLE_SESSION_REGISTRATIONS = [
+    {"user": "test-0002", "title": "ITSC 2214 midterm group"},
+]
+
+# ---------------------------------------------------------------------------
 # Event registrations — fake, so /events/mine/ has something to show for
 # each demo account out of the box. "club"+"title" must match an EVENTS
 # entry exactly, and that entry must be "active" — seed_demo runs these

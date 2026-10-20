@@ -72,6 +72,8 @@
   {% include "resources/_theme_toggle.html" %}
 
   <div class="cc-actions">
+    <a class="cc-button cc-button--quiet" href="{% url 'friends' %}">Friends</a>
+    <a class="cc-button cc-button--quiet" href="{% url 'study' %}">Study groups</a>
     <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
     <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}">Report a problem</a>
     <form method="post" action="{% url 'logout' %}" class="cc-inline-form">

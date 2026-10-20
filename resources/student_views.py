@@ -39,6 +39,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
 from .club_pages import can_see_members
+from .events import session_counts_for_building, studying_friends_at_building
 from .favorites import favorite_ids, favorites_for, toggle_favorite
 from .models import (
     Building,
@@ -141,7 +142,13 @@ def _render_building(request, building, tip_form):
     is_favorited = False
     if request.user.is_authenticated:
         is_favorited = building.pk in favorite_ids(request.user)[Favorite.TargetType.BUILDING]
-    context = {"building": building, "resources": resources, "is_favorited": is_favorited}
+    context = {
+        "building": building,
+        "resources": resources,
+        "is_favorited": is_favorited,
+        "session_counts": session_counts_for_building(building),
+        "studying_friends": list(studying_friends_at_building(request.user, building)),
+    }
     context.update(_tip_context(request, building.tips.all(), tip_form))
     return render(request, "resources/building_detail.html", context)
 
