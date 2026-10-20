@@ -109,4 +109,8 @@ class ClubAnnouncementForm(forms.ModelForm):
     class Meta:
         model = ClubAnnouncement
         fields = ("title", "body", "audience", "pinned")
-        widgets = {"body": forms.Textarea(attrs={"rows": 4})}
+        widgets = {
+            "body": forms.Textarea(attrs={"rows": 4}),
+            # Radio, not <select>: club pages are tested to have no role picker.
+            "audience": forms.RadioSelect,
+        }
