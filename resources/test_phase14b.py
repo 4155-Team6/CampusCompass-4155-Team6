@@ -31,7 +31,14 @@ from resources.events import (
     visible_events_for,
 )
 from resources.friends import accept_friendship, request_friendship
-from resources.models import Building, Event, EventRegistration, Friendship, Notification, Resource
+from resources.models import (
+    Building,
+    Event,
+    EventRegistration,
+    Friendship,
+    Notification,
+    Resource,
+)
 
 User = get_user_model()
 _host_counter = itertools.count(1)
@@ -278,12 +285,8 @@ def test_near_me_boosts_a_resource_where_a_friend_registered_for_an_upcoming_ses
 
     origin = (float(lounge.latitude), float(lounge.longitude))
     without = {r.resource.name: r.score for r in rank_resources(*origin)}
-    with_friend = {
-        r.resource.name: r.score for r in rank_resources(*origin, viewer=viewer)
-    }
-    as_stranger = {
-        r.resource.name: r.score for r in rank_resources(*origin, viewer=stranger)
-    }
+    with_friend = {r.resource.name: r.score for r in rank_resources(*origin, viewer=viewer)}
+    as_stranger = {r.resource.name: r.score for r in rank_resources(*origin, viewer=stranger)}
 
     assert with_friend["Atkins lounge"] == pytest.approx(
         without["Atkins lounge"] + FRIEND_REGISTERED_BONUS
@@ -324,6 +327,4 @@ def test_seed_demo_creates_friendships_and_club_less_sessions():
     call_command("seed_demo")
 
     assert Friendship.objects.filter(status=Friendship.Status.ACCEPTED).exists()
-    assert Event.objects.filter(
-        club__isnull=True, event_type=Event.EventType.STUDY_GROUP
-    ).exists()
+    assert Event.objects.filter(club__isnull=True, event_type=Event.EventType.STUDY_GROUP).exists()
