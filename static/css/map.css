@@ -591,6 +591,52 @@ a.cc-link:hover {
   color: var(--ink);
 }
 
+/* Leaflet draws its zoom buttons, attribution and popup close button in fixed
+   light colours that ignore the theme (unreadable or glaring in dark mode).
+   Draw them from the tokens instead. Tiles are handled by the dark filter above;
+   the tile provider is unchanged. */
+.map-page .leaflet-bar,
+.map-page .leaflet-touch .leaflet-bar {
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 5px var(--shadow);
+}
+
+.map-page .leaflet-bar a {
+  background-color: var(--surface);
+  border-bottom-color: var(--line);
+  color: var(--ink);
+}
+
+.map-page .leaflet-bar a:hover,
+.map-page .leaflet-bar a:focus-visible {
+  background-color: var(--surface-2);
+  color: var(--ink);
+}
+
+.map-page .leaflet-bar a.leaflet-disabled {
+  background-color: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.map-page .leaflet-control-attribution {
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.map-page .leaflet-control-attribution a {
+  color: var(--accent);
+}
+
+.map-page .leaflet-container a.leaflet-popup-close-button {
+  color: var(--ink-3);
+}
+
+.map-page .leaflet-container a.leaflet-popup-close-button:hover,
+.map-page .leaflet-container a.leaflet-popup-close-button:focus-visible {
+  background: transparent;
+  color: var(--ink);
+}
+
 /* ---- phones: full-screen map, floating controls, bottom sheet ---- */
 
 @media (max-width: 720px) {

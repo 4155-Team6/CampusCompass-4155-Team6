@@ -182,3 +182,42 @@ def test_the_only_hard_coded_colour_left_is_white_on_the_fixed_tip_fills():
 )
 def test_text_on_fills_that_lighten_in_dark_mode_uses_the_token(css, selector, expected):
     assert expected in rule(css, selector)
+
+
+# --- Leaflet chrome ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "selector,declarations",
+    [
+        (".map-page .leaflet-bar a", ["background-color: var(--surface);", "color: var(--ink);"]),
+        (
+            ".map-page .leaflet-bar a.leaflet-disabled",
+            ["background-color: var(--surface-2);", "color: var(--ink-3);"],
+        ),
+        (
+            ".map-page .leaflet-control-attribution",
+            ["background: var(--surface);", "color: var(--ink-2);"],
+        ),
+        (".map-page .leaflet-control-attribution a", ["color: var(--accent);"]),
+        (
+            ".map-page .leaflet-container a.leaflet-popup-close-button",
+            ["color: var(--ink-3);"],
+        ),
+        (
+            ".map-page .leaflet-popup-content-wrapper,\n.map-page .leaflet-popup-tip",
+            ["background: var(--surface);", "color: var(--ink);"],
+        ),
+    ],
+)
+def test_leaflet_controls_attribution_and_popups_are_drawn_from_tokens(selector, declarations):
+    body = rule(MAP, selector)
+    for declaration in declarations:
+        assert declaration in body, (selector, declaration)
+
+
+def test_the_tile_provider_is_unchanged_and_tiles_are_darkened_for_dark_mode():
+    # Leaflet and the OSM tile URL are loaded by the map template, not touched here.
+    template = (ROOT / "resources" / "templates" / "resources" / "map.html").read_text("utf-8")
+    assert "unpkg.com/leaflet@1.9.4" in template
+    assert "invert(1)" in MAP and ".leaflet-tile-pane" in MAP
