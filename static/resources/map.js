@@ -268,6 +268,28 @@
     );
   }
 
+  /**
+   * Directions links (Phase 12 task 1): walking directions in Google Maps and
+   * Apple Maps from the user's current location, taken from the payload's
+   * `directions` key. Returns null (no button) when a place has none. Both are
+   * real links that open in a new tab; the platform's own app comes first.
+   */
+  function directionsLinks(place) {
+    var d = place && place.directions;
+    if (!d || !/^https:\/\//.test(d.google || "") || !/^https:\/\//.test(d.apple || "")) return null;
+    function link(url, label) {
+      return el("a", { className: "cc-link", href: url, target: "_blank", rel: "noopener" }, [label]);
+    }
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent || "");
+    return el(
+      "span",
+      { className: "cc-directions" },
+      ios
+        ? [link(d.apple, "Directions · Apple Maps"), " ", link(d.google, "Google Maps")]
+        : [link(d.google, "Directions · Google Maps"), " ", link(d.apple, "Apple Maps")]
+    );
+  }
+
   /** "N active tips" for a resource popup or building panel (Phase 10 task 8). */
   function tipSummary(place) {
     return el("p", { className: "cc-meta" }, [tipCountText(place.tip_count)]);
@@ -437,6 +459,7 @@
           ]),
           starShell("resource", r.id),
         ]),
+        directionsLinks(r),
         reportLink("resource", r.id),
       ]);
     });
@@ -765,6 +788,7 @@
       b.hours ? el("p", { className: "cc-meta cc-meta--muted" }, [b.hours]) : null,
       b.description ? el("p", { className: "cc-meta cc-meta--muted" }, [b.description]) : null,
       tipSummary(b),
+      directionsLinks(b),
       el("h3", { className: "cc-group-label" }, ["Inside (" + inside.length + ")"]),
     ];
 
@@ -825,6 +849,7 @@
       ]),
       el("p", { className: "cc-meta" }, [meta]),
       p.rate_details ? el("p", { className: "cc-meta cc-meta--muted" }, [p.rate_details]) : null,
+      directionsLinks(p),
       reportLink("parking", p.id),
     ];
     setSheet(nodes);
@@ -1210,6 +1235,7 @@
         el("button", { type: "button", className: "cc-link", onclick: function () { focusResource(r); } }, [
           "Show on map",
         ]),
+        directionsLinks(result),
       ]),
     ]);
   }

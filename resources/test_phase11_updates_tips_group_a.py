@@ -108,10 +108,6 @@ def test_there_is_exactly_one_read_state_field():
 
 
 @pytest.mark.django_db
-@pytest.mark.skip(
-    reason="Pending Group B: student_views.notifications_view must call updates_for "
-    "(the wiring edit is deferred while group-b/phase10-tips-ui rewrites that file)."
-)
 def test_notifications_view_lists_only_updates_and_still_resets_seen_at(client):
     user = make_user()
     for kind in ("waitlist", "event_cancelled", "club_approved"):

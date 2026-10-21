@@ -1,0 +1,15 @@
+{% comment %}
+  Directions button (Phase 12 task 1). Expects ``directions`` (``{google, apple}``
+  from resources.directions.directions_for; falsy hides the button) and
+  ``apple_first`` (iOS). Both are real links that open the maps app in walking
+  mode, from the user's current location, in a new tab. No API key.
+{% endcomment %}
+{% if directions %}
+  {% if apple_first %}
+    <a class="cc-button cc-button--quiet" href="{{ directions.apple }}" target="_blank" rel="noopener">Directions · Apple Maps</a>
+    <a class="cc-button cc-button--quiet" href="{{ directions.google }}" target="_blank" rel="noopener">Google Maps</a>
+  {% else %}
+    <a class="cc-button cc-button--quiet" href="{{ directions.google }}" target="_blank" rel="noopener">Directions · Google Maps</a>
+    <a class="cc-button cc-button--quiet" href="{{ directions.apple }}" target="_blank" rel="noopener">Apple Maps</a>
+  {% endif %}
+{% endif %}

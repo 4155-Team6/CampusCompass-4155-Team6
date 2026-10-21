@@ -5,6 +5,7 @@ purpose so Google Maps and Apple Maps start from the user's current location.
 No API key, routing service or user identifier is involved.
 """
 
+import re
 from decimal import Decimal, InvalidOperation
 from typing import NamedTuple
 
@@ -54,3 +55,28 @@ def directions_url(lat, lng) -> DirectionsUrls:
         ),
         apple=f"https://maps.apple.com/?daddr={lat_text},{lng_text}&dirflg=w",
     )
+
+
+def directions_for(place) -> dict | None:
+    """``directions_url`` for any object with ``latitude`` and ``longitude`` (a
+    Building, Resource or ParkingFacility), as the ``{"google", "apple"}`` dict
+    the templates use. None when the place has no usable coordinates, which hides
+    the Directions button.
+    """
+    try:
+        return directions_url(place.latitude, place.longitude)._asdict()
+    except ValueError:
+        # Expected and handled: without valid destination coordinates there is
+        # nothing to hand to a maps app, so the page simply shows no button.
+        return None
+
+
+_IOS_USER_AGENT = re.compile(r"iPhone|iPad|iPod")
+
+
+def prefers_apple_maps(user_agent: str | None) -> bool:
+    """True for an iOS browser, where Apple Maps should come first. Android and
+    desktop get Google Maps first. Both links are always offered; this only
+    orders them (Phase 12 acceptance: iOS opens Apple Maps, others Google Maps).
+    """
+    return bool(_IOS_USER_AGENT.search(user_agent or ""))

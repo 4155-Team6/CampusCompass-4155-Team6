@@ -68,6 +68,7 @@
   </section>
 
   <div class="cc-actions">
+    {% include "resources/_directions.html" %}
     <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type=building&amp;target_id={{ building.pk }}">Report a problem</a>
     <a class="cc-button cc-button--quiet" href="{% url 'map' %}">Back to map</a>
   </div>
