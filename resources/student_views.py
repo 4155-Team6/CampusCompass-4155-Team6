@@ -46,11 +46,11 @@ from .models import (
     Club,
     ClubMembership,
     Favorite,
-    Notification,
     NotificationState,
     Resource,
     Tip,
 )
+from .notifications import updates_for
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
 from .student_forms import TipForm
 from .tip_display import tips_for_page
@@ -318,7 +318,8 @@ def notifications_view(request):
     have a side effect) resets ``NotificationState.notifications_seen_at``
     to now, clearing the bell's unread badge (feature/notification-badge;
     ``notification_extras.unread_notification_count`` reads it). This
-    page itself still shows every notification regardless of read state —
+    page lists the user's Updates (``notifications.updates_for``: every
+    notification except tips, Phase 11 task 7) regardless of read state —
     only the badge count changes.
 
     "Load older" is a plain link rather than that plan's auto-loading
@@ -331,7 +332,7 @@ def notifications_view(request):
         NotificationState.objects.update_or_create(
             user=request.user, defaults={"notifications_seen_at": timezone.now()}
         )
-    notifications = Notification.objects.filter(user=request.user).order_by("-created_at", "-id")
+    notifications = updates_for(request.user).order_by("-created_at", "-id")
     before = request.GET.get("before")
     if before and before.isdigit():
         # A composite (created_at, id) cursor, matching the -created_at, -id
