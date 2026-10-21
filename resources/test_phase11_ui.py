@@ -128,11 +128,13 @@ def test_theme_js_remembers_the_choice_and_sets_data_theme():
 @pytest.mark.parametrize("css", ["css/site.css", "css/map.css"])
 def test_dark_tokens_follow_the_toggle_and_the_device_setting(css):
     source = _static(css)
-    # The device setting applies unless the toggle chose light...
-    assert ':root:not([data-theme="light"])' in source
-    # ...and the toggle's dark choice applies whatever the device says.
+    # The device setting applies only while <html> has no data-theme at all
+    # ("Match device" is no attribute)...
+    assert ":root:not([data-theme])" in source
+    # ...and the dark choice applies whatever the device says. The shared dark
+    # tokens live in site.css (checked against docs/redesign/cc.css in
+    # test_phase19a_theme_tokens.py); map.css only adds the map's own.
     assert ':root[data-theme="dark"]' in source
-    assert "--surface: #1c1f1d;" in source
 
 
 # --- Task 2: month / week / list ------------------------------------------------
