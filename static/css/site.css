@@ -667,7 +667,7 @@ main {
   padding: 0 0.25rem;
   border-radius: 999px;
   background: var(--warn);
-  color: #fff;
+  color: var(--on-warn);
   font-size: 0.65rem;
   font-weight: 700;
   line-height: 1.1rem;
@@ -823,7 +823,7 @@ a.cc-chip {
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
   background: var(--tip-color, var(--ink-2));
-  color: #fff;
+  color: #fff; /* fixed --tip-* fill in both themes */
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;

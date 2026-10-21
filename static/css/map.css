@@ -506,7 +506,7 @@ a.cc-link:hover {
   height: 100%;
   border-radius: 50%;
   background: var(--pin, var(--ink-2));
-  color: #fff;
+  color: var(--accent-ink);
   box-shadow: 0 0 0 2px var(--surface), 0 1px 4px rgb(0 0 0 / 35%);
 }
 
@@ -523,13 +523,13 @@ a.cc-link:hover {
 
 .cc-pin--parking {
   background: var(--park);
-  color: #fff;
+  color: var(--accent-ink);
   border-radius: 0.45rem;
 }
 
 .cc-pin--event {
   background: var(--event);
-  color: #fff;
+  color: var(--accent-ink);
 }
 
 .cc-marker--selected .cc-pin--building,
@@ -546,7 +546,7 @@ a.cc-link:hover {
   padding: 0 0.3rem;
   border-radius: 999px;
   background: var(--warn);
-  color: #fff;
+  color: var(--on-warn);
   font-size: 0.72rem;
   font-weight: 700;
   line-height: 1.25rem;
@@ -567,7 +567,7 @@ a.cc-link:hover {
   padding: 0 0.25rem;
   border-radius: 999px;
   background: var(--tip-color, var(--ink-2));
-  color: #fff;
+  color: #fff; /* fixed --tip-* fill in both themes */
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1.1rem;
