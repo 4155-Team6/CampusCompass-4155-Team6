@@ -41,6 +41,7 @@ from .models import (
     ParkingFacility,
     Report,
     Resource,
+    Screening,
     StudentProfile,
     Tip,
     TipVote,
@@ -234,13 +235,14 @@ class ClubAdmin(admin.ModelAdmin):
     list_display = (
         "name",
         "status",
+        "category",
         "submitted_by",
         "approved_by",
         "awaiting_president_confirmation",
         "created_at",
     )
-    list_filter = ("status", "awaiting_president_confirmation")
-    search_fields = ("name", "rejection_reason")
+    list_filter = ("status", "category", "awaiting_president_confirmation")
+    search_fields = ("name", "rejection_reason", "description")
     inlines = (ClubRoleInline, ClubMembershipInline)
     readonly_fields = ("created_at",)
 
@@ -397,3 +399,11 @@ def _get_urls_with_analytics():
 
 
 admin.site.get_urls = _get_urls_with_analytics
+
+
+@admin.register(Screening)
+class ScreeningAdmin(admin.ModelAdmin):
+    list_display = ("title", "resource", "start_time", "rating", "runtime_minutes")
+    list_filter = ("resource", "rating")
+    search_fields = ("title", "synopsis", "resource__name")
+    date_hierarchy = "start_time"

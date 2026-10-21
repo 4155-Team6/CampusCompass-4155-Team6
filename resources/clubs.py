@@ -45,7 +45,7 @@ DEFAULT_CLUB_ROLES = (
         "rank": 3,
         "can_post_events": True,
         "can_post_announcements": True,
-        "can_edit_club_info": False,
+        "can_edit_club_info": True,
         "can_manage_members": False,
         "can_approve_members": False,
     },
@@ -174,6 +174,15 @@ def user_can_post_events(user, club: Club) -> bool:
         .first()
     )
     return bool(membership and membership.role and membership.role.can_post_events)
+
+
+def user_can_edit_club_info(user, club: Club) -> bool:
+    """True when ``user``'s active role on ``club`` has ``can_edit_club_info``
+    (President, Vice President, Officer and Treasurer by default; Phase 18
+    task 2). The Manage tab gates club-info edits on this."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    return user_has_club_permission(user, club, "can_edit_club_info")
 
 
 NOT_ACCEPTING_MEMBERS = "This club is not accepting members yet."

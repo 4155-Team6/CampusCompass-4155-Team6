@@ -404,8 +404,28 @@ class Club(models.Model):
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
 
+    class Category(models.TextChoices):
+        """The interest a club is browsed under (Phase 18 task 1). A club that
+        fits none, or predates the field, is ``other``."""
+
+        ACADEMIC = "academic", "Academic"
+        ARTS = "arts", "Arts"
+        CULTURAL = "cultural", "Cultural"
+        FAITH = "faith", "Faith"
+        GAMING = "gaming", "Gaming"
+        OUTDOORS = "outdoors", "Outdoors"
+        PROFESSIONAL = "professional", "Professional"
+        SERVICE = "service", "Service"
+        SOCIAL = "social", "Social"
+        SPORTS = "sports", "Sports"
+        OTHER = "other", "Other"
+
     name = models.CharField(max_length=200)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER)
+    description = models.TextField(blank=True)
+    contact_email = models.EmailField(blank=True)
+    meeting_info = models.CharField(max_length=200, blank=True)
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -451,6 +471,11 @@ class Club(models.Model):
         # cap as a normal validation error instead of an unhandled
         # SubmissionLimitExceeded escaping save().
         super().clean()
+        # Club contacts are typed in by club leaders and may end up in mailto:
+        # links, so they get the same check as building contacts.
+        problem = contact_email_problem(self.contact_email)
+        if problem:
+            raise ValidationError({"contact_email": problem})
         if self._state.adding and self.submitted_by_id:
             from resources.rate_limit import assert_can_submit
 
@@ -1009,6 +1034,15 @@ class Event(models.Model):
         blank=True,
         related_name="events",
     )
+    # The specific place within a building (a study room, the theater) when there
+    # is one (Phase 18 task 4). Deleting the resource keeps the event.
+    resource = models.ForeignKey(
+        Resource,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="events",
+    )
     location_detail = models.CharField(max_length=200, blank=True)
     start_time = models.DateTimeField()
     end_time = models.DateTimeField()
@@ -1241,3 +1275,33 @@ class CalendarPeriod(models.Model):
         super().clean()
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValidationError({"end_date": CALENDAR_PERIOD_END_BEFORE_START})
+
+
+class Screening(models.Model):
+    """One showtime at a resource, such as a film at the Student Union Theater
+    (Phase 18 task 5). A separate model rather than events, so 40-plus showtimes
+    do not flood the Events tab (plan, Revision 3.1 open decisions).
+
+    ``(resource, title, start_time)`` is unique: loading the schedule twice must
+    not double a showtime. Deleting the resource deletes its showtimes.
+    """
+
+    resource = models.ForeignKey(Resource, on_delete=models.CASCADE, related_name="screenings")
+    title = models.CharField(max_length=200)
+    rating = models.CharField(max_length=10, blank=True)
+    runtime_minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)]
+    )
+    synopsis = models.TextField(blank=True)
+    start_time = models.DateTimeField()
+
+    class Meta:
+        ordering = ["start_time", "title"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["resource", "title", "start_time"], name="screening_showtime_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} at {self.resource.name}, {self.start_time:%Y-%m-%d %H:%M}"

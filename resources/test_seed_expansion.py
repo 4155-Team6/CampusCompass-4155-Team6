@@ -171,9 +171,6 @@ class SeedExpansionTests(TestCase):
         assert max(sizes) >= 20
         assert ClubMembership.objects.filter(status=ClubMembership.Status.REQUESTED).count() >= 20
 
-    @pytest.mark.skipif(
-        not has_field(Club, "category"), reason="Club.category not built yet (story X.4)"
-    )
     def test_every_category_has_a_club(self):
         used = set(Club.objects.values_list("category", flat=True))
         assert used >= {value for value, _ in Club.Category.choices}
