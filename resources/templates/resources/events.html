@@ -199,7 +199,7 @@
                         <span class="cc-cal-date"{% if day.is_today %} aria-current="date"{% endif %}>{{ day.date.day }}</span>
                         {% for event in day.events %}
                           {% if total <= 3 or forloop.counter <= 2 %}
-                            <a class="cc-cal-event cc-cal-event--{{ event.event_type }}{% if event.status == 'cancelled' %} cc-cal-event--cancelled{% endif %}{% if event.end_time < now %} cc-cal-event--past{% endif %}" href="{% url 'event_detail' event.pk %}"><span>{{ event.start_time|date:"g:i" }}{{ event.start_time|date:"a"|slice:":1" }}</span> {{ event.title }}</a>
+                            <a class="cc-cal-event cc-cal-event--{{ event.event_type }}{% if event.status == 'cancelled' %} cc-cal-event--cancelled{% endif %}{% if event.end_time < now %} cc-cal-event--past{% endif %}" href="{% url 'event_detail' event.pk %}"><span>{{ event.start_time|date:"g:i" }}{{ event.start_time|date:"a"|slice:":1" }}</span> <span class="cc-cal-title">{{ event.title }}</span></a>
                           {% endif %}
                         {% endfor %}
                         {% if total > 3 %}

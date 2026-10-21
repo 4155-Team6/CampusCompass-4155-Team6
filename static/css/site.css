@@ -897,7 +897,7 @@ main {
 .cc-switch a {
   display: inline-flex;
   align-items: center;
-  min-height: 2.5rem;
+  min-height: 2.75rem; /* 44px tap target (Phase 19d) */
   padding: 0 0.9rem;
   border-radius: 7px;
   color: var(--ink-2);
@@ -1061,7 +1061,7 @@ a.cc-chip {
   outline-offset: -2px;
 }
 
-.cc-browse-narrow {
+.cc-rail-searchrow .cc-browse-narrow {
   display: none;
 }
 
@@ -1069,6 +1069,7 @@ a.cc-chip {
 
 .cc-events-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* else the month grid's min-width stretches the page */
   gap: 1rem;
 }
 
@@ -1626,10 +1627,17 @@ a.cc-chip {
   white-space: nowrap;
 }
 
-.cc-cal-event span {
+.cc-cal-event > span:first-child {
   flex: none;
   color: var(--ink-3);
   font-weight: 500;
+}
+
+/* A flex container cannot ellipsize its own text, so the title is its own box. */
+.cc-cal-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cc-cal-event:hover {
@@ -1732,11 +1740,11 @@ a.cc-chip {
 }
 
 @media (max-width: 759px) {
-  .cc-browse-wide {
+  .cc-events-actions .cc-browse-wide {
     display: none;
   }
 
-  .cc-browse-narrow {
+  .cc-rail-searchrow .cc-browse-narrow {
     display: inline-flex;
   }
 
@@ -1765,7 +1773,7 @@ a.cc-chip {
     min-height: 2.75rem;
   }
 
-  .cc-cal-event span {
+  .cc-cal-event > span:first-child {
     display: none;
   }
 }
