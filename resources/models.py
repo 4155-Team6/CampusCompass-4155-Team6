@@ -404,8 +404,28 @@ class Club(models.Model):
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
 
+    class Category(models.TextChoices):
+        """The interest a club is browsed under (Phase 18 task 1). A club that
+        fits none, or predates the field, is ``other``."""
+
+        ACADEMIC = "academic", "Academic"
+        ARTS = "arts", "Arts"
+        CULTURAL = "cultural", "Cultural"
+        FAITH = "faith", "Faith"
+        GAMING = "gaming", "Gaming"
+        OUTDOORS = "outdoors", "Outdoors"
+        PROFESSIONAL = "professional", "Professional"
+        SERVICE = "service", "Service"
+        SOCIAL = "social", "Social"
+        SPORTS = "sports", "Sports"
+        OTHER = "other", "Other"
+
     name = models.CharField(max_length=200)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER)
+    description = models.TextField(blank=True)
+    contact_email = models.EmailField(blank=True)
+    meeting_info = models.CharField(max_length=200, blank=True)
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -451,6 +471,11 @@ class Club(models.Model):
         # cap as a normal validation error instead of an unhandled
         # SubmissionLimitExceeded escaping save().
         super().clean()
+        # Club contacts are typed in by club leaders and may end up in mailto:
+        # links, so they get the same check as building contacts.
+        problem = contact_email_problem(self.contact_email)
+        if problem:
+            raise ValidationError({"contact_email": problem})
         if self._state.adding and self.submitted_by_id:
             from resources.rate_limit import assert_can_submit
 

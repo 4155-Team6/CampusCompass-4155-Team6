@@ -234,13 +234,14 @@ class ClubAdmin(admin.ModelAdmin):
     list_display = (
         "name",
         "status",
+        "category",
         "submitted_by",
         "approved_by",
         "awaiting_president_confirmation",
         "created_at",
     )
-    list_filter = ("status", "awaiting_president_confirmation")
-    search_fields = ("name", "rejection_reason")
+    list_filter = ("status", "category", "awaiting_president_confirmation")
+    search_fields = ("name", "rejection_reason", "description")
     inlines = (ClubRoleInline, ClubMembershipInline)
     readonly_fields = ("created_at",)
 
