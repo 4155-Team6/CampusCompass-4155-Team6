@@ -59,7 +59,7 @@
   /* Height of the site nav: the top bar on wide screens and the bottom tab
      bar on phones (plus the phone's safe-area inset). map.css sizes the map
      from this, so the tab bar never covers the bottom sheet or map controls. */
-  --cc-nav-height: 3.5rem;
+  --cc-nav-height: 3.75rem;
   color-scheme: light;
 }
 
@@ -160,7 +160,7 @@ main {
   padding: 2rem;
 }
 
-/* ---- site nav: top bar on wide screens ---- */
+/* ---- site nav: top bar on wide screens (Phase 19b, docs/redesign/cc.css .top/.nav) ---- */
 
 .cc-nav {
   position: sticky;
@@ -168,50 +168,67 @@ main {
   z-index: 1000; /* above Leaflet's panes and controls */
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 2px;
   height: var(--cc-nav-height);
-  padding: 0 1rem;
+  /* The right padding leaves room for the fixed bell. */
+  padding: 0 4.5rem 0 1.75rem;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
 .cc-nav-brand {
-  margin-right: auto;
-  color: var(--ink);
-  font-weight: 650;
-  text-decoration: none;
-}
-
-/* Beside the brand, not one of the four tabs — same reasoning as the bell. */
-.cc-clubs-link {
-  color: var(--ink-2);
-  font-size: 0.85rem;
-  text-decoration: none;
-}
-
-.cc-clubs-link:hover,
-.cc-clubs-link[aria-current="page"] {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-right: 0.9rem;
   color: var(--accent);
+  font-size: 1.06rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cc-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-logo svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .cc-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.7rem;
-  border: 0;
-  border-radius: 0.5rem;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   background: transparent;
   color: var(--ink-2);
   font: inherit;
-  font-size: 0.9rem;
+  font-weight: 560;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .cc-tab svg {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
   fill: none;
   stroke: currentColor;
@@ -230,14 +247,23 @@ main {
   font-weight: 600;
 }
 
-.cc-tab:focus-visible {
+.cc-tab:focus-visible,
+.cc-nav-brand:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* ---- site nav: bottom tab bar on phones ---- */
+/* ---- site nav: bottom tab bar on phones (under 760px) ---- */
 
-@media (max-width: 720px) {
+.cc-tabbar {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  :root {
+    --cc-nav-height: 4rem; /* the bottom bar; map.css sizes the map from this */
+  }
+
   body {
     padding-bottom: calc(var(--cc-nav-height) + env(safe-area-inset-bottom));
   }
@@ -247,41 +273,44 @@ main {
   }
 
   .cc-nav {
-    position: fixed;
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: calc(var(--cc-nav-height) + env(safe-area-inset-bottom));
-    padding: 0 0 env(safe-area-inset-bottom);
-    gap: 0;
-    border-top: 1px solid var(--line);
-    border-bottom: 0;
-  }
-
-  .cc-nav-brand,
-  .cc-clubs-link {
     display: none;
   }
 
-  .cc-nav > .cc-tab {
-    flex: 1;
-    height: 100%;
+  .cc-tabbar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1000;
+    display: flex;
+    height: calc(var(--cc-nav-height) + env(safe-area-inset-bottom));
+    padding: 0 0 env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
   }
 
-  .cc-tab {
+  .cc-tabbar .cc-tab {
+    flex: 1;
     flex-direction: column;
     justify-content: center;
-    gap: 0.15rem;
-    width: 100%;
+    gap: 3px;
     height: 100%;
     padding: 0;
+    border: 0;
     border-radius: 0;
+    color: var(--ink-3);
     font-size: 0.7rem;
+    font-weight: 600;
   }
 
-  .cc-tab[aria-current="page"] {
+  .cc-tabbar .cc-tab svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .cc-tabbar .cc-tab[aria-current="page"] {
     background: transparent;
+    color: var(--accent);
   }
 }
 
@@ -642,35 +671,37 @@ main {
   font-size: 0.8rem;
 }
 
-/* The bell is a sibling of the nav, not one of its tabs. Wide screens: it
-   sits in the top bar's right end, and the nav leaves room for it. */
+/* The bell is a sibling of the navs, not one of their links. Wide screens: it
+   sits in the top bar's right end (the nav leaves room for it). */
 .cc-bell {
   position: fixed;
-  top: calc((var(--cc-nav-height) - 2.25rem) / 2);
-  right: 0.75rem;
+  top: calc((var(--cc-nav-height) - 2.4rem) / 2);
+  right: 1.75rem;
   z-index: 1001; /* just above the nav */
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 50%;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
   color: var(--ink-2);
 }
 
 .cc-bell-badge {
   position: absolute;
-  top: 0.1rem;
-  right: 0.1rem;
-  min-width: 1.1rem;
-  height: 1.1rem;
-  padding: 0 0.25rem;
-  border-radius: 999px;
+  top: -6px;
+  right: -6px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
   background: var(--warn);
   color: var(--on-warn);
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  line-height: 1.1rem;
+  line-height: 19px;
   text-align: center;
   box-shadow: 0 0 0 2px var(--surface);
 }
@@ -686,24 +717,12 @@ main {
   outline-offset: 2px;
 }
 
-.cc-bell + .cc-nav {
-  padding-right: 3.5rem;
-}
-
-/* Phones: the nav is the bottom tab bar, so the bell floats top-right. */
-@media (max-width: 720px) {
+/* Phones: the top bar is gone (the tab bar is at the bottom), so the bell floats top-right. */
+@media (max-width: 759px) {
   .cc-bell {
     top: max(0.6rem, env(safe-area-inset-top));
     right: 0.6rem;
-    width: 2.5rem;
-    height: 2.5rem;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
-  }
-
-  .cc-bell + .cc-nav {
-    padding-right: 0;
+    box-shadow: 0 2px 8px var(--shadow);
   }
 
   body:not(.map-page) .cc-bell ~ main {
@@ -959,7 +978,7 @@ a.cc-chip {
   font-weight: 600;
 }
 
-@media (min-width: 721px) {
+@media (min-width: 760px) {
   .cc-events--auto .cc-event-month {
     display: block;
   }

@@ -255,20 +255,3 @@ def test_building_page_shows_studying_counts_and_friend_names(client):
     content = client.get(reverse("building_detail", args=[building.pk])).content.decode()
     assert "1 studying now" in content
     assert "friend" in content
-
-
-@pytest.mark.django_db
-@_PLAIN_STATIC_STORAGE
-def test_nav_keeps_four_tabs_and_adds_muted_study_and_friends_links(client):
-    student = _user("nav-student")
-    content = client.get(reverse("events")).content.decode()
-    nav = _nav(content)
-    assert nav.count('class="cc-tab"') == 4
-    assert reverse("study") in nav
-    assert reverse("friends") not in nav
-
-    client.force_login(student)
-    signed_in = _nav(client.get(reverse("events")).content.decode())
-    assert signed_in.count('class="cc-tab"') == 4
-    assert reverse("study") in signed_in
-    assert reverse("friends") in signed_in

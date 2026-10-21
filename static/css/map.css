@@ -639,7 +639,7 @@ a.cc-link:hover {
 
 /* ---- phones: full-screen map, floating controls, bottom sheet ---- */
 
-@media (max-width: 720px) {
+@media (max-width: 759px) {
   /* The site nav is a fixed bottom tab bar here, so the map stops above it
      and the bottom sheet and Near me button (both inside .cc-app) are never
      covered. site.css pads the body by the same amount. */

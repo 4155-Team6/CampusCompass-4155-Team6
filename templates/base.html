@@ -45,59 +45,51 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
   {% comment %}
-    Site nav (Phase 5A, Group B): a top bar above 720px, a bottom tab bar
-    below it (static/css/site.css). The four tabs follow the design
-    reference: Explore (Phase 11 task 1; was "Map"), Events, Saved,
-    Profile. Signing in and out lives on the
-    Profile page, not in the nav (owner decision). Its height is the one
-    --cc-nav-height custom property, which map.css also uses to keep the
-    map, bottom sheet and Near me button clear of it.
-    The notification bell sits next to the nav, not in it (the nav keeps
-    exactly four tabs), and only shows when signed in. It sits in the top
-    bar's right end on wide screens and floats top-right on phones.
-    The unread badge (feature/notification-badge) counts notifications
-    newer than NotificationState.notifications_seen_at, reset when the
-    bell page itself is opened (resources.student_views.notifications_view) —
-    read-only here (notification_extras.unread_notification_count), never
-    written from a GET on every page.
-    The Clubs link (feature/club-nav-and-search) is the same idea: a
-    small, muted link beside the brand, not a fifth tab. Study and (when
-    signed in) Friends sit next to it for the same reason. On phones those
-    links are dropped rather than squeezed into the bottom bar's four
-    equal slots — they stay reachable through Events, Profile and the
-    homepage.
+    Site nav (Phase 5A, redesigned in Phase 19b to docs/redesign/Main.dc.html).
+    Two navs, one visible at a time (site.css, breakpoint 760px):
+      - .cc-nav, the top bar on wide screens: the compass-tile brand, then
+        Explore, Clubs, Events, Study groups, Saved, Profile, each with an icon.
+      - .cc-tabbar, the fixed bottom bar on phones: Explore, Events, Clubs,
+        Saved, Profile. Six links do not fit; Study groups is reached from the
+        "Events | Study groups" switch at the top of the Events and Study pages.
+    Friends is not in the nav: it is a link on the Study groups page.
+    Every link is a real <a href>; the current page has aria-current="page".
+    Signing in and out lives on the Profile page, not here (owner decision).
+    The bell is a sibling of the navs (fixed top-right on wide screens, floating
+    on phones) and only shows when signed in. Its badge counts Updates newer than
+    NotificationState.notifications_seen_at, reset when the bell page is opened
+    (resources.student_views.notifications_view); it is read-only here
+    (notification_extras.unread_notification_count), never written from a GET on
+    every page. The nav's height is the one --cc-nav-height custom property,
+    which map.css also uses to keep the map, bottom sheet and Near me button
+    clear of it.
   {% endcomment %}
   {% with current=request.resolver_match.url_name unread=user|unread_notification_count %}
+  <nav class="cc-nav" aria-label="Main">
+    <a class="cc-nav-brand" href="{% url 'landing' %}">
+      <span class="cc-logo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>
+      Campus Compass
+    </a>
+    <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="explore" %}<span>Explore</span></a>
+    <a class="cc-tab" href="{% url 'club_list' %}"{% if current == "club_list" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="clubs" %}<span>Clubs</span></a>
+    <a class="cc-tab" href="{% url 'events' %}"{% if current == "events" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="events" %}<span>Events</span></a>
+    <a class="cc-tab" href="{% url 'study' %}"{% if current == "study" or current == "session_create" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="study" %}<span>Study groups</span></a>
+    <a class="cc-tab" href="{% url 'saved' %}"{% if current == "saved" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="saved" %}<span>Saved</span></a>
+    <a class="cc-tab" href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="profile" %}<span>Profile</span></a>
+  </nav>
+  <nav class="cc-tabbar" aria-label="Tab bar">
+    <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="explore" %}<span>Explore</span></a>
+    <a class="cc-tab" href="{% url 'events' %}"{% if current == "events" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="events" %}<span>Events</span></a>
+    <a class="cc-tab" href="{% url 'club_list' %}"{% if current == "club_list" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="clubs" %}<span>Clubs</span></a>
+    <a class="cc-tab" href="{% url 'saved' %}"{% if current == "saved" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="saved" %}<span>Saved</span></a>
+    <a class="cc-tab" href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="profile" %}<span>Profile</span></a>
+  </nav>
   {% if user.is_authenticated %}
   <a class="cc-bell" href="{% url 'notifications' %}" aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}"{% if current == "notifications" %} aria-current="page"{% endif %}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
     {% if unread %}<span class="cc-bell-badge">{{ unread }}</span>{% endif %}
   </a>
   {% endif %}
-  <nav class="cc-nav" aria-label="Main">
-    <a class="cc-nav-brand" href="{% url 'landing' %}">Campus Compass</a>
-    <a class="cc-clubs-link" href="{% url 'club_list' %}"{% if current == "club_list" %} aria-current="page"{% endif %}>Clubs</a>
-    <a class="cc-clubs-link" href="{% url 'study' %}"{% if current == "study" or current == "session_create" %} aria-current="page"{% endif %}>Study</a>
-    {% if user.is_authenticated %}
-    <a class="cc-clubs-link" href="{% url 'friends' %}"{% if current == "friends" %} aria-current="page"{% endif %}>Friends</a>
-    {% endif %}
-    <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>
-      <span>Explore</span>
-    </a>
-    <a class="cc-tab" href="{% url 'events' %}"{% if current == "events" %} aria-current="page"{% endif %}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-      <span>Events</span>
-    </a>
-    <a class="cc-tab" href="{% url 'saved' %}"{% if current == "saved" %} aria-current="page"{% endif %}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>
-      <span>Saved</span>
-    </a>
-    <a class="cc-tab" href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-      <span>Profile</span>
-    </a>
-  </nav>
   {% endwith %}
   <main>
     {% if messages %}
