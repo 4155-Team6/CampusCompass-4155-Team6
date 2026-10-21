@@ -39,7 +39,11 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
 from .club_pages import can_see_members
-from .events import session_counts_for_building, studying_friends_at_building
+from .events import (
+    session_counts_for_building,
+    studying_friends_at_building,
+    upcoming_events_at_resource,
+)
 from .favorites import favorite_ids, favorites_for, toggle_favorite
 from .models import (
     Building,
@@ -159,6 +163,7 @@ def _render_resource(request, resource, tip_form):
         is_favorited = resource.pk in favorite_ids(request.user)[Favorite.TargetType.RESOURCE]
     context = {"resource": resource, "is_favorited": is_favorited}
     context.update(_tip_context(request, resource.tip_set.all(), tip_form))
+    context["upcoming_events"] = upcoming_events_at_resource(request.user, resource)
     return render(request, "resources/resource_detail.html", context)
 
 

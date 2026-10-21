@@ -1034,6 +1034,15 @@ class Event(models.Model):
         blank=True,
         related_name="events",
     )
+    # The specific place within a building (a study room, the theater) when there
+    # is one (Phase 18 task 4). Deleting the resource keeps the event.
+    resource = models.ForeignKey(
+        Resource,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="events",
+    )
     location_detail = models.CharField(max_length=200, blank=True)
     start_time = models.DateTimeField()
     end_time = models.DateTimeField()

@@ -172,6 +172,22 @@ def upcoming_events_for(user, *, now=None):
     return visible_events_for(user).filter(status=Event.Status.ACTIVE, end_time__gte=now)
 
 
+RESOURCE_EVENTS_SHOWN = 10
+
+
+def upcoming_events_at_resource(user, resource, *, now=None, limit=RESOURCE_EVENTS_SHOWN):
+    """The next events held at ``resource`` that ``user`` may see, soonest first
+    (Phase 18 task 4): ``upcoming_events_for`` narrowed to ``Event.resource``, so
+    the same visibility rules apply (members-only and friends-only events stay
+    hidden from people who could not open them). At most ``limit``; a list, so a
+    template can loop over it without another query."""
+    return list(
+        upcoming_events_for(user, now=now)
+        .filter(resource=resource)
+        .order_by("start_time", "id")[:limit]
+    )
+
+
 def study_sessions_for(
     user,
     *,
