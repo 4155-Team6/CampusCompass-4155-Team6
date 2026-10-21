@@ -77,7 +77,7 @@ def test_changing_a_chip_rerenders_near_me_without_refetching():
 
 def test_near_me_results_are_filtered_by_the_active_chips():
     code = _map_js_code()
-    render = code[code.index("function renderNearMe") : code.index("var NearMeControl")]
+    render = code[code.index("function renderNearMe") : code.index("function restoreNearMe")]
     assert "nearMe.results.filter(" in render
     assert "matchesFilter(r)" in render
     assert "shown.map(nearMeItem)" in render
@@ -87,7 +87,7 @@ def test_near_me_shows_the_top_20_only_after_the_chip_filter():
     from resources.views import NEAR_ME_LIMIT
 
     code = _map_js_code()
-    render = code[code.index("function renderNearMe") : code.index("var NearMeControl")]
+    render = code[code.index("function renderNearMe") : code.index("function restoreNearMe")]
     assert "var NEAR_ME_SHOWN = 20;" in code
     assert NEAR_ME_LIMIT >= 100  # the server returns more than the map shows
     filtered = render.index("nearMe.results.filter(")
