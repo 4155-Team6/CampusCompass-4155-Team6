@@ -57,8 +57,9 @@ from .models import (
 )
 from .notifications import updates_for
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
+from .resource_page import build_resource_page
 from .student_forms import TipForm
-from .tip_display import tips_for_page
+from .tip_display import TIPS_SHOWN, tips_for_page
 from .tips import cast_vote, create_tip
 
 NOTIFICATION_PAGE_SIZE = 20
@@ -176,6 +177,20 @@ def _render_resource(request, resource, tip_form):
     context.update(_directions_context(request, resource))
     context.update(_tip_context(request, resource.tip_set.all(), tip_form))
     context["upcoming_events"] = upcoming_events_at_resource(request.user, resource)
+    # The availability banner and the tip count look at every active tip, not just
+    # the ones the ?type= filter leaves in the list.
+    active_tips = (
+        tips_for_page(resource.tip_set.all()) if context["selected_tip_type"] else context["tips"]
+    )
+    context.update(
+        build_resource_page(
+            resource,
+            tab=request.GET.get("tab"),
+            active_tips=active_tips,
+            upcoming_events=context["upcoming_events"],
+            tip_cap=TIPS_SHOWN,
+        )
+    )
     return render(request, "resources/resource_detail.html", context)
 
 
