@@ -1545,8 +1545,9 @@ def test_public_pages_load_with_all_four_nav_tabs(client, url):
 @_PLAIN_STATIC_STORAGE
 def test_nav_marks_only_the_current_tab(client):
     content = client.get("/events/").content.decode()
-    assert content.count('aria-current="page"') == 1
-    assert 'href="/events/" aria-current="page"' in content
+    nav = content[content.index('<nav class="cc-nav"') : content.index("</nav>")]
+    assert nav.count('aria-current="page"') == 1  # the Events | Study groups switch has its own
+    assert 'href="/events/" aria-current="page"' in nav
 
 
 @pytest.mark.django_db
