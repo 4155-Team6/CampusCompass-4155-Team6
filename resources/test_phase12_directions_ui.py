@@ -67,7 +67,9 @@ def test_the_resource_page_has_both_directions_links(client):
     )
     html = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
     links = _directions_links(html)
-    assert len(links) == 2
+    # Google and Apple, in the header and again on the side column's map card.
+    assert len(links) == 4
+    assert len(set(re.findall(r'href="([^"]+)"', " ".join(links)))) == 2
     assert all('target="_blank"' in x and 'rel="noopener"' in x for x in links)
 
 

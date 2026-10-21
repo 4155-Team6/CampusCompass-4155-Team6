@@ -1,0 +1,15 @@
+{% comment %}
+  The "Add a tip" entry point on the resource page's Active tips card (Phase 19c).
+  A native <details>, so it opens and closes with JavaScript off. It opens by itself
+  when a submitted form came back with errors. Signed-out visitors get a sign-in link.
+  Expects ``resource`` and ``tip_form``.
+{% endcomment %}
+{% if request.user.is_authenticated %}
+  <details class="cc-add-tip" id="add-tip"{% if tip_form.errors %} open{% endif %}>
+    <summary class="cc-button cc-button--small"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a tip</summary>
+    {% url 'submit_tip' resource.pk as tip_action %}
+    {% include "resources/_tip_form.html" with action=tip_action %}
+  </details>
+{% else %}
+  <p class="cc-add-tip"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> to add a tip.</p>
+{% endif %}
