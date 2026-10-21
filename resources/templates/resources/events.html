@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  Events tab (Phase 7 task 9, Group B; resources.event_views.events_list).
+  Events tab (Phase 7 task 9, Group B; resources.event_views.events_list), laid out to
+  docs/redesign/Events-A-Calendar.dc.html and Events-Mobile.dc.html in Phase 19d.
   Members-only events are already excluded for a non-member viewer by
   events.visible_events_for — this template never filters that itself.
   grouped_events is a list of {date, events} in display order (soonest
@@ -9,155 +11,230 @@
   Phase 11 task 2: ?view=list|week|month. With no view chosen the page
   carries both the list and the month grid; site.css shows the list on
   narrow screens and the grid on wide ones (.cc-events--auto).
+
+  One GET form is the filter rail on wide screens and, on phones, the search field plus a
+  collapsible "Filters" <details> (open in the HTML so it works without JavaScript;
+  events.js closes it on phones). Every filter in it already existed; none was added.
 {% endcomment %}
 
 {% block title %}Events — Campus Compass{% endblock %}
 
 {% block body_class %}cc-content{% endblock %}
 
+{% block extra_head %}
+  <script src="{% static 'resources/events.js' %}" defer></script>
+{% endblock %}
+
 {% block content %}
-<section class="cc-page">
+<section class="cc-page cc-events-page">
   <nav class="cc-switch" aria-label="Events and study groups">
     <a href="{% url 'events' %}" aria-current="page">Events</a>
     <a href="{% url 'study' %}">Study groups</a>
   </nav>
-  <div class="cc-title-row">
-    <h1>Events</h1>
-    {% if user.is_authenticated %}
-      <a class="cc-link" href="{% url 'my_events' %}">My events</a>
-    {% endif %}
-  </div>
 
-  <form method="get" class="cc-form cc-card">
-    {% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
-    {% if view == "week" %}<input type="hidden" name="week" value="{{ week_param }}">{% endif %}
-    {% if view == "month" %}<input type="hidden" name="month" value="{{ month_param }}">{% endif %}
-    <p>
-      <label for="events-q">Search</label>
-      <input id="events-q" type="search" name="q" value="{{ query }}" placeholder="Event or club name">
-    </p>
-    <p>
-      <label for="events-club">Club</label>
-      <select id="events-club" name="club">
-        <option value="">All clubs</option>
-        {% for club in clubs_with_events %}
-          <option value="{{ club.pk }}" {% if club.pk == selected_club_id %}selected{% endif %}>{{ club.name }}</option>
-        {% endfor %}
-      </select>
-    </p>
-    <p>
-      <label for="events-sort">Sort</label>
-      <select id="events-sort" name="sort">
-        <option value="date" {% if sort == "date" %}selected{% endif %}>Soonest first</option>
-        <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest posted</option>
-      </select>
-    </p>
-    <p>
-      <label><input type="checkbox" name="past" value="1" {% if show_past %}checked{% endif %}> Include past events</label>
-    </p>
-    <div class="cc-chips" role="group" aria-label="Filter by event type">
-      <button type="submit" name="type" value="" class="cc-chip" aria-pressed="{% if not selected_type %}true{% else %}false{% endif %}">All</button>
-      {% for value, label in event_type_choices %}
-        <button type="submit" name="type" value="{{ value }}" class="cc-chip" aria-pressed="{% if selected_type == value %}true{% else %}false{% endif %}">{{ label }}</button>
-      {% endfor %}
+  <header class="cc-events-head">
+    <div>
+      <h1>Events</h1>
+      <p class="cc-sub">{% if month %}{{ month.start|date:"F Y" }} · {% endif %}{{ event_total }} event{{ event_total|pluralize }}{% if query or selected_club_id or selected_type or show_past %} matching your filters{% endif %}</p>
     </div>
-    <button type="submit" class="cc-button">Apply</button>
-  </form>
-
-  <nav class="cc-chips cc-view-switch{% if not view %} cc-view-switch--auto{% endif %}" aria-label="Events view">
-    <a class="cc-chip cc-view-chip--list" href="?view=list{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "list" %} aria-current="true"{% endif %}>List</a>
-    <a class="cc-chip" href="?view=week&amp;week={{ week_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "week" %} aria-current="true"{% endif %}>Week</a>
-    <a class="cc-chip cc-view-chip--month" href="?view=month&amp;month={{ month_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "month" %} aria-current="true"{% endif %}>Month</a>
-  </nav>
-
-  <div class="cc-events{% if not view %} cc-events--auto{% endif %}">
-  {% if view == "week" %}
-    <div class="cc-cal-head">
-      <a class="cc-link" href="?view=week&amp;week={{ week.previous }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">‹ Previous week</a>
-      <h2>{{ week.start|date:"M j" }} – {{ week.end|date:"M j, Y" }}</h2>
-      <a class="cc-link" href="?view=week&amp;week={{ week.next }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Next week ›</a>
-    </div>
-    <ol class="cc-week">
-      {% for day in week.days %}
-        <li class="cc-week-day{% if day.is_today %} cc-cal-today{% endif %}">
-          <h3 class="cc-group-label">{{ day.date|date:"l, F j" }}</h3>
-          {% if day.events %}
-            <ul class="cc-rows">
-              {% for event in day.events %}
-                <li>
-                  <span>
-                    <a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
-                    <span class="cc-muted">{% if event.club %}{{ event.club.name }}{% else %}Study session{% endif %} · {{ event.start_time|date:"g:i A" }}{% if event.status == "cancelled" %} · Cancelled{% endif %}</span>
-                  </span>
-                  <span class="cc-muted">{% if event.building %}{{ event.building.name }}{% else %}{{ event.location_detail }}{% endif %}</span>
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="cc-muted">Nothing scheduled.</p>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ol>
-  {% endif %}
-
-  {% if month %}
-    <section class="cc-event-month">
-      <div class="cc-cal-head">
-        <a class="cc-link" href="?view=month&amp;month={{ month.previous }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">‹ Previous month</a>
-        <h2>{{ month.start|date:"F Y" }}</h2>
-        <a class="cc-link" href="?view=month&amp;month={{ month.next }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Next month ›</a>
-      </div>
-      <div class="cc-cal-scroll">
-        <table class="cc-cal">
-          <thead>
-            <tr><th scope="col">Sun</th><th scope="col">Mon</th><th scope="col">Tue</th><th scope="col">Wed</th><th scope="col">Thu</th><th scope="col">Fri</th><th scope="col">Sat</th></tr>
-          </thead>
-          <tbody>
-            {% for week_row in month.weeks %}
-              <tr>
-                {% for day in week_row %}
-                  <td class="{% if not day.in_month %}cc-cal-out{% endif %}{% if day.is_today %} cc-cal-today{% endif %}">
-                    <span class="cc-cal-date">{{ day.date.day }}</span>
-                    {% for event in day.events %}
-                      <a class="cc-cal-event{% if event.status == 'cancelled' %} cc-cal-event--cancelled{% endif %}" href="{% url 'event_detail' event.pk %}">{{ event.start_time|date:"g:i A" }} {{ event.title }}</a>
-                    {% endfor %}
-                  </td>
-                {% endfor %}
-              </tr>
+    <div class="cc-events-actions">
+      <a class="cc-button cc-button--quiet cc-browse-wide" href="{% url 'club_list' %}">{% include "resources/_events_icon.html" with name="clubs" %}Browse clubs</a>
+      {% if postable_clubs|length == 1 %}
+        <a class="cc-button cc-post" href="{% url 'event_create' postable_clubs.0.pk %}">{% include "resources/_events_icon.html" with name="plus" %}Post event</a>
+      {% elif postable_clubs %}
+        <details class="cc-post-menu">
+          <summary class="cc-button cc-post">{% include "resources/_events_icon.html" with name="plus" %}Post event</summary>
+          <ul aria-label="Post an event for">
+            {% for club in postable_clubs %}
+              <li><a href="{% url 'event_create' club.pk %}">{{ club.name }}</a></li>
             {% endfor %}
-          </tbody>
-        </table>
+          </ul>
+        </details>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="cc-events-layout">
+    <form method="get" class="cc-rail" id="events-filters" aria-label="Filter events">
+      {% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+      {% if view == "week" %}<input type="hidden" name="week" value="{{ week_param }}">{% endif %}
+      {% if view == "month" %}<input type="hidden" name="month" value="{{ month_param }}">{% endif %}
+
+      <div class="cc-rail-search">
+        <label class="cc-rail-label" for="events-q">Search</label>
+        <div class="cc-rail-searchrow">
+          <input id="events-q" type="search" name="q" value="{{ query }}" placeholder="Event or club name">
+          <a class="cc-icon-btn cc-browse-narrow" href="{% url 'club_list' %}" aria-label="Browse clubs">{% include "resources/_events_icon.html" with name="clubs" %}</a>
+        </div>
       </div>
-    </section>
-  {% endif %}
 
-  {% if view == "list" or not view %}
-  <div class="cc-event-list">
-  {% if grouped_events %}
-    {% for group in grouped_events %}
-      <h2 class="cc-group-label">{{ group.date|date:"l, F j" }}</h2>
-      <ul class="cc-rows">
-        {% for event in group.events %}
-          <li>
-            <span>
-              <a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
-              <span class="cc-muted">{% if event.club %}{{ event.club.name }}{% else %}Study session{% endif %} · {{ event.start_time|date:"g:i A" }}{% if event.status == "cancelled" %} · Cancelled{% endif %}</span>
-            </span>
-            <span class="cc-muted">{% if event.building %}{{ event.building.name }}{% else %}{{ event.location_detail }}{% endif %}</span>
-          </li>
+      <details class="cc-filters" open>
+        <summary>{% include "resources/_events_icon.html" with name="filter" %}Filters</summary>
+        <div class="cc-filters-body">
+          <div class="cc-rail-sec">
+            <label class="cc-rail-label" for="events-sort">Sort</label>
+            <select id="events-sort" name="sort">
+              <option value="date" {% if sort == "date" %}selected{% endif %}>Soonest first</option>
+              <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest posted</option>
+            </select>
+          </div>
+
+          <div class="cc-rail-sec">
+            <p class="cc-rail-label" id="events-show-label">Show</p>
+            <div class="cc-checks" role="group" aria-labelledby="events-show-label">
+              <label class="cc-check"><input type="checkbox" name="past" value="1" {% if show_past %}checked{% endif %}> Include past events</label>
+              {% if user.is_authenticated %}
+                <a class="cc-check cc-check--link" href="{% url 'my_events' %}">My events</a>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="cc-rail-sec">
+            <p class="cc-rail-label" id="events-type-label">Type</p>
+            <div class="cc-chips" role="group" aria-label="Filter by event type">
+              <button type="submit" name="type" value="" class="cc-chip" aria-pressed="{% if not selected_type %}true{% else %}false{% endif %}">All</button>
+              {% for value, label in event_type_choices %}
+                <button type="submit" name="type" value="{{ value }}" class="cc-chip" aria-pressed="{% if selected_type == value %}true{% else %}false{% endif %}">{{ label }}</button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="cc-rail-sec">
+            <p class="cc-rail-label" id="events-club-label">Club</p>
+            <div class="cc-checks" role="radiogroup" aria-labelledby="events-club-label">
+              <label class="cc-check"><input type="radio" name="club" value="" {% if not selected_club_id %}checked{% endif %}> All clubs</label>
+              {% for club in clubs_with_events %}
+                {% if forloop.counter == 6 %}
+                  <details class="cc-more-clubs"{% if selected_club_id %} open{% endif %}>
+                    <summary>Show {{ clubs_with_events|length|add:"-5" }} more</summary>
+                {% endif %}
+                <label class="cc-check"><input type="radio" name="club" value="{{ club.pk }}" {% if club.pk == selected_club_id %}checked{% endif %}> {{ club.name }}</label>
+                {% if forloop.last and forloop.counter > 5 %}</details>{% endif %}
+              {% endfor %}
+            </div>
+          </div>
+
+          <button type="submit" class="cc-button cc-apply">Apply</button>
+        </div>
+      </details>
+    </form>
+
+    <div class="cc-events-main">
+      <div class="cc-toolbar">
+        {% if view == "week" %}
+          <div class="cc-toolbar-nav cc-toolbar-nav--week">
+            <a class="cc-navbtn" href="?view=week&amp;week={{ week.previous }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">{% include "resources/_events_icon.html" with name="prev" %}Previous week</a>
+            <a class="cc-navbtn cc-navbtn--today" href="?view=week&amp;week={{ today_week_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Today</a>
+            <a class="cc-navbtn" href="?view=week&amp;week={{ week.next }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Next week{% include "resources/_events_icon.html" with name="next" %}</a>
+            <h2>{{ week.start|date:"M j" }} – {{ week.end|date:"M j, Y" }}</h2>
+          </div>
+        {% elif month %}
+          <div class="cc-toolbar-nav cc-toolbar-nav--month{% if not view %} cc-toolbar-nav--auto{% endif %}">
+            <a class="cc-navbtn" href="?view=month&amp;month={{ month.previous }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">{% include "resources/_events_icon.html" with name="prev" %}Previous month</a>
+            <a class="cc-navbtn cc-navbtn--today" href="?view=month&amp;month={{ today_month_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Today</a>
+            <a class="cc-navbtn" href="?view=month&amp;month={{ month.next }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Next month{% include "resources/_events_icon.html" with name="next" %}</a>
+            <h2>{{ month.start|date:"F Y" }}</h2>
+          </div>
+        {% endif %}
+        <nav class="cc-chips cc-view-switch{% if not view %} cc-view-switch--auto{% endif %}" aria-label="Events view">
+          <a class="cc-chip cc-view-chip--list" href="?view=list{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "list" %} aria-current="true"{% endif %}>{% include "resources/_events_icon.html" with name="list" %}List</a>
+          <a class="cc-chip" href="?view=week&amp;week={{ week_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "week" %} aria-current="true"{% endif %}>Week</a>
+          <a class="cc-chip cc-view-chip--month" href="?view=month&amp;month={{ month_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "month" %} aria-current="true"{% endif %}>Month</a>
+        </nav>
+      </div>
+
+      {% if week and view != "month" %}
+        <nav class="cc-weekstrip" aria-label="Days of the week of {{ week.start|date:'M j' }}">
+          <div class="cc-weekstrip-head">
+            <a class="cc-icon-btn" href="?view=week&amp;week={{ week.previous }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}" aria-label="Previous week">{% include "resources/_events_icon.html" with name="prev" %}</a>
+            <p>{{ week.start|date:"M j" }} to {{ week.end|date:"M j" }}</p>
+            <a class="cc-icon-btn" href="?view=week&amp;week={{ week.next }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}" aria-label="Next week">{% include "resources/_events_icon.html" with name="next" %}</a>
+          </div>
+          <ol class="cc-weekstrip-days">
+            {% for day in week.days %}
+              <li>
+                <a href="?view=week&amp;week={{ week.start|date:'Y-m-d' }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}#day-{{ day.date|date:'Y-m-d' }}"
+                   class="{% if day.is_today %}cc-today{% endif %}{% if day.events %} cc-has-events{% endif %}"
+                   aria-label="{{ day.date|date:'l, F j' }}{% if day.events %}, {{ day.events|length }} event{{ day.events|length|pluralize }}{% else %}, no events{% endif %}"
+                   {% if day.is_today %}aria-current="date"{% endif %}>
+                  <span aria-hidden="true">{{ day.date|date:"D"|slice:":1" }}</span><b aria-hidden="true">{{ day.date.day }}</b>
+                </a>
+              </li>
+            {% endfor %}
+          </ol>
+        </nav>
+      {% endif %}
+
+      <div class="cc-events{% if not view %} cc-events--auto{% endif %}">
+      {% if view == "week" %}
+        <ol class="cc-week">
+          {% for day in week.days %}
+            <li class="cc-week-day{% if day.is_today %} cc-cal-today{% endif %}" id="day-{{ day.date|date:'Y-m-d' }}">
+              <h3 class="cc-group-label"{% if day.is_today %} aria-current="date"{% endif %}>{{ day.date|date:"l, F j" }}{% if day.is_today %} · Today{% endif %}</h3>
+              {% if day.events %}
+                <ul class="cc-evrows">
+                  {% for event in day.events %}{% include "resources/_event_row.html" %}{% endfor %}
+                </ul>
+              {% else %}
+                <p class="cc-muted">Nothing scheduled.</p>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      {% endif %}
+
+      {% if month %}
+        <section class="cc-event-month" aria-label="{{ month.start|date:'F Y' }}">
+          <div class="cc-cal-scroll">
+            <table class="cc-cal">
+              <thead>
+                <tr><th scope="col">Sun</th><th scope="col">Mon</th><th scope="col">Tue</th><th scope="col">Wed</th><th scope="col">Thu</th><th scope="col">Fri</th><th scope="col">Sat</th></tr>
+              </thead>
+              <tbody>
+                {% for week_row in month.weeks %}
+                  <tr>
+                    {% for day in week_row %}
+                      {% with total=day.events|length %}
+                      <td class="{% if not day.in_month %}cc-cal-out{% endif %}{% if day.is_today %} cc-cal-today{% endif %}">
+                        <span class="cc-cal-date"{% if day.is_today %} aria-current="date"{% endif %}>{{ day.date.day }}</span>
+                        {% for event in day.events %}
+                          {% if total <= 3 or forloop.counter <= 2 %}
+                            <a class="cc-cal-event cc-cal-event--{{ event.event_type }}{% if event.status == 'cancelled' %} cc-cal-event--cancelled{% endif %}{% if event.end_time < now %} cc-cal-event--past{% endif %}" href="{% url 'event_detail' event.pk %}"><span>{{ event.start_time|date:"g:i" }}{{ event.start_time|date:"a"|slice:":1" }}</span> {{ event.title }}</a>
+                          {% endif %}
+                        {% endfor %}
+                        {% if total > 3 %}
+                          <a class="cc-cal-more" href="?view=week&amp;week={{ week_row.0.date|date:'Y-m-d' }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}#day-{{ day.date|date:'Y-m-d' }}">+{{ total|add:"-2" }} more<span class="cc-visually-hidden"> on {{ day.date|date:"F j" }}</span></a>
+                        {% endif %}
+                      </td>
+                      {% endwith %}
+                    {% endfor %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if not month.event_count %}
+            <p class="cc-muted cc-empty">Nothing scheduled in {{ month.start|date:"F Y" }}{% if query or selected_club_id or selected_type %} matching those filters{% endif %}. Try another month{% if query or selected_club_id or selected_type or show_past %} or <a href="{% url 'events' %}?view=month&amp;month={{ month_param }}">clear the filters</a>{% endif %}.</p>
+          {% endif %}
+        </section>
+      {% endif %}
+
+      {% if view == "list" or not view %}
+      <div class="cc-event-list">
+      {% if grouped_events %}
+        {% for group in grouped_events %}
+          <h2 class="cc-group-label">{{ group.date|date:"l, F j" }}</h2>
+          <ul class="cc-evrows">
+            {% for event in group.events %}{% include "resources/_event_row.html" %}{% endfor %}
+          </ul>
         {% endfor %}
-      </ul>
-    {% endfor %}
-  {% else %}
-    <p class="cc-muted">Nothing scheduled{% if query or selected_club_id or selected_type %} matching that search{% endif %}.</p>
-  {% endif %}
-  </div>
-  {% endif %}
-  </div>
-
-  <div class="cc-actions">
-    <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
+      {% else %}
+        <p class="cc-muted">Nothing scheduled{% if query or selected_club_id or selected_type %} matching that search{% endif %}.</p>
+      {% endif %}
+      </div>
+      {% endif %}
+      </div>
+    </div>
   </div>
 </section>
 {% endblock %}

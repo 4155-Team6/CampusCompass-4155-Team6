@@ -68,7 +68,7 @@ def test_friends_is_a_link_on_the_study_groups_page_for_signed_in_students_only(
 @_PLAIN_STATIC_STORAGE
 def test_the_events_page_has_no_second_study_groups_link_beside_its_title(client):
     content = client.get(reverse("events")).content.decode()
-    title_row = content[content.index('<div class="cc-title-row">') :][:400]
+    title_row = content[content.index('<header class="cc-events-head">') :][:900]
     assert "/study/" not in title_row
 
 
