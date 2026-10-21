@@ -208,7 +208,7 @@ def test_event_chips_are_real_links_to_the_event(client):
     content = page(client, view="month", month=MONTH)
     assert re.search(
         rf'<a class="cc-cal-event cc-cal-event--food" href="{reverse("event_detail", args=[event.pk])}">'
-        r"<span>6:00p</span> Chip Event</a>",
+        r'<span>6:00p</span> <span class="cc-cal-title">Chip Event</span></a>',
         content,
     )
 
@@ -346,3 +346,32 @@ def test_phone_tap_targets_are_at_least_44px():
     assert "min-height: 2.75rem" in block(css, ".cc-view-switch .cc-chip {") or "2.75rem" in block(
         css, "@media (max-width: 759px)"
     )
+
+
+# --- bugs the real-browser check found ------------------------------------------------
+
+
+def test_the_icon_and_text_browse_clubs_buttons_hide_with_enough_specificity():
+    """`.cc-button`/`.cc-icon-btn` set display later or more specifically, so a bare
+    `.cc-browse-*` rule lost: both Browse clubs buttons showed (and tabbed) at once."""
+    wide = block(SITE, "@media (max-width: 759px) {\n  .cc-events-actions .cc-browse-wide")
+    assert "display: none" in wide
+    base = block(SITE, ".cc-rail-searchrow .cc-browse-narrow {")
+    assert "display: none" in base
+    assert ".cc-rail-searchrow .cc-browse-narrow {\n    display: inline-flex" in SITE
+
+
+def test_the_layout_grid_has_a_shrinkable_column_so_the_month_grid_cannot_widen_the_page():
+    """Without minmax(0, 1fr) the grid's one column grew to the month grid's min-width and
+    the phone's month view scrolled sideways."""
+    assert "grid-template-columns: minmax(0, 1fr)" in block(SITE, ".cc-events-layout {")
+
+
+def test_the_events_study_groups_switch_is_a_44px_tap_target():
+    assert "min-height: 2.75rem" in block(SITE, ".cc-switch a {")
+
+
+def test_a_long_event_title_is_cut_with_an_ellipsis_inside_its_chip():
+    """Found in the browser: the chip's title was clipped mid-letter, because a flex
+    container cannot ellipsize its own text node."""
+    assert "text-overflow: ellipsis" in block(SITE, ".cc-cal-title {")
