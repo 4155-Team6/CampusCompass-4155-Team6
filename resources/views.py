@@ -63,7 +63,7 @@ from .models import (
 from .ranking import rank_resources
 from .rate_limit import SubmissionLimitExceeded
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
-from .tip_display import tip_summaries
+from .tip_display import tip_summaries, tips_by_place
 
 
 def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
@@ -104,6 +104,8 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     # Phase 10 task 8: active tip count and most severe active tip type per
     # building and resource, from one query (tip_display.tip_summaries).
     building_tips, resource_tips = tip_summaries()
+    # Phase 19e: the newest few active tips per place for the map panel, one more query.
+    building_tip_texts, resource_tip_texts = tips_by_place()
     no_tips = {"count": 0, "top_type": None}
     favorited_buildings = favorite_ids.get(Favorite.TargetType.BUILDING, set())
     favorited_resources = favorite_ids.get(Favorite.TargetType.RESOURCE, set())
@@ -136,6 +138,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "is_favorited": building.id in favorited_buildings,
             "tip_count": building_tips.get(building.id, no_tips)["count"],
             "top_tip_type": building_tips.get(building.id, no_tips)["top_type"],
+            "tips": building_tip_texts.get(building.id, []),
             "directions": directions_url(building.latitude, building.longitude)._asdict(),
             "access": access_status_payload(access_now(building, access_at, snapshot=access_snap)),
         }
@@ -156,6 +159,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "is_favorited": resource.id in favorited_resources,
             "tip_count": resource_tips.get(resource.id, no_tips)["count"],
             "top_tip_type": resource_tips.get(resource.id, no_tips)["top_type"],
+            "tips": resource_tip_texts.get(resource.id, []),
             "directions": directions_url(resource.latitude, resource.longitude)._asdict(),
         }
         for resource in Resource.objects.prefetch_related("categories")
@@ -229,6 +233,38 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     }
 
 
+# How many places the no-JavaScript list shows at once.
+MAP_FALLBACK_SHOWN = 60
+
+
+def map_fallback_places(payload: dict, query: str) -> list[dict]:
+    """The places a visitor without JavaScript can open from the Explore page: buildings and
+    resources whose name contains ``query`` (all of them for an empty query), built from the
+    payload already computed, so no extra query. ``{"name", "sub", "url"}`` in name order."""
+    needle = query.lower()
+    buildings = {b["id"]: b for b in payload["buildings"]}
+    places = [
+        {
+            "name": b["name"],
+            "sub": f"Building {b['campus_number']}" if b["campus_number"] else "Building",
+            "url": reverse("building_detail", args=[b["id"]]),
+        }
+        for b in payload["buildings"]
+        if needle in b["name"].lower()
+    ]
+    places += [
+        {
+            "name": r["name"],
+            "sub": buildings[r["building_id"]]["name"] if r["building_id"] in buildings else "",
+            "url": reverse("resource_detail", args=[r["id"]]),
+        }
+        for r in payload["resources"]
+        if needle in r["name"].lower()
+    ]
+    places.sort(key=lambda place: place["name"].lower())
+    return places[:MAP_FALLBACK_SHOWN]
+
+
 def campus_map(request):
     """Render the campus map with its data embedded.
 
@@ -244,7 +280,16 @@ def campus_map(request):
     payload["favorite_toggle_url"] = reverse("favorite_toggle")
     payload["is_authenticated"] = request.user.is_authenticated
     payload["login_url"] = None if request.user.is_authenticated else reverse("login")
-    return render(request, "resources/map.html", {"map_data": payload})
+    query = request.GET.get("q", "").strip()
+    return render(
+        request,
+        "resources/map.html",
+        {
+            "map_data": payload,
+            "fallback_query": query,
+            "fallback_places": map_fallback_places(payload, query),
+        },
+    )
 
 
 class StudentLoginView(LoginView):
