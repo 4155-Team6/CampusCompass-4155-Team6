@@ -139,3 +139,46 @@ def test_map_css_no_longer_redefines_the_shared_tokens():
 def test_map_only_tokens_have_light_and_dark_values():
     assert "--charge" in block(MAP, ".map-page ")
     assert "--event" in block(MAP, ':root[data-theme="dark"] .map-page')
+
+
+# --- hard-coded colours -----------------------------------------------------------
+
+
+def rule(css, selector):
+    """The declarations of the first rule whose selector is exactly ``selector``."""
+    return block(css, "\n" + selector + " {")
+
+
+def strip_comments(css):
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def hex_colours_outside_tokens(css):
+    found = []
+    for line in strip_comments(css).splitlines():
+        if not line.strip().startswith("--"):
+            found += re.findall(r"#[0-9a-fA-F]{3,8}\b", line)
+    return found
+
+
+def test_the_only_hard_coded_colour_left_is_white_on_the_fixed_tip_fills():
+    # Tip badges and pins sit on the --tip-* fills, which are the same in both
+    # themes, so their white text is right in both. Everything else is a token.
+    assert hex_colours_outside_tokens(SITE) == ["#fff"]
+    assert hex_colours_outside_tokens(MAP) == ["#fff"]
+    assert "color: #fff;" in rule(SITE, ".cc-tip-badge")
+    assert "color: #fff;" in rule(MAP, ".cc-tip-pin")
+
+
+@pytest.mark.parametrize(
+    "css,selector,expected",
+    [
+        (SITE, ".cc-bell-badge", "color: var(--on-warn);"),
+        (MAP, ".cc-badge", "color: var(--on-warn);"),
+        (MAP, ".cc-pin", "color: var(--accent-ink);"),
+        (MAP, ".cc-pin--parking", "color: var(--accent-ink);"),
+        (MAP, ".cc-pin--event", "color: var(--accent-ink);"),
+    ],
+)
+def test_text_on_fills_that_lighten_in_dark_mode_uses_the_token(css, selector, expected):
+    assert expected in rule(css, selector)
