@@ -6,16 +6,21 @@
   never re-filters friends-only itself.
 {% endcomment %}
 
-{% block title %}Study — Campus Compass{% endblock %}
+{% block title %}Study groups — Campus Compass{% endblock %}
 
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
 <section class="cc-page">
+  <nav class="cc-switch" aria-label="Events and study groups">
+    <a href="{% url 'events' %}">Events</a>
+    <a href="{% url 'study' %}" aria-current="page">Study groups</a>
+  </nav>
   <div class="cc-title-row">
     <h1>Study groups</h1>
     {% if user.is_authenticated %}
       <a class="cc-link" href="{% url 'session_create' %}">Host a session</a>
+      <a class="cc-link" href="{% url 'friends' %}">Friends</a>
     {% endif %}
   </div>
   <p class="cc-sub">Sessions hosted by other students. Join one, or host your own.</p>

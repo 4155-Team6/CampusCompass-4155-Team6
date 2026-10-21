@@ -17,12 +17,15 @@
 
 {% block content %}
 <section class="cc-page">
+  <nav class="cc-switch" aria-label="Events and study groups">
+    <a href="{% url 'events' %}" aria-current="page">Events</a>
+    <a href="{% url 'study' %}">Study groups</a>
+  </nav>
   <div class="cc-title-row">
     <h1>Events</h1>
     {% if user.is_authenticated %}
       <a class="cc-link" href="{% url 'my_events' %}">My events</a>
     {% endif %}
-    <a class="cc-link" href="{% url 'study' %}">Study groups</a>
   </div>
 
   <form method="get" class="cc-form cc-card">
