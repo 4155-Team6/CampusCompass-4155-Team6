@@ -98,31 +98,77 @@ def test_near_me_shows_the_top_20_only_after_the_chip_filter():
 # --- Task 6: dark theme -------------------------------------------------------
 
 
-@pytest.mark.django_db
-@_PLAIN_STATIC_STORAGE
-def test_theme_script_loads_in_head_without_defer(client):
-    content = client.get(reverse("landing")).content.decode()
-    head = content[: content.index("</head>")]
-    tag = re.search(r'<script src="[^"]*theme\.js"[^>]*>', head)
-    assert tag is not None
-    assert "defer" not in tag.group(0) and "async" not in tag.group(0)
+def _head(content):
+    return content[: content.index("</head>")]
+
+
+def _inline_head_scripts(head):
+    return re.findall(r"<script>(.*?)</script>", head, flags=re.S)
 
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_profile_has_the_theme_toggle_signed_out_and_signed_in(client):
-    toggle = 'data-theme-toggle aria-pressed="false" hidden'
-    assert toggle in client.get(reverse("profile")).content.decode()
+def test_the_saved_theme_is_applied_by_an_inline_script_in_the_head(client):
+    # Phase 19a: inline (no request to wait for) so it runs before first paint.
+    scripts = _inline_head_scripts(_head(client.get(reverse("landing")).content.decode()))
+    theme = [code for code in scripts if "cc-theme" in code]
+    assert len(theme) == 1
+    code = theme[0]
+    assert 'localStorage.getItem("cc-theme")' in code
+    assert 'document.documentElement.setAttribute("data-theme", choice)' in code
+    # Only light and dark set the attribute; "system" or nothing leaves it off so
+    # the device decides.
+    assert 'choice === "light" || choice === "dark"' in code
+    assert "try {" in code and "catch (e)" in code  # storage can be blocked
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_the_theme_script_runs_on_every_page_and_theme_js_only_where_it_is_used(client):
+    for name in ("landing", "map", "events", "club_list"):
+        head = _head(client.get(reverse(name)).content.decode())
+        assert any("cc-theme" in code for code in _inline_head_scripts(head)), name
+        assert "theme.js" not in head, name
+    head = _head(client.get(reverse("profile")).content.decode())
+    assert re.search(r'<script src="[^"]*theme\.js" defer></script>', head)
+
+
+@pytest.mark.django_db
+@_PLAIN_STATIC_STORAGE
+def test_profile_has_the_theme_selector_signed_out_and_signed_in(client):
+    def check_selector():
+        content = client.get(reverse("profile")).content.decode()
+        start = content.index("data-theme-selector")
+        group = content[start : content.index("</div>", start)]
+        assert "hidden" in group.split(">")[0]  # shown by theme.js, so no-JS sees nothing
+        choices = re.findall(
+            r'data-theme-choice="(\w+)"[^>]*>\s*(?:<svg.*?</svg>)?\s*([^<]+)', group, re.S
+        )
+        assert [(value, label.strip()) for value, label in choices] == [
+            ("light", "Light"),
+            ("dark", "Dark"),
+            ("system", "Match device"),
+        ]
+        assert group.count('aria-pressed="false"') == 3
+        assert "data-theme-toggle" not in content  # the old two-state button is gone
+
+    check_selector()  # signed out
     client.force_login(get_user_model().objects.create_user(username="themer"))
-    assert toggle in client.get(reverse("profile")).content.decode()
+    check_selector()  # signed in
 
 
-def test_theme_js_remembers_the_choice_and_sets_data_theme():
+def test_theme_js_drives_the_three_choices_and_never_hides_a_failed_save():
     js = _static("theme.js")
-    assert "localStorage.getItem(KEY)" in js
-    assert "localStorage.setItem(KEY, next)" in js
+    assert 'var KEY = "cc-theme";' in js
+    assert "localStorage.getItem(KEY)" in js and "localStorage.setItem(KEY, choice)" in js
+    # Light and dark set data-theme; system removes it so the device decides.
     assert 'root.setAttribute("data-theme", choice)' in js
-    assert "[data-theme-toggle]" in js
+    assert 'root.removeAttribute("data-theme")' in js
+    # Both storage calls are guarded, and a failed save is told to the user.
+    assert js.count("try {") == 2 and js.count("catch (e)") == 2
+    assert "note.hidden = remembered" in js
+    assert "[data-theme-selector]" in js and "[data-theme-choice]" in js
+    assert '"aria-pressed"' in js
 
 
 @pytest.mark.parametrize("css", ["css/site.css", "css/map.css"])

@@ -1,11 +1,11 @@
 /**
- * Dark theme (Phase 11 task 6, Group B).
+ * Theme selector (Phase 19a, Group B).
  *
- * Loaded in <head> without defer, so a saved choice is applied as
- * data-theme on <html> before the page paints (no light flash). With no
- * saved choice, the theme follows the device's prefers-color-scheme;
- * site.css and map.css read both. The choice is remembered per browser in
- * localStorage, and every [data-theme-toggle] button flips it.
+ * The inline script in templates/base.html applies the saved choice before the
+ * page paints. This file only drives the Light / Dark / Match device buttons on
+ * the Profile page. The choice lives in localStorage "cc-theme" as "light",
+ * "dark" or "system"; "system" (or nothing saved) means no data-theme attribute
+ * on <html>, so the device's prefers-color-scheme decides (site.css, map.css).
  */
 (function () {
   "use strict";
@@ -17,35 +17,54 @@
     try {
       return localStorage.getItem(KEY);
     } catch (e) {
-      return null;
+      return null; // storage blocked: behave as "nothing saved"
     }
   }
 
-  var choice = saved();
-  if (choice === "dark" || choice === "light") root.setAttribute("data-theme", choice);
+  function save(choice) {
+    try {
+      localStorage.setItem(KEY, choice);
+      return true;
+    } catch (e) {
+      return false; // storage blocked or full: the caller tells the user
+    }
+  }
 
   function current() {
-    var set = root.getAttribute("data-theme");
-    if (set) return set;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    var choice = saved();
+    return choice === "light" || choice === "dark" ? choice : "system";
+  }
+
+  function apply(choice) {
+    if (choice === "light" || choice === "dark") root.setAttribute("data-theme", choice);
+    else root.removeAttribute("data-theme");
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
-      function sync() {
-        button.setAttribute("aria-pressed", String(current() === "dark"));
+    document.querySelectorAll("[data-theme-selector]").forEach(function (group) {
+      var buttons = group.querySelectorAll("[data-theme-choice]");
+      var note = group.parentNode.querySelector("[data-theme-note]");
+
+      function show(choice) {
+        buttons.forEach(function (button) {
+          button.setAttribute(
+            "aria-pressed",
+            String(button.getAttribute("data-theme-choice") === choice)
+          );
+        });
       }
-      sync();
-      button.hidden = false;
-      button.addEventListener("click", function () {
-        var next = current() === "dark" ? "light" : "dark";
-        root.setAttribute("data-theme", next);
-        try {
-          localStorage.setItem(KEY, next);
-        } catch (e) {
-          // Private browsing etc.: the theme still switches for this page.
-        }
-        sync();
+
+      show(current());
+      group.hidden = false;
+
+      buttons.forEach(function (button) {
+        button.addEventListener("click", function () {
+          var choice = button.getAttribute("data-theme-choice");
+          apply(choice);
+          show(choice);
+          var remembered = save(choice);
+          if (note) note.hidden = remembered;
+        });
       });
     });
   });
