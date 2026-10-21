@@ -221,3 +221,9 @@ def test_the_tile_provider_is_unchanged_and_tiles_are_darkened_for_dark_mode():
     template = (ROOT / "resources" / "templates" / "resources" / "map.html").read_text("utf-8")
     assert "unpkg.com/leaflet@1.9.4" in template
     assert "invert(1)" in MAP and ".leaflet-tile-pane" in MAP
+
+
+def test_the_selector_stays_hidden_without_javascript():
+    # .cc-seg sets display, which beats the browser's [hidden] rule unless this
+    # rule restores it. Found in a real browser with JavaScript off.
+    assert "display: none;" in rule(SITE, ".cc-seg[hidden]")
