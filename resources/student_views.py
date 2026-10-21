@@ -39,6 +39,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
 from .club_pages import can_see_members
+from .directions import directions_for, prefers_apple_maps
 from .events import session_counts_for_building, studying_friends_at_building
 from .favorites import favorite_ids, favorites_for, toggle_favorite
 from .models import (
@@ -137,6 +138,15 @@ def _tip_context(request, tips, tip_form):
     }
 
 
+def _directions_context(request, place):
+    """The Directions button's data (Phase 12 task 1): the place's Google and
+    Apple Maps URLs, or None (no button), and which one leads (iOS: Apple)."""
+    return {
+        "directions": directions_for(place),
+        "apple_first": prefers_apple_maps(request.META.get("HTTP_USER_AGENT")),
+    }
+
+
 def _render_building(request, building, tip_form):
     resources = building.resources.prefetch_related("categories").order_by("name")
     is_favorited = False
@@ -149,6 +159,7 @@ def _render_building(request, building, tip_form):
         "session_counts": session_counts_for_building(building),
         "studying_friends": list(studying_friends_at_building(request.user, building)),
     }
+    context.update(_directions_context(request, building))
     context.update(_tip_context(request, building.tips.all(), tip_form))
     return render(request, "resources/building_detail.html", context)
 
@@ -158,6 +169,7 @@ def _render_resource(request, resource, tip_form):
     if request.user.is_authenticated:
         is_favorited = resource.pk in favorite_ids(request.user)[Favorite.TargetType.RESOURCE]
     context = {"resource": resource, "is_favorited": is_favorited}
+    context.update(_directions_context(request, resource))
     context.update(_tip_context(request, resource.tip_set.all(), tip_form))
     return render(request, "resources/resource_detail.html", context)
 
