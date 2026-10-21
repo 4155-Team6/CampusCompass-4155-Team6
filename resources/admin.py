@@ -41,6 +41,7 @@ from .models import (
     ParkingFacility,
     Report,
     Resource,
+    Screening,
     StudentProfile,
     Tip,
     TipVote,
@@ -398,3 +399,11 @@ def _get_urls_with_analytics():
 
 
 admin.site.get_urls = _get_urls_with_analytics
+
+
+@admin.register(Screening)
+class ScreeningAdmin(admin.ModelAdmin):
+    list_display = ("title", "resource", "start_time", "rating", "runtime_minutes")
+    list_filter = ("resource", "rating")
+    search_fields = ("title", "synopsis", "resource__name")
+    date_hierarchy = "start_time"

@@ -1275,3 +1275,33 @@ class CalendarPeriod(models.Model):
         super().clean()
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValidationError({"end_date": CALENDAR_PERIOD_END_BEFORE_START})
+
+
+class Screening(models.Model):
+    """One showtime at a resource, such as a film at the Student Union Theater
+    (Phase 18 task 5). A separate model rather than events, so 40-plus showtimes
+    do not flood the Events tab (plan, Revision 3.1 open decisions).
+
+    ``(resource, title, start_time)`` is unique: loading the schedule twice must
+    not double a showtime. Deleting the resource deletes its showtimes.
+    """
+
+    resource = models.ForeignKey(Resource, on_delete=models.CASCADE, related_name="screenings")
+    title = models.CharField(max_length=200)
+    rating = models.CharField(max_length=10, blank=True)
+    runtime_minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)]
+    )
+    synopsis = models.TextField(blank=True)
+    start_time = models.DateTimeField()
+
+    class Meta:
+        ordering = ["start_time", "title"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["resource", "title", "start_time"], name="screening_showtime_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} at {self.resource.name}, {self.start_time:%Y-%m-%d %H:%M}"
