@@ -39,6 +39,7 @@ def featured_clubs(now=None) -> list[FeaturedClub]:
     now = now or timezone.now()
     upcoming = (
         visible_events_for(None)  # approved clubs, non-members-only events
+        .select_related("resource")  # the carousel card names the place; same query
         .filter(
             club__isnull=False,
             status=Event.Status.ACTIVE,

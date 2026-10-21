@@ -139,6 +139,13 @@
   box-sizing: border-box;
 }
 
+/* A component's own display (inline-flex, flex...) beats the browser's [hidden]
+   rule, which showed controls that only JavaScript can make work (the theme
+   selector, the carousel buttons). Make hidden mean hidden everywhere. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
@@ -1076,4 +1083,297 @@ a.cc-chip {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* ---- Clubs home (Phase 18 task 7): carousel, interest tiles, club cards ----
+   Built to docs/design/clubs/design-spec.md. Tokens only, so dark mode follows;
+   tap targets are at least 44px (2.75rem). */
+
+.cc-page.cc-clubs {
+  max-width: 68rem;
+  min-width: 0; /* a flex item of main: do not grow to the carousel's width */
+}
+
+.cc-clubs h2 {
+  margin: 1.75rem 0 0.15rem;
+  color: var(--ink);
+  font-size: 1.15rem;
+}
+
+.cc-clubs .cc-chip {
+  min-height: 2.75rem;
+  padding: 0 0.95rem;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.cc-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cc-section-head h2 {
+  margin-top: 0;
+}
+
+.cc-section-head p {
+  margin: 0;
+}
+
+.cc-carousel-buttons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
+.cc-round-button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cc-round-button:disabled {
+  border-color: var(--line);
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.cc-round-button:focus-visible,
+.cc-carousel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The carousel is plain scroll-snap; clubs.js only adds the buttons. */
+.cc-carousel {
+  /* The containing block for the visually-hidden spans inside the cards: without it
+     they escape the strip's clipping and stretch the whole page sideways. */
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0 0 0.75rem;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+}
+
+.cc-feature {
+  display: flex;
+  flex: 0 0 min(82%, 17rem);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  scroll-snap-align: start;
+}
+
+.cc-feature-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-feature-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+  background: var(--accent-ink);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.cc-feature-when {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--accent-ink);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.cc-feature-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.9rem;
+}
+
+.cc-feature-body h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.cc-feature-body p {
+  margin: 0;
+}
+
+.cc-feature-event {
+  margin-top: 0.25rem;
+  font-weight: 600;
+}
+
+.cc-feature-body .cc-button {
+  min-height: 2.75rem;
+  margin-top: auto;
+}
+
+.cc-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.cc-pill--acc {
+  border-color: var(--acc-line);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-empty {
+  margin: 0.75rem 0;
+  padding: 1rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--ink-2);
+}
+
+.cc-interests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-interest {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 4.25rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.cc-interest:hover,
+.cc-interest--all {
+  border-color: var(--accent);
+}
+
+.cc-interest--all .cc-interest-name {
+  color: var(--accent);
+}
+
+.cc-interest:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-interest-name {
+  font-weight: 650;
+}
+
+.cc-signin-strip {
+  margin: 1.25rem 0 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--acc-line);
+  border-radius: 12px;
+  background: var(--accent-bg);
+  color: var(--ink);
+}
+
+.cc-club-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-club-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.cc-club-card:hover {
+  border-color: var(--accent);
+}
+
+.cc-club-card:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-club-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.cc-club-card p {
+  margin: 0;
+}
+
+/* A stretched link: the whole card is the click target, the name is the link. */
+.cc-club-card-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.cc-club-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+
+.cc-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.cc-pager .cc-button {
+  min-height: 2.75rem;
 }
