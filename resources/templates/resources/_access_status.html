@@ -1,0 +1,29 @@
+{% comment %}
+  Building door access on the building page (Phase 13). Expects ``door_access``, the dict from
+  resources.resource_page.building_access (the same one the resource page's Hours tab uses), and
+  ``access_source_url``. It is door access from the published Building Access Schedule, so it is
+  labelled "Access", never "Hours". The level is said in words, not by colour alone. Clock times
+  appear only from published windows: building_access leaves ``windows`` and ``next_change_at``
+  empty for the typical-hours fallback.
+{% endcomment %}
+<div class="cc-card cc-access-card">
+  <p class="cc-access-line">
+    <strong>Access:</strong>
+    {% if door_access.label %}
+      <span class="cc-pill cc-pill--{{ door_access.tone }}">{{ door_access.label }}</span>
+      {% if door_access.changes_soon %}<span class="cc-muted">Changes soon{% if door_access.next_change_at %}: at {{ door_access.next_change_at|time:"g:i A" }}{% endif %}</span>{% endif %}
+    {% else %}
+      {{ door_access.schedule_status }}
+    {% endif %}
+  </p>
+  {% if door_access.windows %}
+    <ul class="cc-windows">
+      {% for window in door_access.windows %}
+        <li>{{ window.label }}, {{ window.start|time:"g:i A" }} to {{ window.end|time:"g:i A" }}{% if window.note %} ({{ window.note }}){% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if door_access.note %}<p class="cc-muted">{{ door_access.note }}</p>{% endif %}
+  {% if door_access.context %}<p class="cc-muted">{{ door_access.context }}</p>{% endif %}
+  <p class="cc-muted">Door access, not service hours.{% if access_source_url %} <a href="{{ access_source_url }}" target="_blank" rel="noopener">Source</a>{% endif %}</p>
+</div>

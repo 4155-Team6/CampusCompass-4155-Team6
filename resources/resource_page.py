@@ -66,15 +66,15 @@ def availability_banner(active_tips):
     return None
 
 
-def door_access(resource, now):
-    """The resource's building's door access, or None when it has no building.
+def building_access(building, now):
+    """A building's door access right now: the one function the building page, the resource page
+    and (through ``access_status_payload``) the map all answer from; ``access.access_now`` decides.
 
-    ``label`` is None when the building's access is unknown; ``schedule_status``
-    is then the model's own wording ("Access schedule not published", "Unknown"...).
+    ``label`` is None when the access is unknown; ``schedule_status`` is then the model's own
+    wording ("Access schedule not published", "Unknown"...). Door access is labelled "Access",
+    never "Hours". Clock times appear only from published windows (``windows``,
+    ``next_change_at``); ``context`` and ``note`` carry the holiday / break / window note.
     """
-    building = resource.building
-    if building is None:
-        return None
     status = access_now(building, now)
     level_label = BuildingAccessWindow.AccessLevel(status.level).label if status.level else None
     # With no published windows, access falls back to the building's typical open and
@@ -96,7 +96,28 @@ def door_access(resource, now):
         "next_change_at": status.next_change_at if show_times else None,
         "changes_soon": status.changes_soon,
         "schedule_status": building.get_access_schedule_status_display(),
+        "context": _access_context(status),
+        "note": status.note if show_times else "",
     }
+
+
+def _access_context(status):
+    """Which schedule the answer came from, when it is not the regular term (holiday / break)."""
+    if status.basis == "holiday":
+        return f"{status.period_name or 'University holiday'}: every building is restricted."
+    if status.basis == "break":
+        name = status.period_name or "Break"
+        if status.unconfirmed:
+            return f"{name} schedule (assumed: the access page does not confirm this break)."
+        return f"{name} schedule."
+    return ""
+
+
+def door_access(resource, now):
+    """The resource's building's door access, or None when it has no building."""
+    if resource.building is None:
+        return None
+    return building_access(resource.building, now)
 
 
 def status_pill(access):

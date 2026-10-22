@@ -62,7 +62,7 @@ from .models import (
 )
 from .notifications import category_of, raw_types_for, update_counts, updates_for
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
-from .resource_page import build_resource_page
+from .resource_page import build_resource_page, building_access
 from .student_forms import TipForm
 from .tip_display import SAVED_TIPS_SHOWN, TIPS_SHOWN, tips_for_page, tips_on_saved_places
 from .tips import cast_vote, create_tip
@@ -202,6 +202,8 @@ def _directions_context(request, place):
 
 
 def _render_building(request, building, tip_form):
+    """The building page. Its "Access" block (Phase 13) comes from ``building_access``, the same
+    function the resource page uses, so the two always agree."""
     resources = building.resources.prefetch_related("categories").order_by("name")
     is_favorited = False
     if request.user.is_authenticated:
@@ -212,6 +214,8 @@ def _render_building(request, building, tip_form):
         "is_favorited": is_favorited,
         "session_counts": session_counts_for_building(building),
         "studying_friends": list(studying_friends_at_building(request.user, building)),
+        "door_access": building_access(building, timezone.now()),
+        "access_source_url": building.access_source_url,
     }
     context.update(_directions_context(request, building))
     context.update(_tip_context(request, building.tips.all(), tip_form))
