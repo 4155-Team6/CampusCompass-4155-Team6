@@ -58,6 +58,7 @@ urlpatterns = [
     path("clubs/<int:club_id>/events/new/", event_views.event_create, name="event_create"),
     path("saved/", student_views.saved_view, name="saved"),
     path("profile/", student_views.profile, name="profile"),
+    path("profile/edit/", student_views.profile_edit, name="profile_edit"),
     path("buildings/<int:pk>/", student_views.building_detail, name="building_detail"),
     path("resources/<int:pk>/", student_views.resource_detail, name="resource_detail"),
     path("resources/<int:pk>/tip/", student_views.submit_tip, name="submit_tip"),
@@ -126,6 +127,11 @@ urlpatterns = [
     # Phase 5 shell (Group B): the bell's page, a placeholder until Group A's
     # Notification model exists.
     path("notifications/", student_views.notifications_view, name="notifications"),
+    path(
+        "notifications/read/",
+        student_views.notifications_mark_read,
+        name="notifications_mark_read",
+    ),
     # Phase 3 task 9 (Group B): installable PWA. Served from the site root so
     # the service worker's scope is the whole site.
     path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),

@@ -73,3 +73,56 @@ def unread_updates_count(user) -> int:
     if seen_at:
         updates = updates.filter(created_at__gt=seen_at)
     return updates.count()
+
+
+# ---------------------------------------------------------------------------
+# The Updates page's filters (Phase 19f). Notification.type is free text, so each
+# filter is a set of the types the app actually writes (resources/events.py, clubs.py,
+# announcements.py, friends.py, and the demo seed). A type in none of them (a report
+# resolving) shows under All only. Tips are not here: they are their own list.
+# ---------------------------------------------------------------------------
+
+EVENT_TYPES = frozenset({"waitlist", "event_removed", "event_cancelled"})
+CLUB_TYPES = frozenset({"club", "club_removed", "club_approved", "president_nominated"})
+STUDY_TYPES = frozenset({"session_reminder", "session_invite", "friend"})
+CATEGORY_TYPES = {"events": EVENT_TYPES, "clubs": CLUB_TYPES, "study": STUDY_TYPES}
+CATEGORIES = ("events", "clubs", "study")
+
+
+def category_of(notification_type):
+    """ "events", "clubs" or "study" for a notification type, or "" when it is in none of them.
+    Case and padding are ignored, like updates_for's tip check."""
+    key = str(notification_type).strip().lower()
+    for category, types in CATEGORY_TYPES.items():
+        if key in types:
+            return category
+    return ""
+
+
+def update_counts(user, seen_at):
+    """``{"all": (total, new), "events": ..., "clubs": ..., "study": ...}`` for ``user``'s Updates
+    (never tips), where ``new`` is "arrived after ``seen_at``" (all of them when it is None). One
+    grouped query however many Updates there are."""
+    from django.db.models import Count, Q
+
+    new_filter = Q(created_at__gt=seen_at) if seen_at else Q()
+    rows = (
+        updates_for(user)
+        .order_by()
+        .values("type")
+        .annotate(total=Count("id"), new=Count("id", filter=new_filter))
+    )
+    counts = {key: [0, 0] for key in ("all", *CATEGORIES)}
+    for row in rows:
+        for key in ("all", category_of(row["type"])):
+            if key:
+                counts[key][0] += row["total"]
+                counts[key][1] += row["new"]
+    return {key: tuple(value) for key, value in counts.items()}
+
+
+def raw_types_for(user, category):
+    """The stored ``type`` values of ``user``'s Updates that belong to ``category`` (so a filter
+    can use ``type__in`` and still match "Waitlist" or " waitlist" written elsewhere)."""
+    types = updates_for(user).order_by().values_list("type", flat=True).distinct()
+    return [t for t in types if category_of(t) == category]

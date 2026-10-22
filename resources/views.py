@@ -26,6 +26,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
+from . import report_picker
 from .access import access_now, access_snapshot, access_status_payload
 from .announcements import (
     post_announcement,
@@ -461,7 +462,13 @@ def submit_report(request):
                 return redirect("map")
     else:
         form = ReportForm(initial=initial)
-    return render(request, "resources/report_form.html", {"form": form})
+    # Step 1 (Phase 19f): the place picked so far, and the search that picks one. Both read-only.
+    context = report_picker.picker_context(
+        request.user, request.GET.get("q"), report_picker.clean_kind(request.GET.get("kind"))
+    )
+    context["form"] = form
+    context["chosen"] = report_picker.chosen_place(form["target"].value())
+    return render(request, "resources/report_form.html", context)
 
 
 def club_detail(request, club_id):

@@ -1582,8 +1582,8 @@ def test_saved_tab_prompts_anonymous_visitors_to_sign_in_without_redirecting(cli
 def test_saved_tab_says_nothing_saved_yet_when_signed_in(client):
     client.force_login(_student())
     content = client.get("/saved/").content.decode()
-    assert "No saved buildings." in content
-    assert "No saved resources." in content
+    assert "Star more places" in content
+    assert 'href="/map/">Open Explore</a>' in content
 
 
 @pytest.mark.django_db
@@ -1603,8 +1603,7 @@ def test_saved_tab_lists_favourited_buildings_and_resources(client):
 
     assert building.name in content
     assert resource.name in content
-    assert "No saved buildings." not in content
-    assert "No saved resources." not in content
+    assert "Star more places" not in content
 
 
 @pytest.mark.django_db
@@ -1685,8 +1684,8 @@ def test_profile_shows_account_and_submissions_this_week(client):
     client.force_login(user)
     content = client.get(reverse("profile")).content.decode()
     assert "Jordan Testuser" in content
-    assert "test-5a" in content
-    assert "Test account" in content
+    assert "Signed in as" not in content and "Test account" not in content  # Phase 19f
+    assert "Club officer" not in content
     assert "Submissions this week: 3 of 25" in content
 
 
@@ -1840,7 +1839,7 @@ def test_report_form_shows_the_target_name(client):
     content = response.content.decode()
     # Group B's layout, rendered by Group D's view, naming the preselected target.
     assert "<h1>Report a problem</h1>" in content
-    assert "About Resource — Vending machine" in content
+    assert "You picked" in content and "Vending machine" in content
 
 
 @pytest.mark.django_db
@@ -3144,9 +3143,9 @@ def test_notifications_page_is_signed_in_only_and_read_only(client):
 
     client.force_login(_student())
     content = client.get(reverse("notifications")).content.decode()
-    assert '<div class="cc-notify-head">' in content
+    assert 'aria-label="Filter notifications"' in content
     assert "Nothing here yet." in content
-    assert "<form" not in _p6_main(content)
+    assert "<form" not in _p6_main(content)  # nothing to mark as read yet
     assert client.post(reverse("notifications")).status_code == 405
 
 

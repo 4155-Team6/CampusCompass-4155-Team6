@@ -1,50 +1,134 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  "Report a problem" page (Group B's design, rendered by Group D's
-  resources.views.submit_report at /reports/new/). Context is D's: form
-  only (D's ReportForm: a "target" choice of building:<id>, resource:<id>
-  or parking:<id>, and a description). Links from the detail pages and the
-  map pass ?target_type=…&target_id=…, which D's view turns into the
-  form's initial target; the "About" line below finds that choice's label.
-  D's submission-limit error arrives as a non-field error and is shown
-  as-is, including the date the user can submit again.
+  "Report a problem" page (Group B's design, rendered by Group D's resources.views.submit_report at
+  /reports/new/; redesigned in Phase 19f to docs/redesign/Report.dc.html).
+  Step 1 picks the place: a GET search (?q=, ?kind=) whose results are links to the same
+  ?target_type=&target_id= deep link the detail pages and the map use, so it works without
+  JavaScript. Step 2 is D's unchanged form: a hidden "target" (kind:id) and the description.
+  D's submission-limit error arrives as a non-field error and is shown as-is, including the date
+  the user can submit again. The report has no issue-type field, so step 2 does not ask for one.
+  A building's contact is admin-only and is never shown here.
 {% endcomment %}
 
 {% block title %}Report a problem — Campus Compass{% endblock %}
 
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/account-pages.css' %}">{% endblock %}
+
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
-<section class="cc-page">
-  <h1>Report a problem</h1>
-  {% with selected=form.target.value %}
-    {% for value, label in form.fields.target.choices %}
-      {% if value == selected %}<p class="cc-sub">About {{ label }}</p>{% endif %}
-    {% empty %}
-      <p class="cc-sub">There's nothing on the map to report yet.</p>
-    {% endfor %}
-  {% endwith %}
-  <form method="post" class="cc-form cc-card">
-    {% csrf_token %}
-    {% if form.non_field_errors %}
-      <ul class="errorlist" role="alert">
-        {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
-      </ul>
-    {% endif %}
-    {{ form.target.errors }}
-    <p>
-      <label for="{{ form.target.id_for_label }}">{{ form.target.label }}</label>
-      {{ form.target }}
-    </p>
-    {{ form.description.errors }}
-    <p>
-      <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
-      {{ form.description }}
-    </p>
-    <p class="cc-muted">The site team reads every report. Reports count toward your weekly submission limit.</p>
-    <button type="submit" class="cc-button">Send report</button>
-  </form>
+<section class="cc-page cc-acct">
+  <div class="cc-acct-head">
+    <div>
+      <h1>Report a problem</h1>
+      <p class="cc-sub">Tell us what is wrong and where. Reports go to the site team's admin queue.</p>
+    </div>
+  </div>
+
+  <div class="cc-report-layout">
+    <div class="cc-report-main">
+      <section class="cc-step-card" aria-labelledby="step1">
+        <h2 id="step1"><span class="cc-step">1</span>Where is the problem?</h2>
+        <form method="get" action="{% url 'report_new' %}" class="cc-picker-form" role="search">
+          {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+          <label class="cc-visually-hidden" for="report-q">Search buildings and places</label>
+          <div class="cc-picker-search">
+            {% include "resources/_place_icon.html" with name="search" %}
+            <input id="report-q" type="search" name="q" value="{{ query }}" placeholder="Search by building or place name" autocomplete="off">
+          </div>
+          <button type="submit" class="cc-btn">Search</button>
+        </form>
+        <nav class="cc-filters-row" aria-label="Kind of place">
+          <a class="cc-filter" href="?{% if query %}q={{ query|urlencode }}{% endif %}"{% if not kind %} aria-current="true"{% endif %}>All</a>
+          <a class="cc-filter" href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}kind=buildings"{% if kind == "buildings" %} aria-current="true"{% endif %}>Buildings</a>
+          <a class="cc-filter" href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}kind=places"{% if kind == "places" %} aria-current="true"{% endif %}>Places</a>
+          <a class="cc-filter" href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}kind=parking"{% if kind == "parking" %} aria-current="true"{% endif %}>Parking</a>
+        </nav>
+
+        {% if searched %}
+          {% for group in groups %}
+            <h3 class="cc-group-title">{{ group.title }}</h3>
+            {% if group.rows %}
+              <ul class="cc-picker-results">
+                {% for row in group.rows %}
+                  <li><a class="cc-picker-row{% if chosen and chosen.value == row.value %} cc-picker-row--on{% endif %}" href="?target_type={{ row.kind }}&amp;target_id={{ row.pk }}">
+                    <span class="cc-picker-name">{{ row.name }}</span>
+                    <span class="cc-picker-sub">{{ row.sub }}</span>
+                    <span class="cc-tag">{{ row.kind_label }}</span>
+                  </a></li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="cc-muted">No {{ group.title|lower }} match “{{ query }}”.</p>
+            {% endif %}
+          {% endfor %}
+        {% elif recent %}
+          <h3 class="cc-group-title">Recent places</h3>
+          <ul class="cc-picker-results">
+            {% for row in recent %}
+              <li><a class="cc-picker-row" href="?target_type={{ row.kind }}&amp;target_id={{ row.pk }}">
+                <span class="cc-picker-name">{{ row.name }}</span>
+                <span class="cc-picker-sub">{{ row.sub }}</span>
+                <span class="cc-tag">{{ row.kind_label }}</span>
+              </a></li>
+            {% endfor %}
+          </ul>
+        {% elif not chosen %}
+          <p class="cc-muted">Type a building or place name, then pick it from the list. If you came from a place's page, it is already picked.</p>
+        {% endif %}
+        {{ form.target.errors }}
+      </section>
+
+      <section class="cc-step-card{% if not chosen %} cc-step-card--off{% endif %}" aria-labelledby="step2">
+        <h2 id="step2"><span class="cc-step{% if not chosen %} cc-step--off{% endif %}">2</span>What is wrong?</h2>
+        {% if chosen %}
+          <form method="post" class="cc-form">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+              <ul class="errorlist" role="alert">
+                {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+            <input type="hidden" name="target" value="{{ chosen.value }}">
+            {{ form.description.errors }}
+            <p>
+              <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+              {{ form.description }}
+            </p>
+            <p class="cc-muted">The site team reads every report. Reports count toward your weekly submission limit.</p>
+            <button type="submit" class="cc-btn cc-btn--primary">Send report</button>
+          </form>
+        {% else %}
+          <p class="cc-muted">Pick a place in step 1 first.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <aside class="cc-report-side">
+      <section class="cc-step-card" aria-labelledby="picked">
+        <h2 id="picked" class="cc-lbl">You picked</h2>
+        {% if chosen %}
+          <p class="cc-picked-name">{{ chosen.name }}</p>
+          <p class="cc-muted">{{ chosen.sub }}</p>
+          <p class="cc-muted">Staff see your report in the admin queue. Nothing is emailed automatically.</p>
+        {% else %}
+          <p class="cc-muted">Nothing yet.</p>
+        {% endif %}
+      </section>
+      {% if recent and searched or recent and chosen %}
+        <section class="cc-step-card" aria-labelledby="recent">
+          <h2 id="recent" class="cc-lbl">Recent places</h2>
+          <ul class="cc-recent">
+            {% for row in recent %}
+              <li><a class="cc-filter" href="?target_type={{ row.kind }}&amp;target_id={{ row.pk }}">{{ row.name }}</a></li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+    </aside>
+  </div>
   <div class="cc-actions">
     <a class="cc-button cc-button--quiet" href="{% url 'map' %}">Back to map</a>
   </div>

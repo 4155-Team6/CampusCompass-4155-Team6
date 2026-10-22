@@ -34,10 +34,12 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
+from . import saved_cards
 from .club_pages import can_see_members
 from .directions import directions_for, prefers_apple_maps
 from .events import (
@@ -46,28 +48,32 @@ from .events import (
     upcoming_events_at_resource,
 )
 from .favorites import favorite_ids, favorites_for, toggle_favorite
+from .forms import ProfileDetailsForm
 from .models import (
+    PROFILE_BIO_MAX,
     Building,
     Club,
     ClubMembership,
     Favorite,
     NotificationState,
+    ProfileDetails,
     Resource,
     Tip,
 )
-from .notifications import updates_for
+from .notifications import category_of, raw_types_for, update_counts, updates_for
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
 from .resource_page import build_resource_page
 from .student_forms import TipForm
-from .tip_display import TIPS_SHOWN, tips_for_page
+from .tip_display import SAVED_TIPS_SHOWN, TIPS_SHOWN, tips_for_page, tips_on_saved_places
 from .tips import cast_vote, create_tip
 
 NOTIFICATION_PAGE_SIZE = 20
 
 
 def saved_view(request):
-    """The Saved tab: a signed-in student's favourited buildings and
-    resources, newest-favourited-first (``favorites_for``).
+    """The Saved tab: a signed-in student's favourited buildings and resources as cards
+    (Phase 19f, ``saved_cards``), newest-saved-first or by name (``?sort=recent|name``),
+    narrowed with ``?type=buildings|resources``. Both are plain GET links, no JavaScript.
 
     Not login-protected: it is a nav tab, so an anonymous visitor sees a
     sign-in prompt instead of being redirected away, same as the Profile
@@ -77,12 +83,20 @@ def saved_view(request):
     if not request.user.is_authenticated:
         return render(request, "resources/saved.html")
     favorites = favorites_for(request.user)
+    every_card = saved_cards.build_cards(favorites)
+    type_filter = saved_cards.clean_type(request.GET.get("type"))
+    sort = saved_cards.clean_sort(request.GET.get("sort"))
+    cards = saved_cards.filter_and_sort(every_card, type_filter=type_filter, sort=sort)
     return render(
         request,
         "resources/saved.html",
         {
-            "buildings": favorites[Favorite.TargetType.BUILDING],
-            "resources": favorites[Favorite.TargetType.RESOURCE],
+            "cards": cards,
+            "total": len(every_card),
+            "building_count": sum(1 for c in every_card if c["kind"] == "building"),
+            "resource_count": sum(1 for c in every_card if c["kind"] == "resource"),
+            "type_filter": type_filter,
+            "sort": sort,
         },
     )
 
@@ -115,16 +129,51 @@ def profile(request):
     # Which clubs get a "Manage" link: Group D's permission rule, via club_pages.
     manage_link_club_ids = {m.club_id for m in memberships if can_see_members(user, m.club)}
     registered_clubs = Club.objects.filter(submitted_by=user).order_by("name")
+    details = ProfileDetails.objects.filter(user=user).first()
     return render(
         request,
         "resources/profile.html",
         {
+            "bio": details.bio if details else "",
+            "avatar_color": details.avatar_color if details else ProfileDetails.AvatarColor.ACCENT,
+            "initials": _initials(user),
             "memberships": memberships,
             "manage_link_club_ids": manage_link_club_ids,
             "registered_clubs": registered_clubs,
             "submissions_used": len(collect_submission_times(user)),
             "submission_cap": SUBMISSION_CAP,
         },
+    )
+
+
+def _initials(user):
+    """Up to two capital letters for the avatar: first and last name when the account has them,
+    else the first two characters of the username."""
+    first, last = (user.first_name or "").strip(), (user.last_name or "").strip()
+    if first and last:
+        return (first[0] + last[0]).upper()
+    return (first or last or user.username)[:2].upper()
+
+
+@login_required
+def profile_edit(request):
+    """ "Edit intro": the optional bio and the initials-avatar color (Phase 19f). Saves to
+    ``ProfileDetails``, created on first save (see that model for why it is not StudentProfile)."""
+    details = ProfileDetails.objects.filter(user=request.user).first()
+    if request.method == "POST":
+        form = ProfileDetailsForm(request.POST, instance=details)
+        if form.is_valid():
+            saved = form.save(commit=False)
+            saved.user = request.user
+            saved.save()
+            messages.success(request, "Your intro is saved.")
+            return redirect("profile")
+    else:
+        form = ProfileDetailsForm(instance=details)
+    return render(
+        request,
+        "resources/profile_edit.html",
+        {"form": form, "initials": _initials(request.user), "bio_max": PROFILE_BIO_MAX},
     )
 
 
@@ -339,50 +388,111 @@ def _safe_notification_link(url):
     return url if url.startswith("/") and not url.startswith("//") else ""
 
 
+NOTIFICATION_FILTERS = ("all", "events", "clubs", "study", "tips")
+
+
+def _notification_filter(value):
+    """``?filter=`` as one of NOTIFICATION_FILTERS; anything else is "all"."""
+    return value if value in NOTIFICATION_FILTERS else "all"
+
+
 @require_safe
 @login_required
 def notifications_view(request):
-    """The bell's page: the signed-in user's notifications, newest first,
-    20 per page, older ones reachable via ``?before=<id>`` (Phase 5 Task 9,
-    docs/pipeline/group-b/05-06-plan.md Phase 5C).
+    """The bell's page: the signed-in user's Updates, newest first, 20 per page, older ones
+    reachable via ``?before=<id>`` (Phase 5 Task 9), with a left rail of filters (Phase 19f):
+    All, Events, Clubs, Study groups (``?filter=``) and Tips, each with a count.
 
-    Opening this page (GET, not HEAD — a safe-method request shouldn't
-    have a side effect) resets ``NotificationState.notifications_seen_at``
-    to now, clearing the bell's unread badge (feature/notification-badge;
-    ``notification_extras.unread_notification_count`` reads it). This
-    page lists the user's Updates (``notifications.updates_for``: every
-    notification except tips, Phase 11 task 7) regardless of read state —
-    only the badge count changes.
+    Opening this page (GET, not HEAD — a safe-method request shouldn't have a side effect)
+    resets ``NotificationState.notifications_seen_at`` to now, clearing the bell's unread
+    badge, exactly as before. The value it had *before* that reset decides which rows show as
+    new (tinted, with a dot) on this visit, so the page can say what arrived since the last
+    one; there is no per-row read state. This page lists the user's Updates
+    (``notifications.updates_for``: every notification except tips, Phase 11 task 7), so tips
+    never appear under All and never count toward the bell. The Tips filter is a separate list:
+    the active tips on the places the user saved (``tip_display.tips_on_saved_places``).
 
-    "Load older" is a plain link rather than that plan's auto-loading
-    ``IntersectionObserver``, which isn't built yet: a smaller, fully
-    correct page now (same ordering/pagination/link-safety rules, works
-    identically with JS on or off) rather than a half-built scroll
-    enhancement.
+    "Load older" is a plain link rather than an auto-loading scroll: a fully correct page that
+    works identically with JS on or off. Marking everything read is a POST to its own route
+    (``notifications_mark_read``); this view stays read-only apart from the seen-at reset.
     """
+    state = NotificationState.objects.filter(user=request.user).first()
+    seen_before = state.notifications_seen_at if state else None
     if request.method == "GET":
         NotificationState.objects.update_or_create(
             user=request.user, defaults={"notifications_seen_at": timezone.now()}
         )
-    notifications = updates_for(request.user).order_by("-created_at", "-id")
-    before = request.GET.get("before")
-    if before and before.isdigit():
-        # A composite (created_at, id) cursor, matching the -created_at, -id
-        # ordering exactly — not just id__lt=before, which silently breaks
-        # the moment id order and created_at order disagree even slightly
-        # (a backfilled/corrected timestamp, two rows written out of id
-        # order in the same transaction, etc.).
-        cursor = notifications.filter(pk=before).values("created_at", "id").first()
-        if cursor:
-            notifications = notifications.filter(
-                Q(created_at__lt=cursor["created_at"])
-                | Q(created_at=cursor["created_at"], id__lt=cursor["id"])
-            )
-    page = list(notifications[:NOTIFICATION_PAGE_SIZE])
-    has_more = notifications[NOTIFICATION_PAGE_SIZE : NOTIFICATION_PAGE_SIZE + 1].exists()
-    rows = [{"notification": n, "link": _safe_notification_link(n.link_url)} for n in page]
+    active = _notification_filter(request.GET.get("filter"))
+    counts = update_counts(request.user, seen_before)
+    tips_total, tip_rows = tips_on_saved_places(
+        request.user, limit=SAVED_TIPS_SHOWN if active == "tips" else 0
+    )
+
+    rows, has_more, next_before = [], False, None
+    if active != "tips":
+        notifications = updates_for(request.user).order_by("-created_at", "-id")
+        if active != "all":
+            notifications = notifications.filter(type__in=raw_types_for(request.user, active))
+        before = request.GET.get("before")
+        if before and before.isdigit():
+            # A composite (created_at, id) cursor, matching the -created_at, -id
+            # ordering exactly — not just id__lt=before, which silently breaks
+            # the moment id order and created_at order disagree even slightly
+            # (a backfilled/corrected timestamp, two rows written out of id
+            # order in the same transaction, etc.).
+            cursor = notifications.filter(pk=before).values("created_at", "id").first()
+            if cursor:
+                notifications = notifications.filter(
+                    Q(created_at__lt=cursor["created_at"])
+                    | Q(created_at=cursor["created_at"], id__lt=cursor["id"])
+                )
+        page = list(notifications[:NOTIFICATION_PAGE_SIZE])
+        has_more = notifications[NOTIFICATION_PAGE_SIZE : NOTIFICATION_PAGE_SIZE + 1].exists()
+        today = timezone.localdate()
+        rows = [
+            {
+                "notification": n,
+                "link": _safe_notification_link(n.link_url),
+                "category": category_of(n.type),
+                "is_new": seen_before is None or n.created_at > seen_before,
+                "group": "Today" if timezone.localtime(n.created_at).date() == today else "Earlier",
+            }
+            for n in page
+        ]
+        next_before = page[-1].id if page else None
+
+    rail = [
+        {"key": "all", "label": "All", "count": counts["all"][1], "new_label": True},
+        {"key": "events", "label": "Events", "count": counts["events"][1]},
+        {"key": "clubs", "label": "Clubs", "count": counts["clubs"][1]},
+        {"key": "study", "label": "Study groups", "count": counts["study"][1]},
+        {"key": "tips", "label": "Tips", "count": tips_total},
+    ]
     return render(
         request,
         "resources/notifications.html",
-        {"rows": rows, "has_more": has_more, "next_before": page[-1].id if page else None},
+        {
+            "rows": rows,
+            "has_more": has_more,
+            "next_before": next_before,
+            "filter": active,
+            "filter_label": next(item["label"] for item in rail if item["key"] == active),
+            "rail": rail,
+            "tips": tip_rows,
+            "tips_total": tips_total,
+            "has_updates": counts["all"][0] > 0,
+        },
     )
+
+
+@require_POST
+@login_required
+def notifications_mark_read(request):
+    """ "Mark all as read": the same reset opening the page does, as an explicit POST, then back
+    to the page (and the filter it was on)."""
+    NotificationState.objects.update_or_create(
+        user=request.user, defaults={"notifications_seen_at": timezone.now()}
+    )
+    active = _notification_filter(request.POST.get("filter"))
+    target = reverse("notifications")
+    return redirect(f"{target}?filter={active}" if active != "all" else target)

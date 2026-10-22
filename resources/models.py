@@ -685,6 +685,40 @@ class StudentProfile(models.Model):
         return f"{self.user.username} ({self.student_id})"
 
 
+# Longest profile bio, shown on the profile card (enforced by the model and its form).
+PROFILE_BIO_MAX = 160
+
+
+class ProfileDetails(models.Model):
+    """A student's optional intro and initials-avatar color (Phase 19f).
+
+    Its own model keyed by user, like ``NotificationState`` and for the same reason:
+    ``StudentProfile.student_id`` is required and unique and only exists for the seeded test
+    accounts, so a row cannot be created on demand for an arbitrary user (a staff account, or one
+    that signed up itself). The row is created lazily, when the user first saves an intro or color;
+    no row reads as "no intro, default color". ``avatar_color`` is the name of a color token
+    (``--accent``, ``--quiet``...), never a free color, so dark mode and contrast follow the theme.
+    There is no photo.
+    """
+
+    class AvatarColor(models.TextChoices):
+        ACCENT = "accent", "Campus green"
+        QUIET = "quiet", "Blue"
+        FOOD = "food", "Amber"
+        PARK = "park", "Gray"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile_details"
+    )
+    bio = models.CharField(max_length=PROFILE_BIO_MAX, blank=True)
+    avatar_color = models.CharField(
+        max_length=10, choices=AvatarColor.choices, default=AvatarColor.ACCENT
+    )
+
+    def __str__(self) -> str:
+        return f"{self.user.username} — profile details"
+
+
 class NotificationState(models.Model):
     """One user's notification-bell read state (feature/notification-badge).
 

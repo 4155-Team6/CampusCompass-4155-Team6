@@ -1,0 +1,1031 @@
+/* Saved, Report, Notifications and Profile (Phase 19f), to docs/redesign/Saved, Report,
+   Notifications and Profile. Loaded by those four pages on top of site.css. Tokens only, so dark
+   mode follows; every control is at least 44px (2.75rem) tall. */
+
+.cc-page.cc-acct {
+  max-width: 72rem;
+  min-width: 0; /* a flex item of main: do not grow to a wide child */
+}
+
+.cc-acct-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.cc-acct-head h1,
+.cc-acct-head .cc-sub {
+  margin: 0;
+}
+
+.cc-pi {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Icon tile: a place's type icon in its token family. */
+.cc-pi-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.cc-pi-tile--accent {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-pi-tile--rest {
+  background: var(--rest-bg);
+  color: var(--rest);
+}
+
+.cc-pi-tile--food {
+  background: var(--food-bg);
+  color: var(--food-ink);
+}
+
+.cc-pi-tile--quiet {
+  background: var(--quiet-bg);
+  color: var(--quiet);
+}
+
+.cc-pi-tile--warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+/* Icons in a tile come from two partials (the nav icons carry no class): draw both as strokes. */
+.cc-pi-tile svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Tags (pills): the state or type in words; colour only groups them. */
+.cc-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.cc-tag--accent {
+  background: var(--accent-bg);
+  border-color: var(--acc-line);
+  color: var(--accent);
+}
+
+.cc-tag--rest {
+  background: var(--rest-bg);
+  border-color: var(--rest-line);
+  color: var(--rest);
+}
+
+.cc-tag--food {
+  background: var(--food-bg);
+  border-color: var(--food-line);
+  color: var(--food-ink);
+}
+
+.cc-tag--quiet {
+  background: var(--quiet-bg);
+  border-color: var(--quiet-line);
+  color: var(--quiet);
+}
+
+.cc-tag--warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+  color: var(--warn);
+}
+
+/* Filter chips and sort links: plain links, the current one marked with aria-current. */
+.cc-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.cc-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cc-filter:hover {
+  background: var(--surface-2);
+}
+
+.cc-filter[aria-current="true"] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-filter em {
+  font-style: normal;
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+.cc-sortbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+.cc-filter:focus-visible,
+.cc-btn:focus-visible,
+.cc-card-remove:focus-visible,
+.cc-card-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Buttons used on these pages. */
+.cc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cc-btn:hover {
+  background: var(--surface-2);
+}
+
+.cc-btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-btn--primary:hover {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+/* ---- Saved: a card grid ---- */
+
+.cc-saved-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-saved-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.cc-saved-card:hover {
+  border-color: var(--accent);
+}
+
+.cc-saved-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cc-saved-name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cc-card-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* The name is the real link; stretching it over the card makes the whole card clickable. */
+.cc-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cc-saved-sub {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+.cc-saved-tip {
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.cc-saved-tip .cc-tag {
+  margin-right: 0.35rem;
+}
+
+.cc-saved-tip small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--ink-3);
+}
+
+.cc-card-remove-form {
+  position: relative; /* above the stretched link */
+  z-index: 1;
+  margin: 0;
+}
+
+.cc-card-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.4rem -0.4rem 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.cc-card-remove:hover {
+  background: var(--surface-2);
+}
+
+.cc-card-remove .cc-pi {
+  fill: currentColor;
+}
+
+.cc-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 11rem;
+  padding: 1.25rem;
+  border: 2px dashed var(--line-strong);
+  border-radius: 0.9rem;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.cc-empty-card p {
+  margin: 0;
+}
+
+.cc-empty-card strong {
+  color: var(--ink);
+}
+
+@media (max-width: 759px) {
+  .cc-sortbar {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* ---- Report: a two-step form beside a summary ---- */
+
+.cc-report-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .cc-report-layout {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+  }
+}
+
+.cc-report-main,
+.cc-report-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+.cc-step-card {
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.cc-step-card--off {
+  opacity: 0.6;
+}
+
+.cc-step-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0 0 0.9rem;
+  font-size: 1.1rem;
+}
+
+.cc-step-card h2.cc-lbl {
+  margin-bottom: 0.5rem;
+  color: var(--ink-3);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cc-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.cc-step--off {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.cc-picker-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.cc-picker-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0 0.85rem;
+  border: 2px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink-3);
+}
+
+.cc-picker-search:focus-within {
+  border-color: var(--accent);
+}
+
+.cc-picker-search input {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+
+.cc-group-title {
+  margin: 0.9rem 0 0.35rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cc-picker-results,
+.cc-recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-picker-results {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+}
+
+.cc-picker-results li + li {
+  border-top: 1px solid var(--line);
+}
+
+.cc-picker-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name tag" "sub tag";
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.55rem 0.9rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.cc-picker-row:hover,
+.cc-picker-row--on {
+  background: var(--accent-bg);
+}
+
+.cc-picker-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cc-picker-name {
+  grid-area: name;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cc-picker-sub {
+  grid-area: sub;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+.cc-picker-row .cc-tag {
+  grid-area: tag;
+}
+
+.cc-picked-name {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cc-report-side p {
+  margin: 0.25rem 0;
+}
+
+.cc-recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.cc-form-error {
+  margin: 0.75rem 0 0;
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.cc-step-card .cc-form {
+  margin: 0;
+}
+
+.cc-step-card textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.cc-step-card textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 759px) {
+  .cc-picker-form {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---- Notifications: a filter rail beside the list ---- */
+
+.cc-notify-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+@media (min-width: 760px) {
+  .cc-notify-layout {
+    grid-template-columns: 14rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1.75rem;
+  }
+}
+
+.cc-rail h1 {
+  margin: 0 0 0.75rem;
+}
+
+.cc-rail nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+@media (min-width: 760px) {
+  .cc-rail nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+}
+
+.cc-rail-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cc-rail-link svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cc-rail-link:hover {
+  background: var(--surface-2);
+}
+
+.cc-rail-link[aria-current="page"] {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-rail-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-rail-link em {
+  margin-left: auto;
+  padding: 0.05rem 0.55rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-style: normal;
+}
+
+.cc-rail-link[aria-current="page"] em {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-rail-note {
+  margin: 0.5rem 0.8rem 0;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+
+.cc-rail-form {
+  margin: 0.9rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.cc-notify-main {
+  min-width: 0;
+}
+
+.cc-notify-lead {
+  margin: 0 0 0.75rem;
+}
+
+.cc-notify-card {
+  overflow: hidden;
+  margin-bottom: 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.cc-notify-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-nrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 0.95rem 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.cc-notify-rows .cc-nrow:first-child,
+.cc-notify-card > .cc-nrow:first-child {
+  border-top: 0;
+}
+
+.cc-nrow--new {
+  background: var(--accent-bg);
+}
+
+.cc-nbody {
+  flex: 1;
+  min-width: 0;
+}
+
+.cc-nbody p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-ntime {
+  margin-top: 0.15rem;
+  font-size: 0.82rem;
+}
+
+.cc-dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-top: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.cc-btn--small {
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  font-size: 0.85rem;
+}
+
+.cc-tip-place {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.cc-notify-foot {
+  padding: 0.8rem;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+
+.cc-load-older {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+/* ---- Profile: an identity card beside the settings ---- */
+
+.cc-profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .cc-profile-layout {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1.75rem;
+  }
+}
+
+.cc-profile-side,
+.cc-profile-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.cc-profile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.6rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+  text-align: center;
+}
+
+.cc-profile-card h1 {
+  margin: 0;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.cc-profile-card p {
+  margin: 0;
+}
+
+.cc-bio {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.cc-link-strong {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.cc-link-strong:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-btn--block {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* Initials avatar: a tinted circle in one of four token colors. */
+.cc-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border: 2px solid var(--acc-line);
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.cc-avatar--quiet {
+  border-color: var(--quiet-line);
+  background: var(--quiet-bg);
+  color: var(--quiet);
+}
+
+.cc-avatar--food {
+  border-color: var(--food-line);
+  background: var(--food-bg);
+  color: var(--food-ink);
+}
+
+.cc-avatar--park {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.cc-profile-section {
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.cc-profile-section h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.cc-profile-section p {
+  margin: 0.3rem 0;
+}
+
+.cc-profile-main > .cc-card {
+  margin: 0;
+}
+
+.cc-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cc-section-row h2 {
+  margin: 0;
+}
+
+/* Edit intro */
+.cc-page--narrow-form {
+  max-width: 34rem;
+}
+
+.cc-profile-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.cc-avatar-choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cc-avatar-choice legend {
+  margin-bottom: 0.5rem;
+  font-weight: 650;
+}
+
+.cc-avatar-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.cc-avatar-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 4.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+/* The radio is the real control; it sits invisibly over its swatch so the whole tile is the target. */
+.cc-avatar-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cc-avatar--sample {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.05rem;
+}
+
+.cc-avatar-option:has(input:checked) {
+  background: var(--accent-bg);
+  outline: 2px solid var(--accent);
+}
+
+.cc-avatar-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-field label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 650;
+}
+
+.cc-field textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.cc-field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cc-field p {
+  margin: 0.3rem 0 0;
+}
+
+/* ---- 44px targets for the older components these pages still use ---- */
+
+.cc-acct .cc-actions .cc-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.cc-profile-main .cc-seg button {
+  min-height: 2.75rem;
+}
+
+/* Rows of links (My clubs): the whole name is a 44px target, not just its text line. */
+.cc-profile-section .cc-rows a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* A tip in the Tips list: the place name is the link, stretched over the whole row. */
+.cc-nrow--link {
+  position: relative;
+}
+
+.cc-nrow--link .cc-tip-place {
+  display: inline-block;
+  min-height: 1.5rem;
+}
+
+.cc-nrow--link .cc-tip-place::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.cc-nrow--link .cc-tip-place:focus-visible {
+  outline: none;
+}
+
+.cc-nrow--link .cc-tip-place:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
