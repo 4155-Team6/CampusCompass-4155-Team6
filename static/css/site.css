@@ -3597,3 +3597,70 @@ a.cc-chip {
     line-clamp: 2;
   }
 }
+
+
+/* Building door access (Phase 13 task 5): one pill per level, shared by the
+   detail pages' Access block and the map's building panel and resource
+   popups. Each level has its own icon and its words ("Open to all",
+   "49er ID required", "Restricted"), so colour is never the only cue.
+   Only existing tokens, so the dark theme follows automatically. */
+.cc-access,
+.cc-access-soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.cc-access svg,
+.cc-access-soon svg {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.cc-access--open {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-access--restricted {
+  border-color: var(--warn);
+  background: var(--surface);
+  color: var(--warn);
+}
+
+.cc-access--unknown {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+/* Changes soon: dashed outline plus a clock icon and the words. */
+.cc-access-soon {
+  border-style: dashed;
+  border-color: var(--ink-2);
+  background: transparent;
+}
+
+.cc-access-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cc-access-text {
+  font-weight: 600;
+}

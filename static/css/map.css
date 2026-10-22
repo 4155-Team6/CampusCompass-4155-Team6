@@ -1111,6 +1111,73 @@ a.cc-link:hover {
   box-shadow: 0 0 0 2px var(--surface);
 }
 
+/* Building door access on the pin (Phase 13 task 5): bottom-right, clear of
+   the tip badge (top-left) and the hidden-resource count (top-right). The
+   tag's icon is the level (unlocked, ID card, locked), so the level reads
+   without colour; a clock at the bottom-left marks "changes soon". The
+   pin's title says it all in words. Unknown access gets no tag. */
+.cc-access-pin,
+.cc-access-pin-soon {
+  position: absolute;
+  bottom: -0.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 0.3rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+.cc-access-pin {
+  right: -0.45rem;
+}
+
+.cc-access-pin-soon {
+  left: -0.45rem;
+  border-radius: 50%;
+  color: var(--ink-2);
+  box-shadow: 0 0 0 1px var(--ink-2);
+}
+
+.cc-access-pin svg,
+.cc-access-pin-soon svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.cc-access-pin--open {
+  background: var(--accent-bg);
+  color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.cc-access-pin--restricted {
+  color: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn);
+}
+
+/* Panel and popup access block; the pills themselves are in site.css. */
+.cc-access-block {
+  margin: 0.5rem 0 0.3rem;
+}
+
+.cc-access-block .cc-access-line {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.cc-access-block .cc-meta {
+  margin: 0.25rem 0 0;
+}
+
+.leaflet-popup-content .cc-access-line strong {
+  display: inline;
+  font-size: inherit;
+}
+
 .leaflet-popup-content {
   margin: 0.7rem 0.9rem;
   font-size: 0.85rem;

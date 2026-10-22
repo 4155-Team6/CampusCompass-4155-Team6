@@ -15,6 +15,10 @@
  * building's resource pins that would sit underneath its pin are hidden and
  * counted in the badge on the building pin.
  *
+ * Building pins, the building panel and resource popups also show the
+ * building's door access (Phase 13 task 5) from map_payload's
+ * `access_display` key; see the "Building access" section below.
+ *
  * Text from the database is always inserted with textContent, never as HTML.
  */
 (function () {
@@ -76,6 +80,14 @@
     up: '<path d="m6 15 6-6 6 6"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
     locate: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    // Door access levels (Phase 13 task 5): unlocked, ID card, locked.
+    "access-open": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
+    "access-id_required":
+      '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M14 10h4M14 13h3"/>',
+    "access-restricted": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    "access-unknown":
+      '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     default: '<circle cx="12" cy="12" r="4"/>',
   };
 
@@ -329,6 +341,81 @@
     return el("p", { className: "cc-meta" }, [tipCountText(place.tip_count)]);
   }
 
+  // ---------------------------------------------------------------------------
+  // Building access (Phase 13 task 5). Group A's access_now decides the level
+  // and resources/access_display.py words it into map_payload's
+  // `access_display` key ("Open to all until 7:30pm, 49er ID until 10pm",
+  // the pill label, a changes-soon label). This only draws that copy; it
+  // never works out access itself. It is door access, so it is labelled
+  // "Access", never "Hours". The level always comes with its words and an
+  // icon, so colour is never the only cue.
+  // ---------------------------------------------------------------------------
+
+  var ACCESS_LEVELS = { open: true, id_required: true, restricted: true, unknown: true };
+
+  function accessDisplay(b) {
+    var a = b && b.access_display;
+    if (!a || !ACCESS_LEVELS[a.level]) {
+      return { level: "unknown", label: "Access not listed", text: "Access not listed", changes_soon: false };
+    }
+    return a;
+  }
+
+  /** "Atkins — Access: Open to all until 7:30pm. Changes soon: …", for the pin's title. */
+  function accessPinTitle(b) {
+    var a = accessDisplay(b);
+    return b.name + " — Access: " + a.text + (a.changes_soon ? ". " + a.changes_soon_text : "");
+  }
+
+  /** Pin tag markup: the level's icon at the pin's bottom-right, plus a clock
+   * at its bottom-left when access changes soon. None for unknown access. */
+  function accessPinHtml(b) {
+    var a = accessDisplay(b);
+    if (a.level === "unknown") return "";
+    return (
+      '<span class="cc-access-pin cc-access-pin--' + a.level + '" aria-hidden="true">' +
+      svg("access-" + a.level) + "</span>" +
+      (a.changes_soon ? '<span class="cc-access-pin-soon" aria-hidden="true">' + svg("clock") + "</span>" : "")
+    );
+  }
+
+  /** "Access as of 3:05pm" — the payload is drawn once, when the page loads. */
+  function accessAsOfText() {
+    var when = data.access_as_of ? new Date(data.access_as_of) : null;
+    if (!when || isNaN(when.getTime())) return "";
+    return "As of " + when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".";
+  }
+
+  /**
+   * The access block for the building panel (full) or a resource popup
+   * (compact: no note, context or as-of line). `heading` is "Access" or
+   * "Building access".
+   */
+  function accessNodes(b, heading, compact) {
+    var a = accessDisplay(b);
+    var line = el("p", { className: "cc-access-line" }, [
+      el("strong", {}, [heading + ":"]),
+      el("span", { className: "cc-access cc-access--" + a.level }, [iconNode("access-" + a.level), a.label]),
+      a.changes_soon ? el("span", { className: "cc-access-soon" }, [iconNode("clock"), "Changes soon"]) : null,
+    ]);
+    var muted = compact ? "" : [a.note, a.context, accessAsOfText()].filter(Boolean).join(" ");
+    return el("div", { className: "cc-access-block" }, [
+      line,
+      a.text !== a.label ? el("p", { className: "cc-meta cc-access-text" }, [a.text]) : null,
+      a.changes_soon ? el("p", { className: "cc-meta cc-meta--muted" }, [a.changes_soon_text]) : null,
+      muted ? el("p", { className: "cc-meta cc-meta--muted" }, [muted]) : null,
+    ]);
+  }
+
+  /** Near Me's "Access" input: the level in words, from the near_me row. */
+  var ACCESS_SHORT = { open: "Open to all", id_required: "49er ID required", restricted: "Restricted" };
+
+  function nearMeAccessText(result) {
+    var label = ACCESS_SHORT[result.access_level];
+    if (!label) return null;
+    return "Building: " + label + (result.access_changes_soon ? " · changes soon" : "");
+  }
+
   function parkingTypeLabel(facility) {
     if (facility.facility_type === "deck") return "Deck";
     if (facility.facility_type === "lot") return "Lot";
@@ -579,8 +666,8 @@
 
   data.buildings.forEach(function (b) {
     b.marker = L.marker([b.lat, b.lng], {
-      title: b.name,
-      alt: b.name,
+      title: accessPinTitle(b),
+      alt: accessPinTitle(b),
       zIndexOffset: 1000, // building pins always sit above resource pins
       icon: L.divIcon({
         className: "cc-marker cc-marker--building",
@@ -588,7 +675,8 @@
           '<span class="cc-pin cc-pin--building">' +
           svg("building") +
           '</span><span class="cc-badge" hidden></span>' +
-          tipPinHtml(b),
+          tipPinHtml(b) +
+          accessPinHtml(b),
         iconSize: [SIZE_BUILDING, SIZE_BUILDING],
         iconAnchor: [SIZE_BUILDING / 2, SIZE_BUILDING / 2],
       }),

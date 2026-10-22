@@ -127,6 +127,29 @@ title ending "(simulated)"), in the panel and in the search rows. The raw
 has no parking section. Coordination: Group C to seed one untracked
 facility.
 
+## Phase 12 — Directions button (task 1)
+Already built by Monkpeh in `dc7fdba` (on main); verified on
+`group-b/phase-13` on 2026-10-21 with no code changes. Building and resource
+pages, the map's building panel, resource popup, parking panel (still there
+after the Phase 8 parking changes) and Near Me rows show Google Maps and
+Apple Maps walking links, iOS getting Apple first. Tier 2 in-app routes are
+Phase 9 stretch. Build notes: `15-phase12-build-notes.md`.
+
+## Phase 13 — Building access status (task 5)
+Built on `group-b/phase-13`, uncommitted (2026-10-21). Build notes:
+`16-phase13-build-notes.md`. `resources/access_display.py` words Group A's
+`access_now` result ("Open to all until 7:30pm, 49er ID until 10pm", a
+"Changes soon" label, break/holiday context) into the payload's new
+`access_display` key and the detail pages' Access card
+(`_access_status.html`). Shown on building pins (an icon tag per level plus
+a clock for changes soon, and words in the title), the building panel,
+resource popups and the resource page (the building's access), Near Me rows
+(level only) and the building page (with source link). Labelled "Access",
+never "Hours". The typical-hours fallback shows the level without times,
+so students still never see `typical_open_time` / `typical_close_time`.
+Coordination: Group C to mark the 18 `unknown` buildings `own_page` or
+`not_published`.
+
 ## Phase 4 — Near Me ranking
 | Task | State |
 |---|---|

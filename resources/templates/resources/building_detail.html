@@ -3,7 +3,8 @@
 {% comment %}
   Building page (Phase 5A, Group B; resources.student_views.building_detail).
   Shows the free-text hours only: the structured open/close times feed the
-  Near Me ranking and are never shown to students.
+  Near Me ranking and are never shown to students. Door access (Phase 13
+  task 5) is its own "Access" block, _access_status.html.
   Buildings take tips from Phase 10 on (master plan §11 overrides the
   design reference's "not tipped"); the form can also name one resource
   inside the building. Shared partials: _tip_form.html, _tip_list.html.
@@ -20,6 +21,8 @@
     {% include "resources/_star_shell.html" with target_type="building" target_id=building.pk is_favorited=is_favorited %}
   </div>
   <p class="cc-sub">Building {{ building.campus_number }}{% if building.building_type %} · {{ building.building_type }}{% endif %}</p>
+
+  {% include "resources/_access_status.html" %}
 
   {% if building.hours or building.description %}
     <div class="cc-card">
