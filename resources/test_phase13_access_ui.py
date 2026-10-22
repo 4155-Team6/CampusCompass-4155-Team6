@@ -197,7 +197,8 @@ def test_unknown_access_is_never_restricted(periods):
 @_PLAIN_STATIC_STORAGE
 def test_building_page_shows_access_with_source(term_building, client, frozen_now):
     frozen_now(at(10, 20, 20))
-    content = client.get(reverse("building_detail", args=[term_building.pk])).content.decode()
+    url = reverse("building_detail", args=[term_building.pk]) + "?tab=hours"
+    content = client.get(url).content.decode()
     assert "<strong>Access:</strong>" in content
     assert "49er ID required" in content
     assert "Door access, not service hours." in content
@@ -208,7 +209,8 @@ def test_building_page_shows_access_with_source(term_building, client, frozen_no
 @_PLAIN_STATIC_STORAGE
 def test_building_page_never_labels_access_as_hours(term_building, client, frozen_now):
     frozen_now(at(10, 20, 20))
-    content = client.get(reverse("building_detail", args=[term_building.pk])).content.decode()
+    url = reverse("building_detail", args=[term_building.pk]) + "?tab=hours"
+    content = client.get(url).content.decode()
     block = content[content.index("cc-access-card") :]
     block = block[: block.index("</div>")]
     assert "Hours" not in block and "hours:" not in block.lower().replace("service hours", "")
