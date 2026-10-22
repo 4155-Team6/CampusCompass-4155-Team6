@@ -3,6 +3,7 @@ pill at the right) with the tip text full width below; no tall left vote column.
 aria-pressed, the no-JavaScript form and the signed-out read-only view are kept."""
 
 import re
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 
 from resources.models import Building, Tip, TipVote
 from resources.tests import _map_payload_from
@@ -38,7 +40,10 @@ def building():
 @pytest.fixture
 def tip(building):
     author = User.objects.create_user("author")
-    return Tip.objects.create(user=author, building=building, tip_type="issue", text="Door stuck")
+    tip = Tip.objects.create(user=author, building=building, tip_type="issue", text="Door stuck")
+    Tip.objects.filter(pk=tip.pk).update(expires_at=timezone.now() + timedelta(days=4))
+    tip.refresh_from_db()
+    return tip
 
 
 def row_html(client, building):
@@ -57,9 +62,7 @@ def signed_in(client):
 def test_the_row_has_a_header_line_then_the_text_full_width(client, tip, building, signed_in):
     row = row_html(client, building)
     head = row[row.index('<div class="cc-tip-head">') :]
-    head = head[
-        : head.index("</div>\n        {% if") if False else head.index('<p class="cc-tip-copy">')
-    ]
+    head = head[: head.index('<p class="cc-tip-copy">')]
     assert head.index("cc-tip-badge") < head.index("cc-tip-meta") < head.index("cc-votes")
     assert re.search(r'cc-tip-meta">[^<]*ago · expires in', row)
     assert row.index("cc-votes") < row.index('<p class="cc-tip-copy">Door stuck</p>')
