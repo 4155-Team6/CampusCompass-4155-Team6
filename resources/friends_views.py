@@ -13,6 +13,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST, require_safe
 
+from .events import friends_studying_now
 from .friends import (
     accept_friendship,
     decline_friendship,
@@ -37,29 +38,36 @@ def friends_page(request):
     if query:
         results = list(
             User.objects.filter(username__icontains=query)
+            .select_related("profile_details")
             .exclude(pk=user.pk)
             .order_by("username")[:20]
         )
 
     incoming = (
         Friendship.objects.filter(addressee=user, status=Friendship.Status.PENDING)
-        .select_related("requester")
+        .select_related("requester", "requester__profile_details")
         .order_by("-created_at")
     )
     outgoing = (
         Friendship.objects.filter(requester=user, status=Friendship.Status.PENDING)
-        .select_related("addressee")
+        .select_related("addressee", "addressee__profile_details")
         .order_by("-created_at")
     )
     friend_rows = Friendship.objects.filter(
         Q(requester=user) | Q(addressee=user),
         status=Friendship.Status.ACCEPTED,
-    ).select_related("requester", "addressee")
+    ).select_related(
+        "requester", "requester__profile_details", "addressee", "addressee__profile_details"
+    )
     friends = []
     for row in friend_rows:
         other = row.addressee if row.requester_id == user.pk else row.requester
         friends.append(other)
     friends.sort(key=lambda person: person.username.lower())
+    # "Studying now" first (Phase 20a): each friend with a study session in progress, then the rest.
+    studying = friends_studying_now(person.pk for person in friends)
+    studying_now = [{"person": p, "event": studying[p.pk]} for p in friends if p.pk in studying]
+    not_studying = [{"person": p} for p in friends if p.pk not in studying]
 
     return render(
         request,
@@ -70,6 +78,8 @@ def friends_page(request):
             "incoming": incoming,
             "outgoing": outgoing,
             "friends": friends,
+            "studying_now": studying_now,
+            "not_studying": not_studying,
         },
     )
 

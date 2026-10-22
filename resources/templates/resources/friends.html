@@ -1,96 +1,161 @@
 {% extends "base.html" %}
+{% load static person_extras %}
 
 {% comment %}
-  Friends page (Phase 14 task 8, Group B; resources.friends_views.friends_page).
-  Search, pending requests, and the accepted list. Actions post to Group D's
-  request/accept/decline/remove helpers.
+  Friends page (Phase 14 task 8, Group B; redesigned in Phase 20a on the resource page's layout;
+  resources.friends_views.friends_page). Main column: "Studying now" first (friends checked in to
+  a study session in progress, with where and until when), then everyone else, each with a status
+  line ("Not studying right now" when there is no session). Right rail: Find students, Requests
+  (Accept / Decline) and Sent. Every action posts to Group D's request/accept/decline/remove
+  helpers; the page itself only reads.
 {% endcomment %}
 
 {% block title %}Friends — Campus Compass{% endblock %}
 
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/detail-pages.css' %}">{% endblock %}
+
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
-<section class="cc-page">
-  <h1>Friends</h1>
-  <p class="cc-sub">Search by username, accept requests, and see who you're friends with.</p>
+<section class="cc-page cc-resource cc-friends">
+  <header class="cc-resource-head">
+    <div class="cc-resource-title">
+      <h1>Friends</h1>
+      <p class="cc-muted">{{ friends|length }} friend{{ friends|length|pluralize }}{% if studying_now %} · {{ studying_now|length }} studying now{% endif %}</p>
+    </div>
+    <div class="cc-resource-actions">
+      <a class="cc-button cc-button--quiet" href="{% url 'study' %}">Study groups</a>
+    </div>
+  </header>
 
-  <form method="get" class="cc-search-form" role="search">
-    <label for="friend-search" class="cc-visually-hidden">Search students by username</label>
-    <input id="friend-search" type="search" name="q" value="{{ query }}" placeholder="Search by username">
-    <button type="submit" class="cc-button cc-button--quiet">Search</button>
-  </form>
+  <div class="cc-resource-grid">
+    <div class="cc-resource-main">
+      <section class="cc-card cc-tabcard" aria-labelledby="studying-heading">
+        <div class="cc-tabpanel">
+          <h2 id="studying-heading">Studying now {% if studying_now %}<span class="cc-pill cc-pill--rest">{{ studying_now|length }}</span>{% endif %}</h2>
+          {% if studying_now %}
+            <ul class="cc-friend-rows">
+              {% for row in studying_now %}
+                <li>
+                  <span class="cc-av cc-av--{{ row.person|avatar_tone }}" aria-hidden="true">{{ row.person|initials }}</span>
+                  <span class="cc-friend-body">
+                    <strong>{{ row.person.username }}</strong>
+                    <span class="cc-muted">
+                      Studying{% if row.event.building %} at <a href="{% url 'building_detail' row.event.building.pk %}">{{ row.event.building.name }}</a>{% endif %}
+                      · <a href="{% url 'event_detail' row.event.pk %}">{{ row.event.title }}</a> until {{ row.event.end_time|date:"g:i A" }}
+                    </span>
+                  </span>
+                  <form method="post" action="{% url 'friend_remove' row.person.pk %}" class="cc-inline-form">
+                    {% csrf_token %}
+                    <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="cc-muted">No friends are studying right now.</p>
+          {% endif %}
+        </div>
+      </section>
 
-  {% if query %}
-    <h2>Search results</h2>
-    {% if results %}
-      <ul class="cc-rows">
-        {% for person in results %}
-          <li>
-            <span>{{ person.username }}</span>
-            <form method="post" action="{% url 'friend_request' %}" class="cc-inline-form">
-              {% csrf_token %}
-              <input type="hidden" name="username" value="{{ person.username }}">
-              <button type="submit" class="cc-button cc-button--small">Add friend</button>
-            </form>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="cc-muted">No students match "{{ query }}".</p>
-    {% endif %}
-  {% endif %}
+      <section class="cc-card cc-tabcard" aria-labelledby="others-heading">
+        <div class="cc-tabpanel">
+          <h2 id="others-heading">{% if studying_now %}Everyone else{% else %}Your friends{% endif %} <span class="cc-pill cc-pill--mute">{{ not_studying|length }}</span></h2>
+          {% if not_studying %}
+            <ul class="cc-friend-rows">
+              {% for row in not_studying %}
+                <li>
+                  <span class="cc-av cc-av--{{ row.person|avatar_tone }}" aria-hidden="true">{{ row.person|initials }}</span>
+                  <span class="cc-friend-body">
+                    <strong>{{ row.person.username }}</strong>
+                    <span class="cc-muted">Not studying right now</span>
+                  </span>
+                  <form method="post" action="{% url 'friend_remove' row.person.pk %}" class="cc-inline-form">
+                    {% csrf_token %}
+                    <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% elif not friends %}
+            <p class="cc-empty">No friends yet. Search for a classmate by username on the right.</p>
+          {% else %}
+            <p class="cc-muted">Everyone is studying right now.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
 
-  <h2>Pending requests</h2>
-  {% if incoming %}
-    <ul class="cc-rows">
-      {% for row in incoming %}
-        <li>
-          <span>{{ row.requester.username }}</span>
-          <span class="cc-row-end">
-            <form method="post" action="{% url 'friend_accept' row.requester_id %}" class="cc-inline-form">
-              {% csrf_token %}
-              <button type="submit" class="cc-button cc-button--small">Accept</button>
-            </form>
-            <form method="post" action="{% url 'friend_decline' row.requester_id %}" class="cc-inline-form">
-              {% csrf_token %}
-              <button type="submit" class="cc-button cc-button--quiet cc-button--small">Decline</button>
-            </form>
-          </span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">No incoming requests.</p>
-  {% endif %}
+    <aside class="cc-resource-aside" aria-label="Find and manage friends">
+      <section class="cc-card cc-aside-card cc-aside-body" aria-labelledby="find-heading">
+        <p class="cc-label" id="find-heading">Find students</p>
+        <form method="get" class="cc-search-form" role="search">
+          <label for="friend-search" class="cc-visually-hidden">Search students by username</label>
+          <input id="friend-search" type="search" name="q" value="{{ query }}" placeholder="Search by username">
+          <button type="submit" class="cc-button cc-button--quiet">Search</button>
+        </form>
+        {% if query %}
+          {% if results %}
+            <ul class="cc-friend-rows cc-friend-rows--tight">
+              {% for person in results %}
+                <li>
+                  <span class="cc-av cc-av--{{ person|avatar_tone }}" aria-hidden="true">{{ person|initials }}</span>
+                  <span class="cc-friend-body"><strong>{{ person.username }}</strong></span>
+                  <form method="post" action="{% url 'friend_request' %}" class="cc-inline-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="username" value="{{ person.username }}">
+                    <button type="submit" class="cc-button cc-button--small">Add friend</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="cc-muted">No students match "{{ query }}".</p>
+          {% endif %}
+        {% endif %}
+      </section>
 
-  {% if outgoing %}
-    <h3>Sent</h3>
-    <ul class="cc-rows">
-      {% for row in outgoing %}
-        <li>
-          <span>{{ row.addressee.username }}</span>
-          <span class="cc-muted">Waiting</span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% endif %}
+      <section class="cc-card cc-aside-card cc-aside-body" aria-labelledby="requests-heading">
+        <p class="cc-label" id="requests-heading">Requests {% if incoming %}<span class="cc-pill cc-pill--food">{{ incoming|length }}</span>{% endif %}</p>
+        {% if incoming %}
+          <ul class="cc-friend-rows cc-friend-rows--tight">
+            {% for row in incoming %}
+              <li>
+                <span class="cc-av cc-av--{{ row.requester|avatar_tone }}" aria-hidden="true">{{ row.requester|initials }}</span>
+                <span class="cc-friend-body"><strong>{{ row.requester.username }}</strong></span>
+                <span class="cc-row-end">
+                  <form method="post" action="{% url 'friend_accept' row.requester_id %}" class="cc-inline-form">
+                    {% csrf_token %}
+                    <button type="submit" class="cc-button cc-button--small">Accept</button>
+                  </form>
+                  <form method="post" action="{% url 'friend_decline' row.requester_id %}" class="cc-inline-form">
+                    {% csrf_token %}
+                    <button type="submit" class="cc-button cc-button--quiet cc-button--small">Decline</button>
+                  </form>
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="cc-muted">No incoming requests.</p>
+        {% endif %}
+      </section>
 
-  <h2>Friends</h2>
-  {% if friends %}
-    <ul class="cc-rows">
-      {% for person in friends %}
-        <li>
-          <span>{{ person.username }}</span>
-          <form method="post" action="{% url 'friend_remove' person.pk %}" class="cc-inline-form">
-            {% csrf_token %}
-            <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
-          </form>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">No friends yet.</p>
-  {% endif %}
+      {% if outgoing %}
+        <section class="cc-card cc-aside-card cc-aside-body" aria-labelledby="sent-heading">
+          <p class="cc-label" id="sent-heading">Sent</p>
+          <ul class="cc-friend-rows cc-friend-rows--tight">
+            {% for row in outgoing %}
+              <li>
+                <span class="cc-av cc-av--{{ row.addressee|avatar_tone }}" aria-hidden="true">{{ row.addressee|initials }}</span>
+                <span class="cc-friend-body"><strong>{{ row.addressee.username }}</strong></span>
+                <span class="cc-muted">Waiting</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+    </aside>
+  </div>
 </section>
 {% endblock %}
