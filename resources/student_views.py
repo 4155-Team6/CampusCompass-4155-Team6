@@ -31,6 +31,7 @@ form, a type filter, and Confirm/Resolved votes through Group A's
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -39,7 +40,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
-from . import saved_cards
+from . import my_clubs, saved_cards
 from .club_pages import can_see_members
 from .directions import directions_for, prefers_apple_maps
 from .events import (
@@ -53,7 +54,8 @@ from .models import (
     PROFILE_BIO_MAX,
     Building,
     Club,
-    ClubMembership,
+    Event,
+    EventRegistration,
     Favorite,
     NotificationState,
     ProfileDetails,
@@ -68,6 +70,8 @@ from .tip_display import SAVED_TIPS_SHOWN, TIPS_SHOWN, tips_for_page, tips_on_sa
 from .tips import cast_vote, create_tip
 
 NOTIFICATION_PAGE_SIZE = 20
+# How many upcoming registered events the Profile page lists before "See all".
+PROFILE_EVENTS_SHOWN = 3
 
 
 def saved_view(request):
@@ -121,13 +125,24 @@ def profile(request):
     user = request.user
     if not user.is_authenticated:
         return render(request, "resources/profile.html")
-    memberships = (
-        ClubMembership.objects.filter(user=user, club__in=Club.objects.visible())
-        .select_related("club", "role")
-        .order_by("club__name")
-    )
+    # Phase 19i: the first PROFILE_CLUBS_SHOWN memberships (pending requests first, then by role,
+    # then by name), with "View all (N)" for the rest. Only the clubs shown are asked about
+    # "Manage", so the query count stays the same however many clubs the student is in.
+    everything = my_clubs.membership_queryset(user)
+    membership_total = everything.count()
+    memberships = my_clubs.decorate(everything[: my_clubs.PROFILE_CLUBS_SHOWN])
     # Which clubs get a "Manage" link: Group D's permission rule, via club_pages.
     manage_link_club_ids = {m.club_id for m in memberships if can_see_members(user, m.club)}
+    upcoming_events = list(
+        EventRegistration.objects.filter(
+            user=user,
+            status=EventRegistration.Status.REGISTERED,
+            event__end_time__gte=timezone.now(),
+            event__status=Event.Status.ACTIVE,
+        )
+        .select_related("event", "event__club")
+        .order_by("event__start_time", "pk")[:PROFILE_EVENTS_SHOWN]
+    )
     registered_clubs = Club.objects.filter(submitted_by=user).order_by("name")
     details = ProfileDetails.objects.filter(user=user).first()
     return render(
@@ -138,10 +153,37 @@ def profile(request):
             "avatar_color": details.avatar_color if details else ProfileDetails.AvatarColor.ACCENT,
             "initials": _initials(user),
             "memberships": memberships,
+            "membership_total": membership_total,
+            "view_all_clubs": membership_total > my_clubs.PROFILE_CLUBS_SHOWN,
+            "upcoming_events": upcoming_events,
             "manage_link_club_ids": manage_link_club_ids,
             "registered_clubs": registered_clubs,
             "submissions_used": len(collect_submission_times(user)),
             "submission_cap": SUBMISSION_CAP,
+        },
+    )
+
+
+@require_safe
+@login_required
+def my_clubs_page(request):
+    """ "My clubs": every club the signed-in student belongs to or has asked to join, as the same
+    cards Browse clubs uses, each with its role line and status pill, 12 to a page (Phase 19i).
+    Read-only; one query for the page, one for the count, however many memberships there are."""
+    page = Paginator(my_clubs.membership_queryset(request.user), my_clubs.MY_CLUBS_PER_PAGE)
+    page_obj = page.get_page(request.GET.get("page"))
+    memberships = my_clubs.decorate(page_obj.object_list)
+    return render(
+        request,
+        "resources/my_clubs.html",
+        {
+            "memberships": memberships,
+            "page_obj": page_obj,
+            "total": page.count,
+            "prev_url": (
+                f"?page={page_obj.previous_page_number()}" if page_obj.has_previous() else ""
+            ),
+            "next_url": f"?page={page_obj.next_page_number()}" if page_obj.has_next() else "",
         },
     )
 

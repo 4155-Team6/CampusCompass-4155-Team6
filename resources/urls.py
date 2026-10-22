@@ -59,6 +59,7 @@ urlpatterns = [
     path("saved/", student_views.saved_view, name="saved"),
     path("profile/", student_views.profile, name="profile"),
     path("profile/edit/", student_views.profile_edit, name="profile_edit"),
+    path("profile/clubs/", student_views.my_clubs_page, name="my_clubs"),
     path("buildings/<int:pk>/", student_views.building_detail, name="building_detail"),
     path("resources/<int:pk>/", student_views.resource_detail, name="resource_detail"),
     path("resources/<int:pk>/tip/", student_views.submit_tip, name="submit_tip"),

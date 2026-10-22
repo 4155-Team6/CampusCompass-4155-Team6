@@ -122,25 +122,24 @@ def test_the_view_and_context_are_unchanged(client, me):
         assert key in response.context
 
 
-def test_the_card_adds_no_queries_per_club_beyond_the_views_existing_manage_check(client, me):
-    """The view already asks can_see_members for each club (two queries each: that is the existing
-    behaviour, left alone as this PR does not change the view). The restyled rows read the role
-    already loaded with each membership, so they add nothing on top of it."""
+def test_the_profile_query_count_is_constant_however_many_clubs(client, me):
+    """Phase 19i: the page lists at most four clubs and asks about "Manage" only for those, so 4
+    clubs and 30 clubs cost the same."""
 
     def join(count, start):
         for index in range(count):
             club, founder = make_club(f"Club {start + index}")
             add_member(actor=founder, club=club, user=me, role=club.roles.get(title="Member"))
 
-    join(2, 0)
+    join(4, 0)
     client.get(reverse("profile"))
     with CaptureQueriesContext(connection) as few:
         client.get(reverse("profile"))
-    join(12, 2)
+    join(26, 4)
     with CaptureQueriesContext(connection) as many:
         client.get(reverse("profile"))
-    assert ClubMembership.objects.filter(user=me).count() == 14
-    assert len(many) - len(few) == 2 * 12
+    assert ClubMembership.objects.filter(user=me).count() == 30
+    assert len(many) == len(few)
 
 
 def test_the_my_clubs_styles_use_tokens_and_44px_links():
