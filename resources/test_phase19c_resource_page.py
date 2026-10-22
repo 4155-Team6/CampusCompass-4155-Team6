@@ -563,15 +563,16 @@ def test_the_query_count_does_not_grow_with_tips_or_events(client):
     assert queries() == small
 
 
-def test_the_building_page_still_works_and_has_no_resource_page_extras(client):
+def test_the_building_page_has_the_tips_card_and_tabs_like_the_resource_page(client):
     bld = building(name="Atkins")
     tip_text = "Elevator out"
     Tip.objects.create(user=author(), building=bld, tip_type="issue", text=tip_text)
     client.force_login(author())
     html = main(client.get(reverse("building_detail", args=[bld.pk])).content.decode())
-    assert "Active tips" in html and tip_text in html and "Leave a tip" in html
-    assert "cc-tipcard" not in html and "cc-subtabs" not in html and "cc-banner" not in html
-    assert 'aria-label="1 active tips"' not in html  # no count pill there
+    # Phase 20a: the building page adopted the resource page's tips card, tabs and side column.
+    assert "Active tips" in html and tip_text in html and "Add a tip" in html
+    assert "cc-tipcard" in html and "cc-subtabs" in html
+    assert 'aria-label="1 active tips"' in html  # the count pill
     assert "expires" not in html or "expires in" in html  # shared list still renders
 
 

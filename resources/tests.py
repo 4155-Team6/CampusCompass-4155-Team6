@@ -1761,12 +1761,14 @@ def test_profile_links_to_browse_clubs_and_sign_out(client):
 def test_building_detail_shows_building_and_links_its_resources(client):
     building = _building(hours="M-F 7am-11pm", description="The main library.")
     inside = _resource("Quiet room", building=building, floor="3")
-    content = client.get(reverse("building_detail", args=[building.pk])).content.decode()
+    url = reverse("building_detail", args=[building.pk])
+    content = client.get(url).content.decode()  # the Overview tab
     assert "Atkins Library" in content
     assert "Building 0004 · academic" in content
-    assert "M-F 7am-11pm" in content
+    assert "M-F 7am-11pm" in content  # the side column's Hours and doors
     assert "The main library." in content
-    assert f'href="/resources/{inside.pk}/"' in content
+    inside_tab = client.get(url + "?tab=inside").content.decode()
+    assert f'href="/resources/{inside.pk}/"' in inside_tab
     assert f'href="/reports/new/?target_type=building&amp;target_id={building.pk}"' in content
 
 
@@ -3025,7 +3027,7 @@ def test_building_page_has_a_tip_form(client):
     building = _building()
     client.force_login(_student())
     content = client.get(reverse("building_detail", args=[building.pk])).content.decode()
-    assert "Leave a tip" in content
+    assert "Add a tip" in content  # the Active tips card's disclosure (Phase 20a)
     assert f'action="{reverse("submit_building_tip", args=[building.pk])}"' in content
 
 

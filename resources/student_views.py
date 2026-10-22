@@ -42,6 +42,7 @@ from django.views.decorators.http import require_POST, require_safe
 
 from . import my_clubs, saved_cards
 from .accounts import profile_for
+from .building_page import build_building_page
 from .club_pages import can_see_members
 from .directions import directions_for, prefers_apple_maps
 from .events import (
@@ -64,7 +65,7 @@ from .models import (
 )
 from .notifications import category_of, raw_types_for, update_counts, updates_for
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
-from .resource_page import build_resource_page, building_access
+from .resource_page import build_resource_page
 from .student_forms import TipForm
 from .tip_display import SAVED_TIPS_SHOWN, TIPS_SHOWN, tips_for_page, tips_on_saved_places
 from .tips import cast_vote, create_tip
@@ -254,12 +255,29 @@ def _render_building(request, building, tip_form):
         "resources": resources,
         "is_favorited": is_favorited,
         "session_counts": session_counts_for_building(building),
-        "studying_friends": list(studying_friends_at_building(request.user, building)),
-        "door_access": building_access(building, timezone.now()),
+        # One row per friend: a friend in two sessions at once is still one person here.
+        "studying_friends": list(
+            {
+                row.user_id: row for row in studying_friends_at_building(request.user, building)
+            }.values()
+        ),
         "access_source_url": building.access_source_url,
     }
     context.update(_directions_context(request, building))
     context.update(_tip_context(request, building.tips.all(), tip_form))
+    # The banner and the tip count look at every active tip, not just the ?type= filtered list.
+    active_tips = (
+        tips_for_page(building.tips.all()) if context["selected_tip_type"] else context["tips"]
+    )
+    context.update(
+        build_building_page(
+            building,
+            user=request.user,
+            tab=request.GET.get("tab"),
+            active_tips=active_tips,
+            tip_cap=TIPS_SHOWN,
+        )
+    )
     return render(request, "resources/building_detail.html", context)
 
 

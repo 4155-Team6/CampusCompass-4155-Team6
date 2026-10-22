@@ -1,0 +1,203 @@
+/* Event, Friends and Building pages (Phase 20a). Theme tokens only, so dark mode follows.
+   The building page reuses the resource page's layout in site.css; this file adds what only
+   these three pages need: people avatars and rows, the registration meter, event facts. */
+
+.cc-av {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1.5px solid var(--acc-line);
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.cc-av--quiet {
+  border-color: var(--quiet-line);
+  background: var(--quiet-bg);
+  color: var(--quiet);
+}
+
+.cc-av--food {
+  border-color: var(--food-line);
+  background: var(--food-bg);
+  color: var(--food-ink);
+}
+
+.cc-av--park {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.cc-people {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-people li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.cc-aside-body a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.cc-people--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+
+.cc-datebox--big {
+  min-width: 3.6rem;
+  padding: 0.35rem 0;
+  font-size: 0.75rem;
+}
+
+.cc-datebox--big strong {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.cc-meter {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+.cc-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.cc-state {
+  margin: 0;
+  font-weight: 650;
+}
+
+.cc-state--ok {
+  color: var(--accent);
+}
+
+.cc-state--wait {
+  color: var(--food-ink);
+}
+
+.cc-event .cc-manage {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.cc-friend-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-friend-rows li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.cc-friend-rows li:first-child {
+  border-top: 0;
+}
+
+.cc-friend-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cc-friend-body a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.cc-friend-rows--tight .cc-button--small,
+.cc-friend-rows .cc-button--small {
+  min-height: 2.75rem;
+}
+
+.cc-friends .cc-search-form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cc-friends .cc-search-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.cc-friends .cc-search-form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 44px targets on the three pages: buttons (Register, Send tip, Search) and the title link in an
+   event row. */
+.cc-event .cc-button,
+.cc-building .cc-button,
+.cc-friends .cc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.cc-building .cc-event-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* Cards in the main column sit a gap apart and their headings start at the card's padding. */
+.cc-event .cc-resource-main,
+.cc-friends .cc-resource-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cc-event .cc-tabpanel h2,
+.cc-friends .cc-tabpanel h2 {
+  margin: 0;
+}
+
+.cc-event .cc-banner {
+  border-radius: 0.9rem;
+}

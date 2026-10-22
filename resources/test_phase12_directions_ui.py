@@ -52,7 +52,7 @@ def test_the_building_page_has_both_directions_links_as_real_new_tab_links(clien
     html = client.get(reverse("building_detail", args=[building.pk])).content.decode()
     urls = directions_url(building.latitude, building.longitude)
     links = _directions_links(html)
-    assert len(links) == 2
+    assert len(links) == 4  # Google and Apple in the header and again on the side map card
     assert any(f'href="{urls.google}"'.replace("&", "&amp;") in link for link in links)
     assert any(f'href="{urls.apple}"'.replace("&", "&amp;") in link for link in links)
     for link in links:

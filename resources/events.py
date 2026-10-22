@@ -597,7 +597,7 @@ def visible_checked_in_attendees(viewer, event: Event):
     """
     registered = EventRegistration.objects.filter(
         event=event, status=EventRegistration.Status.REGISTERED
-    ).select_related("user")
+    ).select_related("user", "user__profile_details")
     if viewer is None or not getattr(viewer, "is_authenticated", False):
         return registered.none()
     if not registered.filter(user=viewer).exists():
@@ -622,6 +622,27 @@ def studying_friends_at_building(viewer, building):
         event__start_time__lte=now,
         event__end_time__gt=now,
     ).select_related("user", "event")
+
+
+def friends_studying_now(friend_ids) -> dict:
+    """``{user_id: Event}`` for each of ``friend_ids`` who is checked in to a study session in
+    progress right now (registered, active, club-less; the same rule as
+    ``studying_friends_at_building``, across every building). A friend in two sessions at once maps
+    to the one that ends first. Used by the Friends page for its "Studying now" group."""
+    now = timezone.now()
+    rows = (
+        EventRegistration.objects.filter(
+            user_id__in=list(friend_ids),
+            status=EventRegistration.Status.REGISTERED,
+            event__club__isnull=True,
+            event__status=Event.Status.ACTIVE,
+            event__start_time__lte=now,
+            event__end_time__gt=now,
+        )
+        .select_related("event", "event__building")
+        .order_by("-event__end_time")  # the last write wins below, so the soonest end sticks
+    )
+    return {row.user_id: row.event for row in rows}
 
 
 def _notify_session_invite(actor, event: Event, user) -> None:
