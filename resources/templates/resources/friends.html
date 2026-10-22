@@ -40,10 +40,8 @@
                   <span class="cc-av cc-av--{{ row.person|avatar_tone }}" aria-hidden="true">{{ row.person|initials }}</span>
                   <span class="cc-friend-body">
                     <strong>{{ row.person.username }}</strong>
-                    <span class="cc-muted">
-                      Studying{% if row.event.building %} at <a href="{% url 'building_detail' row.event.building.pk %}">{{ row.event.building.name }}</a>{% endif %}
-                      · <a href="{% url 'event_detail' row.event.pk %}">{{ row.event.title }}</a> until {{ row.event.end_time|date:"g:i A" }}
-                    </span>
+                    <span class="cc-muted">Studying{% if row.event.building %} at <a href="{% url 'building_detail' row.event.building.pk %}">{{ row.event.building.name }}</a>{% endif %}</span>
+                    <span class="cc-muted"><a href="{% url 'event_detail' row.event.pk %}">{{ row.event.title }}</a> until {{ row.event.end_time|date:"g:i A" }}</span>
                   </span>
                   <form method="post" action="{% url 'friend_remove' row.person.pk %}" class="cc-inline-form">
                     {% csrf_token %}

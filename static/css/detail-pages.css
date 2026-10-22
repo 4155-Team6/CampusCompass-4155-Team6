@@ -167,3 +167,37 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* 44px targets on the three pages: buttons (Register, Send tip, Search) and the title link in an
+   event row. */
+.cc-event .cc-button,
+.cc-building .cc-button,
+.cc-friends .cc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.cc-building .cc-event-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* Cards in the main column sit a gap apart and their headings start at the card's padding. */
+.cc-event .cc-resource-main,
+.cc-friends .cc-resource-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cc-event .cc-tabpanel h2,
+.cc-friends .cc-tabpanel h2 {
+  margin: 0;
+}
+
+.cc-event .cc-banner {
+  border-radius: 0.9rem;
+}

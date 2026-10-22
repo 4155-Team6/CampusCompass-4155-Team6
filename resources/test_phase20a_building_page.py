@@ -152,3 +152,24 @@ def test_the_access_pill_in_the_header_and_the_hours_tab_agree(client, building)
 
 def test_a_junk_tab_falls_back_to_overview(client, building):
     assert 'href="?tab=overview#tabs" aria-current="page"' in get(client, building, "junk")
+
+
+def test_a_friend_in_two_sessions_is_listed_once(client, building):
+    me = User.objects.create_user("me2", password="pw")
+    friend = User.objects.create_user("twice")
+    Friendship.objects.create(requester=me, addressee=friend, status=Friendship.Status.ACCEPTED)
+    now = timezone.now()
+    for title in ("One", "Two"):
+        session = Event.objects.create(
+            title=title,
+            building=building,
+            event_type=Event.EventType.STUDY_GROUP,
+            start_time=now - timedelta(minutes=5),
+            end_time=now + timedelta(hours=1),
+        )
+        EventRegistration.objects.create(
+            user=friend, event=session, status=EventRegistration.Status.REGISTERED
+        )
+    client.force_login(me)
+    html = get(client, building)
+    assert html.count("<span>twice</span>") == 1

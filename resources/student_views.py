@@ -255,7 +255,12 @@ def _render_building(request, building, tip_form):
         "resources": resources,
         "is_favorited": is_favorited,
         "session_counts": session_counts_for_building(building),
-        "studying_friends": list(studying_friends_at_building(request.user, building)),
+        # One row per friend: a friend in two sessions at once is still one person here.
+        "studying_friends": list(
+            {
+                row.user_id: row for row in studying_friends_at_building(request.user, building)
+            }.values()
+        ),
         "access_source_url": building.access_source_url,
     }
     context.update(_directions_context(request, building))
