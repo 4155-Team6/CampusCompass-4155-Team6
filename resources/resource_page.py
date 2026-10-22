@@ -11,9 +11,10 @@ filters tips, and nothing touches a model. Two rules the page follows:
 - Door access is labelled "Access", never "Hours" (master plan, Phase 13).
 """
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+from itertools import groupby
 
-from django.utils import timezone
+from django.utils import dateformat, timezone
 
 from .access import access_now
 from .models import BuildingAccessWindow, Tip
@@ -22,6 +23,8 @@ TABS = ("overview", "hours", "events", "reports")
 DEFAULT_TAB = "overview"
 EVENTS_THIS_WEEK_DAYS = 7
 EVENTS_THIS_WEEK_SHOWN = 3
+# Showtimes (Phase 18 task 10): today and the next six days.
+SHOWTIMES_DAYS = 7
 
 # Category.icon_key -> the pill/tile tone the redesign has (rest, food, quiet).
 TONE_BY_ICON = {"armchair": "rest", "tools-kitchen-2": "food", "books": "quiet"}
@@ -110,6 +113,61 @@ def events_this_week(upcoming_events, now):
     return soon[:EVENTS_THIS_WEEK_SHOWN]
 
 
+def runtime_text(minutes):
+    """104 -> "1 hr 44 min", 120 -> "2 hr", 45 -> "45 min", unknown -> ""."""
+    if not minutes:
+        return ""
+    hours, rest = divmod(minutes, 60)
+    parts = ([f"{hours} hr"] if hours else []) + ([f"{rest} min"] if rest else [])
+    return " ".join(parts)
+
+
+def _day_label(day, today):
+    if day == today:
+        return "Today"
+    if day == today + timedelta(days=1):
+        return "Tomorrow"
+    return dateformat.format(day, "D, M j")
+
+
+def showtimes(resource, now):
+    """The coming week's showtimes at ``resource``, grouped by day, or None
+    when the resource has no screenings at all (Phase 18 task 10).
+
+    A showtime is listed from ``now`` (one that has started is gone) until the
+    start of the seventh day after today, local time. Returns a list of
+    ``{"label", "rows"}`` (label "Today", "Tomorrow" or "Fri, Oct 24"), each row
+    ``{"time", "title", "rating", "runtime", "synopsis"}``; an empty list when
+    every screening is outside the week. Two queries however many showtimes.
+    Screenings are not events, so nothing here touches the Events tab.
+    """
+    if not resource.screenings.exists():
+        return None
+    today = timezone.localtime(now).date()
+    until = timezone.make_aware(datetime.combine(today + timedelta(days=SHOWTIMES_DAYS), time.min))
+    week = resource.screenings.filter(start_time__gte=now, start_time__lt=until).order_by(
+        "start_time", "title"
+    )
+    return [
+        {
+            "label": _day_label(day, today),
+            "rows": [
+                {
+                    "time": screening.start_time,
+                    "title": screening.title,
+                    "rating": screening.rating,
+                    "runtime": runtime_text(screening.runtime_minutes),
+                    "synopsis": screening.synopsis,
+                }
+                for screening in day_screenings
+            ],
+        }
+        for day, day_screenings in groupby(
+            week, key=lambda screening: timezone.localtime(screening.start_time).date()
+        )
+    ]
+
+
 def build_resource_page(resource, *, tab, active_tips, upcoming_events, tip_cap, now=None):
     """Everything resource_detail.html needs besides what the view already passes.
 
@@ -128,4 +186,5 @@ def build_resource_page(resource, *, tab, active_tips, upcoming_events, tip_cap,
         "door_access": access,
         "status_pill": status_pill(access),
         "events_this_week": events_this_week(upcoming_events, now),
+        "showtimes": showtimes(resource, now),
     }

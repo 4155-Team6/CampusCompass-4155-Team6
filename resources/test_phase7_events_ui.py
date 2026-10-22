@@ -307,14 +307,14 @@ def test_event_cancel_view_notifies_and_redirects(client):
 
 
 @pytest.mark.django_db
-def test_event_cancel_view_refuses_a_non_officer_with_a_flashed_message_not_a_crash(client):
+def test_event_cancel_view_refuses_a_non_officer_with_403(client):
     club, organizer = _approved_club()
     event = _event(club, organizer)
     client.force_login(_student("outsider"))
 
     response = client.post(reverse("event_cancel", args=[event.pk]))
 
-    assert response.status_code == 302
+    assert response.status_code == 403
     event.refresh_from_db()
     assert event.status == Event.Status.ACTIVE
 

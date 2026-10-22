@@ -199,6 +199,7 @@ NOT_THE_NOMINEE = "Only the nominated member can accept or pass on the presidenc
 NOT_AN_ACTIVE_MEMBER = "That student is not an active member of this club."
 CANNOT_TRANSFER_TO_SELF = "Pick a different member."
 ONLY_SITE_ADMIN_CAN_FORCE_TRANSFER = "Only a site admin can force-transfer ownership."
+CANNOT_EDIT_CLUB_INFO = "You cannot edit this club's info."
 
 
 def _active_membership(user, club: Club) -> ClubMembership | None:
@@ -248,6 +249,38 @@ def user_has_club_permission(user, club: Club, flag: str) -> bool:
         ):
             return True
     return False
+
+
+def user_is_club_president(user, club: Club) -> bool:
+    """True when ``user`` holds an active rank-1 membership on ``club``.
+
+    The same rule ``transfer_presidency`` applies (and Group B's
+    ``club_pages._transfer_shell_allowed``); used for the Manage tab's danger
+    zone and to refuse a transfer submit with a 403 (Phase 18 task 9).
+    """
+    membership = _active_membership(user, club)
+    return bool(membership and membership.role_id and membership.role.rank == 1)
+
+
+def update_club_info(
+    *, actor, club: Club, description: str, category: str, contact_email: str, meeting_info: str
+) -> Club:
+    """Save the four fields a club leader may edit (Phase 18 task 9).
+
+    Refused with ``CANNOT_EDIT_CLUB_INFO`` unless ``user_can_edit_club_info``.
+    Text fields are stripped and ``Club.clean()`` checks the contact email.
+    Name, status and roles are never touched, and no notification is sent.
+    Editing is not a new submission, so it does not count toward the cap.
+    """
+    if not user_can_edit_club_info(actor, club):
+        raise ValidationError(CANNOT_EDIT_CLUB_INFO)
+    club.description = (description or "").strip()
+    club.category = category
+    club.contact_email = (contact_email or "").strip()
+    club.meeting_info = (meeting_info or "").strip()
+    club.clean()
+    club.save(update_fields=["description", "category", "contact_email", "meeting_info"])
+    return club
 
 
 def _require_approved(club: Club) -> None:

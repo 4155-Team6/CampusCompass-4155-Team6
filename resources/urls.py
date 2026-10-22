@@ -78,6 +78,7 @@ urlpatterns = [
         views.club_post_announcement,
         name="club_post_announcement",
     ),
+    path("clubs/<int:club_id>/info/", views.club_edit_info, name="club_edit_info"),
     path("clubs/<int:club_id>/join/", views.club_join, name="club_join"),
     path("clubs/<int:club_id>/leave/", views.club_leave, name="club_leave"),
     path("clubs/<int:club_id>/members/add/", views.club_add_member, name="club_add_member"),

@@ -19,7 +19,8 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, redirect_to_login
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -33,6 +34,7 @@ from .announcements import (
     user_can_post_announcements,
     visible_announcements_for,
 )
+from .club_page import build_club_page
 from .clubs import (
     accept_nomination,
     add_member,
@@ -44,12 +46,20 @@ from .clubs import (
     remove_member,
     request_to_join,
     transfer_presidency,
+    update_club_info,
     user_has_club_permission,
+    user_is_club_president,
 )
 from .directions import directions_url
 from .events import PAST_EVENT_MAP_WINDOW_DAYS, past_events_for, visible_events_for
 from .favorites import favorite_ids as get_favorite_ids
-from .forms import AddMemberForm, ClubAnnouncementForm, ClubRegistrationForm, ReportForm
+from .forms import (
+    AddMemberForm,
+    ClubAnnouncementForm,
+    ClubInfoForm,
+    ClubRegistrationForm,
+    ReportForm,
+)
 from .models import (
     Building,
     Category,
@@ -471,11 +481,40 @@ def submit_report(request):
     return render(request, "resources/report_form.html", context)
 
 
-def club_detail(request, club_id):
-    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+def _forbid_without(request, club, flag):
+    """Raise ``PermissionDenied`` (403) unless the viewer's role on ``club`` has
+    ``flag``. Runs before any read of the target or any write (Phase 18 task 9)."""
+    if not user_has_club_permission(request.user, club, flag):
+        raise PermissionDenied
+
+
+def _forbid_unless_president(request, club):
+    """Raise ``PermissionDenied`` (403) unless the viewer is ``club``'s president."""
+    if not user_is_club_president(request.user, club):
+        raise PermissionDenied
+
+
+def _manage_url(club, section="manage"):
+    """The club page opened on one Manage section, e.g. ``/clubs/3/#manage-info``."""
+    return reverse("club_detail", args=[club.pk]) + "#" + section
+
+
+def _club_page_context(request, club, **extra):
+    """Everything ``club_detail.html`` needs, shared by ``club_detail`` and
+    ``club_edit_info`` (which re-renders the page with a bound, invalid form).
+
+    ``extra`` may carry ``club_info_form`` (a bound form to show instead of a
+    fresh one) and ``initial_tab`` (the tab the page opens on, written as
+    ``data-initial-tab``). The Phase 18 layout's own data (header, tabs,
+    events, Manage gating) comes from ``club_page.build_club_page``.
+    """
     membership = None
     if request.user.is_authenticated:
-        membership = ClubMembership.objects.filter(user=request.user, club=club).first()
+        membership = (
+            ClubMembership.objects.filter(user=request.user, club=club)
+            .select_related("role")
+            .first()
+        )
     can_approve = user_has_club_permission(request.user, club, "can_approve_members")
     can_manage = user_has_club_permission(request.user, club, "can_manage_members")
     pending = (
@@ -488,38 +527,87 @@ def club_detail(request, club_id):
         if can_manage or can_approve
         else []
     )
-    return render(
-        request,
-        "resources/club_detail.html",
-        {
-            "club": club,
-            "membership": membership,
-            "can_approve": can_approve,
-            "can_manage": can_manage,
-            "pending_requests": pending,
-            "active_members": active,
-            "add_form": AddMemberForm() if can_manage else None,
-            "member_status": ClubMembership.Status,
-            "awaiting_president_confirmation": club.awaiting_president_confirmation,
-            "is_nominee": bool(
-                request.user.is_authenticated and club.nominated_president_id == request.user.id
-            ),
-            "pass_candidates": (
-                club.memberships.filter(status=ClubMembership.Status.ACTIVE)
-                .exclude(user=request.user)
-                .select_related("user", "role")
-                if (
-                    request.user.is_authenticated and club.nominated_president_id == request.user.id
-                )
-                else []
-            ),
-            "announcements": visible_announcements_for(club, request.user),
-            "can_post_announcements": user_can_post_announcements(request.user, club),
-            "announcement_form": (
-                ClubAnnouncementForm() if user_can_post_announcements(request.user, club) else None
-            ),
-        },
+    announcements = list(visible_announcements_for(club, request.user))
+    context = {
+        "club": club,
+        "membership": membership,
+        "can_approve": can_approve,
+        "can_manage": can_manage,
+        "pending_requests": pending,
+        "active_members": active,
+        "add_form": AddMemberForm() if can_manage else None,
+        "member_status": ClubMembership.Status,
+        "awaiting_president_confirmation": club.awaiting_president_confirmation,
+        "is_nominee": bool(
+            request.user.is_authenticated and club.nominated_president_id == request.user.id
+        ),
+        "pass_candidates": (
+            club.memberships.filter(status=ClubMembership.Status.ACTIVE)
+            .exclude(user=request.user)
+            .select_related("user", "role")
+            if (request.user.is_authenticated and club.nominated_president_id == request.user.id)
+            else []
+        ),
+        "announcements": announcements,
+        "can_post_announcements": user_can_post_announcements(request.user, club),
+        "announcement_form": (
+            ClubAnnouncementForm() if user_can_post_announcements(request.user, club) else None
+        ),
+        "is_pending": club.status == Club.Status.PENDING,
+    }
+    context.update(
+        build_club_page(
+            club,
+            request.user,
+            announcements=announcements,
+            member_count=club.memberships.filter(status=ClubMembership.Status.ACTIVE).count(),
+        )
     )
+    club_info_form = extra.pop("club_info_form", None)
+    if club_info_form is None and context["manage"]["can_edit_info"]:
+        club_info_form = ClubInfoForm(instance=club)
+    context["club_info_form"] = club_info_form
+    context.update(extra)
+    return context
+
+
+def club_detail(request, club_id):
+    """The club page. Approved clubs for everyone; a pending club only for the
+    student who submitted it (read-only, with a banner; Phase 18 task 8). A
+    rejected club is a 404 for everyone."""
+    visible = Q(status=Club.Status.APPROVED)
+    if request.user.is_authenticated:
+        visible |= Q(status=Club.Status.PENDING, submitted_by_id=request.user.id)
+    club = get_object_or_404(Club.objects.filter(visible), pk=club_id)
+    return render(request, "resources/club_detail.html", _club_page_context(request, club))
+
+
+def club_edit_info(request, club_id):
+    """Save the Manage tab's club info form (Phase 18 task 9).
+
+    Signed out: login. Not approved: 404. No ``can_edit_club_info``: 403.
+    A GET goes back to the section. An invalid form re-renders the club page
+    (200) with the errors and the Manage tab open; the bound form gets its own
+    copy of the club, so a rejected value never shows in the header.
+    """
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    _forbid_without(request, club, "can_edit_club_info")
+    if request.method != "POST":
+        return redirect(_manage_url(club, "manage-info"))
+    form = ClubInfoForm(request.POST, instance=Club.objects.get(pk=club.pk))
+    if form.is_valid():
+        try:
+            update_club_info(actor=request.user, club=club, **form.cleaned_data)
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+        else:
+            messages.success(request, "Club info saved.")
+        return redirect(_manage_url(club, "manage-info"))
+    context = _club_page_context(request, club, club_info_form=form, initial_tab="manage")
+    return render(request, "resources/club_detail.html", context)
 
 
 def club_post_announcement(request, club_id):
@@ -527,6 +615,7 @@ def club_post_announcement(request, club_id):
     if bounced:
         return bounced
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    _forbid_without(request, club, "can_post_announcements")
     if request.method == "POST":
         form = ClubAnnouncementForm(request.POST)
         if form.is_valid():
@@ -544,7 +633,7 @@ def club_post_announcement(request, club_id):
                 messages.error(request, error.messages[0] if error.messages else str(error))
         else:
             messages.error(request, form.errors.as_text())
-    return redirect("club_detail", club_id=club.pk)
+    return redirect(_manage_url(club, "manage-announcements"))
 
 
 def club_join(request, club_id):
@@ -580,6 +669,7 @@ def club_add_member(request, club_id):
     if bounced:
         return bounced
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    _forbid_without(request, club, "can_manage_members")
     if request.method == "POST":
         form = AddMemberForm(request.POST)
         if form.is_valid():
@@ -590,7 +680,7 @@ def club_add_member(request, club_id):
                 messages.error(request, error.messages[0] if error.messages else str(error))
         else:
             messages.error(request, form.errors.as_text())
-    return redirect("club_detail", club_id=club.pk)
+    return redirect(_manage_url(club, "manage-members"))
 
 
 def club_approve_member(request, club_id, user_id):
@@ -598,6 +688,7 @@ def club_approve_member(request, club_id, user_id):
     if bounced:
         return bounced
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    _forbid_without(request, club, "can_approve_members")
     if request.method == "POST":
         target = get_object_or_404(get_user_model(), pk=user_id)
         try:
@@ -605,7 +696,7 @@ def club_approve_member(request, club_id, user_id):
             messages.success(request, "Join request approved.")
         except ValidationError as error:
             messages.error(request, error.messages[0] if error.messages else str(error))
-    return redirect("club_detail", club_id=club.pk)
+    return redirect(_manage_url(club, "manage-requests"))
 
 
 def club_decline_member(request, club_id, user_id):
@@ -613,6 +704,7 @@ def club_decline_member(request, club_id, user_id):
     if bounced:
         return bounced
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    _forbid_without(request, club, "can_approve_members")
     if request.method == "POST":
         target = get_object_or_404(get_user_model(), pk=user_id)
         try:
@@ -620,7 +712,7 @@ def club_decline_member(request, club_id, user_id):
             messages.success(request, "Join request declined.")
         except ValidationError as error:
             messages.error(request, error.messages[0] if error.messages else str(error))
-    return redirect("club_detail", club_id=club.pk)
+    return redirect(_manage_url(club, "manage-requests"))
 
 
 def club_remove_member(request, club_id, user_id):
@@ -628,6 +720,9 @@ def club_remove_member(request, club_id, user_id):
     if bounced:
         return bounced
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if user_id != request.user.pk:
+        # Removing yourself is Group D's leave path and needs no flag.
+        _forbid_without(request, club, "can_manage_members")
     if request.method == "POST":
         target = get_object_or_404(get_user_model(), pk=user_id)
         try:
@@ -635,7 +730,7 @@ def club_remove_member(request, club_id, user_id):
             messages.success(request, "Member removed.")
         except ValidationError as error:
             messages.error(request, error.messages[0] if error.messages else str(error))
-    return redirect("club_detail", club_id=club.pk)
+    return redirect(_manage_url(club, "manage-members"))
 
 
 def club_transfer_submit(request, club_id):
@@ -643,6 +738,7 @@ def club_transfer_submit(request, club_id):
     if bounced:
         return bounced
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    _forbid_unless_president(request, club)
     if request.method == "POST":
         target = get_object_or_404(get_user_model(), pk=request.POST.get("new_president") or 0)
         try:

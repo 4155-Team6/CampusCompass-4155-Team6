@@ -405,6 +405,10 @@ def event_edit(request, pk):
 @require_POST
 def event_cancel(request, pk):
     event = get_object_or_404(Event, pk=pk)
+    # Phase 18 task 9: a club event's Manage action refuses a non-manager with a
+    # 403 before any write. A study session keeps the flashed-message refusal.
+    if event.club_id is not None and not user_can_manage_event(request.user, event):
+        raise PermissionDenied
     try:
         cancel_event(actor=request.user, event=event)
     except ValidationError as error:
