@@ -17,6 +17,7 @@ from datetime import time as dtime
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
+from resources.access_schedule_data import ACCESS_SCHEDULES, FACILITY_HOURS, SOURCE_URL
 from resources.models import Building, Category, ParkingFacility, Resource
 from resources.seed_demo_data import (
     BUILDINGS,
@@ -48,6 +49,7 @@ class Command(BaseCommand):
         total += self._check_categories()
         total += self._check_parking()
         total += self._check_resources()
+        total += self._check_access_sources()
         total += self._check_users()
 
         self.stdout.write("")
@@ -145,6 +147,37 @@ class Command(BaseCommand):
                 ["facility_type", "permit_type", "total_spaces", "latitude", "longitude"],
             )
         return count
+
+    def _check_access_sources(self):
+        """Access status, source and facility note against access_schedule_data.py.
+
+        The access loader only fills what is still unknown or empty, so an admin's edit to
+        any of these shows up here as drift and a re-seed will not undo it. The windows
+        and calendar periods themselves are not compared.
+        """
+        self.stdout.write("Checking access sources...")
+        count = 0
+        for row in ACCESS_SCHEDULES:
+            if not row.get("seed_name"):
+                continue  # not a seeded building
+            expected = {"access_schedule_status": "published", "access_source_url": SOURCE_URL}
+            count += self._check_access_row(row["seed_name"], expected)
+        for row in FACILITY_HOURS:
+            expected = {
+                "access_schedule_status": row["status"],
+                "access_source_url": row.get("source_url") or "",
+                "facility_hours_note": row.get("note"),
+            }
+            count += self._check_access_row(row["seed_name"], expected)
+        return count
+
+    def _check_access_row(self, name, expected):
+        try:
+            obj = Building.objects.get(name=name)
+        except Building.DoesNotExist:
+            self.stdout.write(f"  [MISSING] Building not in db: {name}")
+            return 1
+        return self._diff(f"Building '{name}'", obj, expected, list(expected))
 
     def _check_resources(self):
         self.stdout.write("Checking resources...")
