@@ -13,7 +13,7 @@ tip on both counts on both. A tip attached only to a resource inside a
 building does not count on the building's pin.
 """
 
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from .models import Tip, TipVote
@@ -92,19 +92,28 @@ def crowd_by_place(*, now=None):
 MAP_TIPS_SHOWN = 3
 
 
-def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN):
+def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN, viewer=None):
     """``(by_building, by_resource)``, each ``{id: [tip, ...]}``: up to ``limit`` newest
     active tips per building/resource for the map panel (Phase 19e), each
-    ``{"id", "type", "label", "text", "created_at", "confirm_count"}``. One query for the
-    whole map, however many pins it has. Attached the same way ``tip_summaries``
-    counts them. A tip with no text (an availability signal alone) shows its signal.
+    ``{"id", "type", "label", "text", "created_at", "confirm_count", "resolved_count",
+    "my_vote"}``. One query for the whole map, however many pins it has (plus one for the
+    ``viewer``'s own votes). Attached the same way ``tip_summaries`` counts them. A tip with no
+    text (an availability signal alone) shows its signal. ``my_vote`` is the signed-in viewer's
+    own vote on that tip ("confirm" or "resolved"), else None; it is what lets the map panel mark
+    your choice (Phase 20c). The tip ``id`` is what its vote buttons post to.
     """
     by_building, by_resource = {}, {}
     rows = (
         Tip.objects.active(now=now)
-        .annotate(confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)))
+        .annotate(
+            confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)),
+            resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
+        )
         .order_by("-created_at")
     )
+    my_votes = {}
+    if viewer is not None and getattr(viewer, "is_authenticated", False):
+        my_votes = dict(TipVote.objects.filter(user=viewer).values_list("tip_id", "kind"))
     for tip in rows:
         entry = {
             "id": tip.id,
@@ -113,6 +122,8 @@ def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN):
             "text": tip.text or (tip.get_availability_signal_display() or ""),
             "created_at": tip.created_at.isoformat(),
             "confirm_count": tip.confirm_count,
+            "resolved_count": tip.resolved_count,
+            "my_vote": my_votes.get(tip.id),
         }
         for tips_by_id, key in ((by_building, tip.building_id), (by_resource, tip.resource_id)):
             if key is None:
@@ -123,22 +134,25 @@ def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN):
     return by_building, by_resource
 
 
-def tips_for_page(tips, *, tip_type=None):
+def tips_for_page(tips, *, tip_type=None, viewer=None):
     """The ``TIPS_SHOWN`` newest active tips from ``tips`` (a ``Tip``
     queryset already narrowed to one building or resource), each with
     ``confirm_count`` and ``resolved_count``, for ``_tip_list.html``.
     ``tip_type`` narrows to one type; an unknown value is ignored rather
-    than showing nothing.
+    than showing nothing. For a signed-in ``viewer`` each tip also has ``my_vote``
+    ("confirm", "resolved" or None), in the same query, so the page can mark their own vote.
     """
     tips = tips.active()
     if tip_type in Tip.TipType.values:
         tips = tips.filter(tip_type=tip_type)
-    return list(
-        tips.annotate(
-            confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)),
-            resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
-        ).order_by("-created_at")[:TIPS_SHOWN]
+    tips = tips.annotate(
+        confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)),
+        resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
     )
+    if viewer is not None and getattr(viewer, "is_authenticated", False):
+        own = TipVote.objects.filter(tip=OuterRef("pk"), user=viewer).values("kind")[:1]
+        tips = tips.annotate(my_vote=Subquery(own))
+    return list(tips.order_by("-created_at")[:TIPS_SHOWN])
 
 
 # Pill tone per tip type (the shared token families), for pages that draw a tip's type.

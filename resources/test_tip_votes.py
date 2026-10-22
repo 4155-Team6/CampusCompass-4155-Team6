@@ -180,7 +180,7 @@ def test_switching_a_vote_from_resolved_to_confirm_removes_it_from_the_resolved_
 
 
 @pytest.mark.django_db
-def test_confirm_on_an_availability_tip_extends_expiry_by_two_hours():
+def test_confirm_on_an_availability_tip_extends_expiry_by_thirty_minutes():
     tip = _tip(tip_type="availability", availability_signal="full")
     one_hour_left = timezone.now() + timedelta(hours=1)
     Tip.objects.filter(pk=tip.pk).update(expires_at=one_hour_left)
@@ -189,7 +189,7 @@ def test_confirm_on_an_availability_tip_extends_expiry_by_two_hours():
     cast_vote(user=_user(), tip=tip, kind="confirm")
 
     tip.refresh_from_db()
-    expected = one_hour_left + timedelta(hours=2)
+    expected = one_hour_left + timedelta(minutes=30)
     assert abs((tip.expires_at - expected).total_seconds()) < 2
 
 

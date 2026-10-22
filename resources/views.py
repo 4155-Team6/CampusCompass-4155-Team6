@@ -127,7 +127,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     # building and resource, from one query (tip_display.tip_summaries).
     building_tips, resource_tips = tip_summaries()
     # Phase 19e: the newest few active tips per place for the map panel, one more query.
-    building_tip_texts, resource_tip_texts = tips_by_place()
+    building_tip_texts, resource_tip_texts = tips_by_place(viewer=viewer)
     # Phase 20d: how crowded each place is right now (newest live availability tip), one more query.
     building_crowd, resource_crowd = crowd_by_place()
     no_crowd = {"crowd": None, "crowd_age_min": None}
@@ -306,6 +306,8 @@ def campus_map(request):
     payload = map_payload(favorite_ids=favorite_ids, viewer=viewer)
     payload["report_new_url"] = reverse("report_new")
     payload["favorite_toggle_url"] = reverse("favorite_toggle")
+    # The map panel's tip arrows post here (0 stands in for the tip id), Phase 20c.
+    payload["tip_vote_url"] = reverse("tip_vote", args=[0])
     payload["is_authenticated"] = request.user.is_authenticated
     payload["login_url"] = None if request.user.is_authenticated else reverse("login")
     query = request.GET.get("q", "").strip()

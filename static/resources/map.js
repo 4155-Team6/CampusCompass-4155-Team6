@@ -1085,7 +1085,134 @@
     ]);
   }
 
-  /** Active tips: the newest few from the payload, read-only; voting is on the detail page. */
+  /**
+   * One tip's vote control (Phase 20c; the stacked layout and shared class names are Phase 20e): an
+   * up arrow (Still true) and a down arrow (No longer true: sends kind=resolved). Signed in, they post to the tip_vote
+   * route with `Accept: application/json` (the favourite star's pattern) and update in place from
+   * the reply: counts, your own choice (aria-pressed), and the row goes away when the tip is now
+   * resolved. A refused vote (already resolved, expired) shows its message under the arrows.
+   * Signed out, the arrows are links to log in that come back to this page. The resource and
+   * building pages draw the same control server-side (resources/_tip_votes.html, tip-votes.js).
+   */
+  var TIP_VOTES = [
+    { kind: "confirm", icon: "up", label: "Still true", noun: "confirmed", countKey: "confirm_count" },
+    { kind: "resolved", icon: "down", label: "No longer true", noun: "marked resolved", countKey: "resolved_count" },
+  ];
+
+  /** The same stack as the detail pages (resources/_tip_votes.html): up arrow, confirmed count,
+   * down arrow with the resolved count beside it only above zero. Same class names. */
+  function tipVoteControls(tip, place) {
+    var group = el("div", { className: "cc-votes" }, []);
+    function labelFor(v) {
+      return v.label + " (" + (tip[v.countKey] || 0) + " " + v.noun + ")";
+    }
+    if (!data.is_authenticated) {
+      var next = encodeURIComponent(window.location.pathname + window.location.search);
+      var href = data.login_url + "?next=" + next;
+      TIP_VOTES.forEach(function (v, i) {
+        var link = el("a", { className: "cc-vote-btn", href: href, "aria-label": "Sign in to vote: " + labelFor(v), title: "Sign in to vote" }, [
+          iconNode(v.icon),
+          v.kind === "resolved" && tip.resolved_count ? el("span", {}, [String(tip.resolved_count)]) : null,
+        ]);
+        group.appendChild(link);
+        if (i === 0) group.appendChild(el("span", { className: "cc-vote-count" }, [String(tip.confirm_count || 0)]));
+      });
+      return group;
+    }
+    var message = el("span", { className: "cc-vote-error", role: "alert", hidden: true }, []);
+    var buttons = {};
+    var confirmCount = el("span", { className: "cc-vote-count", "aria-hidden": "true" }, [String(tip.confirm_count || 0)]);
+    function paint() {
+      confirmCount.textContent = String(tip.confirm_count || 0);
+      TIP_VOTES.forEach(function (v) {
+        var b = buttons[v.kind];
+        var mine = tip.my_vote === v.kind;
+        b.setAttribute("aria-pressed", mine ? "true" : "false");
+        b.classList.toggle("cc-vote-btn--mine", mine);
+        b.setAttribute("aria-label", labelFor(v));
+        b.setAttribute("title", labelFor(v));
+      });
+      var down = buttons.resolved;
+      var count = down.querySelector("[data-resolved-count]");
+      if (tip.resolved_count > 0) {
+        if (!count) {
+          count = el("span", { "data-resolved-count": "", "aria-hidden": "true" }, []);
+          down.appendChild(count);
+        }
+        count.textContent = String(tip.resolved_count);
+      } else if (count) {
+        count.remove();
+      }
+    }
+    function setBusy(busy) {
+      TIP_VOTES.forEach(function (v) { buttons[v.kind].disabled = busy; });
+    }
+    function show(text) {
+      message.textContent = text;
+      message.hidden = !text;
+    }
+    TIP_VOTES.forEach(function (v, i) {
+      var button = el("button", { type: "button", className: "cc-vote-btn", "aria-pressed": "false" }, [iconNode(v.icon)]);
+      buttons[v.kind] = button;
+      button.addEventListener("click", function () {
+        if (button.disabled) return;
+        setBusy(true);
+        show("");
+        fetch(data.tip_vote_url.replace("/0/", "/" + tip.id + "/"), {
+          method: "POST",
+          headers: {
+            "X-CSRFToken": csrfToken(),
+            Accept: "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: "kind=" + v.kind,
+        })
+          .then(function (response) {
+            var type = response.headers.get("Content-Type") || "";
+            if (type.indexOf("application/json") === -1) throw new Error("not json");
+            return response.json();
+          })
+          .then(function (result) {
+            if (typeof result.confirm_count === "number") {
+              tip.confirm_count = result.confirm_count;
+              tip.resolved_count = result.resolved_count;
+            }
+            if (!result.ok) {
+              show(result.error || "That vote could not be saved.");
+              if (result.status === "resolved") removeTipFromPlace(place, tip);
+              return;
+            }
+            tip.my_vote = result.my_vote;
+            if (result.status === "resolved") {
+              removeTipFromPlace(place, tip);
+              return;
+            }
+            paint();
+          })
+          .catch(function () {
+            show("Your vote was not saved. Check your connection, or sign in again, then try once more.");
+          })
+          .finally(function () {
+            setBusy(false);
+          });
+      });
+      group.appendChild(button);
+      if (i === 0) group.appendChild(confirmCount);
+    });
+    group.appendChild(message);
+    paint();
+    return group;
+  }
+
+  /** A resolved tip is gone from the map: drop it from the payload and redraw the open panel and pins. */
+  function removeTipFromPlace(place, tip) {
+    place.tips = (place.tips || []).filter(function (t) { return t.id !== tip.id; });
+    place.tip_count = Math.max(0, (place.tip_count || 1) - 1);
+    refreshPins();
+    refreshOpenPanel();
+  }
+
+  /** Active tips: the newest few from the payload, each with its vote arrows. */
   function tipsSection(place, detailsHref) {
     var count = place.tip_count || 0;
     var nodes = [el("h3", { className: "cc-group-label" }, ["Active tips"])];
@@ -1098,12 +1225,8 @@
           "ul",
           { className: "cc-tips" },
           (place.tips || []).map(function (tip) {
-            return el("li", { className: "cc-tip-row" }, [
-              el("span", { className: "cc-vote", title: tip.confirm_count + " confirmed" }, [
-                iconNode("up"),
-                String(tip.confirm_count),
-                el("span", { className: "cc-visually-hidden" }, [" confirmed"]),
-              ]),
+            return el("li", { className: "cc-tip-row", "data-tip-id": String(tip.id) }, [
+              tipVoteControls(tip, place),
               el("span", { className: "cc-tip-text" }, [
                 el("span", { className: "cc-tip-badge cc-tip-badge--" + tip.type }, [tip.label]),
                 el("span", {}, [tip.text]),
@@ -1117,7 +1240,7 @@
     if (detailsHref) {
       nodes.push(
         el("a", { className: "cc-link", href: detailsHref + "#tips" }, [
-          count ? "See all tips and vote" : "Add a tip",
+          count ? "See all tips" : "Add a tip",
         ])
       );
     }

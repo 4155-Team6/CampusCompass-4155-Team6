@@ -164,7 +164,7 @@ def test_the_map_page_stays_a_fixed_number_of_queries(
 ):
     for _ in range(25):
         signal(author, "full", resource=resource(building()))
-    with django_assert_max_num_queries(14):
+    with django_assert_max_num_queries(15):
         assert client.get(reverse("map")).status_code == 200
 
 

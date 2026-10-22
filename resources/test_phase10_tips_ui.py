@@ -264,8 +264,12 @@ def test_vote_buttons_show_counts(client):
 
     client.force_login(viewer)
     main = _main(client.get(reverse("resource_detail", args=[resource.pk])))
-    assert "Confirm (2)" in main
-    assert "Resolved (1)" in main
+    # Phase 20e: arrows with the confirmed count between them, the resolved count beside the down
+    # arrow (above zero), and your own vote filled.
+    assert 'aria-label="Still true (2 confirmed)"' in main
+    assert 'aria-label="No longer true (1 marked resolved)"' in main
+    assert 'data-confirm-count aria-hidden="true">2<' in main
+    assert 'data-resolved-count aria-hidden="true">1<' in main
 
 
 @pytest.mark.django_db
@@ -274,12 +278,13 @@ def test_anonymous_visitors_see_counts_but_no_vote_buttons(client):
     resource = _resource()
     _tip(_student("author"), resource=resource)
     main = _main(client.get(reverse("resource_detail", args=[resource.pk])))
-    assert "Confirmed 0 · Resolved 0" in main
+    assert "cc-votes--readonly" in main and "cc-vote-btn" not in main  # counts, no buttons
+    assert "Sign in to vote" in main
     assert reverse("tip_vote", args=[Tip.objects.get().pk]) not in main
 
 
 @pytest.mark.django_db
-def test_a_confirm_vote_on_an_availability_tip_extends_it_by_two_hours(client):
+def test_a_confirm_vote_on_an_availability_tip_extends_it_by_thirty_minutes(client):
     resource = _resource()
     tip = _tip(
         _student("author"),
@@ -296,7 +301,7 @@ def test_a_confirm_vote_on_an_availability_tip_extends_it_by_two_hours(client):
     assert response.status_code == 302
     assert response.url == next_url
     tip.refresh_from_db()
-    assert tip.expires_at - before == timedelta(hours=2)
+    assert tip.expires_at - before == timedelta(minutes=30)
 
 
 @pytest.mark.django_db

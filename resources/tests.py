@@ -960,8 +960,9 @@ def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
     # badge) that base.html runs on every signed-in page view, map included,
     # +1 for Phase 10 task 8's single tip_summaries query (pin tip counts).
     # +1 for Phase 19e's tips_by_place query (the panel's tip texts).
+    # +1 for Phase 20c's viewer-votes query (which arrow of a tip is yours): one however many tips.
     # +1 for Phase 20d's crowd_by_place query (each place's newest live availability tip).
-    with django_assert_max_num_queries(14):
+    with django_assert_max_num_queries(15):
         assert client.get(reverse("map")).status_code == 200
 
 
