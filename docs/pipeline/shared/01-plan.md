@@ -499,7 +499,7 @@ resolved by the community. Reports stay admin-only and flag themselves when stal
 
    | Type | Default lifetime | A `confirm` vote extends by |
       |---|---|---|
-   | `availability` | 3 hours | 2 hours |
+   | `availability` | 3 hours | 30 minutes |
    | `issue` | 4 days | 3 days |
    | `accessibility` | 4 days | 3 days |
    | `heads_up` | 24 hours | 24 hours |
@@ -524,7 +524,7 @@ resolved by the community. Reports stay admin-only and flag themselves when stal
 - The author's own `resolved` vote closes the tip immediately; for everyone else, 10
   distinct `resolved` votes close it.
 - An expired tip is absent from panels and Near Me without any job having run.
-- A `confirm` on an availability tip extends its expiry by 2 hours.
+- A `confirm` on an availability tip extends its expiry by 30 minutes (changed from 2 hours by the owner, Phase 20c).
 - Tip counts on a building or resource match the number of active tips.
 - A report older than the stale threshold shows a stale flag and is still present.
 
