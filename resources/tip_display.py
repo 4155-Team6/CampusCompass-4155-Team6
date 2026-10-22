@@ -59,19 +59,28 @@ def tip_summaries(*, now=None):
 MAP_TIPS_SHOWN = 3
 
 
-def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN):
+def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN, viewer=None):
     """``(by_building, by_resource)``, each ``{id: [tip, ...]}``: up to ``limit`` newest
     active tips per building/resource for the map panel (Phase 19e), each
-    ``{"id", "type", "label", "text", "created_at", "confirm_count"}``. One query for the
-    whole map, however many pins it has. Attached the same way ``tip_summaries``
-    counts them. A tip with no text (an availability signal alone) shows its signal.
+    ``{"id", "type", "label", "text", "created_at", "confirm_count", "resolved_count",
+    "my_vote"}``. One query for the whole map, however many pins it has (plus one for the
+    ``viewer``'s own votes). Attached the same way ``tip_summaries`` counts them. A tip with no
+    text (an availability signal alone) shows its signal. ``my_vote`` is the signed-in viewer's
+    own vote on that tip ("confirm" or "resolved"), else None; it is what lets the map panel mark
+    your choice (Phase 20c). The tip ``id`` is what its vote buttons post to.
     """
     by_building, by_resource = {}, {}
     rows = (
         Tip.objects.active(now=now)
-        .annotate(confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)))
+        .annotate(
+            confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)),
+            resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
+        )
         .order_by("-created_at")
     )
+    my_votes = {}
+    if viewer is not None and getattr(viewer, "is_authenticated", False):
+        my_votes = dict(TipVote.objects.filter(user=viewer).values_list("tip_id", "kind"))
     for tip in rows:
         entry = {
             "id": tip.id,
@@ -80,6 +89,8 @@ def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN):
             "text": tip.text or (tip.get_availability_signal_display() or ""),
             "created_at": tip.created_at.isoformat(),
             "confirm_count": tip.confirm_count,
+            "resolved_count": tip.resolved_count,
+            "my_vote": my_votes.get(tip.id),
         }
         for tips_by_id, key in ((by_building, tip.building_id), (by_resource, tip.resource_id)):
             if key is None:

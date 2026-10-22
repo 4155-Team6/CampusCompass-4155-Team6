@@ -77,7 +77,7 @@ TIP_DEFAULT_LIFETIME = {
     Tip.TipType.RECOMMENDATION: None,
 }
 TIP_CONFIRM_EXTENSION = {
-    Tip.TipType.AVAILABILITY: timedelta(hours=2),
+    Tip.TipType.AVAILABILITY: timedelta(minutes=30),
     Tip.TipType.ISSUE: timedelta(days=3),
     Tip.TipType.ACCESSIBILITY: timedelta(days=3),
     Tip.TipType.HEADS_UP: timedelta(hours=24),

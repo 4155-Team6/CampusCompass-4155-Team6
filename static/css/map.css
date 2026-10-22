@@ -419,6 +419,81 @@
   font-weight: 650;
 }
 
+.cc-tip-row {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+/* Vote arrows on a panel tip (Phase 20c): two 44px buttons, then any error under them. */
+.cc-votes {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: auto;
+}
+
+.cc-vote-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cc-vote-btn svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cc-vote-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cc-vote-btn--mine {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-vote-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.cc-vote-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-vote-error {
+  flex-basis: 100%;
+  color: var(--warn);
+  font-size: 0.85rem;
+}
+
+.cc-vote-error[hidden] {
+  display: none;
+}
+
 .cc-tip-text {
   display: flex;
   flex-direction: column;

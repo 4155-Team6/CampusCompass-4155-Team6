@@ -279,7 +279,7 @@ def test_anonymous_visitors_see_counts_but_no_vote_buttons(client):
 
 
 @pytest.mark.django_db
-def test_a_confirm_vote_on_an_availability_tip_extends_it_by_two_hours(client):
+def test_a_confirm_vote_on_an_availability_tip_extends_it_by_thirty_minutes(client):
     resource = _resource()
     tip = _tip(
         _student("author"),
@@ -296,7 +296,7 @@ def test_a_confirm_vote_on_an_availability_tip_extends_it_by_two_hours(client):
     assert response.status_code == 302
     assert response.url == next_url
     tip.refresh_from_db()
-    assert tip.expires_at - before == timedelta(hours=2)
+    assert tip.expires_at - before == timedelta(minutes=30)
 
 
 @pytest.mark.django_db
