@@ -318,16 +318,10 @@ SEEDED_NOT_ON_ACCESS_PAGE = [
 #                not_published "access schedule not published": nothing was found
 #   note         text only (Building.facility_hours_note, 500 characters). Never turned into
 #                door-access windows, so a close after midnight (Atkins 2 AM) is fine here.
-#   door_access  {"term": [windows]} in the ACCESS_SCHEDULES format, loaded as ordinary door-access
-#                windows. Only for buildings the team chose to treat as ordinary academic buildings.
 #   verify       why this still needs a person before the demo. Printed by the seed; not stored.
 # The loader sets status, source and note only while they are still unknown or empty, so an
 # admin's edit is never overwritten.
-UNCONFIRMED_ACADEMIC = "Unconfirmed: assumed to follow the academic-building schedule."
-T_ASSUMED_ACADEMIC = [
-    win(WEEKDAYS, "07:00", "19:30", "open", UNCONFIRMED_ACADEMIC),
-    win(WEEKDAYS, "19:30", "22:00", "id_required", UNCONFIRMED_ACADEMIC),
-]
+# No entry here creates door-access windows: an off-page building's hours are text (or nothing).
 
 FACILITY_HOURS = [
     {
@@ -400,20 +394,8 @@ FACILITY_HOURS = [
         "source_url": "",
         "verify": "Unconfirmed and no source URL: these are general academic-building hours.",
     },
-    {
-        "seed_name": "Robinson Hall",
-        "status": "not_published",
-        "door_access": {"term": T_ASSUMED_ACADEMIC},
-        "verify": "Not on the access page. Weekday academic-building windows are an assumption "
-        "(each window's note says so).",
-    },
-    {
-        "seed_name": "Kennedy",
-        "status": "not_published",
-        "door_access": {"term": T_ASSUMED_ACADEMIC},
-        "verify": "Not on the access page. Weekday academic-building windows are an assumption "
-        "(each window's note says so).",
-    },
+    {"seed_name": "Robinson Hall", "status": "not_published"},
+    {"seed_name": "Kennedy", "status": "not_published"},
     {"seed_name": "Hickory", "status": "not_published"},
     {"seed_name": "Cedar", "status": "not_published"},
     {"seed_name": "Charlotte Engineering Early College", "status": "not_published"},

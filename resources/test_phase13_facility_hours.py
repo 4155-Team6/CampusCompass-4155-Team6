@@ -98,9 +98,11 @@ def test_the_entries_have_the_statuses_the_team_chose():
     for name in own_page:
         assert by_name[name]["note"]
         assert "door_access" not in by_name[name]
-    assert {n for n, r in by_name.items() if "door_access" in r} == {"Robinson Hall", "Kennedy"}
+    assert not any("door_access" in r for r in FACILITY_HOURS)
     plain = [r for r in FACILITY_HOURS if r["status"] == "not_published"]
-    assert {r["seed_name"] for r in plain if "door_access" not in r} == {
+    assert {r["seed_name"] for r in plain} == {
+        "Robinson Hall",
+        "Kennedy",
         "Hickory",
         "Cedar",
         "Charlotte Engineering Early College",
@@ -120,7 +122,7 @@ def test_atkins_note_keeps_the_2_am_close_as_text():
 
 def test_every_unverified_entry_says_why():
     verify = {r["seed_name"] for r in FACILITY_HOURS if r.get("verify")}
-    assert {"Belk Gymnasium", "Johnson Band Center", "Robinson Hall", "Kennedy"} <= verify
+    assert {"Belk Gymnasium", "Johnson Band Center"} <= verify
 
 
 # --- loading ------------------------------------------------------------------------------
@@ -135,7 +137,7 @@ def test_own_page_sets_status_note_and_source():
     assert building.access_source_url == "https://example.edu/hours"
     assert building.access_retrieved_on is None  # no retrieval date was given, none is invented
     assert not building.access_windows.exists()  # text only, never windows
-    assert "1 buildings updated (1 statuses, 1 notes, 0 door-access windows created)" in summary
+    assert "1 buildings updated (1 statuses, 1 notes)" in summary
 
 
 def test_not_published_sets_the_status_and_leaves_the_note_empty():
@@ -146,20 +148,21 @@ def test_not_published_sets_the_status_and_leaves_the_note_empty():
     assert building.facility_hours_note is None and building.access_source_url == ""
 
 
-def test_door_access_entries_load_as_ordinary_windows_flagged_unconfirmed():
+def test_an_entry_asking_for_door_access_windows_is_refused_and_creates_none():
     building = make_building()
-    windows = [
-        win([0, 1, 2, 3, 4], "07:00", "19:30", "open", "Unconfirmed: assumed"),
-        win([0, 1, 2, 3, 4], "19:30", "22:00", "id_required", "Unconfirmed: assumed"),
-    ]
-    summary = load(entry(status="not_published", note=None, door_access={"term": windows}))
-    stored = building.access_windows.order_by("start_time")
-    assert [(w.day_type, w.start_time, w.access_level) for w in stored] == [
-        ("weekday", time(7), "open"),
-        ("weekday", time(19, 30), "id_required"),
-    ]
-    assert all(w.note.startswith("Unconfirmed") for w in stored)
-    assert "2 door-access windows created" in summary
+    windows = [win([0, 1, 2, 3, 4], "07:00", "19:30", "open")]
+    out = StringIO()
+    summary = load(entry(status="not_published", note=None, door_access={"term": windows}), out)
+    assert "door_access is not allowed" in out.getvalue() and "invalid rows skipped" in summary
+    building.refresh_from_db()
+    assert not building.access_windows.exists()
+    assert building.access_schedule_status == "unknown"
+
+
+def test_robinson_hall_and_kennedy_are_not_published_with_no_note_and_no_windows():
+    for name in ("Robinson Hall", "Kennedy"):
+        row = next(r for r in FACILITY_HOURS if r["seed_name"] == name)
+        assert row == {"seed_name": name, "status": "not_published"}
 
 
 def test_a_second_run_changes_nothing():
@@ -223,7 +226,10 @@ def test_an_unmatched_name_is_reported_and_nothing_is_created():
         ({"note": "x" * 501}, "longer than 500"),
         ({"source_url": "ftp://example.edu"}, "web address"),
         ({"note": None}, "own_page needs the hours text"),
-        ({"door_access": {"term": [win([9], "07:00", "19:00", "open")]}}, "weekday numbers"),
+        (
+            {"door_access": {"term": [win([0], "07:00", "19:00", "open")]}},
+            "door_access is not allowed",
+        ),
     ],
 )
 def test_an_invalid_entry_is_skipped_and_reported(bad, reason):
@@ -265,8 +271,10 @@ def test_the_seed_records_every_off_page_building_and_is_idempotent():
     assert atkins.facility_hours_note.startswith("Mon-Thu 7 AM-2 AM")
     assert atkins.access_source_url == "https://library.charlotte.edu/visit-study/hours"
     assert not atkins.access_windows.exists()
-    robinson = Building.objects.get(name="Robinson Hall")
-    assert robinson.access_windows.count() == 2
+    for name in ("Robinson Hall", "Kennedy"):
+        building = Building.objects.get(name=name)
+        assert building.access_schedule_status == "not_published"
+        assert not building.access_windows.exists() and not building.facility_hours_note
     before = list(Building.objects.order_by("pk").values())
     windows = BuildingAccessWindow.objects.count()
     second = StringIO()

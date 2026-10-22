@@ -203,6 +203,8 @@ def _check_facility_row(row):
     """Raise ``_BadRow`` unless ``row`` (a FACILITY_HOURS entry) can be loaded."""
     if row.get("status") not in FACILITY_STATUSES:
         raise _BadRow(f"status {row.get('status')!r} is not one of {sorted(FACILITY_STATUSES)}")
+    if "door_access" in row:
+        raise _BadRow("door_access is not allowed here: off-page hours are text, not windows")
     note = row.get("note")
     if note is not None and len(note) > FACILITY_HOURS_NOTE_MAX:
         raise _BadRow(f"the note is longer than {FACILITY_HOURS_NOTE_MAX} characters")
@@ -239,8 +241,8 @@ def load_access_schedule(
 
     ``facility_hours`` (FACILITY_HOURS-shaped, optional) records, for buildings that are not on
     the access page, where their hours come from: a status (own_page or not_published), the
-    facility's own hours as text in ``facility_hours_note`` (never as windows), and, for
-    entries with ``door_access``, ordinary windows. ``retrieved_on`` is a ``datetime.date``. A row may carry ``schedule_status`` (``own_page``
+    facility's own hours as text in ``facility_hours_note``. Never windows: an entry that asks
+    for them (``door_access``) is skipped and reported. ``retrieved_on`` is a ``datetime.date``. A row may carry ``schedule_status`` (``own_page``
     or ``not_published``, default ``published``) and ``source_url`` (default ``source_url``).
     Returns a one-line summary: windows and periods created, buildings matched and skipped
     (with the names), rows skipped as invalid. The same detail goes to ``stdout`` line by line.
@@ -255,7 +257,7 @@ def load_access_schedule(
     windows_created = windows_kept = periods_created = periods_kept = 0
     matched = 0
     unmatched, invalid = [], []
-    facility_updated = facility_statuses = facility_notes = facility_windows = 0
+    facility_updated = facility_statuses = facility_notes = 0
     facility_unmatched = []
 
     with transaction.atomic():
@@ -299,18 +301,10 @@ def load_access_schedule(
                 continue
             try:
                 _check_facility_row(row)
-                door = {
-                    key: _validated_windows(windows)
-                    for key, windows in (row.get("door_access") or {}).items()
-                    if key in SCHEDULE_TYPES
-                }
             except _BadRow as error:
                 invalid.append(f"facility hours {label}")
                 say(f"skipped facility hours for {label}: {error}")
                 continue
-            for key, windows in door.items():
-                created, _kept = _add_windows(building, SCHEDULE_TYPES[key], windows)
-                facility_windows += created
             status_set, note_set = _record_facility(building, row)
             facility_statuses += status_set
             facility_notes += note_set
@@ -345,7 +339,7 @@ def load_access_schedule(
     if facility_hours:
         parts.append(
             f"facility hours: {facility_updated} buildings updated ({facility_statuses} statuses, "
-            f"{facility_notes} notes, {facility_windows} door-access windows created)"
+            f"{facility_notes} notes)"
             + (
                 f", {len(facility_unmatched)} unmatched ({', '.join(facility_unmatched)})"
                 if facility_unmatched
