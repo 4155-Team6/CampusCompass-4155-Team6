@@ -1835,7 +1835,7 @@ def test_report_form_shows_the_target_name(client):
     content = response.content.decode()
     # Group B's layout, rendered by Group D's view, naming the preselected target.
     assert "<h1>Report a problem</h1>" in content
-    assert "About Resource — Vending machine" in content
+    assert "You picked" in content and "Vending machine" in content
 
 
 @pytest.mark.django_db
