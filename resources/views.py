@@ -71,6 +71,7 @@ from .models import (
     Report,
     Resource,
 )
+from .parking_display import parking_availability
 from .ranking import rank_resources
 from .rate_limit import SubmissionLimitExceeded
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
@@ -104,6 +105,12 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     ``top_tip_type`` (Phase 10 task 8): how many active tips are attached
     to it directly, and the most severe of their types (``None`` when
     there are none) — see ``tip_display.tip_summaries``.
+
+    Each parking entry keeps the raw ``total_spaces`` / ``occupied_spaces``
+    and adds ``availability`` (Phase 8 task 3): the simulated "N of T spaces
+    free", percent full and fullness level map.js shows, or "Availability
+    not tracked" for a facility without a ``total_spaces`` — see
+    ``parking_display.parking_availability``.
 
     ``include_past`` (Phase 11 task 4) additionally lists events that
     ended within the last ``PAST_EVENT_MAP_WINDOW_DAYS`` days, from
@@ -189,6 +196,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "lng": float(facility.longitude),
             "is_favorited": facility.id in favorited_parking,
             "directions": directions_url(facility.latitude, facility.longitude)._asdict(),
+            "availability": parking_availability(facility.total_spaces, facility.occupied_spaces),
         }
         for facility in ParkingFacility.objects.all()
     ]

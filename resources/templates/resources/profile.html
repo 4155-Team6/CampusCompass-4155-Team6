@@ -33,6 +33,7 @@
       <section class="cc-profile-card">
         <span class="cc-avatar cc-avatar--{{ avatar_color }}" aria-hidden="true">{{ initials }}</span>
         <h1>{{ user.get_full_name|default:user.username }}</h1>
+        {% if campus_id %}<p class="cc-muted cc-campus-id">Campus Compass ID <strong>{{ campus_id }}</strong></p>{% endif %}
         {% if bio %}
           <p class="cc-bio">{{ bio }}</p>
           <a class="cc-link-strong" href="{% url 'profile_edit' %}">Edit intro</a>

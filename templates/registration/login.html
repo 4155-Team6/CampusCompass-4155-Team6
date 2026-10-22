@@ -1,12 +1,18 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  Sign-in page for Django's LoginView (Phase 5A, Group B). There is no
-  signup or password reset: the only accounts are the team's fictional
-  test accounts.
+  Sign-in page for Django's LoginView (Phase 5A, Group B). Phase 19h adds the "Create an account"
+  link. There is no password reset (email is out of scope, master plan section 7). The error for a
+  wrong username or password is Django's single generic message: it never says which was wrong.
 {% endcomment %}
 
 {% block title %}Sign in — Campus Compass{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/account-pages.css' %}">
+  <script src="{% static 'resources/password-toggle.js' %}" defer></script>
+{% endblock %}
 
 {% block body_class %}cc-content{% endblock %}
 
@@ -30,10 +36,11 @@
     {{ form.password.errors }}
     <p>
       <label for="{{ form.password.id_for_label }}">Password</label>
-      {{ form.password }}
+      <span class="cc-auth-pwwrap">{{ form.password }}</span>
     </p>
     <input type="hidden" name="next" value="{{ next }}">
     <button type="submit" class="cc-button">Sign in</button>
   </form>
+  <p class="cc-auth-alt">New here? <a class="cc-link-strong" href="{% url 'signup' %}">Create an account</a></p>
 </section>
 {% endblock %}

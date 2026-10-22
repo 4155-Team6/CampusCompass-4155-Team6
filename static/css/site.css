@@ -3597,3 +3597,11 @@ a.cc-chip {
     line-clamp: 2;
   }
 }
+
+/* Building page "Access" block (Phase 13): the level pill and "Changes soon" on one line. */
+.cc-access-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}

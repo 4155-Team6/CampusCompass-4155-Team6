@@ -714,9 +714,35 @@ class ProfileDetails(models.Model):
     avatar_color = models.CharField(
         max_length=10, choices=AvatarColor.choices, default=AvatarColor.ACCENT
     )
+    # Phase 19h. The number shown as "Campus Compass ID" on the profile; handed out in order
+    # starting at CAMPUS_ID_START by ``accounts.next_campus_id``. Null only for the instant between
+    # a row being built and its number being allocated.
+    campus_id = models.PositiveIntegerField(unique=True, null=True, blank=True, editable=False)
+    middle_name = models.CharField(max_length=60, blank=True)
+    # Kept for a future email-verification phase (master plan section 7). Nothing is gated on it.
+    email_verified = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return f"{self.user.username} — profile details"
+
+
+# First Campus Compass ID handed out (Phase 19h).
+CAMPUS_ID_START = 100001
+
+
+class CampusIdCounter(models.Model):
+    """One row holding the next Campus Compass ID to hand out (Phase 19h).
+
+    Sign-up locks this row with ``select_for_update`` inside its transaction, so concurrent
+    sign-ups queue up and each reads a different value; ``ProfileDetails.campus_id`` being unique
+    is the final guard. A counter row rather than ``max(campus_id) + 1`` because two transactions
+    can read the same maximum.
+    """
+
+    next_value = models.PositiveIntegerField(default=CAMPUS_ID_START)
+
+    def __str__(self) -> str:
+        return f"next Campus Compass ID: {self.next_value}"
 
 
 class NotificationState(models.Model):

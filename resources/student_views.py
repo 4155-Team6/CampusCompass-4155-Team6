@@ -41,6 +41,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
 from . import my_clubs, saved_cards
+from .accounts import profile_for
 from .club_pages import can_see_members
 from .directions import directions_for, prefers_apple_maps
 from .events import (
@@ -58,13 +59,12 @@ from .models import (
     EventRegistration,
     Favorite,
     NotificationState,
-    ProfileDetails,
     Resource,
     Tip,
 )
 from .notifications import category_of, raw_types_for, update_counts, updates_for
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
-from .resource_page import build_resource_page
+from .resource_page import build_resource_page, building_access
 from .student_forms import TipForm
 from .tip_display import SAVED_TIPS_SHOWN, TIPS_SHOWN, tips_for_page, tips_on_saved_places
 from .tips import cast_vote, create_tip
@@ -144,13 +144,14 @@ def profile(request):
         .order_by("event__start_time", "pk")[:PROFILE_EVENTS_SHOWN]
     )
     registered_clubs = Club.objects.filter(submitted_by=user).order_by("name")
-    details = ProfileDetails.objects.filter(user=user).first()
+    details = profile_for(user)
     return render(
         request,
         "resources/profile.html",
         {
-            "bio": details.bio if details else "",
-            "avatar_color": details.avatar_color if details else ProfileDetails.AvatarColor.ACCENT,
+            "bio": details.bio,
+            "avatar_color": details.avatar_color,
+            "campus_id": details.campus_id,
             "initials": _initials(user),
             "memberships": memberships,
             "membership_total": membership_total,
@@ -201,13 +202,11 @@ def _initials(user):
 def profile_edit(request):
     """ "Edit intro": the optional bio and the initials-avatar color (Phase 19f). Saves to
     ``ProfileDetails``, created on first save (see that model for why it is not StudentProfile)."""
-    details = ProfileDetails.objects.filter(user=request.user).first()
+    details = profile_for(request.user)
     if request.method == "POST":
         form = ProfileDetailsForm(request.POST, instance=details)
         if form.is_valid():
-            saved = form.save(commit=False)
-            saved.user = request.user
-            saved.save()
+            form.save()
             messages.success(request, "Your intro is saved.")
             return redirect("profile")
     else:
@@ -244,6 +243,8 @@ def _directions_context(request, place):
 
 
 def _render_building(request, building, tip_form):
+    """The building page. Its "Access" block (Phase 13) comes from ``building_access``, the same
+    function the resource page uses, so the two always agree."""
     resources = building.resources.prefetch_related("categories").order_by("name")
     is_favorited = False
     if request.user.is_authenticated:
@@ -254,6 +255,8 @@ def _render_building(request, building, tip_form):
         "is_favorited": is_favorited,
         "session_counts": session_counts_for_building(building),
         "studying_friends": list(studying_friends_at_building(request.user, building)),
+        "door_access": building_access(building, timezone.now()),
+        "access_source_url": building.access_source_url,
     }
     context.update(_directions_context(request, building))
     context.update(_tip_context(request, building.tips.all(), tip_form))
