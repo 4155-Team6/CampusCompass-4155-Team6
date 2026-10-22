@@ -412,6 +412,7 @@ def test_access_step_calls_the_loader_once_with_the_documented_arguments(monkeyp
     from resources.access_schedule_data import (
         ACCESS_SCHEDULES,
         CALENDAR_PERIODS,
+        FACILITY_HOURS,
         SOURCE_RETRIEVED,
         SOURCE_URL,
     )
@@ -432,7 +433,15 @@ def test_access_step_calls_the_loader_once_with_the_documented_arguments(monkeyp
     assert kwargs["periods"] is CALENDAR_PERIODS
     assert kwargs["source_url"] == SOURCE_URL
     assert kwargs["retrieved_on"] == date.fromisoformat(SOURCE_RETRIEVED)
-    assert set(kwargs) == {"schedules", "periods", "source_url", "retrieved_on", "stdout"}
+    assert kwargs["facility_hours"] is FACILITY_HOURS
+    assert set(kwargs) == {
+        "schedules",
+        "periods",
+        "source_url",
+        "retrieved_on",
+        "facility_hours",
+        "stdout",
+    }
 
 
 @pytest.mark.django_db

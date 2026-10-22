@@ -90,6 +90,10 @@ def contact_email_problem(value: str) -> str | None:
     return None
 
 
+# Longest facility_hours_note, checked in Building.clean (a TextField has no length limit).
+FACILITY_HOURS_NOTE_MAX = 500
+
+
 class Building(models.Model):
     """A physical campus building that can contain resources.
 
@@ -155,6 +159,14 @@ class Building(models.Model):
     access_source_url = models.URLField(blank=True)
     access_retrieved_on = models.DateField(null=True, blank=True)
 
+    # What the facility itself publishes about when it is open, as the facility words it
+    # (for example "Mon-Thu 7 AM-2 AM; Fri 7 AM-9 PM"). Text only, kept apart from door
+    # access: it is never turned into BuildingAccessWindow rows or structured times, and it
+    # is not in any public JSON or page yet. The source is access_source_url (the facility's
+    # own page when access_schedule_status is own_page). `hours` above is the older free
+    # text that the pages and map payload already show.
+    facility_hours_note = models.TextField(null=True, blank=True)
+
     # Who an admin forwards a problem report to (Phase 11 task 9). Never shown
     # to students and never in any public JSON. The app sends no email; the
     # admin report queue only builds a mailto: link from contact_email.
@@ -173,6 +185,15 @@ class Building(models.Model):
         problem = contact_email_problem(self.contact_email)
         if problem:
             raise ValidationError({"contact_email": problem})
+        if self.facility_hours_note and len(self.facility_hours_note) > FACILITY_HOURS_NOTE_MAX:
+            raise ValidationError(
+                {
+                    "facility_hours_note": (
+                        f"Keep this to {FACILITY_HOURS_NOTE_MAX} characters or fewer "
+                        f"(it is {len(self.facility_hours_note)})."
+                    )
+                }
+            )
 
 
 class Resource(models.Model):
