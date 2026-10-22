@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% comment %}
+  Explore (Phase 3, redesigned in Phase 19e to docs/redesign/Explore-Map-A.dc.html and
+  Explore-Map-Phone.dc.html). The Leaflet map fills the page under the nav. Over it float:
+    - #cc-float: the search card (search, category chips, saved Near me list, search results),
+    - #cc-near-me and .cc-zoom: the Near me button and the zoom / recenter controls,
+    - #cc-hover: the small card a marker shows on hover or keyboard focus (desktop),
+    - #cc-sheet: the place panel on the right, or a bottom sheet on phones.
+  map.js fills the chips, the lists and the panel. Everything marked cc-needs-js is hidden
+  until map.js runs; without JavaScript the search card shows a plain list of places that
+  opens their detail pages (and its search box reloads the page with ?q=).
+{% endcomment %}
+
 {% block title %}Campus Compass — Explore{% endblock %}
 
 {% block extra_head %}
@@ -12,24 +24,62 @@
 
 {% block content %}
 <div class="cc-app">
-  <aside class="cc-side" aria-label="Search and filters">
-    <div class="cc-controls">
+  {% comment %}
+    DOM order is keyboard order: the search card and controls come before the map, so a
+    keyboard user is not sent through every pin first. CSS places everything over the map.
+  {% endcomment %}
+  <div id="cc-float" class="cc-float" role="search" aria-label="Search and filters">
+    <form class="cc-searchform" method="get" action="{% url 'map' %}">
       <label class="cc-search">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <span class="cc-visually-hidden">Search campus</span>
-        <input id="cc-search" type="search" placeholder="Search buildings, resources, and parking" autocomplete="off">
+        <input id="cc-search" type="search" name="q" value="{{ fallback_query }}" placeholder="Search buildings, places, parking" autocomplete="off">
       </label>
+      <button type="submit" class="cc-btn cc-search-go">Search</button>
+    </form>
+    <div class="cc-chiprow">
       <div id="cc-chips" class="cc-chips" role="group" aria-label="Filter by category"></div>
       <div id="cc-event-chips" class="cc-chips"></div>
     </div>
-    <section id="cc-sheet" class="cc-sheet" aria-live="polite"></section>
-  </aside>
+    <p id="cc-nearme-status" class="cc-visually-hidden" role="status" aria-live="polite"></p>
+    <section id="cc-nearme" class="cc-nearme" aria-label="Near me" hidden></section>
+    <section id="cc-results" class="cc-results" aria-label="Search results" aria-live="polite"></section>
+    {% comment %}
+      Shown only until map.js has started the map (it adds .cc-js to <body>): that is the
+      JavaScript-off view, and also what stays up if Leaflet fails to load.
+    {% endcomment %}
+    <div class="cc-fallback">
+        <p class="cc-hint cc-fallback-note">The interactive map needs JavaScript. You can still open any place from this list{% if fallback_query %} (matching “{{ fallback_query }}”){% endif %}.</p>
+        {% if fallback_places %}
+          <ul class="cc-list">
+            {% for place in fallback_places %}
+              <li><a class="cc-item" href="{{ place.url }}"><span><span class="cc-item-name">{{ place.name }}</span>{% if place.sub %}<span class="cc-item-sub">{{ place.sub }}</span>{% endif %}</span></a></li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="cc-hint">No places match “{{ fallback_query }}”. <a class="cc-link" href="{% url 'map' %}">Show all places</a></p>
+        {% endif %}
+    </div>
+  </div>
+
+  <button type="button" id="cc-near-me" class="cc-near-me cc-needs-js">
+    <svg class="cc-ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Near me
+  </button>
+  <div class="cc-zoom cc-needs-js" role="group" aria-label="Map controls">
+    <button type="button" id="cc-zoom-in" aria-label="Zoom in"><svg class="cc-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" id="cc-zoom-out" aria-label="Zoom out"><svg class="cc-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button type="button" id="cc-recenter" aria-label="Recenter on campus"><svg class="cc-ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></button>
+  </div>
+
   {% comment %}
     Detail-page URLs are passed as patterns with a 0 placeholder id, so
     map.js never hard-codes a path; it swaps the "/0/" for the real id.
   {% endcomment %}
   <div id="cc-map" class="cc-map" role="application" aria-label="Campus map" data-near-me-url="{% url 'near_me' %}" data-building-url="{% url 'building_detail' 0 %}" data-resource-url="{% url 'resource_detail' 0 %}"></div>
   <div id="cc-map-empty" class="cc-map-empty" role="status" hidden></div>
+
+  <div id="cc-hover" class="cc-hovercard" role="tooltip" hidden></div>
+  <aside id="cc-sheet" class="cc-sheet" aria-label="Place details" hidden></aside>
 </div>
 {% comment %}
   Standalone (not inside a <form>): map.js reads its value to send

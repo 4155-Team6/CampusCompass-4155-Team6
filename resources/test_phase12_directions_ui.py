@@ -67,7 +67,9 @@ def test_the_resource_page_has_both_directions_links(client):
     )
     html = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
     links = _directions_links(html)
-    assert len(links) == 2
+    # Google and Apple, in the header and again on the side column's map card.
+    assert len(links) == 4
+    assert len(set(re.findall(r'href="([^"]+)"', " ".join(links)))) == 2
     assert all('target="_blank"' in x and 'rel="noopener"' in x for x in links)
 
 
@@ -122,14 +124,19 @@ def test_map_js_builds_directions_links_that_open_in_a_new_tab_without_opener():
     assert "https:" in helper  # only https links are ever rendered
 
 
-def test_map_js_shows_directions_in_every_panel_and_in_near_me_rows():
+def test_map_js_shows_directions_in_every_panel():
     code = _map_js_code()
+    resource = code[
+        code.index("function openResourcePanel") : code.index("function openBuildingPanel")
+    ]
     building = code[
         code.index("function openBuildingPanel") : code.index("function openParkingPanel")
     ]
     parking = code[code.index("function openParkingPanel") : code.index("function closeOpenPanel")]
-    near_me = code[code.index("function nearMeItem") : code.index("function renderNearMe")]
+    assert "directionsLinks(r)" in resource
     assert "directionsLinks(b)" in building
     assert "directionsLinks(p)" in parking
-    assert "directionsLinks(result)" in near_me
-    assert "directionsLinks(r)," in code  # the resource popup
+    # Phase 19e: saved Near me rows keep only id, name, walk time and status (no links to store);
+    # tapping a row opens that place's panel, which has the Directions.
+    near_me = code[code.index("function nearMeItem") : code.index("function savedTimeText")]
+    assert "openResourcePanel(r)" in near_me

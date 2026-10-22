@@ -1,0 +1,13 @@
+{% comment %}
+  A category's icon (Phase 19c), by Category.icon_key. The paths are the ones
+  static/resources/map.js draws on the map's pins. Decorative: the category name
+  is always next to it.
+{% endcomment %}
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  {% if icon == "armchair" %}<path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/><path d="M3 13a2 2 0 0 1 4 0v3h10v-3a2 2 0 0 1 4 0v6H3z"/>
+  {% elif icon == "tools-kitchen-2" %}<path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 3c-1.5 2-2 4-2 6h4c0-2-.5-4-2-6zM17 9v12"/>
+  {% elif icon == "books" %}<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 1 4 18.5"/>
+  {% elif icon == "plug" %}<path d="M9 7V3M15 7V3"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>
+  {% else %}<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>
+  {% endif %}
+</svg>

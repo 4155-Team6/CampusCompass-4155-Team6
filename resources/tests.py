@@ -959,7 +959,8 @@ def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
     # the notification bell's unread-count filter (feature/notification-
     # badge) that base.html runs on every signed-in page view, map included,
     # +1 for Phase 10 task 8's single tip_summaries query (pin tip counts).
-    with django_assert_max_num_queries(12):
+    # +1 for Phase 19e's tips_by_place query (the panel's tip texts).
+    with django_assert_max_num_queries(13):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -975,7 +976,8 @@ def test_map_page_query_count_does_not_grow_with_resources(client, django_assert
         resource.categories.add(category)
     # +1 over the pre-Phase-7 count and +1 for Phase 10's tip_summaries —
     # see the signed-in test above.
-    with django_assert_max_num_queries(9):
+    # +1 for Phase 19e's tips_by_place.
+    with django_assert_max_num_queries(10):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -1775,14 +1777,16 @@ def test_resource_detail_shows_categories_building_floor_and_hours(client):
     building = _building()
     resource = _resource(building=building, floor="2", hours="Always open", description="Snacks.")
     resource.categories.add(food)
-    content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
+    url = reverse("resource_detail", args=[resource.pk])
+    content = client.get(url).content.decode()  # the Overview tab
     assert "Vending machine" in content
     assert "Food" in content
     assert f'<a href="/buildings/{building.pk}/">Atkins Library</a>' in content
-    assert "Floor:</strong> 2" in content
-    assert "Always open" in content
+    assert ", floor 2" in content
     assert "Snacks." in content
     assert f'href="/reports/new/?target_type=resource&amp;target_id={resource.pk}"' in content
+    # The hours moved to the Hours and access tab (Phase 19c).
+    assert "Always open" in client.get(url, {"tab": "hours"}).content.decode()
 
 
 @pytest.mark.django_db
@@ -2838,7 +2842,7 @@ def test_resource_page_has_a_real_tip_form_for_a_signed_in_student(client):
     client.force_login(_student())
     content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
     main = _p6_main(content)
-    assert "Leave a tip" in main
+    assert "Add a tip" in main
     assert f'<form method="post" action="{reverse("submit_tip", args=[resource.pk])}"' in main
     for signal in ("empty", "moderate", "full"):
         assert f'value="{signal}"' in main
@@ -2855,7 +2859,7 @@ def test_resource_page_prompts_anonymous_visitors_to_sign_in_to_tip(client):
     resource = _resource()
     content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
     main = _p6_main(content)
-    assert "Sign in</a> to leave a tip." in main
+    assert "Sign in</a> to add a tip." in main
     assert "<form" not in main
 
 
@@ -3045,12 +3049,15 @@ def test_map_lists_filtered_pins_as_text_even_with_no_search_query():
     matching everything (confirmed by the lack of a query-emptiness branch
     inside renderResults() itself, aside from its own no-results message)."""
     code = _map_js_code()
-    # 4 original call sites (onFilterChange, closeOpenPanel, closeNearMe, the
-    # search input handler) plus toggleEventsOnly's fall-through when the
-    # Events toggle is switched back off (item 6).
-    assert code.count("query || hasFilter()) renderResults();") == 5
-    # No leftover call site still gating on query alone.
+    # Phase 19e: one helper decides, and every call site goes through it (onFilterChange,
+    # the search box, the events toggle turning off), so none can gate on the query alone.
+    helper = code[code.index("function showResultsOrIdle") : code.index("function resourceItem")]
+    assert "if (query || hasFilter()) renderResults();" in helper
+    assert code.count("showResultsOrIdle();") >= 3
     assert "if (query) renderResults();" not in code
+    assert "renderResults();" not in code.replace(helper, "").replace(
+        "function renderResults()", ""
+    )
 
 
 @pytest.mark.django_db
