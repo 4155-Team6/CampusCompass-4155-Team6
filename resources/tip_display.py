@@ -95,8 +95,8 @@ MAP_TIPS_SHOWN = 3
 def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN, viewer=None):
     """``(by_building, by_resource)``, each ``{id: [tip, ...]}``: up to ``limit`` newest
     active tips per building/resource for the map panel (Phase 19e), each
-    ``{"id", "type", "label", "text", "created_at", "confirm_count", "resolved_count",
-    "my_vote"}``. One query for the whole map, however many pins it has (plus one for the
+    ``{"id", "type", "label", "text", "created_at", "expires_at", "confirm_count",
+    "resolved_count", "my_vote"}``. One query for the whole map, however many pins it has (plus one for the
     ``viewer``'s own votes). Attached the same way ``tip_summaries`` counts them. A tip with no
     text (an availability signal alone) shows its signal. ``my_vote`` is the signed-in viewer's
     own vote on that tip ("confirm" or "resolved"), else None; it is what lets the map panel mark
@@ -125,6 +125,7 @@ def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN, viewer=None):
             "label": tip.get_tip_type_display(),
             "text": tip.text or (tip.get_availability_signal_display() or ""),
             "created_at": tip.created_at.isoformat(),
+            "expires_at": tip.expires_at.isoformat() if tip.expires_at else None,
             "confirm_count": tip.confirm_count,
             "resolved_count": tip.resolved_count,
             "my_vote": my_votes.get(tip.id),

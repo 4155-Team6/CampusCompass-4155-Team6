@@ -999,6 +999,16 @@
     return hours < 48 ? hours + " h ago" : Math.round(hours / 24) + " days ago";
   }
 
+  /** "expires in 2 h" / "expires in 3 days" for a tip's expires_at; "" when it never expires. */
+  function expiresText(iso) {
+    if (!iso) return "";
+    var minutes = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
+    if (minutes < 1) return " · expires soon";
+    if (minutes < 60) return " · expires in " + minutes + " min";
+    var hours = Math.round(minutes / 60);
+    return " · expires in " + (hours < 48 ? hours + " h" : Math.round(hours / 24) + " days");
+  }
+
   // -- The panel ------------------------------------------------------------
 
   /** Un-highlight whichever pin is open, without redrawing. */
@@ -1121,6 +1131,8 @@
    * down arrow with the resolved count beside it only above zero. Same class names. */
   function tipVoteControls(tip, place) {
     var group = el("div", { className: "cc-votes" }, []);
+    var pill = el("div", { className: "cc-votes-form" }, []);
+    group.appendChild(pill);
     function labelFor(v) {
       return v.label + " (" + (tip[v.countKey] || 0) + " " + v.noun + ")";
     }
@@ -1132,8 +1144,8 @@
           iconNode(v.icon),
           v.kind === "resolved" && tip.resolved_count ? el("span", {}, [String(tip.resolved_count)]) : null,
         ]);
-        group.appendChild(link);
-        if (i === 0) group.appendChild(el("span", { className: "cc-vote-count" }, [String(tip.confirm_count || 0)]));
+        pill.appendChild(link);
+        if (i === 0) pill.appendChild(el("span", { className: "cc-vote-count" }, [String(tip.confirm_count || 0)]));
       });
       return group;
     }
@@ -1225,8 +1237,8 @@
             unlock = setTimeout(function () { setBusy(false); }, LOCKOUT_MS);
           });
       });
-      group.appendChild(button);
-      if (i === 0) group.appendChild(confirmCount);
+      pill.appendChild(button);
+      if (i === 0) pill.appendChild(confirmCount);
     });
     group.appendChild(message);
     paint();
@@ -1255,12 +1267,12 @@
           { className: "cc-tips" },
           (place.tips || []).map(function (tip) {
             return el("li", { className: "cc-tip-row", "data-tip-id": String(tip.id) }, [
-              tipVoteControls(tip, place),
-              el("span", { className: "cc-tip-text" }, [
+              el("div", { className: "cc-tip-head" }, [
                 el("span", { className: "cc-tip-badge cc-tip-badge--" + tip.type }, [tip.label]),
-                el("span", {}, [tip.text]),
-                el("span", { className: "cc-item-sub" }, [timeAgo(tip.created_at)]),
+                el("span", { className: "cc-tip-meta" }, [timeAgo(tip.created_at) + expiresText(tip.expires_at)]),
+                tipVoteControls(tip, place),
               ]),
+              tip.text ? el("p", { className: "cc-tip-copy" }, [tip.text]) : null,
             ]);
           })
         )

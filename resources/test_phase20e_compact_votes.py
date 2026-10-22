@@ -189,8 +189,10 @@ def test_the_markup_and_classes_match_the_explore_panel_and_stay_44px():
         assert name in template and name in script, name
     css = (ROOT / "static/css/site.css").read_text("utf-8")
     block = css[css.index(".cc-vote-btn {") :]
-    block = block[: block.index("}")]
-    assert "min-width: 2.75rem" in block and "min-height: 2.75rem" in block
+    assert "min-height: 1.9rem" in block[: block.index("}")]  # about 30px with a mouse
+    coarse = css[css.index("@media (pointer: coarse) {\n  .cc-vote-btn") :]
+    coarse = coarse[: coarse.index("}\n}") + 3]
+    assert "min-width: 2.75rem" in coarse and "min-height: 2.75rem" in coarse  # 44px on touch
     assert ".cc-vote-btn {" not in (ROOT / "static/css/map.css").read_text("utf-8")  # one source
 
 

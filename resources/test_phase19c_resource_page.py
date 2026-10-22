@@ -601,10 +601,13 @@ def test_taps_are_at_least_44px_on_the_interactive_parts():
         ".cc-subtabs a",
         ".cc-crumbs a",
         ".cc-tipcard .cc-chip",
-        ".cc-tipcard .cc-inline-form .cc-button",
     ):
         assert "min-height: 2.75rem;" in rule(selector), selector
     assert "min-height: 2.75rem;" in rule(".cc-add-tip summary")
+    # The vote pill (Phase 20g) is about 30px with a mouse and 44px on touch.
+    assert "min-height: 1.9rem;" in rule(".cc-vote-btn")
+    coarse = SITE[SITE.index("@media (pointer: coarse) {\n  .cc-vote-btn") :]
+    assert "min-height: 2.75rem;" in coarse[: coarse.index("}\n}") + 3]
 
 
 def test_the_phone_tabs_use_the_short_hours_label():

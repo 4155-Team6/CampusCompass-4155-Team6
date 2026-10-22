@@ -3,7 +3,6 @@ map's fetch (Accept: application/json) and keeps redirecting for a normal form p
 payload carries what the arrows need; map.js draws them. Detail-page voting is unchanged."""
 
 import json
-import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -170,6 +169,7 @@ def test_the_payload_has_tip_ids_counts_and_the_viewers_own_vote(client, tip, vo
             "label": tips[0]["label"],
             "text": "Door stuck",
             "created_at": tips[0]["created_at"],
+            "expires_at": tips[0]["expires_at"],
             "confirm_count": 1,
             "resolved_count": 0,
             "my_vote": "confirm",
@@ -215,11 +215,12 @@ def test_the_vote_buttons_are_at_least_44px():
 
     # The vote control's CSS is shared with the detail pages (Phase 20e), so it lives in site.css.
     css = (Path(settings.BASE_DIR) / "static" / "css" / "site.css").read_text("utf-8")
+    # About 30px with a mouse; 44px on touch (Phase 20g).
     block = css[css.index(".cc-vote-btn {") :]
-    block = block[: block.index("}")]
-    assert re.search(r"min-width:\s*2\.75rem", block) and re.search(
-        r"min-height:\s*2\.75rem", block
-    )
+    assert "min-height: 1.9rem" in block[: block.index("}")]
+    coarse = css[css.index("@media (pointer: coarse) {\n  .cc-vote-btn") :]
+    coarse = coarse[: coarse.index("}\n}") + 3]
+    assert "min-width: 2.75rem" in coarse and "min-height: 2.75rem" in coarse
 
 
 def test_detail_page_voting_is_unchanged(client, tip, voter, building):
