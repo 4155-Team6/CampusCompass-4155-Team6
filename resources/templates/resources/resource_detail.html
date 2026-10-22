@@ -1,58 +1,193 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  Resource page (Phase 5A/5B, Group B; resources.student_views.resource_detail).
-  A resource with no building is a normal standalone spot, not missing data.
-  Shows the free-text hours only: the structured open/close times feed the
-  Near Me ranking and are never shown to students.
-  The tip form and "Active tips" list are shared with the building page
-  (_tip_form.html, _tip_list.html; Phase 10 task 7). Tips are anonymous
-  (owner decision).
+  Resource page (Phase 5A/5B; redesigned in Phase 19c to docs/redesign/
+  Resource-Detail.dc.html and Resource-Detail-Mobile.dc.html; resources.
+  student_views.resource_detail, extra data from resources.resource_page).
+
+  Order: header, then the Active tips card (availability banner, count, the
+  Add a tip disclosure, type filter, tips), then the tabs, with the side column
+  beside them on wide screens and after them on phones. Tabs are real links
+  (?tab=overview|hours|events|reports, default overview) so the page works
+  without JavaScript. The tip list and form are shared with the building page.
+
+  Not shown on purpose: the building's contact (admin-only, for the report
+  queue) and the resource's structured open/close times (never shown to
+  students). Door access is labelled "Access", never "Hours".
 {% endcomment %}
 
 {% block title %}{{ resource.name }} — Campus Compass{% endblock %}
 
+{% block extra_head %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <script src="{% static 'resources/resource_map.js' %}" defer></script>
+{% endblock %}
+
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
-<section class="cc-page">
-  <div class="cc-title-row">
-    <h1>{{ resource.name }}</h1>
-    {% include "resources/_star_shell.html" with target_type="resource" target_id=resource.pk is_favorited=is_favorited %}
-  </div>
-  <p class="cc-sub">{% for category in resource.categories.all %}{{ category.name }}{% if not forloop.last %}, {% endif %}{% empty %}Uncategorised{% endfor %}</p>
+<section class="cc-page cc-resource">
+  <nav class="cc-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'map' %}">Explore</a></li>
+      {% if resource.building %}<li><a href="{% url 'building_detail' resource.building.pk %}">{{ resource.building.name }}</a></li>{% endif %}
+      <li>{{ resource.name }}</li>
+    </ol>
+  </nav>
 
-  <div class="cc-card">
-    <p>
-      {% if resource.building %}
-        <strong>In:</strong> <a href="{% url 'building_detail' resource.building.pk %}">{{ resource.building.name }}</a>
-      {% else %}
-        Not inside a building
-      {% endif %}
-    </p>
-    {% if resource.floor %}<p><strong>Floor:</strong> {{ resource.floor }}</p>{% endif %}
-    {% if resource.hours %}<p><strong>Hours:</strong> {{ resource.hours }}</p>{% endif %}
-    {% if resource.description %}<p>{{ resource.description }}</p>{% endif %}
-  </div>
-
-  <section class="cc-tips" aria-labelledby="tip-heading">
-    <h2 id="tip-heading">Leave a tip</h2>
-    {% if request.user.is_authenticated %}
-      {% url 'submit_tip' resource.pk as tip_action %}
-      {% include "resources/_tip_form.html" with action=tip_action %}
-    {% else %}
-      <p class="cc-muted cc-card">
-        <a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> to leave a tip.
+  <header class="cc-resource-head">
+    <span class="cc-ico cc-ico--{% if type_pill %}{{ type_pill.tone }}{% else %}mute{% endif %}" aria-hidden="true">{% include "resources/_category_icon.html" with icon=type_pill.icon %}</span>
+    <div class="cc-resource-title">
+      <h1>{{ resource.name }}</h1>
+      <p class="cc-muted">
+        {% if resource.building %}{{ resource.building.name }}{% if resource.floor %}, floor {{ resource.floor }}{% endif %}{% elif resource.floor %}Floor {{ resource.floor }}{% else %}Not inside a building{% endif %}
       </p>
-    {% endif %}
+      {% if type_pill or status_pill %}
+        <p class="cc-pills">
+          {% if type_pill %}<span class="cc-pill cc-pill--{{ type_pill.tone }}">{{ type_pill.label }}</span>{% endif %}
+          {% if status_pill %}<span class="cc-pill cc-pill--{{ status_pill.tone }}">{{ status_pill.label }}</span>{% endif %}
+        </p>
+      {% endif %}
+    </div>
+    <div class="cc-resource-actions">
+      {% include "resources/_star_shell.html" with target_type="resource" target_id=resource.pk is_favorited=is_favorited %}
+      {% include "resources/_directions.html" %}
+      <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type=resource&amp;target_id={{ resource.pk }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Report</a>
+    </div>
+  </header>
 
-    {% include "resources/_tip_list.html" %}
+  <section class="cc-card cc-tipcard" aria-labelledby="tips">
+    {% if availability_banner %}
+      <div class="cc-banner cc-banner--{{ availability_banner.tone }}">
+        <span class="cc-pill cc-pill--{{ availability_banner.tone }}">{{ availability_banner.label }} right now</span>
+        <p>Last reported {{ availability_banner.created_at|timesince }} ago.{% if availability_banner.text %} {{ availability_banner.text }}{% endif %}</p>
+      </div>
+    {% endif %}
+    <div class="cc-tipcard-body">
+      {% include "resources/_tip_list.html" with tip_add_partial="resources/_tip_add.html" %}
+    </div>
   </section>
 
-  <div class="cc-actions">
-    {% include "resources/_directions.html" %}
-    <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type=resource&amp;target_id={{ resource.pk }}">Report a problem</a>
-    <a class="cc-button cc-button--quiet" href="{% url 'map' %}">Back to map</a>
+  <div class="cc-resource-grid">
+    <div class="cc-resource-main">
+      <section class="cc-card cc-tabcard" id="tabs">
+        <nav class="cc-subtabs" aria-label="About this place">
+          <a href="?tab=overview#tabs"{% if tab == "overview" %} aria-current="page"{% endif %}>Overview</a>
+          <a href="?tab=hours#tabs"{% if tab == "hours" %} aria-current="page"{% endif %}><span class="cc-subtab-long">Hours and access</span><span class="cc-subtab-short">Hours</span></a>
+          <a href="?tab=events#tabs"{% if tab == "events" %} aria-current="page"{% endif %}><span class="cc-subtab-long">Events here</span><span class="cc-subtab-short">Events</span>{% if upcoming_events %} <span class="cc-pill cc-pill--mute">{{ upcoming_events|length }}</span>{% endif %}</a>
+          <a href="?tab=reports#tabs"{% if tab == "reports" %} aria-current="page"{% endif %}>Reports</a>
+        </nav>
+
+        <div class="cc-tabpanel" id="panel-{{ tab }}">
+          {% if tab == "overview" %}
+            {% if resource.description %}<p>{{ resource.description }}</p>{% else %}<p class="cc-muted">No description yet.</p>{% endif %}
+            <dl class="cc-kv">
+              <dt>Category</dt>
+              <dd>{% for category in resource.categories.all %}{{ category.name }}{% if not forloop.last %}, {% endif %}{% empty %}Uncategorised{% endfor %}</dd>
+              <dt>Where</dt>
+              <dd>
+                {% if resource.building %}<a href="{% url 'building_detail' resource.building.pk %}">{{ resource.building.name }}</a>{% else %}Not inside a building{% endif %}{% if resource.floor %}, floor {{ resource.floor }}{% endif %}
+              </dd>
+            </dl>
+
+          {% elif tab == "hours" %}
+            <dl class="cc-kv">
+              <dt>Hours</dt>
+              <dd>{% if resource.hours %}{{ resource.hours|linebreaksbr }}{% else %}Not listed{% endif %}</dd>
+              {% if door_access %}
+                <dt>Access</dt>
+                <dd>
+                  {% if door_access.label %}
+                    <span class="cc-pill cc-pill--{{ door_access.tone }}">{{ door_access.label }}</span>
+                    {% if door_access.changes_soon %}<span class="cc-muted">Changes soon</span>{% endif %}
+                    {% if door_access.windows %}
+                      <ul class="cc-windows">
+                        {% for window in door_access.windows %}
+                          <li>{{ window.label }}, {{ window.start|time:"g:i A" }} to {{ window.end|time:"g:i A" }}{% if window.note %} ({{ window.note }}){% endif %}</li>
+                        {% endfor %}
+                      </ul>
+                    {% endif %}
+                  {% else %}
+                    {{ door_access.schedule_status }}
+                  {% endif %}
+                </dd>
+              {% endif %}
+            </dl>
+            {% if door_access %}<p class="cc-muted cc-fine">Access is when the building's doors are open to you, not when a service is staffed.</p>{% endif %}
+
+          {% elif tab == "events" %}
+            {% if upcoming_events %}
+              <ul class="cc-event-rows">
+                {% for event in upcoming_events %}
+                  <li class="cc-event-row">
+                    <span class="cc-datebox"><span>{{ event.start_time|date:"D"|upper }}</span><strong>{{ event.start_time|date:"j" }}</strong></span>
+                    <span>
+                      <a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
+                      <span class="cc-muted">{{ event.start_time|date:"g:i A" }}{% if event.club %} · {{ event.club.name }}{% endif %}</span>
+                    </span>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="cc-empty">No upcoming events here. <a href="{% url 'events' %}">Browse all events</a></p>
+            {% endif %}
+
+          {% else %}
+            <p>See something wrong with {{ resource.name }}? Reports go to the people who look after this place.</p>
+            <p><a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type=resource&amp;target_id={{ resource.pk }}">Report a problem</a></p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <aside class="cc-resource-aside" aria-label="Around this place">
+      <section class="cc-card cc-aside-card cc-aside-map">
+        <div class="cc-mini-map" data-resource-map data-lat="{{ resource.latitude }}" data-lng="{{ resource.longitude }}" hidden></div>
+        <div class="cc-aside-body">
+          <p><strong>{% if resource.building %}In <a href="{% url 'building_detail' resource.building.pk %}">{{ resource.building.name }}</a>{% else %}Not inside a building{% endif %}</strong>{% if resource.floor %}, floor {{ resource.floor }}{% endif %}</p>
+          <div class="cc-actions">{% include "resources/_directions.html" %}</div>
+        </div>
+      </section>
+
+      {% if resource.hours or door_access.label %}
+        <section class="cc-card cc-aside-card cc-aside-body">
+          <p class="cc-label">Hours today</p>
+          {% if resource.hours %}<p>{{ resource.hours|linebreaksbr }}</p>{% endif %}
+          {% if door_access.label %}
+            <p>
+              <span class="cc-pill cc-pill--{{ door_access.tone }}">{{ door_access.label }}</span>
+              {% if door_access.next_change_at %}<span class="cc-muted">until {{ door_access.next_change_at|time:"g:i A" }}</span>{% endif %}
+            </p>
+            <p class="cc-muted cc-fine">Door access, which can differ from when a service is staffed.</p>
+          {% endif %}
+        </section>
+      {% endif %}
+
+      {% if events_this_week %}
+        <section class="cc-card cc-aside-card cc-aside-body">
+          <p class="cc-label">Happening here this week</p>
+          <ul class="cc-event-rows">
+            {% for event in events_this_week %}
+              <li class="cc-event-row">
+                <span class="cc-datebox"><span>{{ event.start_time|date:"D"|upper }}</span><strong>{{ event.start_time|date:"j" }}</strong></span>
+                <span>
+                  <a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
+                  <span class="cc-muted">{{ event.start_time|date:"g:i A" }}</span>
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <section class="cc-card cc-aside-card cc-aside-body">
+        <p class="cc-label">Something wrong?</p>
+        <p class="cc-muted">Reports go to the people who look after this place.</p>
+        <a href="{% url 'report_new' %}?target_type=resource&amp;target_id={{ resource.pk }}">Report a problem with this place</a>
+      </section>
+    </aside>
   </div>
 </section>
 {% endblock %}

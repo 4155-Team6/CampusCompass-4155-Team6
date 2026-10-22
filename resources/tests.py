@@ -1776,14 +1776,16 @@ def test_resource_detail_shows_categories_building_floor_and_hours(client):
     building = _building()
     resource = _resource(building=building, floor="2", hours="Always open", description="Snacks.")
     resource.categories.add(food)
-    content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
+    url = reverse("resource_detail", args=[resource.pk])
+    content = client.get(url).content.decode()  # the Overview tab
     assert "Vending machine" in content
     assert "Food" in content
     assert f'<a href="/buildings/{building.pk}/">Atkins Library</a>' in content
-    assert "Floor:</strong> 2" in content
-    assert "Always open" in content
+    assert ", floor 2" in content
     assert "Snacks." in content
     assert f'href="/reports/new/?target_type=resource&amp;target_id={resource.pk}"' in content
+    # The hours moved to the Hours and access tab (Phase 19c).
+    assert "Always open" in client.get(url, {"tab": "hours"}).content.decode()
 
 
 @pytest.mark.django_db
@@ -2839,7 +2841,7 @@ def test_resource_page_has_a_real_tip_form_for_a_signed_in_student(client):
     client.force_login(_student())
     content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
     main = _p6_main(content)
-    assert "Leave a tip" in main
+    assert "Add a tip" in main
     assert f'<form method="post" action="{reverse("submit_tip", args=[resource.pk])}"' in main
     for signal in ("empty", "moderate", "full"):
         assert f'value="{signal}"' in main
@@ -2856,7 +2858,7 @@ def test_resource_page_prompts_anonymous_visitors_to_sign_in_to_tip(client):
     resource = _resource()
     content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
     main = _p6_main(content)
-    assert "Sign in</a> to leave a tip." in main
+    assert "Sign in</a> to add a tip." in main
     assert "<form" not in main
 
 
