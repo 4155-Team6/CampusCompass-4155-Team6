@@ -133,24 +133,46 @@ def test_map_payload_availability_follows_the_simulation_step(client):
 # ---------------------------------------------------------------------------
 
 
-def test_map_js_labels_every_parking_figure_simulated():
+def test_map_js_labels_every_parking_level_simulated():
     code = _map_js_code()
-    # The panel's figure sits beside a visible "Simulated" tag above a
-    # "Simulated occupancy" note; the search row and the pin's title say
-    # "(simulated)".
-    assert '"cc-sim-tag" }, ["Simulated"]' in code
+    # The panel's and hover card's level sit beside a visible "Simulated" tag (the panel's also
+    # above a "Simulated occupancy" note); the search row and the pin's name say "(simulated)".
+    assert code.count('"cc-sim-tag" }, ["Simulated"]') == 2
     assert '"Simulated occupancy, not live parking data."' in code
-    assert 'parkingLevelLine(a, ", ") + " (simulated)"' in code
-    assert 'a.text + " (simulated)"' in code
+    assert 'a.level_label + " (simulated)"' in code
 
 
-def test_map_js_shows_not_tracked_instead_of_a_number():
+def test_map_js_shows_not_tracked_instead_of_a_level():
     code = _map_js_code()
     assert "Availability not tracked" in code
-    assert "availability not tracked" in code  # the pin's title
+    assert "availability not tracked" in code  # the pin's accessible name
 
 
 def test_parking_pin_gauge_does_not_rely_on_colour_alone():
     code = _map_js_code()
     assert "PARKING_GAUGE_BARS = { plenty: 1, filling: 2, nearly_full: 3 }" in code
     assert "title: parkingPinTitle(p)" in code
+    assert 'marker.ccPlace.kind === "parking" ? parkingPinTitle' in code  # pin name carries it
+
+
+def test_map_js_never_shows_a_parking_count_or_percentage():
+    """Only the level in words reaches the page: the payload's counts ("N of T spaces free",
+    free, total, percent_full) are never read for display. percent_full only sizes the meter."""
+    code = _map_js_code()
+    for shown in ("a.text +", ".free", ".total", "% full", "spaces free", "total_spaces"):
+        assert shown not in code, shown
+    # a.text is "N of T spaces free": only the untracked branches may print it.
+    for line in code.splitlines():
+        if "a.text" in line:
+            assert "!a.tracked" in line or "a.tracked ?" in line, line
+    uses = [line for line in code.splitlines() if "percent_full" in line]
+    assert len(uses) == 1 and "style.width" in uses[0]
+
+
+def test_hover_card_and_panel_both_show_the_level_not_numbers():
+    code = _map_js_code()
+    hover = code[code.index("function showHover") : code.index("function hideHover")]
+    assert "parkingLevelNode(place)" in hover
+    assert "percent" not in hover and "free" not in hover
+    panel = code[code.index("function openParkingPanel") : code.index("function refreshOpenPanel")]
+    assert "parkingAvailabilityNodes(p)" in panel

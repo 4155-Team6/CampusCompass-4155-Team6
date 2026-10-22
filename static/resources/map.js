@@ -337,10 +337,11 @@
 
   // ---------------------------------------------------------------------------
   // Parking availability (Phase 8 task 3). map_payload's `availability` key
-  // (resources/parking_display.py) carries the copy and the level; the
-  // numbers come from Group A's occupancy simulation, so every figure shown
-  // here says "simulated". An untracked facility (no total_spaces) says
-  // "Availability not tracked" and never gets a number.
+  // (resources/parking_display.py) carries the level and a fill percentage for the meter. Only
+  // the level in words is ever shown ("Plenty of space", "Filling up", "Nearly full", "Full"):
+  // never the free or total spaces and never a percentage, because the numbers are simulated
+  // and a figure looks more exact than it is. Every level is marked "Simulated" beside it. An
+  // untracked facility (no total_spaces) says "Availability not tracked" and gets no level.
   // ---------------------------------------------------------------------------
 
   // Filled bars on the pin's fullness gauge per level: the bar count, not
@@ -351,20 +352,10 @@
     return p.availability || { tracked: false, text: "Availability not tracked" };
   }
 
-  /** "Filling up · 62% full"; just "Full" when no space is free. */
-  function parkingLevelLine(a, sep) {
-    return a.free === 0 ? a.level_label : a.level_label + sep + a.percent_full + "% full";
-  }
-
-  /** Short level text for the pin's title, e.g. "Filling up, 62% full (simulated)". */
-  function parkingLevelText(a) {
-    return parkingLevelLine(a, ", ") + " (simulated)";
-  }
-
-  /** The parking pin's tooltip and accessible name. */
+  /** The pin's accessible name: the place, plus the level in words when it is tracked. */
   function parkingPinTitle(p) {
     var a = parkingAvailability(p);
-    return p.name + " — " + (a.tracked ? parkingLevelText(a) : "availability not tracked");
+    return p.name + " — " + (a.tracked ? a.level_label + " (simulated)" : "availability not tracked");
   }
 
   /** Pin gauge markup: three rising bars, 1-3 filled by fullness level. */
@@ -379,30 +370,38 @@
     return '<span class="cc-park-gauge cc-park-gauge--' + a.level + '" aria-hidden="true">' + bars + "</span>";
   }
 
-  /** Panel block: "N of T spaces free" + Simulated tag, a meter and the level. */
+  /** "Filling up" + a Simulated tag, or the plain not-tracked line. Used by the hover card. */
+  function parkingLevelNode(p) {
+    var a = parkingAvailability(p);
+    if (!a.tracked) return el("p", { className: "cc-meta cc-park-untracked" }, [a.text]);
+    return el("p", { className: "cc-meta cc-park-level cc-park-avail--" + a.level }, [
+      el("strong", {}, [a.level_label]),
+      " ",
+      el("span", { className: "cc-sim-tag" }, ["Simulated"]),
+    ]);
+  }
+
+  /** Panel block: the level in words with a Simulated tag, a meter, and the note. */
   function parkingAvailabilityNodes(p) {
     var a = parkingAvailability(p);
-    if (!a.tracked) {
-      return el("p", { className: "cc-meta cc-park-untracked" }, [a.text]);
-    }
+    if (!a.tracked) return el("p", { className: "cc-meta cc-park-untracked" }, [a.text]);
     var fill = el("span", {});
     fill.style.width = Math.max(0, Math.min(100, a.percent_full)) + "%";
     return el("div", { className: "cc-park-avail cc-park-avail--" + a.level }, [
       el("p", { className: "cc-park-figure" }, [
-        el("strong", {}, [a.text]),
+        el("strong", {}, [a.level_label]),
         " ",
         el("span", { className: "cc-sim-tag" }, ["Simulated"]),
       ]),
       el("span", { className: "cc-park-meter", "aria-hidden": "true" }, [fill]),
-      el("p", { className: "cc-meta" }, [parkingLevelLine(a, " · ")]),
       el("p", { className: "cc-meta cc-meta--muted" }, ["Simulated occupancy, not live parking data."]),
     ]);
   }
 
-  /** Search-result subtitle: type plus the short availability. */
+  /** Search-result subtitle: type plus the level in words. */
   function parkingItemSub(p) {
     var a = parkingAvailability(p);
-    return parkingTypeLabel(p) + " · " + (a.tracked ? a.text + " (simulated)" : a.text);
+    return parkingTypeLabel(p) + " · " + (a.tracked ? a.level_label + " (simulated)" : a.text);
   }
 
   /**
@@ -535,7 +534,10 @@
     var node = marker.getElement();
     if (!node || !marker.ccPlace) return;
     node.setAttribute("data-place", marker.ccPlace.kind + ":" + marker.ccPlace.place.id);
-    node.setAttribute("aria-label", marker.ccPlace.place.name);
+    node.setAttribute(
+      "aria-label",
+      marker.ccPlace.kind === "parking" ? parkingPinTitle(marker.ccPlace.place) : marker.ccPlace.place.name
+    );
     node.removeAttribute("title");
     if (selected && selected.place === marker.ccPlace.place) node.classList.add("cc-marker--selected");
   }
@@ -1250,6 +1252,7 @@
     if (kind === "parking") {
       nodes.push(el("div", { className: "cc-hover-head" }, [el("strong", {}, [place.name])]));
       nodes.push(el("p", { className: "cc-meta" }, [[parkingTypeLabel(place), place.permit_type].filter(Boolean).join(" · ")]));
+      nodes.push(parkingLevelNode(place));
     } else {
       var pill = accessPill(kind, place);
       nodes.push(el("div", { className: "cc-hover-head" }, [el("strong", {}, [place.name]), pillNode(pill.label, pill.tone)]));
