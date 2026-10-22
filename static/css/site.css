@@ -2,12 +2,18 @@
    plain content pages (landing, profile, place details, forms, clubs).
    The map page adds static/css/map.css on top of this. */
 
-/* Colour tokens follow docs/pipeline/shared/mockups/design-reference.html,
-   the same palette map.css uses on the map page. Dark theme (Phase 11 task
-   6) redefines the same tokens below: it follows the device setting unless
-   static/theme.js has set data-theme="light" or "dark" on <html> from the
-   Profile page's toggle. */
-:root {
+/* Colour tokens: the values in docs/redesign/cc.css (Phase 19a), which is the
+   source of truth. Light is the default. Dark applies when <html> has
+   data-theme="dark", or when it has no data-theme and the device prefers dark
+   (so "Match device" is simply no attribute). The inline script in
+   templates/base.html sets data-theme from localStorage "cc-theme" before first
+   paint; the Profile page's selector (static/theme.js) changes it.
+   The dark set is written twice below (media query and attribute) because CSS
+   cannot share one block between them; a test keeps the two identical.
+   Tokens the site had before the redesign (--uncc-*, --tip-*, --text,
+   --cc-nav-height) are kept as they were. */
+:root,
+:root[data-theme="light"] {
   --uncc-green: #005035;
   --uncc-gold: #a49665;
   --bg: #f7f7f4;
@@ -17,14 +23,33 @@
   --line-strong: #c4c4bb;
   --ink: #1b1c1a;
   --ink-2: #55564f;
-  --ink-3: #85867e;
+  --ink-3: #6b6c65;
   --accent: #005035;
   --accent-bg: #e2ede8;
   --accent-ink: #ffffff;
+  --acc-line: #b7d2c5;
+  --rest: #2a7048;
+  --food: #b26a00;
+  --quiet: #2b5c9b;
+  --park: #6b6b63;
   --warn: #a4442b;
+  --rest-bg: #e3f0e8;
+  --food-bg: #f6ead3;
+  --quiet-bg: #dfe8f4;
+  --warn-bg: #f5e1db;
+  --rest-line: #b9d8c5;
+  --food-line: #e5cd9e;
+  --quiet-line: #b5c9e4;
+  --warn-line: #e3b7a9;
+  --food-ink: #8a5200;
+  --on-warn: #ffffff;
+  --cell-out: #f3f3ef;
+  --hl: #ffe9a8;
+  --shadow: rgba(0, 0, 0, 0.08);
+  --me: #2b5c9b;
   /* Tip types (Phase 10 tasks 7-8): badges on detail pages and map pins.
-     Always drawn with white text, so they stay the same in the map's dark
-     mode rather than lightening the way map.css's pin colours do. */
+     Always drawn with white text, so they stay the same in dark mode rather
+     than lightening the way the tokens above do. */
   --tip-issue: #a4442b;
   --tip-heads-up: #b26a00;
   --tip-accessibility: #7a4fb0;
@@ -39,7 +64,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme]) {
     --bg: #131513;
     --surface: #1c1f1d;
     --surface-2: #252925;
@@ -51,7 +76,26 @@
     --accent: #5fbf8d;
     --accent-bg: #1e3329;
     --accent-ink: #0e1610;
+    --acc-line: #2e5640;
+    --rest: #62bc85;
+    --food: #d99a3c;
+    --quiet: #6c9fd8;
+    --park: #9a9c92;
     --warn: #d97a5c;
+    --rest-bg: #1b2e23;
+    --food-bg: #33291a;
+    --quiet-bg: #1b2838;
+    --warn-bg: #35211b;
+    --rest-line: #2e5640;
+    --food-line: #5c4724;
+    --quiet-line: #2f4c70;
+    --warn-line: #6b3a2d;
+    --food-ink: #e3b15c;
+    --on-warn: #1a0f0b;
+    --cell-out: #181b19;
+    --hl: #5a4a12;
+    --shadow: rgba(0, 0, 0, 0.4);
+    --me: #6c9fd8;
     color-scheme: dark;
   }
 }
@@ -68,7 +112,26 @@
   --accent: #5fbf8d;
   --accent-bg: #1e3329;
   --accent-ink: #0e1610;
+  --acc-line: #2e5640;
+  --rest: #62bc85;
+  --food: #d99a3c;
+  --quiet: #6c9fd8;
+  --park: #9a9c92;
   --warn: #d97a5c;
+  --rest-bg: #1b2e23;
+  --food-bg: #33291a;
+  --quiet-bg: #1b2838;
+  --warn-bg: #35211b;
+  --rest-line: #2e5640;
+  --food-line: #5c4724;
+  --quiet-line: #2f4c70;
+  --warn-line: #6b3a2d;
+  --food-ink: #e3b15c;
+  --on-warn: #1a0f0b;
+  --cell-out: #181b19;
+  --hl: #5a4a12;
+  --shadow: rgba(0, 0, 0, 0.4);
+  --me: #6c9fd8;
   color-scheme: dark;
 }
 
@@ -604,7 +667,7 @@ main {
   padding: 0 0.25rem;
   border-radius: 999px;
   background: var(--warn);
-  color: #fff;
+  color: var(--on-warn);
   font-size: 0.65rem;
   font-weight: 700;
   line-height: 1.1rem;
@@ -738,6 +801,60 @@ main {
   outline-offset: 2px;
 }
 
+/* ---- Theme selector (Phase 19a): a segmented control, as in docs/redesign/cc.css .seg ---- */
+
+.cc-seg {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+/* display: inline-flex above would otherwise beat the browser's [hidden] rule, and
+   the selector must stay hidden until theme.js can make it work. */
+.cc-seg[hidden] {
+  display: none;
+}
+
+.cc-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 2.5rem;
+  padding: 0 0.65rem;
+  border: 0;
+  border-radius: 7px;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cc-seg button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cc-seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-seg button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* ---- Phase 11 task 2: Events list / week / month ---- */
 
 /* Link chips (the Events view switch and the tip type filter) mark the current
@@ -760,7 +877,7 @@ a.cc-chip {
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
   background: var(--tip-color, var(--ink-2));
-  color: #fff;
+  color: #fff; /* fixed --tip-* fill in both themes */
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;

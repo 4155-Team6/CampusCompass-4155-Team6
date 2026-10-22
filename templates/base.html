@@ -7,8 +7,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Campus Compass{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
-  {# Not deferred: applies a saved dark/light choice before first paint (Phase 11 task 6). #}
-  <script src="{% static 'theme.js' %}"></script>
+  {% comment %}
+    Applies the saved theme before first paint, so there is no flash of the wrong one
+    (Phase 19a). localStorage "cc-theme" is "light", "dark" or "system"; "system" or
+    nothing sets no data-theme, and the device's setting decides. The script on the
+    Profile page (theme.js) is what changes it.
+  {% endcomment %}
+  <script>
+    (function () {
+      try {
+        var choice = localStorage.getItem("cc-theme");
+        if (choice === "light" || choice === "dark") {
+          document.documentElement.setAttribute("data-theme", choice);
+        }
+      } catch (e) {
+        // Storage can be blocked (private browsing, site data off). That is not an
+        // error worth showing here: the theme just follows the device.
+      }
+    })();
+  </script>
   {% comment %}
     Installable web app (Phase 3 task 9, Group B): manifest, icons, iOS
     home-screen tags and the service worker registration. resources/pwa.py
