@@ -1,40 +1,50 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  Study page (Phase 14 task 7, Group B; resources.event_views.study_list).
-  Visibility already applied by events.study_sessions_for — this template
-  never re-filters friends-only itself.
+  Study page (Phase 14 task 7, Group B; resources.event_views.study_list), redesigned in Phase 19g
+  to docs/redesign/Study-Groups.dc.html. Visibility already applied by events.study_sessions_for —
+  this template never re-filters friends-only itself. Each card is built in resources/study_cards.py
+  (seats, host, and the one action this viewer gets from events.session_action), in a fixed number
+  of queries. The host's name shows only to the host and the host's friends; everyone else sees
+  "a student". Attendee names are never read here.
 {% endcomment %}
 
 {% block title %}Study groups — Campus Compass{% endblock %}
 
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/account-pages.css' %}">{% endblock %}
+
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
-<section class="cc-page">
+<section class="cc-page cc-acct">
   <nav class="cc-switch" aria-label="Events and study groups">
     <a href="{% url 'events' %}">Events</a>
     <a href="{% url 'study' %}" aria-current="page">Study groups</a>
   </nav>
-  <div class="cc-title-row">
-    <h1>Study groups</h1>
+  <div class="cc-acct-head">
+    <div>
+      <h1>Study groups</h1>
+      <p class="cc-sub">Sessions hosted by other students. Join one, or host your own.</p>
+    </div>
     {% if user.is_authenticated %}
-      <a class="cc-link" href="{% url 'session_create' %}">Host a session</a>
-      <a class="cc-link" href="{% url 'friends' %}">Friends</a>
+      <div class="cc-head-actions">
+        <a class="cc-btn" href="{% url 'friends' %}">Friends</a>
+        <a class="cc-btn cc-btn--primary" href="{% url 'session_create' %}">Host a session</a>
+      </div>
     {% endif %}
   </div>
-  <p class="cc-sub">Sessions hosted by other students. Join one, or host your own.</p>
 
-  <form method="get" class="cc-form cc-card">
-    <p>
+  <form method="get" class="cc-study-filters" aria-label="Filter study sessions">
+    <div class="cc-field-q">
       <label for="study-q">Search</label>
       <input id="study-q" type="search" name="q" value="{{ query }}" placeholder="Course or topic, like ITSC 4155">
-    </p>
-    <p>
+    </div>
+    <div>
       <label for="study-course">Course tag</label>
       <input id="study-course" type="text" name="course_tag" value="{{ course_tag }}" placeholder="ITSC 4155">
-    </p>
-    <p>
+    </div>
+    <div>
       <label for="study-mode">Meeting mode</label>
       <select id="study-mode" name="meeting_mode">
         <option value="">Any</option>
@@ -42,8 +52,8 @@
           <option value="{{ value }}" {% if meeting_mode == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
-    </p>
-    <p>
+    </div>
+    <div>
       <label for="study-building">Building</label>
       <select id="study-building" name="building">
         <option value="">Any</option>
@@ -51,47 +61,139 @@
           <option value="{{ building.pk }}" {% if building.pk == selected_building_id %}selected{% endif %}>{{ building.name }}</option>
         {% endfor %}
       </select>
-    </p>
-    <p>
+    </div>
+    <div>
       <label for="study-when">When</label>
       <select id="study-when" name="when">
         <option value="" {% if not when %}selected{% endif %}>Any time</option>
         <option value="today" {% if when == "today" %}selected{% endif %}>Today</option>
         <option value="week" {% if when == "week" %}selected{% endif %}>This week</option>
       </select>
-    </p>
-    <p>
-      <label><input type="checkbox" name="open" value="1" {% if open_only %}checked{% endif %}> Open seats</label>
-    </p>
-    {% if user.is_authenticated %}
-      <p>
-        <label><input type="checkbox" name="friends" value="1" {% if hosted_by_friends %}checked{% endif %}> Friends' sessions</label>
-      </p>
-    {% endif %}
-    <button type="submit" class="cc-button">Apply</button>
+    </div>
+    <div class="cc-study-checks">
+      <label class="cc-check"><input type="checkbox" name="open" value="1" {% if open_only %}checked{% endif %}> Open seats</label>
+      {% if user.is_authenticated %}
+        <label class="cc-check"><input type="checkbox" name="friends" value="1" {% if hosted_by_friends %}checked{% endif %}> Friends' sessions</label>
+      {% endif %}
+    </div>
+    <button type="submit" class="cc-btn cc-btn--primary">Apply</button>
   </form>
 
-  {% if sessions %}
-    <ul class="cc-rows">
-      {% for event in sessions %}
-        <li>
-          <span>
-            <a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
-            <span class="cc-muted">
-              {% if event.course_tag %}{{ event.course_tag }} · {% endif %}
-              {{ event.start_time|date:"D, M j, g:i A" }}
-              {% if event.visibility == "friends_only" %} · Friends only{% endif %}
-            </span>
-          </span>
-          <span class="cc-muted">
-            {% if event.building %}{{ event.building.name }}{% elif event.location_detail %}{{ event.location_detail }}{% else %}{{ event.get_meeting_mode_display }}{% endif %}
-          </span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">No sessions match those filters.</p>
-  {% endif %}
+  <div class="cc-study-layout">
+    <div class="cc-study-main">
+      {% if cards %}
+        <ul class="cc-study-grid">
+          {% for card in cards %}
+            {% with event=card.event %}
+            <li class="cc-ses{% if card.action == 'closed' or card.action == 'ended' %} cc-ses--off{% endif %}">
+              <div class="cc-ses-top">
+                {% if event.course_tag %}<span class="cc-course">{{ event.course_tag }}</span>{% else %}<span></span>{% endif %}
+                {% if card.action == "leave" or card.action == "host" %}
+                  <span class="cc-tag cc-tag--accent">{% if card.action == "host" %}You're hosting{% else %}You're in{% endif %}</span>
+                {% elif card.action == "leave_waitlist" %}
+                  <span class="cc-tag cc-tag--food">On the waitlist</span>
+                {% elif event.status == "cancelled" %}
+                  <span class="cc-tag cc-tag--warn">Cancelled</span>
+                {% elif event.status == "archived" %}
+                  <span class="cc-tag">Archived</span>
+                {% elif event.end_time <= now %}
+                  <span class="cc-tag">Ended</span>
+                {% elif event.start_time <= now %}
+                  <span class="cc-tag cc-tag--rest">Happening now</span>
+                {% elif card.soon %}
+                  <span class="cc-tag cc-tag--rest">Starts in {{ event.start_time|timeuntil:now }}</span>
+                {% else %}
+                  <span class="cc-tag">{{ event.start_time|date:"D, M j, g A" }}</span>
+                {% endif %}
+              </div>
+              <div>
+                <h2 class="cc-ses-title"><a class="cc-card-link" href="{% url 'event_detail' event.pk %}">{{ event.title }}</a></h2>
+                <p class="cc-saved-sub">
+                  {% if event.building %}{{ event.building.name }}{% if event.location_detail %}, {{ event.location_detail }}{% endif %}{% elif event.location_detail %}{{ event.location_detail }}{% else %}{{ event.get_meeting_mode_display }}{% endif %}
+                  {% if event.visibility == "friends_only" %} · Friends only{% endif %}
+                </p>
+              </div>
+              <div class="cc-ses-host">
+                {% if card.host.named %}<span class="cc-avatar cc-avatar--small" aria-hidden="true">{{ card.host.initials }}</span>{% endif %}
+                <p class="cc-saved-sub">{{ card.host.label }} · {{ event.start_time|date:"D, M j" }}, {{ event.start_time|date:"g:i" }} to {{ event.end_time|date:"g:i A" }}</p>
+              </div>
+              <div class="cc-ses-foot">
+                <div class="cc-seats-wrap">
+                  {% if card.seats.dots %}
+                    <span class="cc-seats" aria-hidden="true">{% for taken in card.seats.dots %}<i{% if taken %} class="f"{% endif %}></i>{% endfor %}</span>
+                  {% endif %}
+                  <p class="cc-saved-sub cc-seat-text">{{ card.seats.text }}{% if card.action == "leave_waitlist" and card.action_detail %} · You're #{{ card.action_detail }} on the waitlist{% endif %}</p>
+                </div>
+                <div class="cc-ses-action">
+                  {% if card.action == "join" %}
+                    <form method="post" action="{% url 'event_register' event.pk %}">{% csrf_token %}<button type="submit" class="cc-btn cc-btn--primary" aria-label="Join {{ event.title }}">Join</button></form>
+                  {% elif card.action == "waitlist" %}
+                    <form method="post" action="{% url 'event_register' event.pk %}">{% csrf_token %}<button type="submit" class="cc-btn" aria-label="Join the waitlist for {{ event.title }}">Join waitlist</button></form>
+                  {% elif card.action == "leave" %}
+                    <form method="post" action="{% url 'event_unregister' event.pk %}">{% csrf_token %}<button type="submit" class="cc-btn cc-btn--danger" aria-label="Leave {{ event.title }}">Leave</button></form>
+                  {% elif card.action == "leave_waitlist" %}
+                    <form method="post" action="{% url 'event_unregister' event.pk %}">{% csrf_token %}<button type="submit" class="cc-btn cc-btn--danger" aria-label="Leave the waitlist for {{ event.title }}">Leave waitlist</button></form>
+                  {% elif card.action == "host" %}
+                    <a class="cc-btn cc-ses-link" href="{% url 'event_detail' event.pk %}" aria-label="Manage {{ event.title }}">Manage</a>
+                  {% elif card.action == "invited" %}
+                    <a class="cc-btn cc-btn--primary cc-ses-link" href="{% url 'event_detail' event.pk %}" aria-label="View your invite to {{ event.title }}">View invite</a>
+                  {% elif card.action == "full" %}
+                    <span class="cc-ses-note">Full</span>
+                  {% elif card.action == "removed" %}
+                    <span class="cc-ses-note">Removed by the host</span>
+                  {% elif card.action == "sign_in" %}
+                    <a class="cc-btn cc-ses-link" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Sign in to join</a>
+                  {% endif %}
+                </div>
+              </div>
+            </li>
+            {% endwith %}
+          {% endfor %}
+        </ul>
+      {% elif query or course_tag or meeting_mode or selected_building_id or open_only or hosted_by_friends or when %}
+        <div class="cc-empty-card">
+          <p><strong>No sessions match those filters.</strong></p>
+          <p class="cc-muted">Try fewer filters or another day.</p>
+          <a class="cc-btn" href="{% url 'study' %}">Clear filters</a>
+        </div>
+      {% else %}
+        <div class="cc-empty-card">
+          <p><strong>No study sessions yet.</strong></p>
+          <p class="cc-muted">Be the first: pick a course, a place and how many seats.</p>
+          {% if user.is_authenticated %}
+            <a class="cc-btn cc-btn--primary" href="{% url 'session_create' %}">Host a session</a>
+          {% else %}
+            <a class="cc-btn" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Sign in to host one</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    <aside class="cc-study-side">
+      {% if user.is_authenticated %}
+        <section class="cc-side-card" aria-labelledby="your-sessions">
+          <h2 id="your-sessions" class="cc-lbl">Your sessions</h2>
+          {% if your_sessions %}
+            <ul class="cc-your">
+              {% for event in your_sessions %}
+                <li>
+                  <a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
+                  <span class="cc-muted">{{ event.start_time|date:"D, M j, g:i A" }}{% if event.building %} · {{ event.building.name }}{% endif %}</span>
+                  <a class="cc-link-strong" href="{% url 'event_ics' event.pk %}">Add to calendar</a>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="cc-muted">You haven't joined or hosted a session yet.</p>
+          {% endif %}
+        </section>
+      {% endif %}
+      <section class="cc-side-card" aria-labelledby="how-it-works">
+        <h2 id="how-it-works" class="cc-lbl">How it works</h2>
+        <p class="cc-muted">Hosts set the course, the place and how many seats. If a session fills up, new people join a waitlist and move up when someone leaves, like events.</p>
+      </section>
+    </aside>
+  </div>
 
   <div class="cc-actions">
     <a class="cc-button cc-button--quiet" href="{% url 'events' %}">All events</a>

@@ -22,6 +22,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
+from . import study_cards
 from .calendar_links import add_to_calendar_links
 from .clubs import user_can_post_events
 from .event_forms import EventForm, StudySessionForm
@@ -521,10 +522,15 @@ def study_list(request):
     if request.GET.get("past") != "1":
         sessions = [s for s in sessions if s.end_time >= now]
     sessions.sort(key=lambda session: session.start_time)
+    # Phase 19g: the cards (seats, host, the viewer's action) and the "Your sessions" panel, in a
+    # fixed number of queries however many sessions there are (resources/study_cards.py).
     return render(
         request,
         "resources/study.html",
         {
+            "cards": study_cards.build_cards(request.user, sessions, now),
+            "your_sessions": study_cards.your_sessions(request.user, now),
+            "now": now,
             "sessions": sessions,
             "query": query,
             "course_tag": course_tag,
