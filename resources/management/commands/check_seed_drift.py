@@ -6,7 +6,10 @@ writes the file's current values back onto existing rows as well. This
 command is the read-only check: it reports rows whose live values still
 disagree with `seed_demo_data.py`.
 
-This is read-only. It changes nothing — it only reports.
+This is read-only. It changes nothing — it only reports. It exits non-zero when it finds drift.
+
+The lean seed is checked first; when the expanded seed (`seed_demo --full`) is loaded its data is
+checked too (resources/seed_drift_expansion.py says what that covers).
 
 Usage:
     python manage.py check_seed_drift
@@ -15,7 +18,7 @@ Usage:
 from datetime import time as dtime
 
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 from resources.access_schedule_data import ACCESS_SCHEDULES, FACILITY_HOURS, SOURCE_URL
 from resources.models import Building, Category, ParkingFacility, Resource
@@ -26,6 +29,7 @@ from resources.seed_demo_data import (
     RESOURCES,
     TEST_USERS,
 )
+from resources.seed_drift_expansion import ExpansionDriftChecks
 
 User = get_user_model()
 
@@ -40,7 +44,7 @@ User = get_user_model()
 COORD_TOLERANCE = 0.00001
 
 
-class Command(BaseCommand):
+class Command(ExpansionDriftChecks, BaseCommand):
     help = "Compare the live database against seed_demo_data.py and report drift."
 
     def handle(self, *args, **options):
@@ -49,8 +53,8 @@ class Command(BaseCommand):
         total += self._check_categories()
         total += self._check_parking()
         total += self._check_resources()
-        total += self._check_access_sources()
         total += self._check_users()
+        total += self._check_expansion()
 
         self.stdout.write("")
         if total == 0:
@@ -60,6 +64,8 @@ class Command(BaseCommand):
             self.stdout.write(
                 "Fix by re-running `python manage.py seed_demo`, which now updates existing rows."
             )
+            # A non-zero exit, so a script or CI step can fail on drift.
+            raise CommandError(f"Seed drift: {total} difference(s) from the data files.")
 
     def _diff(self, label, db_obj, row, fields):
         """Compare `fields` between a DB object and its source dict row.
@@ -149,7 +155,8 @@ class Command(BaseCommand):
         return count
 
     def _check_access_sources(self):
-        """Access status, source and facility note against access_schedule_data.py.
+        """Access status, source and facility note against access_schedule_data.py. Run with the
+        expanded seed: the lean seed never loads access data, so on it these all read as drift.
 
         The access loader only fills what is still unknown or empty, so an admin's edit to
         any of these shows up here as drift and a re-seed will not undo it. The windows
