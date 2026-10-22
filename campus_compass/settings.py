@@ -158,10 +158,29 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 10},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# --- Accounts (Phase 19h) ----------------------------------------------------
+
+# Email domains that may sign up. Exact match on the part after the "@": mail.charlotte.edu or
+# evil-charlotte.edu is refused. Lowercase, no "@".
+ALLOWED_EMAIL_DOMAINS = ("charlotte.edu", "uncc.edu")
+
+# How many reverse proxies in front of Django append to X-Forwarded-For, which decides whose IP the
+# log-in and sign-up limits count. 0 = no proxy: use REMOTE_ADDR and ignore the header (anyone can
+# send any X-Forwarded-For). N > 0 = use the Nth entry from the right, the one our own outermost
+# proxy added; entries to its left are whatever the client claimed and are never trusted. Render
+# puts one proxy in front and appends the client's address, so it defaults to 1 there.
+# Note the limit counters live in the default cache, which is local memory per process.
+TRUSTED_PROXY_HOPS = int(
+    os.environ.get("TRUSTED_PROXY_HOPS", "1" if os.environ.get("RENDER_EXTERNAL_HOSTNAME") else "0")
+)
 
 
 # --- Internationalization --------------------------------------------------

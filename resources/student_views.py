@@ -40,6 +40,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
 from . import saved_cards
+from .accounts import profile_for
 from .club_pages import can_see_members
 from .directions import directions_for, prefers_apple_maps
 from .events import (
@@ -56,7 +57,6 @@ from .models import (
     ClubMembership,
     Favorite,
     NotificationState,
-    ProfileDetails,
     Resource,
     Tip,
 )
@@ -129,13 +129,14 @@ def profile(request):
     # Which clubs get a "Manage" link: Group D's permission rule, via club_pages.
     manage_link_club_ids = {m.club_id for m in memberships if can_see_members(user, m.club)}
     registered_clubs = Club.objects.filter(submitted_by=user).order_by("name")
-    details = ProfileDetails.objects.filter(user=user).first()
+    details = profile_for(user)
     return render(
         request,
         "resources/profile.html",
         {
-            "bio": details.bio if details else "",
-            "avatar_color": details.avatar_color if details else ProfileDetails.AvatarColor.ACCENT,
+            "bio": details.bio,
+            "avatar_color": details.avatar_color,
+            "campus_id": details.campus_id,
             "initials": _initials(user),
             "memberships": memberships,
             "manage_link_club_ids": manage_link_club_ids,
@@ -159,13 +160,11 @@ def _initials(user):
 def profile_edit(request):
     """ "Edit intro": the optional bio and the initials-avatar color (Phase 19f). Saves to
     ``ProfileDetails``, created on first save (see that model for why it is not StudentProfile)."""
-    details = ProfileDetails.objects.filter(user=request.user).first()
+    details = profile_for(request.user)
     if request.method == "POST":
         form = ProfileDetailsForm(request.POST, instance=details)
         if form.is_valid():
-            saved = form.save(commit=False)
-            saved.user = request.user
-            saved.save()
+            form.save()
             messages.success(request, "Your intro is saved.")
             return redirect("profile")
     else:

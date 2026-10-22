@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+  Sign-up page (Phase 19h; resources.account_views.signup), per docs/redesign/Signup.dc.html.
+  Every input has a label tied to it; Django 5.2 links each field's help text and errors to it
+  with aria-describedby and marks errors with aria-invalid. The password rules are static help
+  text. The board's "Confirm your email" step is left out: no email is sent (master plan section
+  7, email of any kind is out of scope). Works with scripts off; the Show button is added by JS.
+{% endcomment %}
+
+{% block title %}Create your account — Campus Compass{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/account-pages.css' %}">
+  <script src="{% static 'resources/password-toggle.js' %}" defer></script>
+{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-auth">
+  <div class="cc-auth-grid">
+    <section class="cc-auth-card" aria-labelledby="cc-signup-heading">
+      <h1 id="cc-signup-heading">Create your account</h1>
+      <p class="cc-sub">Takes a minute. You get a Campus Compass ID automatically.</p>
+      <form method="post" action="{% url 'signup' %}" class="cc-auth-form" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <ul class="errorlist" role="alert">
+            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+        <div class="cc-auth-pair">
+          <div class="cc-auth-field">
+            <label for="{{ form.first_name.id_for_label }}">First name</label>
+            {{ form.first_name }}
+            {{ form.first_name.errors }}
+          </div>
+          <div class="cc-auth-field">
+            <label for="{{ form.last_name.id_for_label }}">Last name</label>
+            {{ form.last_name }}
+            {{ form.last_name.errors }}
+          </div>
+        </div>
+        <div class="cc-auth-field">
+          <label for="{{ form.middle_name.id_for_label }}">Middle name <span class="cc-muted">(optional)</span></label>
+          {{ form.middle_name }}
+          {{ form.middle_name.errors }}
+        </div>
+        <div class="cc-auth-field">
+          <label for="{{ form.username.id_for_label }}">Username</label>
+          {{ form.username }}
+          <p class="cc-auth-hint" id="{{ form.username.auto_id }}_helptext">{{ form.username.help_text }}</p>
+          {{ form.username.errors }}
+        </div>
+        <div class="cc-auth-field">
+          <label for="{{ form.email.id_for_label }}">UNCC email</label>
+          {{ form.email }}
+          <p class="cc-auth-hint" id="{{ form.email.auto_id }}_helptext">{{ form.email.help_text }}</p>
+          {{ form.email.errors }}
+        </div>
+        <div class="cc-auth-field">
+          <label for="{{ form.password1.id_for_label }}">Password</label>
+          <div class="cc-auth-pwwrap">{{ form.password1 }}</div>
+          <ul class="cc-auth-rules" id="{{ form.password1.auto_id }}_helptext" aria-label="Password rules">
+            <li>At least 10 characters</li>
+            <li>Not a common password</li>
+            <li>Not only numbers</li>
+            <li>Different from your username</li>
+          </ul>
+          {{ form.password1.errors }}
+        </div>
+        <div class="cc-auth-field">
+          <label for="{{ form.password2.id_for_label }}">Confirm password</label>
+          <div class="cc-auth-pwwrap">{{ form.password2 }}</div>
+          {{ form.password2.errors }}
+        </div>
+        <button type="submit" class="cc-btn cc-btn--primary cc-btn--block">Create account</button>
+      </form>
+      <p class="cc-auth-alt">Already have an account? <a class="cc-link-strong" href="{% url 'login' %}">Log in</a></p>
+    </section>
+
+    <aside class="cc-auth-aside" aria-labelledby="cc-after-signup">
+      <h2 id="cc-after-signup">After you sign up</h2>
+      <p><strong>Your Campus Compass ID.</strong> A unique number such as 100042, shown on your profile. It is not your UNCC 49er ID.</p>
+      <p><strong>Save places and join events.</strong> Add a short intro and an avatar color later from your profile.</p>
+    </aside>
+  </div>
+</section>
+{% endblock %}
