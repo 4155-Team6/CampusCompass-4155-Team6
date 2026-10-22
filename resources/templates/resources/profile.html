@@ -42,15 +42,9 @@
           <a class="cc-link-strong" href="{% url 'profile_edit' %}">Edit intro</a>
         {% endif %}
       </section>
-      <form method="post" action="{% url 'logout' %}" class="cc-inline-form">
-        {% csrf_token %}
-        <button type="submit" class="cc-btn cc-btn--block">Sign out</button>
-      </form>
     </aside>
 
     <div class="cc-profile-main">
-      {% include "resources/_theme_selector.html" %}
-
       <section class="cc-profile-section">
         <div class="cc-section-row">
           <h2>My clubs</h2>
@@ -141,12 +135,27 @@
         <p class="cc-muted">Reports and club registrations count toward a limit of {{ submission_cap }} every 7 days.</p>
       </section>
 
-      <div class="cc-actions">
-        <a class="cc-btn" href="{% url 'friends' %}">Friends</a>
-        <a class="cc-btn" href="{% url 'study' %}">Study groups</a>
-        <a class="cc-btn" href="{% url 'report_new' %}">Report a problem</a>
-      </div>
     </div>
+
+    {% comment %}
+      Phase 19j: the shortcuts card, then Sign out last. They come after the main column in the
+      page so a phone shows them at the bottom; on wide screens the layout's grid areas put them
+      under the identity card. The theme selector is the shared include, unchanged. Friends,
+      Study groups and Report a problem are extra entry points: Study groups stays in the nav, the
+      report link on the pages it is already on, and Friends is otherwise on the Study groups page.
+    {% endcomment %}
+    <section class="cc-shortcuts" aria-label="Appearance and shortcuts">
+      {% include "resources/_theme_selector.html" %}
+      <ul class="cc-shortcut-list">
+        <li><a href="{% url 'friends' %}">{% include "_nav_icon.html" with name="friends" %}<span>Friends</span></a></li>
+        <li><a href="{% url 'study' %}">{% include "_nav_icon.html" with name="study" %}<span>Study groups</span></a></li>
+        <li><a href="{% url 'report_new' %}">{% include "_nav_icon.html" with name="report" %}<span>Report a problem</span></a></li>
+      </ul>
+    </section>
+    <form method="post" action="{% url 'logout' %}" class="cc-inline-form cc-signout">
+      {% csrf_token %}
+      <button type="submit" class="cc-btn cc-btn--block">Sign out</button>
+    </form>
   </div>
 </section>
 {% endif %}

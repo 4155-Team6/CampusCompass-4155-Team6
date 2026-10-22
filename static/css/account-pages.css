@@ -765,8 +765,31 @@
 @media (min-width: 900px) {
   .cc-profile-layout {
     grid-template-columns: 20rem minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "side main"
+      "shortcuts main"
+      "signout main";
     align-items: start;
-    gap: 1.75rem;
+    gap: 1rem 1.75rem;
+  }
+
+  /* Phase 19j: the shortcuts card and Sign out follow the main column in the page (so a phone
+     shows them last) and sit under the identity card here. */
+  .cc-profile-side {
+    grid-area: side;
+  }
+
+  .cc-profile-main {
+    grid-area: main;
+  }
+
+  .cc-shortcuts {
+    grid-area: shortcuts;
+  }
+
+  .cc-signout {
+    grid-area: signout;
   }
 }
 
@@ -1549,4 +1572,93 @@
 .cc-auth-alt {
   margin: 1rem 0 0;
   color: var(--ink-2);
+}
+
+/* ---- Profile shortcuts card: Theme, Friends, Study groups, Report a problem (Phase 19j) ---- */
+
+.cc-shortcuts {
+  padding: 0.5rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+/* The theme selector include brings its own card; inside this one it is just a row. */
+.cc-shortcuts .cc-card {
+  margin: 0;
+  padding: 0.75rem 0;
+  border: 0;
+  background: none;
+}
+
+.cc-shortcuts .cc-card p {
+  margin: 0 0 0.25rem;
+}
+
+/* :not([hidden]) so the selector stays hidden until theme.js can make it work. */
+.cc-shortcuts .cc-seg:not([hidden]) {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.cc-shortcuts .cc-seg button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.4rem;
+  gap: 4px;
+  font-size: 0.92rem;
+}
+
+/* "Match device" is the long label; give it the room so it never clips at 390px. */
+.cc-shortcuts .cc-seg button[data-theme-choice="system"] {
+  flex-grow: 1.9;
+}
+
+.cc-shortcut-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-shortcut-list li {
+  border-top: 1px solid var(--line);
+}
+
+.cc-shortcut-list a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+}
+
+.cc-shortcut-list a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 0.4rem;
+}
+
+.cc-shortcut-list svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--ink-2);
+}
+
+/* Sign out is the last thing on the page; the phone tab bar must not cover it. */
+.cc-signout {
+  margin-bottom: 1.5rem;
 }
