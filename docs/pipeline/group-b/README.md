@@ -134,6 +134,32 @@ so students still never see `typical_open_time` / `typical_close_time`.
 Coordination: Group C to mark the 18 `unknown` buildings `own_page` or
 `not_published`.
 
+## Phase 19 — 19f, 19g, 19h-1 (redesigned pages and sign-up)
+Built on `group-b/phase-19f`, uncommitted (2026-10-22). Plan:
+`17-phase19-remaining-plan.md`; build notes: `18-phase19-build-notes.md`.
+- **Saved** (`/saved/`): cards for saved buildings, resources and parking
+  (live access / availability pills, "Simulated" on parking, newest active
+  tip with no author), type chips, Recently saved / A-Z, a mini map
+  (`saved-map.js`). Shaping: `resources/saved_display.py`.
+- **Report** (`/reports/new/`): search-first place picker and issue chips
+  (`report-picker.js`) over Group D's unchanged form; no-JS unchanged.
+- **Notifications**: rail All / Events / Clubs / Study groups / Tips with
+  counts, Today / Earlier, unread tint + end dot, Mark all as read
+  (`notifications/read/`). A GET still clears the bell; tips never count on
+  it. Mapping: `resources/notification_display.py`.
+- **Profile**: initials avatar and short intro on the new `UserAccount`
+  model (migrations 0024, 0025), stats, settings card, My clubs, My events,
+  `profile/intro/`. "Test account" now only for seeded accounts.
+- **Study groups**: compact filter bar and session cards
+  (`resources/study_display.py`, `_session_card.html`).
+- **Sign-up** (`/signup/`) with a Campus Compass ID (100001+, not a 49er
+  ID), restyled Log in, per-IP limits on failed log ins (10 / 15 min) and
+  sign-ups (5 / hour) in `resources/auth_rate_limit.py`. **No email**:
+  19h-2 (verification, reset) is not built while MP §7 keeps email out.
+- Styles live in `static/css/redesign.css` (`--rd-*` aliases fall back to
+  cc.css values); `base.html`, `site.css`, `theme.js` and
+  `_theme_toggle.html` are untouched for Monkpeh's 19a/19b.
+
 ## Phase 4 — Near Me ranking
 | Task | State |
 |---|---|
@@ -198,6 +224,11 @@ pins are separate and never counted.
 - `resources/ranking.py`, `resources/management/commands/rank_nearby.py`.
 - `resources/parking_display.py` (Phase 8 parking availability copy/levels),
   tests in `resources/test_phase8_parking_ui.py`.
+- Phase 19: `resources/saved_display.py`, `notification_display.py`,
+  `profile_display.py`, `study_display.py`, `accounts.py`,
+  `account_forms.py`, `account_views.py`, `auth_rate_limit.py`;
+  `static/css/redesign.css`, `static/resources/saved-map.js`,
+  `report-picker.js`, `profile-prefs.js`; tests `test_phase19*.py`.
 - Templates: `templates/base.html`, `templates/landing.html`,
   `templates/registration/login.html`, and Group B's pages in
   `resources/templates/resources/`.

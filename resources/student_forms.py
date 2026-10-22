@@ -9,11 +9,15 @@ docs/pipeline/group-b/07-pwa-and-phase6-plan.md §4.2) and became the Phase
 choice. It is posted from ``resource_detail.html`` and
 ``building_detail.html`` to ``student_views.submit_tip`` /
 ``submit_building_tip``, which call Group A's ``create_tip``.
+
+``ProfileIntroForm`` (Phase 19f D) edits the Profile's optional short intro
+and initials colour on ``UserAccount``; ``student_views.profile_intro``
+posts it.
 """
 
 from django import forms
 
-from .models import TIP_AVAILABILITY_SIGNAL_REQUIRED, Resource, Tip
+from .models import TIP_AVAILABILITY_SIGNAL_REQUIRED, Resource, Tip, UserAccount
 from .tips import (
     EXPIRY_PRESET_1W,
     EXPIRY_PRESET_24H,
@@ -77,3 +81,18 @@ class TipForm(forms.Form):
         else:
             cleaned["availability_signal"] = None
         return cleaned
+
+
+class ProfileIntroForm(forms.ModelForm):
+    """The Profile's "Photo and intro" card: an optional intro of at most
+    160 characters (also enforced by the column) and one of four initials
+    colours. There is no photo upload (P19 19f: "Do NOT add photo upload")."""
+
+    class Meta:
+        model = UserAccount
+        fields = ("bio", "avatar_color")
+        labels = {"bio": "Short intro (optional)", "avatar_color": "Initials color"}
+        widgets = {
+            "bio": forms.Textarea(attrs={"rows": 3, "maxlength": "160"}),
+            "avatar_color": forms.RadioSelect,
+        }

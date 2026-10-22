@@ -1,0 +1,38 @@
+{% comment %}
+  One study session card (Phase 19g, Group B), from
+  study_display.session_cards. The card is not a link (it holds a form); the
+  title links to the session page. The seat dots are decorative: seats_text
+  is the real text. Join and Leave post to Group A's event_register /
+  event_unregister through Group B's views, which report Group A's decision.
+{% endcomment %}
+<div class="cc-rd-row">
+  {% if card.course_tag %}<span class="cc-rd-course">{{ card.course_tag }}</span>{% endif %}
+  <span class="cc-rd-pill cc-rd-pill--{{ card.status_pill.tone }}">{{ card.status_pill.text }}</span>
+  {% if card.event.visibility == "friends_only" %}<span class="cc-rd-pill cc-rd-pill--mute">Friends only</span>{% endif %}
+</div>
+<div>
+  <a class="cc-rd-title" href="{% url 'event_detail' card.event.pk %}">{{ card.event.title }}</a>
+  <p class="cc-rd-mut">{{ card.place }}</p>
+</div>
+<div class="cc-rd-row" style="flex-wrap: nowrap">
+  <span class="cc-rd-avatar cc-rd-avatar--sm cc-rd-avatar--{{ card.host_color }}" aria-hidden="true">{{ card.host_initials }}</span>
+  <p class="cc-rd-fine cc-rd-grow">Hosted by {{ card.host_name }} · {{ card.time_text }}</p>
+</div>
+<div class="cc-rd-row">
+  {% if card.dots %}
+    <span class="cc-rd-seats" aria-hidden="true">{% for taken in card.dots %}<i{% if taken %} class="cc-rd-taken"{% endif %}></i>{% endfor %}</span>
+  {% endif %}
+  <p class="cc-rd-fine cc-rd-grow">{{ card.seats_text }}</p>
+  {% with action=card.action %}
+    {% if action.kind == "link" %}
+      <a class="cc-button cc-button--small{% if action.label != 'Sign in to join' %} cc-button--quiet{% endif %}" href="{{ action.url }}">{{ action.label }}</a>
+    {% elif action.kind == "post" %}
+      <form method="post" action="{{ action.url }}" class="cc-inline-form">
+        {% csrf_token %}
+        <button type="submit" class="cc-button cc-button--small{% if action.style == 'quiet' %} cc-button--quiet{% elif action.style == 'danger' %} cc-rd-danger{% endif %}">{{ action.label }}</button>
+      </form>
+    {% else %}
+      <button type="button" class="cc-button cc-button--small" disabled>{{ action.label }}</button>
+    {% endif %}
+  {% endwith %}
+</div>

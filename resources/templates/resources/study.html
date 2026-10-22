@@ -1,92 +1,108 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
   Study page (Phase 14 task 7, Group B; resources.event_views.study_list).
   Visibility already applied by events.study_sessions_for — this template
   never re-filters friends-only itself.
+  Phase 19g (docs/redesign/Study-Groups.dc.html): a compact filter bar with
+  the same field names, and session cards from study_display.session_cards
+  (seats, host avatar, status pill, Join/Leave). The "Events | Study groups"
+  switch is 19b's and is deliberately not added here.
 {% endcomment %}
 
 {% block title %}Study — Campus Compass{% endblock %}
 
-{% block body_class %}cc-content{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/redesign.css' %}">{% endblock %}
+
+{% block body_class %}cc-content cc-rd-page{% endblock %}
 
 {% block content %}
-<section class="cc-page">
+<section class="cc-page cc-rd-wide">
   <div class="cc-title-row">
     <h1>Study groups</h1>
     {% if user.is_authenticated %}
-      <a class="cc-link" href="{% url 'session_create' %}">Host a session</a>
+      <a class="cc-button" href="{% url 'session_create' %}">Host a session</a>
     {% endif %}
   </div>
   <p class="cc-sub">Sessions hosted by other students. Join one, or host your own.</p>
 
-  <form method="get" class="cc-form cc-card">
-    <p>
-      <label for="study-q">Search</label>
-      <input id="study-q" type="search" name="q" value="{{ query }}" placeholder="Course or topic, like ITSC 4155">
-    </p>
-    <p>
-      <label for="study-course">Course tag</label>
-      <input id="study-course" type="text" name="course_tag" value="{{ course_tag }}" placeholder="ITSC 4155">
-    </p>
-    <p>
-      <label for="study-mode">Meeting mode</label>
-      <select id="study-mode" name="meeting_mode">
-        <option value="">Any</option>
-        {% for value, label in meeting_mode_choices %}
-          <option value="{{ value }}" {% if meeting_mode == value %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </p>
-    <p>
-      <label for="study-building">Building</label>
-      <select id="study-building" name="building">
-        <option value="">Any</option>
-        {% for building in buildings %}
-          <option value="{{ building.pk }}" {% if building.pk == selected_building_id %}selected{% endif %}>{{ building.name }}</option>
-        {% endfor %}
-      </select>
-    </p>
-    <p>
-      <label for="study-when">When</label>
-      <select id="study-when" name="when">
-        <option value="" {% if not when %}selected{% endif %}>Any time</option>
-        <option value="today" {% if when == "today" %}selected{% endif %}>Today</option>
-        <option value="week" {% if when == "week" %}selected{% endif %}>This week</option>
-      </select>
-    </p>
-    <p>
-      <label><input type="checkbox" name="open" value="1" {% if open_only %}checked{% endif %}> Open seats</label>
-    </p>
-    {% if user.is_authenticated %}
-      <p>
-        <label><input type="checkbox" name="friends" value="1" {% if hosted_by_friends %}checked{% endif %}> Friends' sessions</label>
-      </p>
-    {% endif %}
+  <form method="get" class="cc-rd-card cc-rd-filterbar" aria-label="Filter sessions">
+    <label for="study-q" class="cc-visually-hidden">Search</label>
+    <input id="study-q" type="search" name="q" value="{{ query }}" placeholder="Search by course or topic, like ITSC 4155">
+    <label for="study-building" class="cc-visually-hidden">Building</label>
+    <select id="study-building" name="building">
+      <option value="">Building: any</option>
+      {% for building in buildings %}
+        <option value="{{ building.pk }}" {% if building.pk == selected_building_id %}selected{% endif %}>{{ building.name }}</option>
+      {% endfor %}
+    </select>
+    <fieldset class="cc-chips" style="margin: 0; padding: 0; border: 0">
+      <legend class="cc-visually-hidden">When</legend>
+      <label class="cc-chip"><input id="study-when" class="cc-visually-hidden" type="radio" name="when" value="" {% if not when %}checked{% endif %}>Any time</label>
+      <label class="cc-chip"><input id="study-when-today" class="cc-visually-hidden" type="radio" name="when" value="today" {% if when == "today" %}checked{% endif %}>Today</label>
+      <label class="cc-chip"><input id="study-when-week" class="cc-visually-hidden" type="radio" name="when" value="week" {% if when == "week" %}checked{% endif %}>This week</label>
+      <label class="cc-chip"><input id="study-open" class="cc-visually-hidden" type="checkbox" name="open" value="1" {% if open_only %}checked{% endif %}>Open seats</label>
+    </fieldset>
     <button type="submit" class="cc-button">Apply</button>
+    <details class="cc-rd-more"{% if course_tag or meeting_mode or hosted_by_friends %} open{% endif %}>
+      <summary>More filters</summary>
+      <div class="cc-rd-more-fields">
+        <label for="study-course">Course tag
+          <input id="study-course" type="text" name="course_tag" value="{{ course_tag }}" placeholder="ITSC 4155">
+        </label>
+        <label for="study-mode">Meeting mode
+          <select id="study-mode" name="meeting_mode">
+            <option value="">Any</option>
+            {% for value, label in meeting_mode_choices %}
+              <option value="{{ value }}" {% if meeting_mode == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% if user.is_authenticated %}
+          <label class="cc-rd-check"><input type="checkbox" name="friends" value="1" {% if hosted_by_friends %}checked{% endif %}> Friends' sessions</label>
+        {% endif %}
+      </div>
+    </details>
   </form>
 
-  {% if sessions %}
-    <ul class="cc-rows">
-      {% for event in sessions %}
-        <li>
-          <span>
-            <a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
-            <span class="cc-muted">
-              {% if event.course_tag %}{{ event.course_tag }} · {% endif %}
-              {{ event.start_time|date:"D, M j, g:i A" }}
-              {% if event.visibility == "friends_only" %} · Friends only{% endif %}
-            </span>
-          </span>
-          <span class="cc-muted">
-            {% if event.building %}{{ event.building.name }}{% elif event.location_detail %}{{ event.location_detail }}{% else %}{{ event.get_meeting_mode_display }}{% endif %}
-          </span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">No sessions match those filters.</p>
-  {% endif %}
+  <div class="cc-rd-split cc-rd-split--narrow" style="margin-top: 1rem">
+    <div>
+      {% if cards %}
+        <ul class="cc-rd-grid cc-rd-grid--two" style="margin: 0; padding: 0; list-style: none">
+          {% for card in cards %}
+            <li class="cc-rd-card cc-rd-session">{% include "resources/_session_card.html" %}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="cc-muted">No sessions match those filters.</p>
+      {% endif %}
+    </div>
+
+    <aside class="cc-rd-stack">
+      <section class="cc-rd-card" aria-labelledby="cc-your-sessions">
+        <h2 id="cc-your-sessions" class="cc-rd-lbl">Your sessions</h2>
+        {% if your_sessions %}
+          {% for row in your_sessions %}
+            <div class="cc-rd-row" style="align-items: flex-start; flex-wrap: nowrap">
+              <span class="cc-rd-ico cc-rd-ico--quiet" aria-hidden="true"><svg class="cc-rd-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg></span>
+              <div class="cc-rd-grow">
+                <a href="{% url 'event_detail' row.event.pk %}"><strong>{{ row.event.title }}</strong></a>
+                <p class="cc-rd-fine">{{ row.when }} · {{ row.place }}</p>
+                <a class="cc-rd-link" href="{% url 'event_ics' row.event.pk %}">Add to calendar</a>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="cc-rd-mut">Sessions you join show up here.</p>
+        {% endif %}
+      </section>
+      <section class="cc-rd-card" aria-labelledby="cc-how-it-works">
+        <h2 id="cc-how-it-works" class="cc-rd-lbl">How it works</h2>
+        <p class="cc-rd-mut">Hosts set the course, the place and how many seats. If a session fills up and the host allows a waitlist, new people join it and move up when someone leaves.</p>
+      </section>
+    </aside>
+  </div>
 
   <div class="cc-actions">
     <a class="cc-button cc-button--quiet" href="{% url 'events' %}">All events</a>

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+  Sign-up page (Phase 19h-1, Group B; resources.account_views.signup), per
+  docs/redesign/Signup.dc.html. Every input has a label tied to it; Django
+  5.2 links each field's help text and errors to it with aria-describedby
+  and marks errors with aria-invalid. The password rules are static help
+  text (no live checks, no "username available" check: P19 calls that a
+  nice-to-have). The board's "Confirm your email" step is left out: no email
+  is sent (master plan section 7, email of any kind is out of scope). The
+  site nav stays (plan J-32).
+{% endcomment %}
+
+{% block title %}Create your account — Campus Compass{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/redesign.css' %}">{% endblock %}
+
+{% block body_class %}cc-content cc-rd-page{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-rd-wide">
+  <div class="cc-rd-auth">
+    <section class="cc-rd-card cc-rd-auth-card cc-rd-auth-card--wide" aria-labelledby="cc-signup-heading">
+      <div>
+        <h1 id="cc-signup-heading">Create your account</h1>
+        <p class="cc-sub">Takes a minute. You get a Campus Compass ID automatically.</p>
+      </div>
+      <form method="post" action="{% url 'signup' %}" class="cc-rd-stack" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <ul class="errorlist" role="alert">
+            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+        <div class="cc-rd-pair">
+          <div class="cc-rd-field">
+            <label for="{{ form.first_name.id_for_label }}">First name</label>
+            {{ form.first_name }}
+            {{ form.first_name.errors }}
+          </div>
+          <div class="cc-rd-field">
+            <label for="{{ form.last_name.id_for_label }}">Last name</label>
+            {{ form.last_name }}
+            {{ form.last_name.errors }}
+          </div>
+        </div>
+        <div class="cc-rd-field">
+          <label for="{{ form.middle_name.id_for_label }}">Middle name <span class="cc-rd-fine">(optional)</span></label>
+          {{ form.middle_name }}
+          {{ form.middle_name.errors }}
+        </div>
+        <div class="cc-rd-field">
+          <label for="{{ form.username.id_for_label }}">Username</label>
+          {{ form.username }}
+          <p class="cc-rd-fine" id="{{ form.username.auto_id }}_helptext">{{ form.username.help_text }}</p>
+          {{ form.username.errors }}
+        </div>
+        <div class="cc-rd-field">
+          <label for="{{ form.email.id_for_label }}">UNCC email</label>
+          {{ form.email }}
+          <p class="cc-rd-fine" id="{{ form.email.auto_id }}_helptext">{{ form.email.help_text }}</p>
+          {{ form.email.errors }}
+        </div>
+        <div class="cc-rd-field">
+          <label for="{{ form.password1.id_for_label }}">Password</label>
+          {{ form.password1 }}
+          <ul class="cc-rd-rules" aria-label="Password rules">
+            <li>At least 10 characters</li>
+            <li>Not a common password</li>
+            <li>Not only numbers</li>
+            <li>Different from your username</li>
+          </ul>
+          {{ form.password1.errors }}
+        </div>
+        <div class="cc-rd-field">
+          <label for="{{ form.password2.id_for_label }}">Confirm password</label>
+          {{ form.password2 }}
+          {{ form.password2.errors }}
+        </div>
+        <button type="submit" class="cc-button cc-rd-full">Create account</button>
+      </form>
+      <p class="cc-rd-mut cc-rd-center">Already have an account? <a class="cc-rd-link" href="{% url 'login' %}">Log in</a></p>
+    </section>
+
+    <aside class="cc-rd-card cc-rd-auth-aside" aria-labelledby="cc-after-signup">
+      <h2 id="cc-after-signup" class="cc-rd-lbl">After you sign up</h2>
+      <div class="cc-rd-row" style="align-items: flex-start; flex-wrap: nowrap">
+        <span class="cc-rd-ico cc-rd-ico--acc" aria-hidden="true"><svg class="cc-rd-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 11h4M8 15h8"/></svg></span>
+        <div><p><strong>Your Campus Compass ID</strong></p><p class="cc-rd-fine">A unique number such as 100042, shown on your profile. It is not your UNCC 49er ID.</p></div>
+      </div>
+      <div class="cc-rd-row" style="align-items: flex-start; flex-wrap: nowrap">
+        <span class="cc-rd-ico cc-rd-ico--rest" aria-hidden="true"><svg class="cc-rd-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg></span>
+        <div><p><strong>Save places and join events</strong></p><p class="cc-rd-fine">Add a short intro and photo color later from your profile.</p></div>
+      </div>
+    </aside>
+  </div>
+</section>
+{% endblock %}

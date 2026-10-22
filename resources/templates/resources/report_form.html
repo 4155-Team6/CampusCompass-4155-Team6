@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
   "Report a problem" page (Group B's design, rendered by Group D's
@@ -9,44 +10,109 @@
   form's initial target; the "About" line below finds that choice's label.
   D's submission-limit error arrives as a non-field error and is shown
   as-is, including the date the user can submit again.
+
+  Phase 19f B (docs/redesign/Report.dc.html): step 1 is a search-first place
+  picker and step 2 the issue and details. Both are progressive enhancement
+  by static/resources/report-picker.js over D's unchanged fields and POST
+  target: without JavaScript the <select> and <textarea> work as before and
+  the picker and issue chips stay hidden. An issue chip only prefixes the
+  visible description text (plan J-11); there is no issue field.
 {% endcomment %}
 
 {% block title %}Report a problem — Campus Compass{% endblock %}
 
-{% block body_class %}cc-content{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/redesign.css' %}">{% endblock %}
+
+{% block body_class %}cc-content cc-rd-page{% endblock %}
 
 {% block content %}
-<section class="cc-page">
-  <h1>Report a problem</h1>
-  {% with selected=form.target.value %}
-    {% for value, label in form.fields.target.choices %}
-      {% if value == selected %}<p class="cc-sub">About {{ label }}</p>{% endif %}
-    {% empty %}
-      <p class="cc-sub">There's nothing on the map to report yet.</p>
-    {% endfor %}
-  {% endwith %}
-  <form method="post" class="cc-form cc-card">
-    {% csrf_token %}
-    {% if form.non_field_errors %}
-      <ul class="errorlist" role="alert">
-        {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
-      </ul>
-    {% endif %}
-    {{ form.target.errors }}
-    <p>
-      <label for="{{ form.target.id_for_label }}">{{ form.target.label }}</label>
-      {{ form.target }}
-    </p>
-    {{ form.description.errors }}
-    <p>
-      <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
-      {{ form.description }}
-    </p>
-    <p class="cc-muted">The site team reads every report. Reports count toward your weekly submission limit.</p>
-    <button type="submit" class="cc-button">Send report</button>
-  </form>
-  <div class="cc-actions">
-    <a class="cc-button cc-button--quiet" href="{% url 'map' %}">Back to map</a>
+<section class="cc-page cc-rd-wide">
+  <div class="cc-rd-head">
+    <div>
+      <h1>Report a problem</h1>
+      <p class="cc-sub">Tell us what is wrong and where. Staff see every report in the admin queue.</p>
+      {% with selected=form.target.value %}
+        {% for value, label in form.fields.target.choices %}
+          {% if value == selected %}<p class="cc-sub">About {{ label }}</p>{% endif %}
+        {% empty %}
+          <p class="cc-sub">There's nothing on the map to report yet.</p>
+        {% endfor %}
+      {% endwith %}
+    </div>
+  </div>
+
+  <div class="cc-rd-split cc-rd-split--narrow">
+    <form method="post" class="cc-form cc-rd-stack" data-report-form>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <ul class="errorlist" role="alert">
+          {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+
+      <section class="cc-rd-card" aria-labelledby="cc-report-step1">
+        <div class="cc-rd-row">
+          <span class="cc-rd-step" aria-hidden="true">1</span>
+          <h2 id="cc-report-step1">Where is the problem?</h2>
+        </div>
+        {{ form.target.errors }}
+        <p data-report-select>
+          <label for="{{ form.target.id_for_label }}">{{ form.target.label }}</label>
+          {{ form.target }}
+        </p>
+        <div data-report-picker hidden>
+          <label for="cc-report-search">Search places</label>
+          <input type="search" id="cc-report-search" class="cc-rd-search" autocomplete="off" placeholder="Building, room or parking lot">
+          <div data-recent hidden style="margin-top: 0.75rem">
+            <p class="cc-rd-lbl">Recent places</p>
+            <div class="cc-chips" data-recent-list></div>
+          </div>
+          <div data-results class="cc-rd-results" style="margin-top: 0.75rem">
+            <section data-group="building"><h3>Buildings</h3><div data-group-list></div></section>
+            <section data-group="place"><h3>Places</h3><div data-group-list></div></section>
+          </div>
+          <p class="cc-rd-fine" data-no-match aria-live="polite" style="margin-top: 0.5rem"></p>
+          <div data-picked class="cc-rd-picked" hidden style="margin-top: 0.75rem">
+            <p class="cc-rd-lbl">You picked</p>
+            <strong class="cc-rd-grow" data-picked-name></strong>
+            <button type="button" class="cc-button cc-button--quiet cc-button--small" data-change>Change</button>
+          </div>
+        </div>
+        <p class="cc-rd-fine">Pick from the list, or use the Report link on a place's page and this step is already filled in.</p>
+      </section>
+
+      <section class="cc-rd-card" aria-labelledby="cc-report-step2" data-report-step2>
+        <div class="cc-rd-row">
+          <span class="cc-rd-step" aria-hidden="true">2</span>
+          <h2 id="cc-report-step2" tabindex="-1">What is wrong?</h2>
+        </div>
+        <div class="cc-chips" data-issues hidden>
+          <button type="button" class="cc-chip cc-rd-issue" data-issue="Closed or broken" aria-pressed="false">Closed or broken</button>
+          <button type="button" class="cc-chip cc-rd-issue" data-issue="Wrong information" aria-pressed="false">Wrong information</button>
+          <button type="button" class="cc-chip cc-rd-issue" data-issue="Safety or access" aria-pressed="false">Safety or access</button>
+        </div>
+        {{ form.description.errors }}
+        <p>
+          <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+          {{ form.description }}
+        </p>
+        <p class="cc-muted">The site team reads every report. Reports count toward your weekly submission limit.</p>
+        <button type="submit" class="cc-button">Send report</button>
+      </section>
+    </form>
+
+    <aside class="cc-rd-stack">
+      <section class="cc-rd-card">
+        <h2 class="cc-rd-lbl">Who gets this report</h2>
+        <p class="cc-rd-mut">Staff see your report in the admin queue, along with the contact for that place.</p>
+        <p class="cc-rd-fine">Nothing is emailed automatically.</p>
+      </section>
+      <div class="cc-actions">
+        <a class="cc-button cc-button--quiet" href="{% url 'map' %}">Back to Explore</a>
+      </div>
+    </aside>
   </div>
 </section>
 {% endblock %}
+
+{% block extra_body %}<script src="{% static 'resources/report-picker.js' %}" defer></script>{% endblock %}

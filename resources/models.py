@@ -686,6 +686,53 @@ class NotificationState(models.Model):
         return f"{self.user.username} — notifications seen at {self.notifications_seen_at}"
 
 
+class UserAccount(models.Model):
+    """Per-user profile extras every account can have (Group B, Phase 19).
+
+    Phase 19f D adds the profile's optional short intro (``bio``) and the
+    initials avatar's colour (``avatar_color``); Phase 19h-1 adds the
+    Campus Compass ID and sign-up fields.
+
+    Deliberately its own model, not fields on ``StudentProfile``, for the
+    same reason ``NotificationState`` is: ``StudentProfile.student_id`` is
+    required and unique, fabricated only for seeded test accounts, so a row
+    can't be created on demand for an arbitrary user (a staff account made
+    with ``createsuperuser``, say).
+
+    ``campus_id`` is the "Campus Compass ID", a number this app hands out
+    from 100001 upwards (``resources.accounts``). It is **not** a UNCC 49er
+    ID and is no kind of student-ID verification, which the master plan
+    keeps out of scope (§6). ``email_verified`` is stored for the email
+    verification step (19h-2), which stays unbuilt while email of any kind
+    is out of scope (master plan §7); nothing reads it yet.
+
+    A missing row means an empty bio and green. 19f's intro form creates the
+    row when it is first saved; ``accounts.account_for`` creates it (with a
+    Campus Compass ID) for any account that was not made through sign-up.
+    """
+
+    class AvatarColor(models.TextChoices):
+        GREEN = "green", "Green"
+        BLUE = "blue", "Blue"
+        AMBER = "amber", "Amber"
+        RED = "red", "Red"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="account"
+    )
+    bio = models.CharField(max_length=160, blank=True)
+    avatar_color = models.CharField(
+        max_length=10, choices=AvatarColor.choices, default=AvatarColor.GREEN
+    )
+    # Phase 19h-1: the Campus Compass ID (not a 49er ID, see above).
+    campus_id = models.PositiveIntegerField(unique=True, editable=False)
+    middle_name = models.CharField(max_length=150, blank=True)
+    email_verified = models.BooleanField(default=False)
+
+    def __str__(self) -> str:
+        return f"{self.user.username} (Campus Compass ID {self.campus_id})"
+
+
 # ---------------------------------------------------------------------------
 # Phase 5 models
 # ---------------------------------------------------------------------------

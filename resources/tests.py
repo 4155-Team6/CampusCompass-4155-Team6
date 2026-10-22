@@ -1602,8 +1602,9 @@ def test_saved_tab_prompts_anonymous_visitors_to_sign_in_without_redirecting(cli
 def test_saved_tab_says_nothing_saved_yet_when_signed_in(client):
     client.force_login(_student())
     content = client.get("/saved/").content.decode()
-    assert "No saved buildings." in content
-    assert "No saved resources." in content
+    # Phase 19f A replaced the two empty lists with one empty-state card (plan J-9).
+    assert "Nothing saved yet" in content
+    assert "Open Explore" in content
 
 
 @pytest.mark.django_db
@@ -1623,8 +1624,9 @@ def test_saved_tab_lists_favourited_buildings_and_resources(client):
 
     assert building.name in content
     assert resource.name in content
-    assert "No saved buildings." not in content
-    assert "No saved resources." not in content
+    # Phase 19f A cards (plan J-9): the empty state is gone once places are saved.
+    assert "Nothing saved yet" not in content
+    assert content.count('action="/favorites/toggle/"') == 2
 
 
 @pytest.mark.django_db
@@ -1672,14 +1674,14 @@ def test_login_with_a_wrong_password_shows_an_error_and_stays_signed_out(client)
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_login_page_has_class_project_copy_and_no_signup_or_reset(client):
+def test_login_page_links_to_sign_up_and_has_no_reset(client):
+    """Phase 19h-1: the page offers self-service sign-up; password reset
+    needs email, which stays out of scope (master plan section 7)."""
     content = client.get(reverse("login")).content.decode()
-    assert (
-        "Campus Compass is a class project. Sign in with a test account provided by the team."
-        in content
-    )
+    assert '<a class="cc-rd-link" href="/signup/">Create an account</a>' in content
+    assert "Sign in with a test account provided by the team" not in content
     assert "password_reset" not in content
-    assert "Sign up" not in content
+    assert "/accounts/password/" not in content
 
 
 @pytest.mark.django_db
@@ -1706,8 +1708,12 @@ def test_profile_shows_account_and_submissions_this_week(client):
     content = client.get(reverse("profile")).content.decode()
     assert "Jordan Testuser" in content
     assert "test-5a" in content
-    assert "Test account" in content
+    # Phase 19h-1 (plan J-21): "Test account" only marks seeded accounts,
+    # the ones with a StudentProfile; this user has none.
+    assert "Test account" not in content
     assert "Submissions this week: 3 of 25" in content
+    StudentProfile.objects.create(user=user, student_id="T-5A")
+    assert "Test account" in client.get(reverse("profile")).content.decode()
 
 
 @pytest.mark.django_db
@@ -2819,10 +2825,10 @@ def test_login_page_shows_the_demo_usernames_and_password(client):
     )
     assert usernames  # the seed made test accounts to show
     content = client.get(reverse("login")).content.decode()
-    assert (
-        "Campus Compass is a class project. Sign in with a test account provided by the team."
-        in content
-    )
+    # Phase 19h-1 kept the demo line as fine print and dropped the old
+    # "Sign in with a test account provided by the team" sentence.
+    assert "Demo accounts (fictional):" in content
+    assert '<a class="cc-rd-link" href="/signup/">Create an account</a>' in content
     assert TEST_ACCOUNT_PASSWORD in content
     for username in usernames:
         assert username in content
@@ -3196,9 +3202,12 @@ def test_notifications_page_is_signed_in_only_and_read_only(client):
 
     client.force_login(_student())
     content = client.get(reverse("notifications")).content.decode()
-    assert '<div class="cc-notify-head">' in content
+    # Phase 19f C: the visible rail heading replaced the card head, and the
+    # page's only form is "Mark all as read", which posts to its own route.
+    assert "<h1>Notifications</h1>" in content
     assert "Nothing here yet." in content
-    assert "<form" not in _p6_main(content)
+    assert _p6_main(content).count("<form") == 1
+    assert '<form method="post" action="/notifications/read/">' in content
     assert client.post(reverse("notifications")).status_code == 405
 
 

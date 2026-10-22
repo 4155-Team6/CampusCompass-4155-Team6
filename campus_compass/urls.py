@@ -12,12 +12,15 @@ from django.contrib.auth.views import LogoutView
 from django.urls import include, path
 from django.views.generic import TemplateView
 
+from resources.auth_rate_limit import limit_login
 from resources.views import StudentLoginView, campus_map
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("map/", campus_map, name="map"),
-    path("accounts/login/", StudentLoginView.as_view(), name="login"),
+    # Group D's login view, unchanged; Phase 19h-1 (Group B) wraps it with a
+    # per-IP limit on failed attempts (resources/auth_rate_limit.py).
+    path("accounts/login/", limit_login(StudentLoginView.as_view()), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("", TemplateView.as_view(template_name="landing.html"), name="landing"),
     path("", include("resources.urls")),

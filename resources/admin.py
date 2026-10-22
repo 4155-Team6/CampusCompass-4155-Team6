@@ -45,6 +45,7 @@ from .models import (
     StudentProfile,
     Tip,
     TipVote,
+    UserAccount,
 )
 from .reports import is_stale
 from .widgets import LatLngMapWidget
@@ -325,6 +326,17 @@ class FavoriteAdmin(admin.ModelAdmin):
     list_filter = ("target_type",)
     search_fields = ("user__username",)
     readonly_fields = ("created_at",)
+
+
+@admin.register(UserAccount)
+class UserAccountAdmin(admin.ModelAdmin):
+    """Phase 19 profile extras (Group B): the intro and avatar colour, and
+    from 19h-1 the Campus Compass ID. The intro is the student's own words,
+    so staff can read and search it but not rewrite it here."""
+
+    list_display = ("user", "avatar_color")
+    search_fields = ("user__username",)
+    readonly_fields = ("bio",)
 
 
 @admin.register(Notification)

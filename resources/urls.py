@@ -1,6 +1,7 @@
 from django.urls import path
 
 from resources import (
+    account_views,
     calendar_views,
     club_pages,
     event_views,
@@ -58,6 +59,11 @@ urlpatterns = [
     path("clubs/<int:club_id>/events/new/", event_views.event_create, name="event_create"),
     path("saved/", student_views.saved_view, name="saved"),
     path("profile/", student_views.profile, name="profile"),
+    # Phase 19h-1 (Group B): self-service sign-up. Log in stays Group D's
+    # StudentLoginView in campus_compass/urls.py.
+    path("signup/", account_views.signup, name="signup"),
+    # Phase 19f D (Group B): the Profile's "Photo and intro" form.
+    path("profile/intro/", student_views.profile_intro, name="profile_intro"),
     path("buildings/<int:pk>/", student_views.building_detail, name="building_detail"),
     path("resources/<int:pk>/", student_views.resource_detail, name="resource_detail"),
     path("resources/<int:pk>/tip/", student_views.submit_tip, name="submit_tip"),
@@ -126,6 +132,12 @@ urlpatterns = [
     # Phase 5 shell (Group B): the bell's page, a placeholder until Group A's
     # Notification model exists.
     path("notifications/", student_views.notifications_view, name="notifications"),
+    # Phase 19f C (Group B): "Mark all as read" on the Notifications rail.
+    path(
+        "notifications/read/",
+        student_views.notifications_mark_read,
+        name="notifications_mark_read",
+    ),
     # Phase 3 task 9 (Group B): installable PWA. Served from the site root so
     # the service worker's scope is the whole site.
     path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),

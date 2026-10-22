@@ -1,0 +1,34 @@
+{% comment %}
+  One Today / Earlier group of the Notifications page (Phase 19f C, Group B).
+  "group_rows" are notifications_view rows: Updates (row.notification) or,
+  on the Tips kind, active tips on saved places (row.tip, with no author).
+  An unread row is tinted, starts with a visually hidden "Unread" and ends
+  with the accent dot, so the state is never shown by colour alone.
+{% endcomment %}
+<ul class="cc-rd-nrows">
+  {% for row in group_rows %}
+    <li class="cc-rd-nrow{% if row.unread %} cc-rd-unread{% endif %}">
+      {% if row.tip %}
+        <span class="cc-rd-ico cc-rd-ico--food" aria-hidden="true"><svg class="cc-rd-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>
+        <div class="cc-rd-grow">
+          <p>{% if row.unread %}<span class="cc-visually-hidden">Unread: </span>{% endif %}<span class="cc-tip-badge cc-tip-badge--{{ row.tip.tip_type }}">{{ row.tip.get_tip_type_display }}</span>
+            <a href="{{ row.place_url }}"><strong>{{ row.place_name }}</strong></a>{% if row.tip.text %}: {{ row.tip.text }}{% elif row.tip.availability_signal %}: {{ row.tip.get_availability_signal_display }}{% endif %}</p>
+          <p class="cc-rd-fine">{{ row.tip.created_at|timesince }} ago{% if row.tip.expires_at %} · expires in {{ row.tip.expires_at|timeuntil }}{% endif %}</p>
+        </div>
+      {% else %}
+        <span class="cc-rd-ico cc-rd-ico--{{ row.tone }}" aria-hidden="true"><svg class="cc-rd-i" viewBox="0 0 24 24" aria-hidden="true">
+          {% if row.kind == "events" %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>
+          {% elif row.kind == "clubs" %}<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/>
+          {% elif row.kind == "study" %}<path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/>
+          {% else %}<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/>{% endif %}
+        </svg></span>
+        <div class="cc-rd-grow">
+          <p>{% if row.unread %}<span class="cc-visually-hidden">Unread: </span>{% endif %}{{ row.notification.message }}</p>
+          <p class="cc-rd-fine">{{ row.notification.created_at|timesince }} ago</p>
+        </div>
+        {% if row.link %}<a class="cc-button cc-button--quiet cc-button--small" href="{{ row.link }}">{{ row.link_label }}</a>{% endif %}
+      {% endif %}
+      {% if row.unread %}<span class="cc-rd-dot" aria-hidden="true"></span>{% endif %}
+    </li>
+  {% endfor %}
+</ul>

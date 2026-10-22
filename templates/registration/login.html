@@ -1,39 +1,59 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  Sign-in page for Django's LoginView (Phase 5A, Group B). There is no
-  signup or password reset: the only accounts are the team's fictional
-  test accounts.
+  Log in page for Group D's StudentLoginView (Phase 5A, Group B), redesigned
+  in Phase 19h-1 per docs/redesign/Login.dc.html. The site nav stays (plan
+  J-32). Group D's demo-accounts line stays below the card as fine print
+  (plan J-31). There is no password reset link: resetting needs email, which
+  is out of scope (master plan section 7), so the page says to ask the team.
+  Django's login error never says which of the two fields was wrong. Failed
+  attempts are limited per IP (resources/auth_rate_limit.py).
+  The title keeps "Sign in" because Group D's test_login_page_loads pins
+  that text; the page itself says "Log in" like the board.
 {% endcomment %}
 
 {% block title %}Sign in — Campus Compass{% endblock %}
 
-{% block body_class %}cc-content{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/redesign.css' %}">{% endblock %}
+
+{% block body_class %}cc-content cc-rd-page{% endblock %}
 
 {% block content %}
-<section class="cc-page cc-page--narrow">
-  <h1>Sign in</h1>
-  <p class="cc-sub">Campus Compass is a class project. Sign in with a test account provided by the team.</p>
-  <p class="cc-muted">Demo accounts (fictional): {{ demo_usernames }}. Password: <code>{{ demo_password }}</code></p>
-  <form method="post" action="{% url 'login' %}" class="cc-form cc-card">
-    {% csrf_token %}
-    {% if form.non_field_errors %}
-      <ul class="errorlist" role="alert">
-        {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
-      </ul>
-    {% endif %}
-    {{ form.username.errors }}
-    <p>
-      <label for="{{ form.username.id_for_label }}">Username</label>
-      {{ form.username }}
-    </p>
-    {{ form.password.errors }}
-    <p>
-      <label for="{{ form.password.id_for_label }}">Password</label>
-      {{ form.password }}
-    </p>
-    <input type="hidden" name="next" value="{{ next }}">
-    <button type="submit" class="cc-button">Sign in</button>
-  </form>
+<section class="cc-page cc-rd-wide">
+  <div class="cc-rd-auth">
+    <div class="cc-rd-stack" style="width: 100%; max-width: 420px">
+      <section class="cc-rd-card cc-rd-auth-card" aria-labelledby="cc-login-heading">
+        <div>
+          <h1 id="cc-login-heading">Log in</h1>
+          <p class="cc-sub">Find a quiet spot, check events, save your places.</p>
+        </div>
+        <form method="post" action="{% url 'login' %}" class="cc-rd-stack">
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <ul class="errorlist" role="alert">
+              {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+          <div class="cc-rd-field">
+            <label for="{{ form.username.id_for_label }}">Username</label>
+            {{ form.username }}
+            {{ form.username.errors }}
+          </div>
+          <div class="cc-rd-field">
+            <label for="{{ form.password.id_for_label }}">Password</label>
+            {{ form.password }}
+            {{ form.password.errors }}
+          </div>
+          <p class="cc-rd-fine">Forgot your password? Ask the team to reset it.</p>
+          <input type="hidden" name="next" value="{{ next }}">
+          <button type="submit" class="cc-button cc-rd-full">Log in</button>
+        </form>
+        <hr class="cc-rd-sep">
+        <p class="cc-rd-mut cc-rd-center">New here? <a class="cc-rd-link" href="{% url 'signup' %}">Create an account</a></p>
+      </section>
+      <p class="cc-rd-fine">Demo accounts (fictional): {{ demo_usernames }}. Password: <code>{{ demo_password }}</code></p>
+    </div>
+  </div>
 </section>
 {% endblock %}

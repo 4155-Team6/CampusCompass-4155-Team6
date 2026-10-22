@@ -1,53 +1,120 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
   Notifications page (Group B), reached from the bell next to the nav.
   Phase 5 Task 9 / 05-06-plan.md Phase 5C: the 20 newest rows for the
   signed-in user, newest first; older ones via a "Load older" link to
   ?before=<id>, which is this same view and template again (plain
-  pagination, not an append — works identically with JS on or off, see
-  notifications_view's docstring for why the IntersectionObserver that
-  plan describes isn't built yet). Messages are plain text, auto-escaped by
-  Django. link_url only renders as a link when it's a same-site path
-  (notifications_view's _safe_notification_link). No unread count: there
-  is no read state.
+  pagination, not an append — works identically with JS on or off).
+  Messages are plain text, auto-escaped by Django. link_url only renders as
+  a link when it's a same-site path (notifications_view's
+  _safe_notification_link).
+
+  Phase 19f C (docs/redesign/Notifications.dc.html): a rail of kinds (All,
+  Events, Clubs, Study groups, Tips) with unread counts, Today / Earlier
+  groups, tinted unread rows with a dot at the end plus a visually hidden
+  "Unread" label (never colour alone), and "Mark all as read". Unread means
+  newer than the bell's previous seen-at, carried across rail clicks as
+  ?since= (plan J-16). The Tips kind and the aside list active tips on saved
+  places: no author (tips are anonymous), and never counted on the bell.
+  Class names here avoid the strings "tip-" and "update-" on purpose: older
+  tests check that Notification rows of type "tip" never reach this page by
+  searching the HTML for them.
 {% endcomment %}
 
 {% block title %}Notifications — Campus Compass{% endblock %}
 
-{% block body_class %}cc-content{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/redesign.css' %}">{% endblock %}
+
+{% block body_class %}cc-content cc-rd-page{% endblock %}
 
 {% block content %}
-<section class="cc-page cc-page--narrow">
-  <h1 class="cc-visually-hidden">Notifications</h1>
-  <div class="cc-notify-card">
-    <div class="cc-notify-head">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
-      <span>Notifications</span>
+<section class="cc-page cc-rd-wide">
+  <div class="cc-rd-notify{% if kind == 'tips' %} cc-rd-notify--tips{% endif %}">
+    <div class="cc-rd-rail">
+      <h1>Notifications</h1>
+      <nav class="cc-rd-rail-links" aria-label="Notification types">
+        <a href="?kind=all&amp;since={{ since_param|urlencode }}"{% if kind == "all" %} aria-current="page"{% endif %}>All{% if counts.all %}<em>{{ counts.all }} new</em>{% endif %}</a>
+        <a href="?kind=events&amp;since={{ since_param|urlencode }}"{% if kind == "events" %} aria-current="page"{% endif %}><svg class="cc-rd-i cc-rd-i--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events<em>{{ counts.events }}</em></a>
+        <a href="?kind=clubs&amp;since={{ since_param|urlencode }}"{% if kind == "clubs" %} aria-current="page"{% endif %}><svg class="cc-rd-i cc-rd-i--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs<em>{{ counts.clubs }}</em></a>
+        <a href="?kind=study&amp;since={{ since_param|urlencode }}"{% if kind == "study" %} aria-current="page"{% endif %}><svg class="cc-rd-i cc-rd-i--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups<em>{{ counts.study }}</em></a>
+        <a href="?kind=tips&amp;since={{ since_param|urlencode }}"{% if kind == "tips" %} aria-current="page"{% endif %}><svg class="cc-rd-i cc-rd-i--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Tips<em>{{ tips_new }}</em></a>
+      </nav>
+      <p class="cc-rd-fine" style="padding: 2px 12px 0">Tips never count toward the bell.</p>
+      <hr class="cc-rd-sep" style="margin: 10px 0">
+      <form method="post" action="{% url 'notifications_mark_read' %}">
+        {% csrf_token %}
+        <input type="hidden" name="kind" value="{{ kind }}">
+        <button type="submit" class="cc-button cc-button--quiet"{% if not any_unread %} disabled{% endif %}>Mark all as read</button>
+      </form>
     </div>
-    {% if rows %}
-      <ul class="cc-notify-rows">
-        {% for row in rows %}
-          <li class="cc-notify-row">
-            {% if row.link %}<a class="cc-notify-row-link" href="{{ row.link }}">{% endif %}
-              <span class="cc-notify-message">{{ row.notification.message }}</span>
-              <span class="cc-muted cc-notify-time">{{ row.notification.created_at|timesince }} ago</span>
-            {% if row.link %}</a>{% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-      <div class="cc-notify-foot cc-muted">
-        {% if has_more %}
-          <a href="?before={{ next_before }}">Load older</a>
-        {% else %}
-          That's everything.
+
+    <div class="cc-rd-stack" style="gap: 8px">
+      {% if rows %}
+        {% if today_rows %}
+          <h2 class="cc-rd-lbl" style="padding-left: 4px">Today</h2>
+          <div class="cc-rd-card cc-rd-card--flush">
+            {% include "resources/_notification_rows.html" with group_rows=today_rows %}
+          </div>
         {% endif %}
-      </div>
-    {% else %}
-      <div class="cc-notify-row">
-        <p class="cc-muted">Nothing here yet.</p>
-      </div>
+        {% if earlier_rows %}
+          <h2 class="cc-rd-lbl" style="padding-left: 4px{% if today_rows %}; margin-top: 8px{% endif %}">Earlier</h2>
+          <div class="cc-rd-card cc-rd-card--flush">
+            {% include "resources/_notification_rows.html" with group_rows=earlier_rows %}
+          </div>
+        {% endif %}
+        <div class="cc-rd-nfoot">
+          {% if has_more %}
+            <a href="?before={{ next_before }}&amp;kind={{ kind }}&amp;since={{ since_param|urlencode }}">Load older</a>
+          {% else %}
+            That's everything.
+          {% endif %}
+        </div>
+      {% elif kind == "tips" %}
+        <div class="cc-rd-card">
+          <p class="cc-rd-mut">No active tips on your saved places.</p>
+          <p><a class="cc-rd-link" href="{% url 'saved' %}">Open Saved</a></p>
+        </div>
+      {% else %}
+        <div class="cc-rd-card">
+          <p class="cc-muted">Nothing here yet.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if kind != "tips" %}
+      <aside class="cc-rd-card" data-tips-aside aria-labelledby="cc-tips-aside-heading">
+        <div class="cc-rd-row">
+          <h2 id="cc-tips-aside-heading" class="cc-rd-grow">Tips near your places</h2>
+          <span class="cc-rd-pill cc-rd-pill--mute">Separate from updates</span>
+        </div>
+        <p class="cc-rd-fine">New tips on places you saved. They do not count toward the bell.</p>
+        {% if has_saved_places %}
+          {% if tips_preview %}
+            <div>
+              {% for tip in tips_preview %}
+                <div class="cc-rd-tl">
+                  <div class="cc-rd-row" style="gap: 6px">
+                    <span class="cc-tip-badge cc-tip-badge--{{ tip.tip_type }}">{{ tip.get_tip_type_display }}</span>
+                    <span class="cc-rd-fine">{{ tip.created_at|timesince }} ago</span>
+                  </div>
+                  <p style="margin-top: 3px"><strong>{% if tip.resource_id %}{{ tip.resource.name }}{% else %}{{ tip.building.name }}{% endif %}:</strong> {% if tip.text %}{{ tip.text }}{% elif tip.availability_signal %}{{ tip.get_availability_signal_display }}{% endif %}</p>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="cc-rd-mut">No active tips on your saved places right now.</p>
+          {% endif %}
+          <p><a class="cc-rd-link" href="?kind=tips&amp;since={{ since_param|urlencode }}">Open tips</a></p>
+        {% else %}
+          <p class="cc-rd-mut">Save places to see their tips here.</p>
+          <p><a class="cc-rd-link" href="{% url 'saved' %}">Open Saved</a></p>
+        {% endif %}
+      </aside>
     {% endif %}
   </div>
 </section>
 {% endblock %}
+
+{% block extra_body %}<script src="{% static 'resources/profile-prefs.js' %}" defer></script>{% endblock %}

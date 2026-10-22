@@ -1,16 +1,27 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  Profile page (Phase 5A, Group B; resources.student_views.profile).
+  Profile page (Phase 5A, Group B; resources.student_views.profile),
+  redesigned in Phase 19f D per docs/redesign/Profile.dc.html.
   The submission count comes from Group D's rate_limit helper, so it always
   agrees with the limit Report.save and register_club enforce. Sign out
   posts to Group D's logout route, which lands on the landing page.
-  Signed in or out, the page carries the dark theme toggle (Phase 11 task 6).
+  Signed in or out, the page carries the Phase 11 dark theme toggle, included
+  unedited (19a's three-way selector replaces it there when it merges).
+  No "Signed in as" line and no "Club officer" tag (P19). The initials avatar
+  takes its colour from UserAccount; there is no photo upload and so no
+  camera button (P19: photos after the freeze). The Tips switch is a
+  per-browser preference (static/resources/profile-prefs.js) and stays
+  hidden without JavaScript; event reminders are read-only text because
+  Group A's reminder job has no opt-out (plan J-23).
 {% endcomment %}
 
 {% block title %}Profile — Campus Compass{% endblock %}
 
-{% block body_class %}cc-content{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/redesign.css' %}">{% endblock %}
+
+{% block body_class %}cc-content cc-rd-page{% endblock %}
 
 {% block content %}
 {% if not user.is_authenticated %}
@@ -21,66 +32,157 @@
   {% include "resources/_theme_toggle.html" %}
 </section>
 {% else %}
-<section class="cc-page">
-  <h1>{{ user.get_full_name|default:user.username }}</h1>
-  <p class="cc-sub">{{ user.username }} · Test account</p>
+<section class="cc-page cc-rd-wide">
+  <div class="cc-rd-split cc-rd-split--left">
+    <div class="cc-rd-stack">
+      <section class="cc-rd-card cc-rd-profile-card">
+        <span class="cc-rd-avatar cc-rd-avatar--{{ avatar_color }}" role="img" aria-label="{{ initials }}">{{ initials }}</span>
+        <div>
+          <h1>{{ user.get_full_name|default:user.username }}</h1>
+          <p class="cc-rd-fine">@{{ user.username }}{% if user.profile %} · Test account{% endif %}</p>
+          {% if campus_id %}<p class="cc-rd-fine" title="Not your UNCC 49er ID">Campus Compass ID {{ campus_id }}</p>{% endif %}
+        </div>
+        {% if account.bio %}<p class="cc-rd-mut">{{ account.bio }}</p>{% else %}<p class="cc-rd-fine">No intro yet.</p>{% endif %}
+        <a class="cc-rd-link" href="#intro">Edit intro</a>
+        <hr class="cc-rd-sep" style="width: 100%">
+        <div class="cc-rd-stats">
+          <div><strong>{{ stats.saved }}</strong><span class="cc-rd-fine">Saved</span></div>
+          <div><strong>{{ stats.clubs }}</strong><span class="cc-rd-fine">Clubs</span></div>
+          <div><strong>{{ stats.events }}</strong><span class="cc-rd-fine">Events</span></div>
+        </div>
+        <hr class="cc-rd-sep" style="width: 100%">
+        <p>Submissions this week: {{ submissions_used }} of {{ submission_cap }}</p>
+        <p class="cc-rd-fine">Reports and club registrations count toward a limit of {{ submission_cap }} every 7 days.</p>
+      </section>
+      <div class="cc-rd-actions">
+        <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'friends' %}">Friends</a>
+        <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'report_new' %}">Report a problem</a>
+        <form method="post" action="{% url 'logout' %}" class="cc-inline-form">
+          {% csrf_token %}
+          <button type="submit" class="cc-button cc-button--quiet cc-button--small">Sign out</button>
+        </form>
+      </div>
+    </div>
 
-  <div class="cc-card">
-    <p>Submissions this week: {{ submissions_used }} of {{ submission_cap }}</p>
-    <p class="cc-muted">Reports and club registrations count toward a limit of {{ submission_cap }} every 7 days.</p>
-  </div>
+    <div class="cc-rd-stack" style="gap: 18px">
+      <section class="cc-rd-card" aria-labelledby="cc-settings-heading">
+        <h2 id="cc-settings-heading">Appearance and alerts</h2>
+        <div class="cc-rd-setting">
+          <div class="cc-rd-grow"><p><strong>Theme</strong></p><p class="cc-rd-fine">Follows your device by default.</p></div>
+          <div class="cc-rd-theme-slot">{% include "resources/_theme_toggle.html" %}</div>
+        </div>
+        <div class="cc-rd-setting">
+          <div class="cc-rd-grow"><p><strong>Event reminders</strong></p><p class="cc-rd-fine">Study session reminders arrive {{ reminder_lead_minutes }} minutes before they start.</p></div>
+          <p class="cc-rd-fine">Always on for now.</p>
+        </div>
+        <div class="cc-rd-setting">
+          <div class="cc-rd-grow"><p id="cc-pref-tips-label"><strong>Tips on saved places</strong></p><p class="cc-rd-fine">Show new tips for places you starred on your Notifications page.</p></div>
+          <button type="button" class="cc-rd-switch" role="switch" aria-checked="true" aria-labelledby="cc-pref-tips-label" data-pref="cc-tips-on-saved" hidden></button>
+        </div>
+      </section>
 
-  <h2>My clubs</h2>
-  {% if memberships %}
-    <ul class="cc-rows">
-      {% for membership in memberships %}
-        <li>
-          <a href="{% url 'club_detail' membership.club_id %}">{{ membership.club.name }}</a>
-          <span class="cc-muted">
-            {% if membership.status == "requested" %}Request pending{% else %}{% if membership.role %}{{ membership.role.title }} · {% endif %}{{ membership.get_status_display }}{% endif %}
-            {% if membership.club_id in manage_link_club_ids %} · <a href="{% url 'club_detail' membership.club_id %}#manage">Manage</a>{% endif %}
-          </span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">You're not in any clubs yet.</p>
-  {% endif %}
-
-  <h2>Clubs I registered</h2>
-  {% if registered_clubs %}
-    <ul class="cc-rows">
-      {% for club in registered_clubs %}
-        <li>
-          {% if club.status == "approved" %}
-            <a href="{% url 'club_detail' club.pk %}">{{ club.name }}</a>
-            <span class="cc-muted">Approved</span>
-          {% elif club.status == "rejected" %}
-            <span>{{ club.name }}</span>
-            <span class="cc-muted">Not approved: {{ club.rejection_reason }}</span>
+      <div class="cc-rd-grid cc-rd-grid--two" style="align-items: start">
+        <section class="cc-rd-card" aria-labelledby="cc-my-clubs-heading">
+          <div class="cc-rd-row"><h2 id="cc-my-clubs-heading" class="cc-rd-grow">My clubs</h2><a class="cc-rd-link" href="{% url 'club_list' %}">Browse clubs</a></div>
+          {% if memberships %}
+            <ul class="cc-rd-mrows">
+              {% for membership in memberships %}
+                <li class="cc-rd-mrow">
+                  <span class="cc-rd-ico cc-rd-ico--quiet" aria-hidden="true"><svg class="cc-rd-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg></span>
+                  <div class="cc-rd-grow">
+                    <a href="{% url 'club_detail' membership.club_id %}">{{ membership.club.name }}</a>
+                    <p class="cc-rd-fine">
+                      {% if membership.status == "requested" %}Request pending{% else %}{% if membership.role %}{{ membership.role.title }} · {% endif %}{{ membership.get_status_display }}{% endif %}
+                      {% if membership.club_id in manage_link_club_ids %} · <a href="{% url 'club_detail' membership.club_id %}#manage">Manage</a>{% endif %}
+                    </p>
+                  </div>
+                  {% if membership.status == "requested" %}<span class="cc-rd-pill cc-rd-pill--food">Pending</span>{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
           {% else %}
-            <span>{{ club.name }}</span>
-            <span class="cc-muted">Waiting for approval</span>
+            <p class="cc-muted">You're not in any clubs yet.</p>
           {% endif %}
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">You haven't registered a club.</p>
-  {% endif %}
+          <h3>Clubs I registered</h3>
+          {% if registered_clubs %}
+            <ul class="cc-rd-mrows">
+              {% for club in registered_clubs %}
+                <li class="cc-rd-mrow">
+                  <div class="cc-rd-grow">
+                    {% if club.status == "approved" %}
+                      <a href="{% url 'club_detail' club.pk %}">{{ club.name }}</a>
+                      <p class="cc-rd-fine">Approved</p>
+                    {% elif club.status == "rejected" %}
+                      <span>{{ club.name }}</span>
+                      <p class="cc-rd-fine">Not approved: {{ club.rejection_reason }}</p>
+                    {% else %}
+                      <span>{{ club.name }}</span>
+                      <p class="cc-rd-fine">Waiting for approval</p>
+                    {% endif %}
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="cc-muted">You haven't registered a club.</p>
+          {% endif %}
+        </section>
 
-  {% include "resources/_theme_toggle.html" %}
+        <section class="cc-rd-card" aria-labelledby="cc-my-events-heading">
+          <div class="cc-rd-row"><h2 id="cc-my-events-heading" class="cc-rd-grow">My events</h2><a class="cc-rd-link" href="{% url 'my_events' %}">See all</a></div>
+          {% if my_events %}
+            <ul class="cc-rd-mrows">
+              {% for row in my_events %}
+                <li class="cc-rd-mrow">
+                  <div class="cc-rd-date" aria-hidden="true"><span class="cc-rd-fine">{{ row.weekday }}</span><strong>{{ row.day }}</strong></div>
+                  <div class="cc-rd-grow">
+                    <a href="{% url 'event_detail' row.event.pk %}">{{ row.event.title }}</a>
+                    <p class="cc-rd-fine">{{ row.event.start_time|date:"D j M" }}, {{ row.time }}{% if row.place %} · {{ row.place }}{% endif %}</p>
+                  </div>
+                  <span class="cc-rd-pill cc-rd-pill--{{ row.pill.tone }}">{{ row.pill.text }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="cc-muted">No upcoming events.</p>
+            <p><a class="cc-rd-link" href="{% url 'events' %}">Browse events</a></p>
+          {% endif %}
+        </section>
+      </div>
 
-  <div class="cc-actions">
-    <a class="cc-button cc-button--quiet" href="{% url 'friends' %}">Friends</a>
-    <a class="cc-button cc-button--quiet" href="{% url 'study' %}">Study groups</a>
-    <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
-    <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}">Report a problem</a>
-    <form method="post" action="{% url 'logout' %}" class="cc-inline-form">
-      {% csrf_token %}
-      <button type="submit" class="cc-button cc-button--quiet">Sign out</button>
-    </form>
+      <section class="cc-rd-card" id="intro" aria-labelledby="cc-intro-heading">
+        <div class="cc-rd-row"><h2 id="cc-intro-heading" class="cc-rd-grow">Photo and intro</h2><span class="cc-rd-pill cc-rd-pill--mute">Optional</span></div>
+        <form method="post" action="{% url 'profile_intro' %}" class="cc-form">
+          {% csrf_token %}
+          {{ intro_form.non_field_errors }}
+          <div class="cc-rd-row" style="gap: 18px; margin-bottom: 1rem">
+            <span class="cc-rd-avatar cc-rd-avatar--{{ avatar_color }}" aria-hidden="true">{{ initials }}</span>
+            <fieldset class="cc-rd-swatches">
+              <legend>{{ intro_form.avatar_color.label }}</legend>
+              {% with current=intro_form.avatar_color.value %}
+                {% for value, label in avatar_colors %}
+                  <label class="cc-rd-swatch cc-rd-swatch--{{ value }}">
+                    <input type="radio" name="avatar_color" value="{{ value }}"{% if current == value %} checked{% endif %}>
+                    <span class="cc-visually-hidden">{{ label }}</span>
+                  </label>
+                {% endfor %}
+              {% endwith %}
+            </fieldset>
+          </div>
+          {{ intro_form.avatar_color.errors }}
+          {{ intro_form.bio.errors }}
+          <p>
+            <label for="{{ intro_form.bio.id_for_label }}">{{ intro_form.bio.label }}</label>
+            {{ intro_form.bio }}
+            <span class="cc-rd-fine" data-bio-count>{{ intro_form.bio.value|default:""|length }} / 160</span>
+          </p>
+          <button type="submit" class="cc-button">Save intro</button>
+        </form>
+      </section>
+    </div>
   </div>
 </section>
 {% endif %}
 {% endblock %}
+
+{% block extra_body %}{% if user.is_authenticated %}<script src="{% static 'resources/profile-prefs.js' %}" defer></script>{% endif %}{% endblock %}

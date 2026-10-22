@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+  429 page for too many log in or sign-up attempts from one network
+  (Phase 19h-1, Group B; resources/auth_rate_limit.py). "minutes" is the
+  length of the limit's window.
+{% endcomment %}
+
+{% block title %}Slow down — Campus Compass{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/redesign.css' %}">{% endblock %}
+
+{% block body_class %}cc-content cc-rd-page{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-rd-wide">
+  <div class="cc-rd-auth">
+    <section class="cc-rd-card cc-rd-auth-card" role="alert">
+      <h1>Slow down</h1>
+      <p class="cc-rd-mut">Too many attempts from this network. Try again in {{ minutes }} minutes.</p>
+    </section>
+  </div>
+</section>
+{% endblock %}

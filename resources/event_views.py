@@ -44,6 +44,7 @@ from .events import (
 )
 from .friends import friend_ids_of
 from .models import Building, Club, Event, EventRegistration
+from .study_display import session_cards, your_sessions
 
 User = get_user_model()
 
@@ -462,6 +463,11 @@ def my_events(request):
 def study_list(request):
     """Study page (Phase 14 Task 7): club-less sessions this viewer may
     see, with keyword/course/mode/building/open-seat/friends-host filters.
+
+    Phase 19g adds ``cards`` (``study_display.session_cards``: seats, host
+    avatar, status pill and the Join/Leave button for each of ``sessions``)
+    and ``your_sessions`` for the side column. Every filter and existing
+    context key is unchanged.
     """
     query = request.GET.get("q", "").strip()
     course_tag = request.GET.get("course_tag", "").strip()
@@ -509,6 +515,8 @@ def study_list(request):
             "when": when,
             "meeting_mode_choices": Event.MeetingMode.choices,
             "buildings": Building.objects.order_by("name"),
+            "cards": session_cards(request.user, sessions, now=now),
+            "your_sessions": your_sessions(request.user, now=now),
         },
     )
 

@@ -1,0 +1,16 @@
+{% comment %}
+  Phase 19 place icon (Group B): a .cc-rd-ico tile for a building, resource
+  or parking card, toned by "tone" (acc, rest, food, quiet, mute). SVG paths
+  are the mockups' (docs/redesign/Saved.dc.html, Report.dc.html). Decorative:
+  the card's name and subtitle carry the meaning.
+{% endcomment %}
+<span class="cc-rd-ico cc-rd-ico--{{ tone|default:'mute' }}" aria-hidden="true">
+  <svg class="cc-rd-i" viewBox="0 0 24 24" aria-hidden="true">
+    {% if kind == "building" %}<path d="M4 21V6l8-3 8 3v15"/><path d="M2 21h20"/><path d="M9 21v-5h6v5"/>
+    {% elif kind == "parking" %}<path d="M8 19V5h4.5a4 4 0 0 1 0 8H8"/>
+    {% elif tone == "rest" %}<path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/><path d="M3 13a2 2 0 0 1 4 0v3h10v-3a2 2 0 0 1 4 0v6H3z"/>
+    {% elif tone == "quiet" %}<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 1 4 18.5"/>
+    {% elif tone == "food" %}<path d="M5 8h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M17 9h1.5a2.5 2.5 0 0 1 0 5H17"/>
+    {% else %}<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>{% endif %}
+  </svg>
+</span>

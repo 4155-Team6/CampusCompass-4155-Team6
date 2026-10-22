@@ -1,66 +1,132 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  Saved tab (Group B; Phase 5B task 5). Buildings and Resources list
-  favorites_for(user), newest-favourited-first, each with a Remove button
-  that posts to the same favorites/toggle/ route the detail-page star
-  uses (toggling an existing favourite removes it). Parking is left off
-  this page on purpose (plan Q12 hold) even though the Favorite model and
-  toggle_favorite both support it.
-  This is a nav tab, so anonymous visitors get a sign-in prompt here
-  rather than a redirect.
+  Saved tab (Group B; Phase 5B task 5, rebuilt as cards in Phase 19f A per
+  docs/redesign/Saved.dc.html). resources.student_views.saved_view passes
+  saved_display.saved_cards(): one card per saved building, resource and
+  parking facility with its live status pills and newest active tip (type
+  and text only: tips are anonymous). ?type= filters and ?sort= orders; both
+  are plain links, so the page works without JavaScript. Each card's star
+  is a Remove button posting to the same favorites/toggle/ route the detail
+  pages use, returning to this exact URL.
+  The mini map is progressive: static/resources/saved-map.js unhides it when
+  Leaflet loads. It has no "you" dot and no walking times (plan J-8: the
+  server never knows where the student is).
+  Anonymous visitors get a sign-in prompt here rather than a redirect.
 {% endcomment %}
 
 {% block title %}Saved — Campus Compass{% endblock %}
 
-{% block body_class %}cc-content{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/redesign.css' %}">
+  {% if map_points %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endif %}
+{% endblock %}
+
+{% block body_class %}cc-content cc-rd-page{% endblock %}
 
 {% block content %}
-<section class="cc-page">
-  <h1>Saved</h1>
+<section class="cc-page cc-rd-wide">
   {% if user.is_authenticated %}
-    <h2>Buildings</h2>
-    {% if buildings %}
-      <ul class="cc-rows">
-        {% for building in buildings %}
-          <li>
-            <a href="{% url 'building_detail' building.pk %}">{{ building.name }}</a>
-            <form method="post" action="{% url 'favorite_toggle' %}" class="cc-inline-form">
-              {% csrf_token %}
-              <input type="hidden" name="target_type" value="building">
-              <input type="hidden" name="target_id" value="{{ building.pk }}">
-              <input type="hidden" name="next" value="{{ request.path }}">
-              <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
-            </form>
-          </li>
-        {% endfor %}
-      </ul>
+    <div class="cc-rd-head">
+      <div>
+        <h1>Saved</h1>
+        {% if counts.all %}<p class="cc-sub">{{ counts.all }} place{{ counts.all|pluralize }} you starred, with what is open right now</p>{% endif %}
+      </div>
+      {% if counts.all %}
+        <nav class="cc-rd-seg" aria-label="Sort saved places">
+          <a href="?type={{ selected_type }}&amp;sort=saved"{% if selected_sort == "saved" %} aria-current="true"{% endif %}>Recently saved</a>
+          <a href="?type={{ selected_type }}&amp;sort=name"{% if selected_sort == "name" %} aria-current="true"{% endif %}>A–Z</a>
+        </nav>
+      {% endif %}
+    </div>
+
+    {% if counts.all %}
+      <nav class="cc-chips" aria-label="Filter saved places by type" style="margin: 0 0 1rem">
+        <a class="cc-chip" href="?type=all&amp;sort={{ selected_sort }}"{% if selected_type == "all" %} aria-current="true"{% endif %}>All {{ counts.all }}</a>
+        <a class="cc-chip" href="?type=building&amp;sort={{ selected_sort }}"{% if selected_type == "building" %} aria-current="true"{% endif %}>Buildings {{ counts.building }}</a>
+        <a class="cc-chip" href="?type=resource&amp;sort={{ selected_sort }}"{% if selected_type == "resource" %} aria-current="true"{% endif %}>Resources {{ counts.resource }}</a>
+        <a class="cc-chip" href="?type=parking&amp;sort={{ selected_sort }}"{% if selected_type == "parking" %} aria-current="true"{% endif %}>Parking {{ counts.parking }}</a>
+      </nav>
+
+      <div class="cc-rd-split">
+        <div class="cc-rd-stack">
+          {% if not cards %}<p class="cc-rd-fine">No saved {{ selected_type_label }} yet.</p>{% endif %}
+          <ul class="cc-rd-grid" style="margin: 0; padding: 0; list-style: none">
+            {% for card in cards %}
+              <li class="cc-rd-card cc-rd-saved-card">
+                <div class="cc-rd-row">
+                  {% include "resources/_rd_place_icon.html" with kind=card.kind tone=card.icon_tone %}
+                  <form method="post" action="{% url 'favorite_toggle' %}" class="cc-inline-form" style="margin-left: auto">
+                    {% csrf_token %}
+                    <input type="hidden" name="target_type" value="{{ card.kind }}">
+                    <input type="hidden" name="target_id" value="{{ card.obj.pk }}">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="cc-rd-star" aria-label="Remove {{ card.name }} from Saved">
+                      <svg class="cc-rd-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>
+                      <span aria-hidden="true">Remove</span>
+                    </button>
+                  </form>
+                </div>
+                <div>
+                  <a class="cc-rd-name" href="{{ card.url }}">{{ card.name }}</a>
+                  <p class="cc-rd-fine">{{ card.subtitle }}</p>
+                </div>
+                {% if card.status %}
+                  <div class="cc-rd-row" style="gap: 6px">
+                    {% for pill in card.status %}<span class="cc-rd-pill cc-rd-pill--{{ pill.tone }}">{{ pill.text }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+                {% if card.kind != "parking" %}
+                  {% if card.newest_tip %}
+                    <p class="cc-rd-tipline">
+                      <span class="cc-tip-badge cc-tip-badge--{{ card.newest_tip.type }}">{{ card.newest_tip.type_label }}</span>
+                      {% if card.newest_tip.text %}<span>{{ card.newest_tip.text }}</span>{% endif %}
+                      <span class="cc-rd-fine">{{ card.newest_tip.created_at|timesince }} ago</span>
+                    </p>
+                  {% else %}
+                    <p class="cc-rd-fine">No active tips</p>
+                  {% endif %}
+                {% endif %}
+              </li>
+            {% endfor %}
+            <li class="cc-rd-empty">
+              <svg class="cc-rd-i cc-rd-i--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>
+              <strong>Star more places</strong>
+              <p class="cc-rd-fine">Tap the star on any building, resource or parking lot. It shows up here.</p>
+              <a class="cc-button cc-button--small" href="{% url 'map' %}">Open Explore</a>
+            </li>
+          </ul>
+        </div>
+
+        <aside class="cc-rd-card cc-rd-card--flush cc-rd-map-card" aria-labelledby="cc-saved-map-heading">
+          <div id="cc-saved-map" class="cc-rd-map" hidden></div>
+          {{ map_points|json_script:"cc-saved-map-data" }}
+          <div class="cc-rd-map-text">
+            <h2 id="cc-saved-map-heading">Your saved places on the map</h2>
+            <p class="cc-rd-fine">Tap a pin to open the place.</p>
+          </div>
+        </aside>
+      </div>
     {% else %}
-      <p class="cc-muted">No saved buildings.</p>
+      <div class="cc-rd-empty" style="max-width: 26rem">
+        <svg class="cc-rd-i cc-rd-i--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>
+        <h2>Nothing saved yet</h2>
+        <p class="cc-rd-fine">Tap the star on any building, resource or parking lot. It shows up here.</p>
+        <a class="cc-button cc-button--small" href="{% url 'map' %}">Open Explore</a>
+      </div>
     {% endif %}
-    <h2>Resources</h2>
-    {% if resources %}
-      <ul class="cc-rows">
-        {% for resource in resources %}
-          <li>
-            <a href="{% url 'resource_detail' resource.pk %}">{{ resource.name }}</a>
-            <form method="post" action="{% url 'favorite_toggle' %}" class="cc-inline-form">
-              {% csrf_token %}
-              <input type="hidden" name="target_type" value="resource">
-              <input type="hidden" name="target_id" value="{{ resource.pk }}">
-              <input type="hidden" name="next" value="{{ request.path }}">
-              <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
-            </form>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="cc-muted">No saved resources.</p>
-    {% endif %}
-    <div class="cc-actions"><a class="cc-button" href="{% url 'map' %}">Open the campus map</a></div>
   {% else %}
+    <h1>Saved</h1>
     <p class="cc-sub">Sign in to see the places you've saved.</p>
     <div class="cc-actions"><a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a></div>
   {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_body %}
+  {% if map_points %}
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{% static 'resources/saved-map.js' %}" defer></script>
+  {% endif %}
 {% endblock %}
