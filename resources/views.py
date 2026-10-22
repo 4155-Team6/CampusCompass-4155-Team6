@@ -33,6 +33,7 @@ from .announcements import (
     user_can_post_announcements,
     visible_announcements_for,
 )
+from .club_pages import club_page_extras
 from .clubs import (
     accept_nomination,
     add_member,
@@ -518,6 +519,8 @@ def club_detail(request, club_id):
             "announcement_form": (
                 ClubAnnouncementForm() if user_can_post_announcements(request.user, club) else None
             ),
+            # Group B's tabs, header and sidebar (Phase 18 task 8); read-only.
+            **club_page_extras(request.user, club),
         },
     )
 

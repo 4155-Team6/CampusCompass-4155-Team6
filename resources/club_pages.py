@@ -14,6 +14,9 @@ membership views. The pages here only read rows and never accept a POST
 - ``club_leave_confirm``: a confirm step whose form posts to Group D's
   ``club_leave``.
 
+``club_page_extras`` (Phase 18 task 8) is the read-only data the redesigned
+club page needs beyond Group D's context; D's ``club_detail`` merges it in.
+
 Which clubs students may see is Group D's rule, so every query here starts
 from ``Club.objects.visible()``, and who may see member data is decided by
 Group D's ``user_has_club_permission``.
@@ -27,13 +30,19 @@ from django.core.paginator import Paginator
 from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_safe
 
+from .announcements import user_can_post_announcements, visible_announcements_for
 from .club_discovery import featured_clubs
-from .clubs import user_has_club_permission
-from .models import Club, ClubMembership, EventRegistration
+from .clubs import user_can_post_events, user_has_club_permission
+from .events import past_events_for, visible_events_for
+from .models import Club, ClubMembership, Event, EventRegistration, NotificationState
 
 CLUBS_PER_PAGE = 12
+OVERVIEW_EVENTS_SHOWN = 3
+PAST_EVENTS_SHOWN = 5
+SIDEBAR_MEMBERS_SHOWN = 3
 
 _ACTIVE_MEMBERS = Count("memberships", filter=Q(memberships__status=ClubMembership.Status.ACTIVE))
 
@@ -117,6 +126,160 @@ def _featured_cards():
         }
         for item in featured
     ]
+
+
+def _event_action(event, registered, waitlisted, mine, now):
+    """What the club page offers beside an event row (Phase 18 task 8).
+
+    One of ``cancelled`` and ``past`` (no button), ``registered`` or
+    ``waitlisted`` (the viewer already holds a place), ``register``,
+    ``waitlist`` (full, waitlist has room) or ``full`` (no button). The
+    signed-out case is the template's: it shows a sign-in link instead.
+    ``register_for_event`` still decides on POST; this only picks the label.
+    """
+    if event.status == Event.Status.CANCELLED:
+        return "cancelled"
+    if event.end_time < now or event.status != Event.Status.ACTIVE:
+        return "past"
+    if mine is not None and mine.status in (
+        EventRegistration.Status.REGISTERED,
+        EventRegistration.Status.WAITLISTED,
+    ):
+        return mine.status
+    if event.capacity is None or registered < event.capacity:
+        return "register"
+    return "waitlist" if waitlisted < event.waitlist_cap else "full"
+
+
+def _event_rows(user, events, now):
+    """Each event with its place, spots line, the viewer's own registration and
+    the button to show. Three queries however many events: the events, one
+    grouped count of registered and waitlisted, and the viewer's own rows."""
+    events = list(events)
+    ids = [event.pk for event in events]
+    counts = {}
+    for event_id, status, total in (
+        EventRegistration.objects.filter(
+            event_id__in=ids,
+            status__in=[EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED],
+        )
+        .values_list("event_id", "status")
+        .annotate(total=Count("id"))
+    ):
+        counts[event_id, status] = total
+    mine = (
+        {r.event_id: r for r in EventRegistration.objects.filter(user=user, event_id__in=ids)}
+        if user.is_authenticated
+        else {}
+    )
+    rows = []
+    for event in events:
+        registered = counts.get((event.pk, EventRegistration.Status.REGISTERED), 0)
+        waitlisted = counts.get((event.pk, EventRegistration.Status.WAITLISTED), 0)
+        rows.append(
+            {
+                "event": event,
+                "place": _event_place(event),
+                "spots": _spots_text(event, registered),
+                "mine": mine.get(event.pk),
+                "action": _event_action(event, registered, waitlisted, mine.get(event.pk), now),
+            }
+        )
+    return rows
+
+
+def _unread_announcement_count(user, club, announcements):
+    """Announcements an active member has not seen yet: the same rule as the
+    bell (newer than ``NotificationState.notifications_seen_at``, every one when
+    never opened), since posting one is what notifies them. Their own posts
+    never count. Non-members get no notification, so no badge."""
+    if (
+        not user.is_authenticated
+        or not ClubMembership.objects.filter(
+            user=user, club=club, status=ClubMembership.Status.ACTIVE
+        ).exists()
+    ):
+        return 0
+    seen_at = (
+        NotificationState.objects.filter(user=user)
+        .values_list("notifications_seen_at", flat=True)
+        .first()
+    )
+    unread = announcements.exclude(author=user)
+    if seen_at:
+        unread = unread.filter(created_at__gt=seen_at)
+    return unread.count()
+
+
+def club_page_extras(user, club, now=None):
+    """What the club page (Phase 18 task 8) shows beyond Group D's context.
+
+    Group D's ``club_detail`` merges this into its own context, so membership
+    rules and the Manage forms stay D's. Adds the header's member count, the
+    Overview and Events tabs' rows (only events this viewer may see, through
+    ``visible_events_for``), the pinned announcement, the Announcements badge,
+    the sidebar's member preview (active members only, the same rule as the
+    roster) and whether the Manage tab shows.
+    """
+    now = now or timezone.now()
+    upcoming = _event_rows(
+        user,
+        visible_events_for(user)
+        .filter(
+            club=club,
+            end_time__gte=now,
+            status__in=[Event.Status.ACTIVE, Event.Status.CANCELLED],
+        )
+        .select_related("resource")
+        .order_by("start_time", "id"),
+        now,
+    )
+    past = _event_rows(
+        user,
+        past_events_for(user, now=now, include_cancelled=True)
+        .filter(club=club)
+        .select_related("resource")
+        .order_by("-start_time", "-id")[:PAST_EVENTS_SHOWN],
+        now,
+    )
+    active_upcoming = [row for row in upcoming if row["action"] != "cancelled"]
+    announcements = visible_announcements_for(club, user)
+    is_member = (
+        user.is_authenticated
+        and ClubMembership.objects.filter(
+            user=user, club=club, status=ClubMembership.Status.ACTIVE
+        ).exists()
+    )
+    member_count = club.memberships.filter(status=ClubMembership.Status.ACTIVE).count()
+    preview = (
+        list(
+            club.memberships.filter(status=ClubMembership.Status.ACTIVE)
+            .select_related("user", "role")
+            .order_by(*_MEMBER_ORDER)[:SIDEBAR_MEMBERS_SHOWN]
+        )
+        if is_member
+        else []
+    )
+    can_post = user_can_post_events(user, club)
+    return {
+        "member_count": member_count,
+        "upcoming_rows": upcoming,
+        "overview_rows": active_upcoming[:OVERVIEW_EVENTS_SHOWN],
+        "upcoming_count": len(active_upcoming),
+        "past_rows": past,
+        "pinned_announcement": announcements.filter(pinned=True).first(),
+        "unread_announcements": _unread_announcement_count(user, club, announcements),
+        "is_active_member": is_member,
+        "member_preview": preview,
+        "members_not_shown": max(member_count - len(preview), 0),
+        "can_post_events": can_post,
+        "show_manage": (
+            can_post
+            or user_can_post_announcements(user, club)
+            or user_has_club_permission(user, club, "can_approve_members")
+            or user_has_club_permission(user, club, "can_manage_members")
+        ),
+    }
 
 
 def _category_tiles():
