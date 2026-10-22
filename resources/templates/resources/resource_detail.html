@@ -4,7 +4,9 @@
   Resource page (Phase 5A/5B, Group B; resources.student_views.resource_detail).
   A resource with no building is a normal standalone spot, not missing data.
   Shows the free-text hours only: the structured open/close times feed the
-  Near Me ranking and are never shown to students.
+  Near Me ranking and are never shown to students. A resource inside a
+  building shows that building's door access (Phase 13 task 5,
+  _access_status.html); a standalone resource has none.
   The tip form and "Active tips" list are shared with the building page
   (_tip_form.html, _tip_list.html; Phase 10 task 7). Tips are anonymous
   (owner decision).
@@ -34,6 +36,8 @@
     {% if resource.hours %}<p><strong>Hours:</strong> {{ resource.hours }}</p>{% endif %}
     {% if resource.description %}<p>{{ resource.description }}</p>{% endif %}
   </div>
+
+  {% include "resources/_access_status.html" %}
 
   <section class="cc-tips" aria-labelledby="tip-heading">
     <h2 id="tip-heading">Leave a tip</h2>
