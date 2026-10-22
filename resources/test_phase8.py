@@ -14,6 +14,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.urls import reverse
+from django.utils import timezone
 
 from resources.favorites import most_favorited
 from resources.models import Building, Favorite, ParkingFacility, Resource
@@ -101,12 +102,27 @@ def test_step_all_facilities_only_touches_tracked_facilities():
     tracked = _parking(name="Tracked", total_spaces=100, occupied_spaces=0)
     untracked = _parking(name="Untracked", total_spaces=None, occupied_spaces=0)
 
-    step_all_facilities()
+    # Fixed midday: the curve is at 0.90 +/- 0.05, so a lot starting empty always moves (to
+    # 25-28 of 100) whatever the jitter draws. Under the real clock this failed about 1 run in 6
+    # between ~23:15 and 06:00, when the target is near 0.05 and the first step can round to 0.
+    step_all_facilities(now=timezone.now().replace(hour=12, minute=0))
 
     tracked.refresh_from_db()
     untracked.refresh_from_db()
-    assert tracked.occupied_spaces != 0  # moved toward whatever hour "now" is, barring exact luck
+    assert tracked.occupied_spaces != 0  # moved toward the midday target
     assert untracked.occupied_spaces == 0  # never touched
+
+
+def test_a_first_step_overnight_can_round_to_zero():
+    """Why the test above pins the hour: near the overnight floor (0.05 +/- 0.05 of 100 spaces) a
+    first step is 0.3 * target, which rounds to 0 for targets under 1.67 spaces. Not a bug, just
+    the simulation's resolution, so it must not be asserted against the real clock."""
+
+    class Lowest:
+        def uniform(self, low, high):
+            return low  # the jitter's floor: target is 0% of the lot
+
+    assert step_occupancy(0, 100, hour=3, rng=Lowest()) == 0
 
 
 @pytest.mark.django_db

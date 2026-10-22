@@ -8,7 +8,7 @@ from decimal import Decimal
 from io import StringIO
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.urls import reverse
 
 from resources.access import access_now
@@ -369,7 +369,8 @@ def test_check_seed_drift_covers_the_access_sources_and_notes():
     Building.objects.filter(name="Atkins").update(facility_hours_note="Admin changed this")
     Building.objects.filter(name="Barnard").update(access_schedule_status="own_page")
     drifted = StringIO()
-    call_command("check_seed_drift", stdout=drifted)
+    with pytest.raises(CommandError):  # drift exits non-zero (Phase 18 task 11)
+        call_command("check_seed_drift", stdout=drifted)
     text = drifted.getvalue()
     assert "Building 'Atkins' — facility_hours_note" in text
     assert "Building 'Barnard' — access_schedule_status" in text
