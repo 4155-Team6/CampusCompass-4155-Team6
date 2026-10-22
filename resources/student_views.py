@@ -62,6 +62,7 @@ from .models import (
     NotificationState,
     Resource,
     Tip,
+    TipVote,
 )
 from .notifications import category_of, raw_types_for, update_counts, updates_for
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
@@ -379,21 +380,44 @@ def submit_building_tip(request, pk):
     return _render_building(request, building, form)
 
 
+def _tip_vote_state(tip):
+    """The tip's current counts and status, for the JSON reply to a vote."""
+    tip.refresh_from_db()
+    votes = TipVote.objects.filter(tip=tip)
+    return {
+        "confirm_count": votes.filter(kind=TipVote.Kind.CONFIRM).count(),
+        "resolved_count": votes.filter(kind=TipVote.Kind.RESOLVED).count(),
+        "status": tip.status,
+    }
+
+
 @login_required
 @require_POST
 def tip_vote(request, pk):
-    """Confirm or Resolved on one tip, from either detail page's tip list.
+    """Confirm or Resolved on one tip, from either detail page's tip list or the map panel.
 
-    Group A's ``cast_vote`` does the work (one vote per user, the
-    resolution rule, the confirm extension); this only reports its
-    rejections (already resolved, expired) as an error message and goes
-    back to the page the vote came from.
+    Group A's ``cast_vote`` does the work (one vote per user, the resolution rule, the confirm
+    extension); this only reports its rejections (already resolved, expired). A normal form post
+    gets the rejection as an error message and goes back to the page the vote came from. The map
+    panel's fetch sends ``Accept: application/json`` (the ``favorite_toggle`` pattern) and gets
+    ``{"ok": true, "confirm_count", "resolved_count", "status", "my_vote"}``, or
+    ``{"ok": false, "error", ...}`` with status 400 for a rejected vote, instead of a redirect.
     """
     tip = get_object_or_404(Tip, pk=pk)
+    wants_json = "application/json" in request.headers.get("Accept", "")
+    kind = request.POST.get("kind", "")
     try:
-        cast_vote(user=request.user, tip=tip, kind=request.POST.get("kind", ""))
+        cast_vote(user=request.user, tip=tip, kind=kind)
     except ValidationError as error:
+        if wants_json:
+            return JsonResponse(
+                {"ok": False, "error": " ".join(error.messages), **_tip_vote_state(tip)},
+                status=400,
+            )
         messages.error(request, " ".join(error.messages))
+    else:
+        if wants_json:
+            return JsonResponse({"ok": True, **_tip_vote_state(tip), "my_vote": kind})
 
     next_url = request.POST.get("next", "")
     if url_has_allowed_host_and_scheme(
