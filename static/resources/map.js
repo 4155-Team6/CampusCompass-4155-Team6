@@ -1162,6 +1162,12 @@
         count.remove();
       }
     }
+    // Buttons stay disabled from the click until the reply and for a short lockout after it, so a
+    // double click sends one vote and cannot undo itself (its second click would land on the
+    // now-highlighted arrow, which clears the vote).
+    var LOCKOUT_MS = 600;
+    var unlock = null;
+    var sending = false;
     function setBusy(busy) {
       TIP_VOTES.forEach(function (v) { buttons[v.kind].disabled = busy; });
     }
@@ -1173,9 +1179,12 @@
       var button = el("button", { type: "button", className: "cc-vote-btn", "aria-pressed": "false" }, [iconNode(v.icon)]);
       buttons[v.kind] = button;
       button.addEventListener("click", function () {
-        if (button.disabled) return;
+        if (button.disabled || sending) return;
+        sending = true;
         setBusy(true);
         show("");
+        // Your own highlighted arrow removes your vote ("clear"); the other one casts it.
+        var kind = tip.my_vote === v.kind ? "clear" : v.kind;
         fetch(data.tip_vote_url.replace("/0/", "/" + tip.id + "/"), {
           method: "POST",
           headers: {
@@ -1183,7 +1192,7 @@
             Accept: "application/json",
             "Content-Type": "application/x-www-form-urlencoded",
           },
-          body: "kind=" + v.kind,
+          body: "kind=" + kind,
         })
           .then(function (response) {
             var type = response.headers.get("Content-Type") || "";
@@ -1211,7 +1220,9 @@
             show("Your vote was not saved. Check your connection, or sign in again, then try once more.");
           })
           .finally(function () {
-            setBusy(false);
+            sending = false;
+            clearTimeout(unlock);
+            unlock = setTimeout(function () { setBusy(false); }, LOCKOUT_MS);
           });
       });
       group.appendChild(button);

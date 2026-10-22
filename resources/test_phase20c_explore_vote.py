@@ -201,7 +201,7 @@ def test_map_js_draws_the_arrows_with_labels_and_the_json_call():
     assert 'label: "Still true"' in code and 'label: "No longer true"' in code
     assert '"aria-label"' in code and "aria-pressed" in code
     assert 'Accept: "application/json"' in code and "data.tip_vote_url" in code
-    assert 'body: "kind=" + v.kind' in code
+    assert 'body: "kind=" + kind' in code and 'tip.my_vote === v.kind ? "clear" : v.kind' in code
     # Signed out: links to log in that return to this page.
     assert 'data.login_url + "?next=" + next' in code
     # A resolved tip leaves the panel; a refusal shows inline.

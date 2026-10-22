@@ -120,8 +120,8 @@ def test_your_own_vote_is_the_filled_arrow(client, both_pages, place, tip, which
     TipVote.objects.create(user=me, tip=target, kind="resolved")
     client.force_login(me)
     html = votes_block(client.get(both_pages[which]).content.decode())
-    up = re.search(r'<button[^>]*value="confirm"[^>]*>', html).group(0)
-    down = re.search(r'<button[^>]*value="resolved"[^>]*>', html).group(0)
+    up = re.search(r"<button[^>]*cc-vote-btn--up[^>]*>", html).group(0)
+    down = re.search(r"<button[^>]*cc-vote-btn--down[^>]*>", html).group(0)
     assert "cc-vote-btn--mine" in down and 'aria-pressed="true"' in down
     assert "cc-vote-btn--mine" not in up and 'aria-pressed="false"' in up
     css = (ROOT / "static" / "css" / "site.css").read_text("utf-8")
