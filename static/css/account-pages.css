@@ -1029,3 +1029,338 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+/* ---- Study groups: session cards beside a "Your sessions" panel ---- */
+
+.cc-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cc-btn--danger {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.cc-btn--danger:hover {
+  background: var(--warn-bg);
+}
+
+.cc-study-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.cc-study-filters .cc-field-q {
+  grid-column: span 2;
+}
+
+.cc-study-filters label:not(.cc-check) {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--ink-3);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.cc-study-filters input[type="search"],
+.cc-study-filters input[type="text"],
+.cc-study-filters select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.cc-study-filters input:focus-visible,
+.cc-study-filters select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cc-study-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.cc-study-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .cc-study-layout {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    align-items: start;
+  }
+}
+
+.cc-study-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-ses {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.cc-ses:hover {
+  border-color: var(--accent);
+}
+
+.cc-ses--off {
+  opacity: 0.7;
+}
+
+.cc-ses-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cc-course {
+  display: inline-flex;
+  padding: 0.15rem 0.65rem;
+  border: 1px solid var(--quiet-line);
+  border-radius: 8px;
+  background: var(--quiet-bg);
+  color: var(--quiet);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.cc-ses-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cc-ses-host {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cc-ses-host p {
+  margin: 0;
+}
+
+.cc-avatar--small {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-width: 1px;
+  font-size: 0.72rem;
+}
+
+.cc-ses-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: auto;
+}
+
+.cc-seats-wrap {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.cc-seats-wrap p {
+  margin: 0;
+}
+
+.cc-seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cc-seats i {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.cc-seats i.f {
+  background: var(--accent);
+}
+
+/* The action sits above the stretched title link, so it stays its own target. */
+.cc-ses-action {
+  position: relative;
+  z-index: 1;
+}
+
+.cc-ses-action form {
+  margin: 0;
+}
+
+.cc-ses-note {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink-3);
+  font-weight: 650;
+}
+
+.cc-study-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.cc-side-card {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
+
+.cc-side-card .cc-lbl {
+  margin: 0 0 0.5rem;
+  color: var(--ink-3);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cc-side-card p {
+  margin: 0.25rem 0;
+}
+
+.cc-your {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-your li {
+  display: flex;
+  flex-direction: column;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.cc-your li:first-child {
+  border-top: 0;
+}
+
+.cc-your li > a:first-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 650;
+}
+
+.cc-ses .cc-card-link::after {
+  border-radius: 0.9rem;
+}
+
+.cc-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.cc-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+@media (max-width: 759px) {
+  .cc-study-filters .cc-field-q {
+    grid-column: auto;
+  }
+}
+
+/* ---- Profile: My clubs rows (Phase 19g) ---- */
+
+.cc-clubrows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-clubrow {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.cc-clubrow:first-child {
+  border-top: 0;
+}
+
+.cc-clubrow-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cc-clubrow-body > a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cc-clubrow-body .cc-muted {
+  font-size: 0.85rem;
+}
+
+.cc-manage-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.cc-clubrow-body > a:focus-visible,
+.cc-manage-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

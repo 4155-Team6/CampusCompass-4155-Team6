@@ -207,7 +207,7 @@ def study_sessions_for(
     has room. ``hosted_by_friends`` keeps only sessions whose host is an
     accepted friend of the viewer.
     """
-    sessions = visible_events_for(user).filter(club__isnull=True)
+    sessions = visible_events_for(user).filter(club__isnull=True).select_related("created_by")
     if hosted_by_friends:
         if user is None or not getattr(user, "is_authenticated", False):
             sessions = sessions.none()
@@ -258,6 +258,47 @@ def overlapping_registrations(user, event: Event):
     )
 
 
+def seat_outcome(capacity, waitlist_cap, registered_count, waitlisted_count) -> str:
+    """What a new registration gets: "registered" while a seat is free (or there is no capacity),
+    "waitlisted" once capacity is reached and the waitlist has room, else "full". The one place
+    this rule lives: ``register_for_event`` decides with it, and so do the Join / Waitlist / full
+    buttons on the Study page (``session_action``)."""
+    if capacity is None or registered_count < capacity:
+        return "registered"
+    if waitlisted_count >= waitlist_cap:
+        return "full"
+    return "waitlisted"
+
+
+def session_action(event, registration, registered_count, waitlisted_count, *, user_is_host, now):
+    """The one action a signed-in viewer gets on a session card, as ``(key, detail)``.
+
+    Keys: "closed" (cancelled or archived), "ended", "host", "leave" (registered), "leave_waitlist"
+    (``detail`` is their waitlist position), "invited", "removed" (an organizer removed them),
+    "join", "waitlist" (join the waitlist) and "full". It follows ``register_for_event``'s order
+    (status, then already ended, then the existing registration) and decides seats with
+    ``seat_outcome``, so a button is only shown when pressing it would work.
+    """
+    if event.status != Event.Status.ACTIVE:
+        return "closed", event.status
+    if event.end_time <= now:
+        return "ended", None
+    if user_is_host:
+        return "host", None
+    if registration is not None:
+        status, position = registration
+        if status == EventRegistration.Status.REGISTERED:
+            return "leave", None
+        if status == EventRegistration.Status.WAITLISTED:
+            return "leave_waitlist", position
+        if status == EventRegistration.Status.INVITED:
+            return "invited", None
+        if status == EventRegistration.Status.REMOVED_BY_OFFICER:
+            return "removed", None
+    outcome = seat_outcome(event.capacity, event.waitlist_cap, registered_count, waitlisted_count)
+    return {"registered": "join", "waitlisted": "waitlist", "full": "full"}[outcome], None
+
+
 def register_for_event(*, user, event: Event) -> EventRegistration:
     """Register for an event, moving straight to the waitlist once
     capacity is reached (task 3) and refusing once the waitlist is also
@@ -299,14 +340,19 @@ def register_for_event(*, user, event: Event) -> EventRegistration:
         registered_count = EventRegistration.objects.filter(
             event=event, status=EventRegistration.Status.REGISTERED
         ).count()
-        if event.capacity is None or registered_count < event.capacity:
-            status, waitlist_position = EventRegistration.Status.REGISTERED, None
-        else:
+        waitlisted_count = 0
+        if event.capacity is not None and registered_count >= event.capacity:
             waitlisted_count = EventRegistration.objects.filter(
                 event=event, status=EventRegistration.Status.WAITLISTED
             ).count()
-            if waitlisted_count >= event.waitlist_cap:
-                raise ValidationError(REGISTRATION_FULL)
+        outcome = seat_outcome(
+            event.capacity, event.waitlist_cap, registered_count, waitlisted_count
+        )
+        if outcome == "full":
+            raise ValidationError(REGISTRATION_FULL)
+        if outcome == "registered":
+            status, waitlist_position = EventRegistration.Status.REGISTERED, None
+        else:
             status = EventRegistration.Status.WAITLISTED
             waitlist_position = waitlisted_count + 1
 

@@ -59,7 +59,7 @@ def test_friends_is_a_link_on_the_study_groups_page_for_signed_in_students_only(
     assert 'href="/friends/"' not in signed_out
     client.force_login(student())
     signed_in = client.get(url).content.decode()
-    assert re.search(r'<a class="cc-link" href="/friends/">Friends</a>', signed_in)
+    assert re.search(r'<a class="cc-btn" href="/friends/">Friends</a>', signed_in)
     # and it is reachable: the page it links to loads
     assert client.get(reverse("friends")).status_code == 200
 
