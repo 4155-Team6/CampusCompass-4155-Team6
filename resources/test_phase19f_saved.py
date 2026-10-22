@@ -117,7 +117,7 @@ def test_an_account_with_nothing_saved_gets_an_empty_state_with_a_link_to_explor
     client.force_login(make_user())
     content = page(client)
     assert "Star more places" in content
-    assert f'href="{reverse("map")}">Open Explore</a>' in content
+    assert f'href="{reverse("map")}">Open Resources</a>' in content
     assert "cc-saved-card" not in content
     assert "cc-filters-row" not in content
 

@@ -44,19 +44,19 @@ def _nav(content):
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
 @pytest.mark.parametrize("url_name", ["landing", "map", "events", "saved", "profile"])
-def test_the_nav_says_explore_and_never_map(client, url_name):
+def test_the_nav_says_resources_and_never_map_or_explore(client, url_name):
     nav = _nav(client.get(reverse(url_name)).content.decode())
-    assert "<span>Explore</span>" in nav
-    assert not re.search(r">\s*Map\s*<", nav)
+    assert "<span>Resources</span>" in nav
+    assert not re.search(r">\s*(Map|Explore)\s*<", nav)  # Phase 20f: Explore became Resources
     # The route itself is unchanged, so installed PWAs and links keep working.
     assert f'href="{reverse("map")}"' in nav
 
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_the_explore_page_title(client):
+def test_the_resources_page_title(client):
     content = client.get(reverse("map")).content.decode()
-    assert "<title>Campus Compass — Explore</title>" in content
+    assert "<title>Campus Compass — Resources</title>" in content
 
 
 # --- Task 5: Near Me category filter, client-side ----------------------------

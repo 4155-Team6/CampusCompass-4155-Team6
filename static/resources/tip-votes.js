@@ -39,6 +39,7 @@
       var mine = tip.my_vote === pair[1];
       pair[0].classList.toggle("cc-vote-btn--mine", mine);
       pair[0].setAttribute("aria-pressed", mine ? "true" : "false");
+      pair[0].value = mine ? "clear" : pair[1]; // your own arrow now removes your vote
     });
   }
 
@@ -48,8 +49,17 @@
     if (!form || !window.fetch || !window.FormData) return;
     var buttons = form.querySelectorAll(".cc-vote-btn");
 
+    // Buttons stay disabled from the click until the reply, and for a short lockout after it, so
+    // a double click can never send a second vote or undo the first (its second click would land
+    // on the now-highlighted arrow, which clears the vote).
+    var LOCKOUT_MS = 600;
+    var unlock = null;
     function busy(on) {
       buttons.forEach(function (b) { b.disabled = on; });
+    }
+    function lockThenFree() {
+      clearTimeout(unlock);
+      unlock = setTimeout(function () { busy(false); }, LOCKOUT_MS);
     }
     function show(text) {
       message.textContent = text;
@@ -66,8 +76,11 @@
       var submitter = event.submitter;
       if (!submitter || !submitter.value) return;
       event.preventDefault();
+      if (submitter.disabled || form.dataset.sending) return; // one vote per click
+      form.dataset.sending = "1";
       busy(true);
       show("");
+      // The button's own value: a highlighted arrow carries "clear" (remove my vote).
       var body = new URLSearchParams(new FormData(form));
       body.set("kind", submitter.value);
       fetch(form.action, {
@@ -86,7 +99,9 @@
           return response.json();
         })
         .then(function (result) {
-          if (typeof result.confirm_count === "number") paint(control, Object.assign({}, result, { my_vote: result.ok ? submitter.value : null }));
+          if (typeof result.confirm_count === "number") {
+            paint(control, Object.assign({}, result, { my_vote: result.ok ? result.my_vote : null }));
+          }
           if (!result.ok) {
             show(result.error || "That vote could not be saved.");
             return;
@@ -101,7 +116,8 @@
           plain(submitter);
         })
         .finally(function () {
-          busy(false);
+          delete form.dataset.sending;
+          lockThenFree();
         });
     });
   }

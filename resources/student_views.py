@@ -69,7 +69,7 @@ from .rate_limit import SUBMISSION_CAP, collect_submission_times
 from .resource_page import build_resource_page
 from .student_forms import TipForm
 from .tip_display import SAVED_TIPS_SHOWN, TIPS_SHOWN, tips_for_page, tips_on_saved_places
-from .tips import cast_vote, create_tip
+from .tips import CLEAR_VOTE, cast_vote, create_tip
 
 NOTIFICATION_PAGE_SIZE = 20
 # How many upcoming registered events the Profile page lists before "See all".
@@ -421,7 +421,8 @@ def tip_vote(request, pk):
         messages.error(request, " ".join(error.messages))
     else:
         if wants_json:
-            return JsonResponse({"ok": True, **_tip_vote_state(tip), "my_vote": kind})
+            my_vote = None if kind == CLEAR_VOTE else kind
+            return JsonResponse({"ok": True, **_tip_vote_state(tip), "my_vote": my_vote})
 
     next_url = request.POST.get("next", "")
     if url_has_allowed_host_and_scheme(

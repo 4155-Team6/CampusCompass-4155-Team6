@@ -31,7 +31,7 @@
 <section class="cc-page cc-resource cc-building">
   <nav class="cc-crumbs" aria-label="Breadcrumb">
     <ol>
-      <li><a href="{% url 'map' %}">Explore</a></li>
+      <li><a href="{% url 'map' %}">Resources</a></li>
       <li>{{ building.name }}</li>
     </ol>
   </nav>
@@ -149,7 +149,7 @@
               {% if door_access.next_change_at %}<span class="cc-muted">until {{ door_access.next_change_at|time:"g:i A" }}</span>{% endif %}
               {% if door_access.changes_soon %}<span class="cc-muted">Changes soon</span>{% endif %}
             </p>
-            <p class="cc-muted cc-fine">Door access, not service hours.</p>
+            <p class="cc-muted cc-fine">{% if door_access.kind == "service" %}The facility's own hours, not door access.{% else %}Door access, not service hours.{% endif %}</p>
           {% endif %}
         </section>
       {% endif %}

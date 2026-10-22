@@ -335,12 +335,13 @@ FACILITY_HOURS = [
     {
         "seed_name": "Belk Gymnasium",
         "status": "own_page",
-        "note": "Mon-Fri 7-11 AM; Sat 9 AM-9 PM; Sun 12-11 PM; "
-        "weight room and aquatics have separate schedules",
+        "note": "Weight room Mon-Fri 4-8 PM, closed Sat-Sun. Courts Mon-Thu 4-10 PM, "
+        "Fri 4-8 PM; Sat-Sun reservation only. Reservation only during breaks. "
+        "Aquatics has its own schedule",
         "source_url": "https://urec.charlotte.edu/",
-        "verify": "Incomplete by design (separate schedules). Differs from the older "
-        "Building.hours text (weight room Mon-Fri 4-8 PM). No source URL was given; "
-        "the UREC home page is used.",
+        "verify": "Weight room hours match Building.hours and the typical hours (4-8 PM); the "
+        "earlier note (Mon-Fri 7-11 AM, weekends 9 AM-9 PM) was the UREC main building's hours, "
+        "not Belk's. Aquatics is not listed. No source URL was given; the UREC home page is used.",
     },
     {
         "seed_name": "Barnhardt Student Activity Center",

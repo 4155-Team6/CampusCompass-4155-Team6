@@ -6,15 +6,17 @@
   Explore panel's. Your own vote is the filled arrow (cc-vote-btn--mine, aria-pressed). Signed
   out there are counts and no buttons. Expects ``tip`` (with confirm_count, resolved_count and,
   signed in, my_vote).
+  Pressing your own highlighted arrow posts kind=clear, which removes your vote (the arrow
+  un-highlights): a toggle button, so aria-pressed says which state it is in.
 {% endcomment %}
 {% if request.user.is_authenticated %}
   <div class="cc-votes" data-tip-votes>
     <form method="post" action="{% url 'tip_vote' tip.pk %}" class="cc-votes-form">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
-      <button type="submit" name="kind" value="confirm" class="cc-vote-btn cc-vote-btn--up{% if tip.my_vote == 'confirm' %} cc-vote-btn--mine{% endif %}" aria-pressed="{% if tip.my_vote == 'confirm' %}true{% else %}false{% endif %}" aria-label="Still true ({{ tip.confirm_count }} confirmed)" title="Still true ({{ tip.confirm_count }} confirmed)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+      <button type="submit" name="kind" value="{% if tip.my_vote == 'confirm' %}clear{% else %}confirm{% endif %}" class="cc-vote-btn cc-vote-btn--up{% if tip.my_vote == 'confirm' %} cc-vote-btn--mine{% endif %}" aria-pressed="{% if tip.my_vote == 'confirm' %}true{% else %}false{% endif %}" aria-label="Still true ({{ tip.confirm_count }} confirmed)" title="Still true ({{ tip.confirm_count }} confirmed)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
       <span class="cc-vote-count" data-confirm-count aria-hidden="true">{{ tip.confirm_count }}</span>
-      <button type="submit" name="kind" value="resolved" class="cc-vote-btn cc-vote-btn--down{% if tip.my_vote == 'resolved' %} cc-vote-btn--mine{% endif %}" aria-pressed="{% if tip.my_vote == 'resolved' %}true{% else %}false{% endif %}" aria-label="No longer true ({{ tip.resolved_count }} marked resolved)" title="No longer true ({{ tip.resolved_count }} marked resolved)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>{% if tip.resolved_count %}<span data-resolved-count aria-hidden="true">{{ tip.resolved_count }}</span>{% endif %}</button>
+      <button type="submit" name="kind" value="{% if tip.my_vote == 'resolved' %}clear{% else %}resolved{% endif %}" class="cc-vote-btn cc-vote-btn--down{% if tip.my_vote == 'resolved' %} cc-vote-btn--mine{% endif %}" aria-pressed="{% if tip.my_vote == 'resolved' %}true{% else %}false{% endif %}" aria-label="No longer true ({{ tip.resolved_count }} marked resolved)" title="No longer true ({{ tip.resolved_count }} marked resolved)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>{% if tip.resolved_count %}<span data-resolved-count aria-hidden="true">{{ tip.resolved_count }}</span>{% endif %}</button>
     </form>
     <span class="cc-vote-error" role="alert" hidden></span>
   </div>

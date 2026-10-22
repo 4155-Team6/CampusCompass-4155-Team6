@@ -18,6 +18,7 @@ from django.utils import dateformat, timezone
 
 from .access import access_now
 from .models import BuildingAccessWindow, Tip
+from .service_status import service_status
 
 TABS = ("overview", "hours", "events", "reports")
 DEFAULT_TAB = "overview"
@@ -75,12 +76,33 @@ def building_access(building, now):
     never "Hours". Clock times appear only from published windows (``windows``,
     ``next_change_at``); ``context`` and ``note`` carry the holiday / break / window note.
     """
+    service = service_status(building, now)
+    if service is not None:
+        # No published door schedule: the facility's own hours, never the word "Restricted".
+        return {
+            "kind": "service",
+            "heading": "Hours",
+            "level": None,
+            "label": service["label"],
+            "tone": service["tone"],
+            "windows": [
+                {"label": "Open", "start": start, "end": end, "note": ""}
+                for start, end in service["windows"]
+            ],
+            "next_change_at": None,
+            "changes_soon": False,
+            "schedule_status": building.get_access_schedule_status_display(),
+            "context": "From the facility's own hours, not a door-access schedule.",
+            "note": "",
+        }
     status = access_now(building, now)
     level_label = BuildingAccessWindow.AccessLevel(status.level).label if status.level else None
     # With no published windows, access falls back to the building's typical open and
     # close times, which are never shown to students: keep the level, drop every time.
     show_times = status.basis != "typical_hours"
     return {
+        "kind": "door",
+        "heading": "Access",
         "level": status.level,
         "label": level_label,
         "tone": TONE_BY_ACCESS.get(status.level, "mute"),

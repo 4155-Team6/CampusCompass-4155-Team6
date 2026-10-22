@@ -158,10 +158,19 @@ def create_tip(
     )
 
 
-def cast_vote(*, user, tip: Tip, kind: str) -> TipVote:
+CLEAR_VOTE = "clear"  # not a stored kind: it removes the user's vote (Phase 20f)
+
+
+def cast_vote(*, user, tip: Tip, kind: str) -> TipVote | None:
     """Record or replace this user's vote on ``tip``. A second vote from
     the same user replaces the row (the unique ``(user, tip)`` constraint
-    allows no other outcome) — never two rows.
+    allows no other outcome) — never two rows. ``kind="clear"`` removes the user's vote (the
+    "click your own highlighted arrow" action) and returns None.
+
+    A user's confirm extends the expiry once, however many times it is sent: only a vote that
+    *becomes* a confirm extends it (a repeat confirm, a double submit, is a no-op), and a vote that
+    stops being a confirm (switched to resolved, or cleared) takes that extension back. So
+    switching, clearing and re-voting never adds more than one extension per user.
 
     Raises ``ValidationError`` for an unknown ``kind``, or for voting
     (confirm or resolved, by anyone including the author) on a tip that's
@@ -174,7 +183,7 @@ def cast_vote(*, user, tip: Tip, kind: str) -> TipVote:
     at capacity: two users' ``resolved`` votes landing at the same moment
     must not both read "9 others" and both miss closing the tip at 10.
     """
-    if kind not in _VALID_VOTE_KINDS:
+    if kind not in _VALID_VOTE_KINDS and kind != CLEAR_VOTE:
         raise ValidationError(UNKNOWN_VOTE_KIND)
     with transaction.atomic():
         tip = Tip.objects.select_for_update().get(pk=tip.pk)
@@ -182,12 +191,21 @@ def cast_vote(*, user, tip: Tip, kind: str) -> TipVote:
             raise ValidationError(TIP_ALREADY_RESOLVED)
         if is_expired(tip):
             raise ValidationError(TIP_EXPIRED)
+        previous = TipVote.objects.filter(user=user, tip=tip).values_list("kind", flat=True).first()
+        if kind == CLEAR_VOTE:
+            TipVote.objects.filter(user=user, tip=tip).delete()
+            if previous == TipVote.Kind.CONFIRM:
+                _withdraw_extension(tip)
+            return None
         vote, _created = TipVote.objects.update_or_create(
             user=user, tip=tip, defaults={"kind": kind}
         )
         if kind == TipVote.Kind.CONFIRM:
-            _extend_expiry(tip)
+            if previous != TipVote.Kind.CONFIRM:
+                _extend_expiry(tip)
         else:
+            if previous == TipVote.Kind.CONFIRM:
+                _withdraw_extension(tip)
             _apply_resolution(tip, user)
         return vote
 
@@ -225,6 +243,18 @@ def _extend_expiry(tip: Tip) -> None:
         return
     base = tip.expires_at or timezone.now()
     tip.expires_at = base + extension
+    tip.save(update_fields=["expires_at"])
+
+
+def _withdraw_extension(tip: Tip) -> None:
+    """Take back the extension a confirm added, when that confirm is switched or cleared, so one
+    user can never leave more than one extension on a tip. A type with no expiry has none to take
+    back. The tip was still active when the vote was cast; if it would now be expired, it simply
+    expires: without that confirm it would have by now."""
+    extension = TIP_CONFIRM_EXTENSION.get(tip.tip_type)
+    if extension is None or tip.expires_at is None:
+        return
+    tip.expires_at = tip.expires_at - extension
     tip.save(update_fields=["expires_at"])
 
 

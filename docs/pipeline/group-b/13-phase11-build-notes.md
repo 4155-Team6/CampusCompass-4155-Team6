@@ -9,7 +9,7 @@ small merge conflicts at the end of `site.css` (each adds the
 
 | Task | State |
 |---|---|
-| 1. Rename "Map" to "Explore" | Done: nav tab label and page title. The route (`/map/`, url name `map`) is unchanged so links and installed PWAs keep working. The PWA manifest has no shortcuts, so there was nothing to rename there. |
+| 1. Rename "Map" to "Explore" (renamed again to "Resources" in Phase 20f) | Done: nav tab label and page title. The route (`/map/`, url name `map`) is unchanged so links and installed PWAs keep working. The PWA manifest has no shortcuts, so there was nothing to rename there. |
 | 2. Month grid, week view, compact list; list default on narrow screens | Views done. **Study sessions and the club events / study sessions / all filter wait on Phase 14** (Group A's `group-a/phase14-study-sessions`, not merged; owner decision). |
 | 5. Near Me category filter client-side | Done. |
 | 6. Dark theme with a toggle that remembers the choice | Done. |

@@ -926,7 +926,18 @@
     return null;
   }
 
+  /** A building with no published door schedule carries `service` (Open now, Closed or
+   * Reservation only, from the facility's own hours); it replaces the door-access wording, which
+   * would call it "Restricted". Null for every other building. */
+  function serviceOf(kind, place) {
+    if (kind === "building") return place.service || null;
+    if (kind === "resource" && place.building) return place.building.service || null;
+    return null;
+  }
+
   function accessPill(kind, place) {
+    var service = serviceOf(kind, place);
+    if (service) return { label: service.label, tone: service.tone };
     var access = accessOf(kind, place);
     return (access && ACCESS_PILLS[access.level]) || UNKNOWN_PILL;
   }
@@ -945,6 +956,13 @@
    * never shown to students, only the access level they imply (site rule).
    */
   function accessLine(kind, place) {
+    var service = serviceOf(kind, place);
+    if (service) {
+      var spans = service.windows.map(function (w) {
+        return formatClock(w.start) + " to " + formatClock(w.end);
+      });
+      return spans.length ? "Today " + spans.join(", ") + " · " + service.label : service.label;
+    }
     var access = accessOf(kind, place);
     var fallback = (kind === "building" ? place.hours : place.hours || (place.building && place.building.hours)) || "";
     if (!access || !ACCESS_LABELS[access.level]) return fallback || "Access schedule not listed";
@@ -1144,6 +1162,12 @@
         count.remove();
       }
     }
+    // Buttons stay disabled from the click until the reply and for a short lockout after it, so a
+    // double click sends one vote and cannot undo itself (its second click would land on the
+    // now-highlighted arrow, which clears the vote).
+    var LOCKOUT_MS = 600;
+    var unlock = null;
+    var sending = false;
     function setBusy(busy) {
       TIP_VOTES.forEach(function (v) { buttons[v.kind].disabled = busy; });
     }
@@ -1155,9 +1179,12 @@
       var button = el("button", { type: "button", className: "cc-vote-btn", "aria-pressed": "false" }, [iconNode(v.icon)]);
       buttons[v.kind] = button;
       button.addEventListener("click", function () {
-        if (button.disabled) return;
+        if (button.disabled || sending) return;
+        sending = true;
         setBusy(true);
         show("");
+        // Your own highlighted arrow removes your vote ("clear"); the other one casts it.
+        var kind = tip.my_vote === v.kind ? "clear" : v.kind;
         fetch(data.tip_vote_url.replace("/0/", "/" + tip.id + "/"), {
           method: "POST",
           headers: {
@@ -1165,7 +1192,7 @@
             Accept: "application/json",
             "Content-Type": "application/x-www-form-urlencoded",
           },
-          body: "kind=" + v.kind,
+          body: "kind=" + kind,
         })
           .then(function (response) {
             var type = response.headers.get("Content-Type") || "";
@@ -1193,7 +1220,9 @@
             show("Your vote was not saved. Check your connection, or sign in again, then try once more.");
           })
           .finally(function () {
-            setBusy(false);
+            sending = false;
+            clearTimeout(unlock);
+            unlock = setTimeout(function () { setBusy(false); }, LOCKOUT_MS);
           });
       });
       group.appendChild(button);
@@ -1814,6 +1843,8 @@
 
   /** The status wording saved with each result: door access only, never open/close times. */
   function statusText(result) {
+    var building = result.building_id ? buildingsById[result.building_id] : null;
+    if (building && building.service) return building.service.label;
     return ACCESS_LABELS[result.access_level] || "Access not listed";
   }
 

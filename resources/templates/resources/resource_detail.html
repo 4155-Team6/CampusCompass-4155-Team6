@@ -32,7 +32,7 @@
 <section class="cc-page cc-resource">
   <nav class="cc-crumbs" aria-label="Breadcrumb">
     <ol>
-      <li><a href="{% url 'map' %}">Explore</a></li>
+      <li><a href="{% url 'map' %}">Resources</a></li>
       {% if resource.building %}<li><a href="{% url 'building_detail' resource.building.pk %}">{{ resource.building.name }}</a></li>{% endif %}
       <li>{{ resource.name }}</li>
     </ol>
@@ -119,7 +119,7 @@
               <dt>Hours</dt>
               <dd>{% if resource.hours %}{{ resource.hours|linebreaksbr }}{% else %}Not listed{% endif %}</dd>
               {% if door_access %}
-                <dt>Access</dt>
+                <dt>{{ door_access.heading|default:"Access" }}</dt>
                 <dd>
                   {% if door_access.label %}
                     <span class="cc-pill cc-pill--{{ door_access.tone }}">{{ door_access.label }}</span>
@@ -137,7 +137,7 @@
                 </dd>
               {% endif %}
             </dl>
-            {% if door_access %}<p class="cc-muted cc-fine">Access is when the building's doors are open to you, not when a service is staffed.</p>{% endif %}
+            {% if door_access %}<p class="cc-muted cc-fine">{% if door_access.kind == "service" %}These are the building's own hours, not a door-access schedule.{% else %}Access is when the building's doors are open to you, not when a service is staffed.{% endif %}</p>{% endif %}
 
           {% elif tab == "events" %}
             {% if upcoming_events %}
@@ -182,7 +182,7 @@
               <span class="cc-pill cc-pill--{{ door_access.tone }}">{{ door_access.label }}</span>
               {% if door_access.next_change_at %}<span class="cc-muted">until {{ door_access.next_change_at|time:"g:i A" }}</span>{% endif %}
             </p>
-            <p class="cc-muted cc-fine">Door access, which can differ from when a service is staffed.</p>
+            <p class="cc-muted cc-fine">{% if door_access.kind == "service" %}The building's own hours, not door access.{% else %}Door access, which can differ from when a service is staffed.{% endif %}</p>
           {% endif %}
         </section>
       {% endif %}
