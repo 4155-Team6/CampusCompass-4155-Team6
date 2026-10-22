@@ -6,4 +6,7 @@ class ResourcesConfig(AppConfig):
     name = "resources"
 
     def ready(self):
-        from . import clubs  # noqa: F401 — registers the succession pre_delete signal
+        from . import (
+            account_signals,  # noqa: F401 — every new user gets a ProfileDetails row
+            clubs,  # noqa: F401 — registers the succession pre_delete signal
+        )

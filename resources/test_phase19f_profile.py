@@ -15,6 +15,11 @@ from resources.models import PROFILE_BIO_MAX, ProfileDetails
 pytestmark = pytest.mark.django_db
 
 
+def set_details(user, **fields):
+    """Fill in the user's row. Every user gets one when saved (Phase 19h), so tests update it."""
+    ProfileDetails.objects.filter(user=user).update(**fields)
+
+
 @pytest.fixture(autouse=True)
 def plain_static_storage(settings):
     settings.STORAGES = {
@@ -65,7 +70,7 @@ def test_initials_fall_back_to_the_username_for_an_account_without_names(client)
 
 
 def test_a_saved_bio_and_color_show_on_the_card(client, user):
-    ProfileDetails.objects.create(user=user, bio="CS junior. Chess club.", avatar_color="quiet")
+    set_details(user, bio="CS junior. Chess club.", avatar_color="quiet")
     content = profile(client)
     assert "CS junior. Chess club." in content
     assert "cc-avatar cc-avatar--quiet" in content
@@ -74,9 +79,7 @@ def test_a_saved_bio_and_color_show_on_the_card(client, user):
 
 
 def test_a_bio_is_escaped_never_html(client, user):
-    ProfileDetails.objects.create(
-        user=user, bio='<script>alert(1)</script><b onmouseover="x">hi</b>'
-    )
+    set_details(user, bio='<script>alert(1)</script><b onmouseover="x">hi</b>')
     content = profile(client)
     assert "<script>alert(1)</script>" not in content and "<b onmouseover" not in content
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in content
@@ -138,7 +141,7 @@ def test_saving_creates_the_details_then_updates_them(client, user):
 
 
 def test_the_form_remembers_what_is_saved(client, user):
-    ProfileDetails.objects.create(user=user, bio="Saved intro", avatar_color="quiet")
+    set_details(user, bio="Saved intro", avatar_color="quiet")
     content = client.get(reverse("profile_edit")).content.decode()
     assert "Saved intro" in content
     assert re.search(r'value="quiet"[^>]*checked', content)
@@ -170,7 +173,7 @@ def test_a_color_outside_the_four_is_refused(client, user, bad):
     form = ProfileDetailsForm({"bio": "hi", "avatar_color": bad})
     assert not form.is_valid() and "avatar_color" in form.errors
     response = client.post(reverse("profile_edit"), {"bio": "hi", "avatar_color": bad})
-    assert response.status_code == 200 and not ProfileDetails.objects.filter(user=user).exists()
+    assert response.status_code == 200 and ProfileDetails.objects.get(user=user).bio == ""
 
 
 def test_the_model_refuses_a_color_outside_the_choices_too():
@@ -195,7 +198,7 @@ def test_the_edit_page_needs_sign_in_and_each_user_edits_only_their_own(client, 
     anonymous = Client().get(reverse("profile_edit"))
     assert anonymous.status_code == 302 and "/accounts/login/" in anonymous["Location"]
     other = get_user_model().objects.create_user(username="other", password="pw")
-    ProfileDetails.objects.create(user=other, bio="OTHERS-BIO")
+    set_details(other, bio="OTHERS-BIO")
     assert "OTHERS-BIO" not in client.get(reverse("profile_edit")).content.decode()
     client.post(reverse("profile_edit"), {"bio": "mine", "avatar_color": "accent"})
     assert ProfileDetails.objects.get(user=other).bio == "OTHERS-BIO"
@@ -203,9 +206,9 @@ def test_the_edit_page_needs_sign_in_and_each_user_edits_only_their_own(client, 
 
 def test_deleting_a_user_deletes_their_details():
     account = get_user_model().objects.create_user(username="gone")
-    ProfileDetails.objects.create(user=account, bio="bye")
+    set_details(account, bio="bye")
     account.delete()
-    assert not ProfileDetails.objects.exists()
+    assert not ProfileDetails.objects.filter(user_id=account.pk).exists()
 
 
 # --- the migration and the seed ---------------------------------------------------------------------
@@ -213,9 +216,11 @@ def test_deleting_a_user_deletes_their_details():
 
 def test_seeding_twice_leaves_profile_details_alone():
     call_command("seed_demo", "--full", verbosity=0)
-    first = list(ProfileDetails.objects.values())
+    first = list(ProfileDetails.objects.order_by("pk").values())
     call_command("seed_demo", "--full", verbosity=0)
-    assert list(ProfileDetails.objects.values()) == first == []
+    # Every seeded user has exactly one row, and a second run changes none of them.
+    assert list(ProfileDetails.objects.order_by("pk").values()) == first
+    assert len(first) == get_user_model().objects.count() > 0
 
 
 def test_the_migration_is_numbered_0025_and_adds_only_this_model():
