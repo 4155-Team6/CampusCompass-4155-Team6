@@ -625,7 +625,7 @@
   function flyToVisible(lat, lng, zoom) {
     var sheet = document.getElementById("cc-sheet");
     var offsetY = 0;
-    if (window.matchMedia("(max-width: 720px)").matches && sheet.offsetHeight) {
+    if (window.matchMedia("(max-width: 759px)").matches && sheet.offsetHeight) {
       offsetY = sheet.offsetHeight / 2;
     }
     var target = map.project([lat, lng], zoom).add([0, offsetY]);

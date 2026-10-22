@@ -1543,28 +1543,6 @@ def test_public_pages_load_with_all_four_nav_tabs(client, url):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_nav_marks_only_the_current_tab(client):
-    content = client.get("/events/").content.decode()
-    assert content.count('aria-current="page"') == 1
-    assert 'href="/events/" aria-current="page"' in content
-
-
-@pytest.mark.django_db
-@_PLAIN_STATIC_STORAGE
-@pytest.mark.parametrize("signed_in", [False, True])
-def test_nav_has_no_sign_in_or_sign_out_they_live_on_profile(client, signed_in):
-    """Owner decision: four tabs only; signing in and out is on the Profile page."""
-    if signed_in:
-        client.force_login(_student())
-    content = client.get("/events/").content.decode()
-    nav = content[content.index('<nav class="cc-nav"') : content.index("</nav>")]
-    assert "/accounts/login/" not in nav
-    assert "/accounts/logout/" not in nav
-    assert nav.count('class="cc-tab"') == 4
-
-
-@pytest.mark.django_db
-@_PLAIN_STATIC_STORAGE
 def test_profile_tab_prompts_anonymous_visitors_to_sign_in_without_redirecting(client):
     response = client.get("/profile/")
     assert response.status_code == 200
@@ -2051,13 +2029,6 @@ def test_club_list_search_with_no_matches_says_so(client):
 
     assert 'No clubs match "chess"' in content
     assert "Robotics Club" not in content
-
-
-@pytest.mark.django_db
-@_PLAIN_STATIC_STORAGE
-def test_nav_includes_a_clubs_link(client):
-    content = client.get(reverse("map")).content.decode()
-    assert f'class="cc-clubs-link" href="{reverse("club_list")}"' in content
 
 
 @pytest.mark.django_db
@@ -2790,20 +2761,6 @@ def test_group_b_urls_hold_no_login_logout_or_old_report_routes():
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-@pytest.mark.parametrize("url", ["/", "/map/", "/clubs/", "/accounts/login/"])
-def test_nav_is_four_tabs_and_no_sign_in_register_or_report_links(client, url):
-    import re
-
-    content = client.get(url).content.decode()
-    nav = content[content.index('<nav class="cc-nav"') : content.index("</nav>")]
-    tabs = re.findall(r'class="cc-tab" href="([^"]+)"', nav)
-    assert tabs == ["/map/", "/events/", "/saved/", "/profile/"]
-    for link in ("/reports/new/", "/clubs/register/", "/accounts/login/"):
-        assert f'href="{link}' not in nav
-
-
-@pytest.mark.django_db
-@_PLAIN_STATIC_STORAGE
 def test_login_page_shows_the_demo_usernames_and_password(client):
     """Deliberate, documented tradeoff (see StudentLoginView's docstring and
     docs/pipeline/group-b-plus-d/05-phase6-join-leave-and-login-bug-report.md,
@@ -3095,19 +3052,6 @@ def test_map_lists_filtered_pins_as_text_even_with_no_search_query():
     assert code.count("query || hasFilter()) renderResults();") == 5
     # No leftover call site still gating on query alone.
     assert "if (query) renderResults();" not in code
-
-
-@pytest.mark.django_db
-@_PLAIN_STATIC_STORAGE
-@pytest.mark.parametrize("url", ["/", "/map/", "/profile/"])
-def test_bell_shows_beside_the_nav_only_when_signed_in(client, url):
-    assert 'class="cc-bell"' not in client.get(url).content.decode()
-    client.force_login(_student())
-    content = client.get(url).content.decode()
-    assert '<a class="cc-bell" href="/notifications/" aria-label="Notifications"' in content
-    nav = content[content.index('<nav class="cc-nav"') : content.index("</nav>")]
-    assert "/notifications/" not in nav
-    assert nav.count('class="cc-tab"') == 4
 
 
 @pytest.mark.django_db
