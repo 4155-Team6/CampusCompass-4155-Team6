@@ -282,6 +282,38 @@
 
   var selectedCategoryIds = {}; // id -> true; empty means "show everything"
   var eventsOnlyFilter = false; // true hides every building/resource/parking pin (item 6)
+
+  // "Not full" (Phase 20d): on, pins reported full by their newest live availability tip drop out.
+  // Places with no live signal stay. Remembered in localStorage ("cc-notfull") and shared as ?notfull=1.
+  var NOT_FULL_KEY = "cc-notfull";
+  var notFullFilter = (function () {
+    if (new URLSearchParams(window.location.search).has("notfull")) {
+      return new URLSearchParams(window.location.search).get("notfull") === "1";
+    }
+    try {
+      return window.localStorage.getItem(NOT_FULL_KEY) === "1";
+    } catch (error) {
+      return false; // storage blocked (private browsing): the filter just starts off
+    }
+  })();
+
+  function saveNotFull() {
+    try {
+      window.localStorage.setItem(NOT_FULL_KEY, notFullFilter ? "1" : "0");
+    } catch (error) {
+      // Expected where storage is blocked; the URL below still carries the choice.
+    }
+    var params = new URLSearchParams(window.location.search);
+    if (notFullFilter) params.set("notfull", "1");
+    else params.delete("notfull");
+    var query = params.toString();
+    history.replaceState(null, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+  }
+
+  /** False for a place the "Not full" chip should hide: its newest live signal says full. */
+  function notFullOk(place) {
+    return !(notFullFilter && place.crowd === "full");
+  }
   var query = "";
   var openBuilding = null;
   var openParking = null;
@@ -689,7 +721,10 @@
       // With a filter on, a building with nothing matching drops out too.
       // The Events toggle (item 6) overrides all of that: every building
       // drops out, open or not, while it's on.
-      var showBuilding = !eventsOnlyFilter && (!hasFilter() || matching.length > 0 || b === openBuilding);
+      var showBuilding =
+        !eventsOnlyFilter &&
+        (!hasFilter() || matching.length > 0 || b === openBuilding) &&
+        (notFullOk(b) || b === openBuilding);
       setVisible(b.marker, showBuilding);
 
       var buildingPoint = map.latLngToLayerPoint([b.lat, b.lng]);
@@ -702,7 +737,9 @@
     });
 
     data.resources.forEach(function (r) {
-      var visible = !eventsOnlyFilter && matchesFilter(r) && !r.hiddenUnderBuilding;
+      var isOpen = selected && selected.place === r;
+      var visible =
+        !eventsOnlyFilter && matchesFilter(r) && !r.hiddenUnderBuilding && (notFullOk(r) || isOpen);
       if (visible) {
         var category = displayCategory(r);
         var key = category ? category.icon_key : "default";
@@ -825,7 +862,8 @@
   function renderIdle() {
     var hint = eventsOnlyFilter
       ? "Tap an event pin to see its details. " + shownCountText()
-      : "Tap a pin to see a place, or search for one. " + shownCountText();
+      : "Tap a pin to see a place, or search for one. " + shownCountText() +
+        (notFullFilter ? " Places reported full are hidden." : "");
     setResults([el("p", { className: "cc-hint" }, [hint])], true);
   }
 
@@ -986,12 +1024,37 @@
     button.replaceChildren(iconNode(sheetExpanded ? "down" : "up"));
   }
 
-  function panelHead(iconKey, color, name, sub, star) {
+  // -- Crowding (Phase 20d): a dot plus words, from the payload's crowd and crowd_age_min -------
+
+  var CROWD_LABELS = { empty: "Quiet", moderate: "Busy", full: "Full" };
+  var pageLoadedAt = Date.now();
+
+  /** "just now", "15 min ago", "2 hours ago": the report's age, counted on from page load. */
+  function crowdAgeText(place) {
+    var minutes = (place.crowd_age_min || 0) + Math.floor((Date.now() - pageLoadedAt) / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return minutes + " min ago";
+    var hours = Math.floor(minutes / 60);
+    return hours + (hours === 1 ? " hour ago" : " hours ago");
+  }
+
+  /** "Busy, reported 15 min ago" with a coloured dot (the words carry it, the dot is decoration);
+   * null when the place has no live signal. */
+  function crowdNode(place) {
+    if (!place.crowd || !CROWD_LABELS[place.crowd]) return null;
+    return el("p", { className: "cc-meta cc-crowd" }, [
+      el("span", { className: "cc-crowd-dot cc-crowd-dot--" + place.crowd, "aria-hidden": "true" }),
+      CROWD_LABELS[place.crowd] + ", reported " + crowdAgeText(place),
+    ]);
+  }
+
+  function panelHead(iconKey, color, name, sub, star, crowd) {
     return el("div", { className: "cc-panel-head" }, [
       el("span", { className: "cc-ico-tile", style: "--tile:" + color }, [iconNode(iconKey)]),
       el("div", { className: "cc-panel-title" }, [
         el("h2", { id: "cc-panel-title", tabindex: "-1" }, [name]),
         el("p", { className: "cc-meta" }, [sub]),
+        crowd || null,
       ]),
       star,
       el(
@@ -1230,7 +1293,7 @@
       ]),
     ];
     showPanel(
-      panelHead(key, colorFor(key), r.name, sub, starShell("resource", r.id)),
+      panelHead(key, colorFor(key), r.name, sub, starShell("resource", r.id), crowdNode(r)),
       panelActions(directionsLinks(r), href, reportLink("resource", r.id)),
       sections
     );
@@ -1295,7 +1358,7 @@
     }
 
     showPanel(
-      panelHead("building", "var(--accent)", b.name, sub, starShell("building", b.id)),
+      panelHead("building", "var(--accent)", b.name, sub, starShell("building", b.id), crowdNode(b)),
       panelActions(directionsLinks(b), href, reportLink("building", b.id)),
       [
         b.description ? el("p", { className: "cc-meta cc-meta--muted" }, [b.description]) : null,
@@ -1380,6 +1443,7 @@
       var pill = accessPill(kind, place);
       nodes.push(el("div", { className: "cc-hover-head" }, [el("strong", {}, [place.name]), pillNode(pill.label, pill.tone)]));
       nodes.push(el("p", { className: "cc-meta" }, [accessLine(kind, place)]));
+      nodes.push(crowdNode(place));
       nodes.push(el("p", { className: "cc-meta" }, [place.tip_count ? tipCountText(place.tip_count) : "No active tips"]));
     }
     hoverCard.replaceChildren.apply(hoverCard, nodes);
@@ -2020,6 +2084,29 @@
     [iconNode("calendar", colorFor("calendar")), "Events"]
   );
   document.getElementById("cc-event-chips").appendChild(eventsToggle);
+
+  /** Flips "Not full": hides pins whose newest live availability tip says full. It combines with
+   * the category chips and the Events toggle, and is remembered. */
+  function toggleNotFull() {
+    notFullFilter = !notFullFilter;
+    notFullToggle.setAttribute("aria-pressed", String(notFullFilter));
+    saveNotFull();
+    refreshPins();
+    if (!eventsOnlyFilter) showResultsOrIdle();
+  }
+  var notFullToggle = el(
+    "button",
+    {
+      type: "button",
+      className: "cc-chip",
+      "aria-pressed": String(notFullFilter),
+      title: "Hide places reported full right now",
+      onclick: toggleNotFull,
+    },
+    [el("span", { className: "cc-crowd-dot cc-crowd-dot--empty", "aria-hidden": "true" }), "Not full"]
+  );
+  document.getElementById("cc-event-chips").appendChild(notFullToggle);
+  refreshPins();
 
   var searchInput = document.getElementById("cc-search");
   var searchTimer = null;

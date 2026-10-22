@@ -14,6 +14,7 @@ building does not count on the building's pin.
 """
 
 from django.db.models import Count, OuterRef, Q, Subquery
+from django.utils import timezone
 
 from .models import Tip, TipVote
 
@@ -52,6 +53,38 @@ def tip_summaries(*, now=None):
             entry = summaries.setdefault(key, {"count": 0, "top_type": tip_type})
             entry["count"] += 1
             entry["top_type"] = most_severe([entry["top_type"], tip_type])
+    return by_building, by_resource
+
+
+def crowd_by_place(*, now=None):
+    """``(by_building, by_resource)``, each ``{id: {"crowd", "crowd_age_min"}}`` (Phase 20d): how
+    crowded a place is right now, from its newest active, unexpired availability tip. ``crowd`` is
+    "empty", "moderate" or "full"; ``crowd_age_min`` is how many whole minutes ago it was
+    reported. One query for the whole map, newest first, keeping the first tip seen per place.
+
+    A resource uses tips about that resource. A building uses only tips about the building itself
+    (no resource named): its own newest tip, never an average of the places inside, and a tip
+    about one room does not mark the whole building. A place with no live tip is absent here.
+    Resolved and expired tips are left out by ``Tip.objects.active``.
+    """
+    now = now or timezone.now()
+    by_building, by_resource = {}, {}
+    rows = (
+        Tip.objects.active(now=now)
+        .filter(tip_type=Tip.TipType.AVAILABILITY)
+        .order_by("-created_at", "-id")
+        .values_list("building_id", "resource_id", "availability_signal", "created_at")
+    )
+    for building_id, resource_id, signal, created_at in rows:
+        if resource_id is not None:
+            target, key = by_resource, resource_id
+        elif building_id is not None:
+            target, key = by_building, building_id
+        else:
+            continue
+        if key not in target:
+            minutes = max(0, int((now - created_at).total_seconds() // 60))
+            target[key] = {"crowd": signal, "crowd_age_min": minutes}
     return by_building, by_resource
 
 

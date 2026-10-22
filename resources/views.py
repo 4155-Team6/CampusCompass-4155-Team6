@@ -75,7 +75,7 @@ from .parking_display import parking_availability
 from .ranking import rank_resources
 from .rate_limit import SubmissionLimitExceeded
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
-from .tip_display import tip_summaries, tips_by_place
+from .tip_display import crowd_by_place, tip_summaries, tips_by_place
 
 
 def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
@@ -106,6 +106,10 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     to it directly, and the most severe of their types (``None`` when
     there are none) — see ``tip_display.tip_summaries``.
 
+    Each building and resource also carries ``crowd`` ("empty", "moderate", "full" or ``None``)
+    and ``crowd_age_min`` (Phase 20d): its newest live availability tip and how many minutes ago
+    it was reported, from ``tip_display.crowd_by_place``. A building uses only its own tip.
+
     Each parking entry keeps the raw ``total_spaces`` / ``occupied_spaces``
     and adds ``availability`` (Phase 8 task 3): the simulated "N of T spaces
     free", percent full and fullness level map.js shows, or "Availability
@@ -124,6 +128,9 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     building_tips, resource_tips = tip_summaries()
     # Phase 19e: the newest few active tips per place for the map panel, one more query.
     building_tip_texts, resource_tip_texts = tips_by_place(viewer=viewer)
+    # Phase 20d: how crowded each place is right now (newest live availability tip), one more query.
+    building_crowd, resource_crowd = crowd_by_place()
+    no_crowd = {"crowd": None, "crowd_age_min": None}
     no_tips = {"count": 0, "top_type": None}
     favorited_buildings = favorite_ids.get(Favorite.TargetType.BUILDING, set())
     favorited_resources = favorite_ids.get(Favorite.TargetType.RESOURCE, set())
@@ -157,6 +164,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "tip_count": building_tips.get(building.id, no_tips)["count"],
             "top_tip_type": building_tips.get(building.id, no_tips)["top_type"],
             "tips": building_tip_texts.get(building.id, []),
+            **building_crowd.get(building.id, no_crowd),
             "directions": directions_url(building.latitude, building.longitude)._asdict(),
             "access": access_status_payload(access_now(building, access_at, snapshot=access_snap)),
         }
@@ -178,6 +186,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "tip_count": resource_tips.get(resource.id, no_tips)["count"],
             "top_tip_type": resource_tips.get(resource.id, no_tips)["top_type"],
             "tips": resource_tip_texts.get(resource.id, []),
+            **resource_crowd.get(resource.id, no_crowd),
             "directions": directions_url(resource.latitude, resource.longitude)._asdict(),
         }
         for resource in Resource.objects.prefetch_related("categories")

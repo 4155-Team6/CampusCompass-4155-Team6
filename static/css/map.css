@@ -1256,3 +1256,32 @@ a.cc-link:hover {
     display: none;
   }
 }
+
+/* Crowding (Phase 20d): a dot beside words ("Busy, reported 15 min ago"), never colour alone. */
+.cc-crowd {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cc-crowd-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--rest);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.cc-crowd-dot--empty {
+  background: var(--rest);
+}
+
+.cc-crowd-dot--moderate {
+  background: var(--food);
+}
+
+.cc-crowd-dot--full {
+  background: var(--warn);
+}
