@@ -948,6 +948,9 @@ class TipVote(models.Model):
     class Kind(models.TextChoices):
         CONFIRM = "confirm", "Confirm"
         RESOLVED = "resolved", "Resolved"
+        # A vote its owner removed (Phase 20g). It is kept, not deleted, only when it had already
+        # extended the tip, so the extension cannot be earned a second time; it counts as no vote.
+        CLEARED = "cleared", "Cleared"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -956,6 +959,9 @@ class TipVote(models.Model):
     )
     tip = models.ForeignKey(Tip, on_delete=models.CASCADE, related_name="votes")
     kind = models.CharField(max_length=10, choices=Kind.choices)
+    # True once this user's confirm has extended the tip's expiry. It never goes back to False, so
+    # switching to resolved, clearing and confirming again cannot extend the tip a second time.
+    extended_expiry = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

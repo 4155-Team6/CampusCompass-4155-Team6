@@ -113,7 +113,11 @@ def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN, viewer=None):
     )
     my_votes = {}
     if viewer is not None and getattr(viewer, "is_authenticated", False):
-        my_votes = dict(TipVote.objects.filter(user=viewer).values_list("tip_id", "kind"))
+        my_votes = dict(
+            TipVote.objects.filter(
+                user=viewer, kind__in=(TipVote.Kind.CONFIRM, TipVote.Kind.RESOLVED)
+            ).values_list("tip_id", "kind")
+        )
     for tip in rows:
         entry = {
             "id": tip.id,
@@ -150,7 +154,11 @@ def tips_for_page(tips, *, tip_type=None, viewer=None):
         resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
     )
     if viewer is not None and getattr(viewer, "is_authenticated", False):
-        own = TipVote.objects.filter(tip=OuterRef("pk"), user=viewer).values("kind")[:1]
+        own = TipVote.objects.filter(
+            tip=OuterRef("pk"),
+            user=viewer,
+            kind__in=(TipVote.Kind.CONFIRM, TipVote.Kind.RESOLVED),
+        ).values("kind")[:1]
         tips = tips.annotate(my_vote=Subquery(own))
     return list(tips.order_by("-created_at")[:TIPS_SHOWN])
 

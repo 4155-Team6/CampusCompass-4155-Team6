@@ -20,6 +20,7 @@ need, so scoring or listing N resources costs one query, not N.
 """
 
 from datetime import timedelta
+from typing import NamedTuple
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -66,27 +67,39 @@ _VALID_EXPIRY_PRESETS = {
     EXPIRY_PRESET_NEVER,
 }
 
-# Default lifetime from creation, and how much a confirm vote extends it by.
-# None means "no expiry" / "not applicable" — recommendation tips never
-# expire, and a confirm on one is a no-op (see _extend_expiry below).
-TIP_DEFAULT_LIFETIME = {
-    Tip.TipType.AVAILABILITY: timedelta(hours=3),
-    Tip.TipType.ISSUE: timedelta(days=4),
-    Tip.TipType.ACCESSIBILITY: timedelta(days=4),
-    Tip.TipType.HEADS_UP: timedelta(hours=24),
-    Tip.TipType.RECOMMENDATION: None,
+
+class TipLifetime(NamedTuple):
+    """One tip type's lifetime rules. ``None`` means "does not apply": a recommendation never
+    expires, so a confirm on one is a no-op (see ``_extend_expiry``)."""
+
+    default: timedelta | None  # from creation
+    extension: timedelta | None  # added by each user's first confirm
+    maximum: timedelta | None  # hard cap from created_at that confirms cannot push past
+
+
+# The one table (Phase 20g). Each user's confirm extends a tip at most once, and never past
+# created_at + maximum; after that the tip expires and people can post a new one.
+TIP_LIFETIMES = {
+    Tip.TipType.AVAILABILITY: TipLifetime(
+        timedelta(hours=3), timedelta(minutes=30), timedelta(hours=6)
+    ),
+    Tip.TipType.HEADS_UP: TipLifetime(timedelta(hours=24), timedelta(hours=24), timedelta(days=3)),
+    Tip.TipType.ISSUE: TipLifetime(timedelta(days=4), timedelta(hours=24), timedelta(days=7)),
+    Tip.TipType.ACCESSIBILITY: TipLifetime(
+        timedelta(days=4), timedelta(hours=24), timedelta(days=7)
+    ),
+    Tip.TipType.RECOMMENDATION: TipLifetime(None, None, None),
 }
-TIP_CONFIRM_EXTENSION = {
-    Tip.TipType.AVAILABILITY: timedelta(minutes=30),
-    Tip.TipType.ISSUE: timedelta(days=3),
-    Tip.TipType.ACCESSIBILITY: timedelta(days=3),
-    Tip.TipType.HEADS_UP: timedelta(hours=24),
-    Tip.TipType.RECOMMENDATION: None,
-}
+# The same table, by column, for the code and tests that read one rule at a time.
+TIP_DEFAULT_LIFETIME = {kind: rule.default for kind, rule in TIP_LIFETIMES.items()}
+TIP_CONFIRM_EXTENSION = {kind: rule.extension for kind, rule in TIP_LIFETIMES.items()}
+TIP_MAX_LIFETIME = {kind: rule.maximum for kind, rule in TIP_LIFETIMES.items()}
 
 _VALID_TIP_TYPES = {choice for choice, _label in Tip.TipType.choices}
 _VALID_SIGNALS = {choice for choice, _label in Tip.AvailabilitySignal.choices}
-_VALID_VOTE_KINDS = {choice for choice, _label in TipVote.Kind.choices}
+_VALID_VOTE_KINDS = {choice for choice, _label in TipVote.Kind.choices} - {TipVote.Kind.CLEARED}
+# The kinds that are a vote; a "cleared" row is not (it only remembers an extension was given).
+VOTE_KINDS_COUNTED = (TipVote.Kind.CONFIRM, TipVote.Kind.RESOLVED)
 
 
 def resolve_expiry(tip_type: str, preset: str, *, now) -> "timezone.datetime | None":
@@ -167,10 +180,10 @@ def cast_vote(*, user, tip: Tip, kind: str) -> TipVote | None:
     allows no other outcome) — never two rows. ``kind="clear"`` removes the user's vote (the
     "click your own highlighted arrow" action) and returns None.
 
-    A user's confirm extends the expiry once, however many times it is sent: only a vote that
-    *becomes* a confirm extends it (a repeat confirm, a double submit, is a no-op), and a vote that
-    stops being a confirm (switched to resolved, or cleared) takes that extension back. So
-    switching, clearing and re-voting never adds more than one extension per user.
+    A user's confirm extends the expiry at most once per tip (``TipVote.extended_expiry``, which
+    never resets), however they switch, clear, re-vote or double submit; see ``_extend_expiry``
+    for the amount and the hard cap. A cleared vote that had extended the tip is kept as a
+    ``cleared`` row so the extension cannot be earned twice; any other cleared vote is deleted.
 
     Raises ``ValidationError`` for an unknown ``kind``, or for voting
     (confirm or resolved, by anyone including the author) on a tip that's
@@ -191,23 +204,25 @@ def cast_vote(*, user, tip: Tip, kind: str) -> TipVote | None:
             raise ValidationError(TIP_ALREADY_RESOLVED)
         if is_expired(tip):
             raise ValidationError(TIP_EXPIRED)
-        previous = TipVote.objects.filter(user=user, tip=tip).values_list("kind", flat=True).first()
+        existing = TipVote.objects.filter(user=user, tip=tip).first()
         if kind == CLEAR_VOTE:
-            TipVote.objects.filter(user=user, tip=tip).delete()
-            if previous == TipVote.Kind.CONFIRM:
-                _withdraw_extension(tip)
+            if existing is not None:
+                if existing.extended_expiry:
+                    existing.kind = TipVote.Kind.CLEARED
+                    existing.save(update_fields=["kind"])
+                else:
+                    existing.delete()
             return None
-        vote, _created = TipVote.objects.update_or_create(
-            user=user, tip=tip, defaults={"kind": kind}
-        )
-        if kind == TipVote.Kind.CONFIRM:
-            if previous != TipVote.Kind.CONFIRM:
-                _extend_expiry(tip)
-        else:
-            if previous == TipVote.Kind.CONFIRM:
-                _withdraw_extension(tip)
+        if existing is None:
+            existing = TipVote(user=user, tip=tip)
+        existing.kind = kind
+        if kind == TipVote.Kind.CONFIRM and not existing.extended_expiry:
+            _extend_expiry(tip)
+            existing.extended_expiry = True
+        existing.save()
+        if kind == TipVote.Kind.RESOLVED:
             _apply_resolution(tip, user)
-        return vote
+        return existing
 
 
 def _apply_resolution(tip: Tip, voter) -> None:
@@ -232,30 +247,20 @@ def _apply_resolution(tip: Tip, voter) -> None:
 
 
 def _extend_expiry(tip: Tip) -> None:
-    """A confirm vote extends expires_at by the tip type's own extension
-    amount, from whichever is later: the tip's current expiry, or now (a
-    confirm on a tip that's cutting it close shouldn't extend from a
-    moment that's already passed). A type with no expiry (recommendation)
-    has no extension to apply — a confirm on one is a no-op here.
-    """
-    extension = TIP_CONFIRM_EXTENSION.get(tip.tip_type)
-    if extension is None:
+    """One user's first confirm: ``expires_at = min(max(expires_at, now) + extension,
+    created_at + maximum)`` for the tip type (``TIP_LIFETIMES``). A tip that never expires, or a
+    type with no extension (recommendation), is left alone, and a confirm never shortens an expiry
+    the author chose that is already past the cap. Once the cap is reached the tip simply runs out
+    and people can post a new one."""
+    rule = TIP_LIFETIMES.get(tip.tip_type)
+    if rule is None or rule.extension is None or tip.expires_at is None:
         return
-    base = tip.expires_at or timezone.now()
-    tip.expires_at = base + extension
-    tip.save(update_fields=["expires_at"])
-
-
-def _withdraw_extension(tip: Tip) -> None:
-    """Take back the extension a confirm added, when that confirm is switched or cleared, so one
-    user can never leave more than one extension on a tip. A type with no expiry has none to take
-    back. The tip was still active when the vote was cast; if it would now be expired, it simply
-    expires: without that confirm it would have by now."""
-    extension = TIP_CONFIRM_EXTENSION.get(tip.tip_type)
-    if extension is None or tip.expires_at is None:
-        return
-    tip.expires_at = tip.expires_at - extension
-    tip.save(update_fields=["expires_at"])
+    extended = max(tip.expires_at, timezone.now()) + rule.extension
+    if rule.maximum is not None:
+        extended = min(extended, tip.created_at + rule.maximum)
+    if extended > tip.expires_at:
+        tip.expires_at = extended
+        tip.save(update_fields=["expires_at"])
 
 
 def reactivate_tip(*, actor, tip: Tip) -> Tip:
@@ -373,9 +378,9 @@ def tips_feed(
     my_votes = {}
     if page and getattr(viewer, "is_authenticated", False):
         my_votes = dict(
-            TipVote.objects.filter(user=viewer, tip_id__in=[tip.id for tip in page]).values_list(
-                "tip_id", "kind"
-            )
+            TipVote.objects.filter(
+                user=viewer, tip_id__in=[tip.id for tip in page], kind__in=VOTE_KINDS_COUNTED
+            ).values_list("tip_id", "kind")
         )
 
     return {
