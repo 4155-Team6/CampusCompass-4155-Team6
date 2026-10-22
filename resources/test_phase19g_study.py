@@ -209,6 +209,9 @@ def test_a_cancelled_session_shows_cancelled_and_no_action(client, host, viewer)
     make_session(host, "Called off", status=Event.Status.CANCELLED)
     html = card(page(client), "Called off")
     assert "Cancelled" in html and "<button" not in html and "cc-ses--off" in html
+    assert (
+        "seats taken" not in html and "cc-seats" not in html
+    )  # nothing to count on a called-off session
 
 
 def test_past_sessions_stay_hidden_and_show_ended_when_asked_for(client, host, viewer):

@@ -118,12 +118,14 @@
                 <p class="cc-saved-sub">{{ card.host.label }} · {{ event.start_time|date:"D, M j" }}, {{ event.start_time|date:"g:i" }} to {{ event.end_time|date:"g:i A" }}</p>
               </div>
               <div class="cc-ses-foot">
+                {% if card.action != "closed" and card.action != "ended" %}
                 <div class="cc-seats-wrap">
                   {% if card.seats.dots %}
                     <span class="cc-seats" aria-hidden="true">{% for taken in card.seats.dots %}<i{% if taken %} class="f"{% endif %}></i>{% endfor %}</span>
                   {% endif %}
                   <p class="cc-saved-sub cc-seat-text">{{ card.seats.text }}{% if card.action == "leave_waitlist" and card.action_detail %} · You're #{{ card.action_detail }} on the waitlist{% endif %}</p>
                 </div>
+                {% endif %}
                 <div class="cc-ses-action">
                   {% if card.action == "join" %}
                     <form method="post" action="{% url 'event_register' event.pk %}">{% csrf_token %}<button type="submit" class="cc-btn cc-btn--primary" aria-label="Join {{ event.title }}">Join</button></form>
