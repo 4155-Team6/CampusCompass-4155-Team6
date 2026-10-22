@@ -32,6 +32,7 @@ from resources import seed_demo_expansion_data as data
 from resources.access_schedule_data import (
     ACCESS_SCHEDULES,
     CALENDAR_PERIODS,
+    FACILITY_HOURS,
     SOURCE_RETRIEVED,
     SOURCE_URL,
 )
@@ -273,9 +274,13 @@ class ExpansionSeeder:
             periods=CALENDAR_PERIODS,
             source_url=SOURCE_URL,
             retrieved_on=date.fromisoformat(SOURCE_RETRIEVED),
+            facility_hours=FACILITY_HOURS,
             stdout=self.cmd.stdout,
         )
         self._say(f"access schedule: {result}")
+        for entry in FACILITY_HOURS:
+            if entry.get("verify"):
+                self._say(f"  to verify before the demo: {entry['seed_name']}: {entry['verify']}")
 
     # ------------------------------------------------------------------ clubs
     def _clubs(self):

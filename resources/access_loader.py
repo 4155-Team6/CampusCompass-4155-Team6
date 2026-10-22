@@ -21,8 +21,17 @@ from datetime import date, time
 
 from django.db import transaction
 
-from resources.models import Building, BuildingAccessWindow, CalendarPeriod
+from resources.models import (
+    FACILITY_HOURS_NOTE_MAX,
+    Building,
+    BuildingAccessWindow,
+    CalendarPeriod,
+)
 
+FACILITY_STATUSES = {
+    Building.AccessScheduleStatus.OWN_PAGE,
+    Building.AccessScheduleStatus.NOT_PUBLISHED,
+}
 LEVELS = {BuildingAccessWindow.AccessLevel.OPEN, BuildingAccessWindow.AccessLevel.ID_REQUIRED}
 SCHEDULE_TYPES = {
     "term": BuildingAccessWindow.ScheduleType.TERM,
@@ -168,14 +177,78 @@ def _check_period(row):
     }
 
 
-def load_access_schedule(*, schedules, periods, source_url, retrieved_on, stdout=None):
+def _add_windows(building, schedule_type, windows):
+    """Create ``windows`` (validated) for one building and schedule type unless it already has
+    some of that type. Returns ``(created, already_there)``."""
+    existing = BuildingAccessWindow.objects.filter(building=building, schedule_type=schedule_type)
+    if existing.exists():
+        # Already loaded, or edited by an admin: left exactly as it is.
+        return 0, existing.count()
+    created = BuildingAccessWindow.objects.bulk_create(
+        BuildingAccessWindow(
+            building=building,
+            schedule_type=schedule_type,
+            day_type=day_type,
+            start_time=start,
+            end_time=end,
+            access_level=level,
+            note=note,
+        )
+        for day_type, start, end, level, note in _schedule_rows(windows)
+    )
+    return len(created), 0
+
+
+def _check_facility_row(row):
+    """Raise ``_BadRow`` unless ``row`` (a FACILITY_HOURS entry) can be loaded."""
+    if row.get("status") not in FACILITY_STATUSES:
+        raise _BadRow(f"status {row.get('status')!r} is not one of {sorted(FACILITY_STATUSES)}")
+    if "door_access" in row:
+        raise _BadRow("door_access is not allowed here: off-page hours are text, not windows")
+    note = row.get("note")
+    if note is not None and len(note) > FACILITY_HOURS_NOTE_MAX:
+        raise _BadRow(f"the note is longer than {FACILITY_HOURS_NOTE_MAX} characters")
+    source = row.get("source_url") or ""
+    if source and not source.startswith(("https://", "http://")):
+        raise _BadRow("source_url must be a web address")
+    if row["status"] == Building.AccessScheduleStatus.OWN_PAGE and not note:
+        raise _BadRow("own_page needs the hours text in note")
+
+
+def _record_facility(building, row):
+    """Set status, source and note from a FACILITY_HOURS entry, each only while it is still
+    unknown or empty, so an admin's value for any of them is never overwritten. Returns
+    ``(status_set, note_set)``."""
+    changed = []
+    status_set = building.access_schedule_status == Building.AccessScheduleStatus.UNKNOWN
+    if status_set:
+        building.access_schedule_status = row["status"]
+        building.access_source_url = row.get("source_url") or ""
+        changed += ["access_schedule_status", "access_source_url"]
+    note_set = bool(row.get("note")) and not building.facility_hours_note
+    if note_set:
+        building.facility_hours_note = row["note"]
+        changed.append("facility_hours_note")
+    if changed:
+        building.save(update_fields=changed)
+    return status_set, note_set
+
+
+def load_access_schedule(
+    *, schedules, periods, source_url, retrieved_on, facility_hours=(), stdout=None
+):
     """Load ``schedules`` (ACCESS_SCHEDULES-shaped) and ``periods`` (CALENDAR_PERIODS-shaped).
 
-    ``retrieved_on`` is a ``datetime.date``. A row may carry ``schedule_status`` (``own_page``
+    ``facility_hours`` (FACILITY_HOURS-shaped, optional) records, for buildings that are not on
+    the access page, where their hours come from: a status (own_page or not_published), the
+    facility's own hours as text in ``facility_hours_note``. Never windows: an entry that asks
+    for them (``door_access``) is skipped and reported. ``retrieved_on`` is a ``datetime.date``. A row may carry ``schedule_status`` (``own_page``
     or ``not_published``, default ``published``) and ``source_url`` (default ``source_url``).
     Returns a one-line summary: windows and periods created, buildings matched and skipped
     (with the names), rows skipped as invalid. The same detail goes to ``stdout`` line by line.
     """
+
+    facility_hours = list(facility_hours)
 
     def say(message):
         if stdout is not None:
@@ -184,6 +257,8 @@ def load_access_schedule(*, schedules, periods, source_url, retrieved_on, stdout
     windows_created = windows_kept = periods_created = periods_kept = 0
     matched = 0
     unmatched, invalid = [], []
+    facility_updated = facility_statuses = facility_notes = 0
+    facility_unmatched = []
 
     with transaction.atomic():
         for row in schedules:
@@ -210,30 +285,30 @@ def load_access_schedule(*, schedules, periods, source_url, retrieved_on, stdout
                     continue
                 if not windows:
                     continue
-                existing = BuildingAccessWindow.objects.filter(
-                    building=building, schedule_type=schedule_type
-                )
-                if existing.exists():
-                    # Already loaded, or edited by an admin: left exactly as it is.
-                    windows_kept += existing.count()
-                    loaded_any = True
-                    continue
-                created = BuildingAccessWindow.objects.bulk_create(
-                    BuildingAccessWindow(
-                        building=building,
-                        schedule_type=schedule_type,
-                        day_type=day_type,
-                        start_time=start,
-                        end_time=end,
-                        access_level=level,
-                        note=note,
-                    )
-                    for day_type, start, end, level, note in _schedule_rows(windows)
-                )
-                windows_created += len(created)
+                created, kept = _add_windows(building, schedule_type, windows)
+                windows_created += created
+                windows_kept += kept
                 loaded_any = True
             if loaded_any or building.access_windows.exists():
                 _record_source(building, row, source_url, retrieved_on)
+
+        for row in facility_hours:
+            label = row.get("seed_name") or "(unnamed entry)"
+            building, reason = _find_building({"seed_name": row.get("seed_name"), "page_name": ""})
+            if building is None:
+                facility_unmatched.append(label)
+                say(f"facility hours unmatched, not created: {label} ({reason})")
+                continue
+            try:
+                _check_facility_row(row)
+            except _BadRow as error:
+                invalid.append(f"facility hours {label}")
+                say(f"skipped facility hours for {label}: {error}")
+                continue
+            status_set, note_set = _record_facility(building, row)
+            facility_statuses += status_set
+            facility_notes += note_set
+            facility_updated += bool(status_set or note_set)
 
         for row in periods:
             try:
@@ -261,6 +336,16 @@ def load_access_schedule(*, schedules, periods, source_url, retrieved_on, stdout
         f"{matched} buildings matched",
         f"{len(unmatched)} skipped" + (f" ({', '.join(unmatched)})" if unmatched else ""),
     ]
+    if facility_hours:
+        parts.append(
+            f"facility hours: {facility_updated} buildings updated ({facility_statuses} statuses, "
+            f"{facility_notes} notes)"
+            + (
+                f", {len(facility_unmatched)} unmatched ({', '.join(facility_unmatched)})"
+                if facility_unmatched
+                else ""
+            )
+        )
     if invalid:
         parts.append(f"{len(invalid)} invalid rows skipped ({', '.join(invalid)})")
     return "; ".join(parts)
