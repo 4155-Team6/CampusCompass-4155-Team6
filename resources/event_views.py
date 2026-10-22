@@ -381,17 +381,19 @@ def event_create(request, club_id):
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
     if not user_can_post_events(request.user, club):
         raise PermissionDenied
+    # The instance already belongs to the club, so Event.clean() sees a club event while the form
+    # validates (a members-only event is only valid with a club). Assigning the club after
+    # is_valid() made the club's own president get "Only a club event can be members-only."
     if request.method == "POST":
-        form = EventForm(request.POST)
+        form = EventForm(request.POST, instance=Event(club=club))
         if form.is_valid():
             event = form.save(commit=False)
-            event.club = club
             event.created_by = request.user
             event.save()
             messages.success(request, "Event created.")
             return redirect("event_detail", pk=event.pk)
     else:
-        form = EventForm()
+        form = EventForm(instance=Event(club=club))
     return render(request, "resources/event_form.html", {"form": form, "club": club, "event": None})
 
 
