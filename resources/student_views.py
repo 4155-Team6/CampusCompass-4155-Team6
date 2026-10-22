@@ -229,7 +229,11 @@ def _tip_context(request, tips, tip_form):
         selected_type = ""
     return {
         "tip_form": tip_form,
-        "tips": tips_for_page(tips, tip_type=selected_type or None),
+        "tips": tips_for_page(
+            tips,
+            tip_type=selected_type or None,
+            viewer=request.user if request.user.is_authenticated else None,
+        ),
         "tip_type_choices": Tip.TipType.choices,
         "selected_tip_type": selected_type,
     }
