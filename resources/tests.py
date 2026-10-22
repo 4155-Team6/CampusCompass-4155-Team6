@@ -3136,9 +3136,9 @@ def test_notifications_page_is_signed_in_only_and_read_only(client):
 
     client.force_login(_student())
     content = client.get(reverse("notifications")).content.decode()
-    assert '<div class="cc-notify-head">' in content
+    assert 'aria-label="Filter notifications"' in content
     assert "Nothing here yet." in content
-    assert "<form" not in _p6_main(content)
+    assert "<form" not in _p6_main(content)  # nothing to mark as read yet
     assert client.post(reverse("notifications")).status_code == 405
 
 

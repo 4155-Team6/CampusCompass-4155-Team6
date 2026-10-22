@@ -1,53 +1,118 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  Notifications page (Group B), reached from the bell next to the nav.
-  Phase 5 Task 9 / 05-06-plan.md Phase 5C: the 20 newest rows for the
-  signed-in user, newest first; older ones via a "Load older" link to
-  ?before=<id>, which is this same view and template again (plain
-  pagination, not an append — works identically with JS on or off, see
-  notifications_view's docstring for why the IntersectionObserver that
-  plan describes isn't built yet). Messages are plain text, auto-escaped by
+  Notifications page (Group B), reached from the bell next to the nav; redesigned in Phase 19f to
+  docs/redesign/Notifications.dc.html. A left rail filters the user's Updates (All, Events, Clubs,
+  Study groups; ?filter=) and switches to the Tips list (new tips on saved places). Each rail entry
+  carries a count of what is new; Tips never count toward the bell and are never in All.
+  New rows (arrived since the last visit) have a tinted background and a dot at the end; rows are
+  grouped Today and Earlier. 20 per page, older ones via "Load older" (?before=<id>, same view
+  again), so it works identically with JS on or off. Messages are plain text, auto-escaped by
   Django. link_url only renders as a link when it's a same-site path
-  (notifications_view's _safe_notification_link). No unread count: there
-  is no read state.
+  (notifications_view's _safe_notification_link). There is no per-row read state: "new" means
+  newer than the previous visit (see notifications_view).
 {% endcomment %}
 
 {% block title %}Notifications — Campus Compass{% endblock %}
 
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/account-pages.css' %}">{% endblock %}
+
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
-<section class="cc-page cc-page--narrow">
-  <h1 class="cc-visually-hidden">Notifications</h1>
-  <div class="cc-notify-card">
-    <div class="cc-notify-head">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
-      <span>Notifications</span>
-    </div>
-    {% if rows %}
-      <ul class="cc-notify-rows">
-        {% for row in rows %}
-          <li class="cc-notify-row">
-            {% if row.link %}<a class="cc-notify-row-link" href="{{ row.link }}">{% endif %}
-              <span class="cc-notify-message">{{ row.notification.message }}</span>
-              <span class="cc-muted cc-notify-time">{{ row.notification.created_at|timesince }} ago</span>
-            {% if row.link %}</a>{% endif %}
-          </li>
+<section class="cc-page cc-acct">
+  <div class="cc-notify-layout">
+    <aside class="cc-rail">
+      <h1>Notifications</h1>
+      <nav aria-label="Filter notifications">
+        {% for item in rail %}
+          <a class="cc-rail-link" href="{% if item.key == 'all' %}{% url 'notifications' %}{% else %}?filter={{ item.key }}{% endif %}"{% if filter == item.key %} aria-current="page"{% endif %}>
+            {% if item.key == "events" %}{% include "_nav_icon.html" with name="events" %}
+            {% elif item.key == "clubs" %}{% include "_nav_icon.html" with name="clubs" %}
+            {% elif item.key == "study" %}{% include "_nav_icon.html" with name="study" %}
+            {% elif item.key == "tips" %}{% include "resources/_place_icon.html" with name="flag" %}{% endif %}
+            <span>{{ item.label }}</span>
+            <em aria-label="{{ item.count }}{% if item.key == 'tips' %} active tip{{ item.count|pluralize }} on your saved places{% else %} new{% endif %}">{{ item.count }}{% if item.new_label and item.count %} new{% endif %}</em>
+          </a>
         {% endfor %}
-      </ul>
-      <div class="cc-notify-foot cc-muted">
-        {% if has_more %}
-          <a href="?before={{ next_before }}">Load older</a>
-        {% else %}
-          That's everything.
+      </nav>
+      <p class="cc-rail-note">Tips never count toward the bell.</p>
+      {% if filter != "tips" and has_updates %}
+        <form method="post" action="{% url 'notifications_mark_read' %}" class="cc-rail-form">
+          {% csrf_token %}
+          <input type="hidden" name="filter" value="{{ filter }}">
+          <button type="submit" class="cc-btn">{% include "resources/_place_icon.html" with name="check" %}Mark all as read</button>
+        </form>
+      {% endif %}
+    </aside>
+
+    <div class="cc-notify-main">
+      {% if filter == "tips" %}
+        <p class="cc-group-title">Tips on your saved places</p>
+        <p class="cc-muted cc-notify-lead">New tips on places you saved. They are separate from updates and do not count toward the bell.</p>
+        {% if tips %}
+          <div class="cc-notify-card">
+            <ul class="cc-notify-rows">
+              {% for tip in tips %}
+                <li class="cc-nrow">
+                  <span class="cc-pi-tile cc-pi-tile--{{ tip.tone }}">{% include "resources/_place_icon.html" with name="flag" %}</span>
+                  <div class="cc-nbody">
+                    <p><span class="cc-tag cc-tag--{{ tip.tone }}">{{ tip.label }}</span>
+                      <a class="cc-tip-place" href="{% if tip.place_url_kind == 'resource' %}{% url 'resource_detail' tip.place_id %}{% else %}{% url 'building_detail' tip.place_id %}{% endif %}#tips">{{ tip.place }}</a>: {{ tip.text }}</p>
+                    <p class="cc-muted cc-ntime">{{ tip.created_at|timesince }} ago</p>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+            <div class="cc-notify-foot cc-muted">
+              {% if tips_total > tips|length %}Showing the newest {{ tips|length }} of {{ tips_total }}.{% else %}That's everything.{% endif %}
+            </div>
+          </div>
+        {% elif tips_total == 0 %}
+          <div class="cc-empty-card">
+            <p><strong>No active tips on your saved places</strong></p>
+            <p class="cc-muted">When someone leaves a tip on a place you saved, it shows up here.</p>
+            <a class="cc-btn" href="{% url 'saved' %}">See saved places</a>
+          </div>
         {% endif %}
-      </div>
-    {% else %}
-      <div class="cc-notify-row">
-        <p class="cc-muted">Nothing here yet.</p>
-      </div>
-    {% endif %}
+      {% elif rows %}
+        {% for row in rows %}
+          {% ifchanged row.group %}
+            {% if not forloop.first %}</ul></div>{% endif %}
+            <p class="cc-group-title">{{ row.group }}</p>
+            <div class="cc-notify-card"><ul class="cc-notify-rows">
+          {% endifchanged %}
+          <li class="cc-nrow{% if row.is_new %} cc-nrow--new{% endif %}">
+            <span class="cc-pi-tile cc-pi-tile--{% if row.category == 'events' %}rest{% elif row.category == 'clubs' %}accent{% elif row.category == 'study' %}quiet{% else %}mute{% endif %}">
+              {% if row.category == "events" %}{% include "_nav_icon.html" with name="events" %}
+              {% elif row.category == "clubs" %}{% include "_nav_icon.html" with name="clubs" %}
+              {% elif row.category == "study" %}{% include "_nav_icon.html" with name="study" %}
+              {% else %}{% include "resources/_place_icon.html" with name="bell" %}{% endif %}
+            </span>
+            <div class="cc-nbody">
+              <p class="cc-notify-message">{{ row.notification.message }}</p>
+              <p class="cc-muted cc-ntime">{{ row.notification.created_at|timesince }} ago</p>
+            </div>
+            {% if row.link %}<a class="cc-btn cc-btn--small" href="{{ row.link }}">Open</a>{% endif %}
+            {% if row.is_new %}<span class="cc-dot" aria-hidden="true"></span><span class="cc-visually-hidden">New</span>{% endif %}
+          </li>
+          {% if forloop.last %}</ul>
+            <div class="cc-notify-foot cc-muted">
+              {% if has_more %}
+                <a class="cc-load-older" href="?{% if filter != 'all' %}filter={{ filter }}&amp;{% endif %}before={{ next_before }}">Load older</a>
+              {% else %}
+                That's everything.
+              {% endif %}
+            </div>
+          </div>{% endif %}
+        {% endfor %}
+      {% else %}
+        <div class="cc-notify-card">
+          <div class="cc-nrow"><p class="cc-muted">{% if filter == "all" %}Nothing here yet.{% else %}Nothing in {{ filter_label|default:"this filter" }} yet.{% endif %}</p></div>
+        </div>
+      {% endif %}
+    </div>
   </div>
 </section>
 {% endblock %}

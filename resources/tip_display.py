@@ -71,3 +71,61 @@ def tips_for_page(tips, *, tip_type=None):
             resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
         ).order_by("-created_at")[:TIPS_SHOWN]
     )
+
+
+# Pill tone per tip type (the shared token families), for pages that draw a tip's type.
+TIP_TONES = {
+    "issue": "warn",
+    "heads_up": "food",
+    "accessibility": "quiet",
+    "availability": "rest",
+    "recommendation": "accent",
+}
+
+# How many tips the Updates page's Tips filter lists.
+SAVED_TIPS_SHOWN = 20
+
+
+def tips_on_saved_places(user, *, limit=SAVED_TIPS_SHOWN, now=None):
+    """``(total, tips)`` for the active tips on the buildings and resources ``user`` saved, newest
+    first: ``total`` counts all of them, ``tips`` is the newest ``limit``, each ``{"id", "type",
+    "label", "text", "place", "place_url_kind", "place_id", "created_at"}``. Read-only, at most
+    three queries (saved ids, the count, the tips) however many places or tips there are.
+    Anonymous users have none. Authors are never exposed (tips are anonymous everywhere).
+    """
+    from django.db.models import Q
+
+    from .favorites import favorite_ids
+
+    if not getattr(user, "is_authenticated", False):
+        return 0, []
+    saved = favorite_ids(user)
+    building_ids = saved.get("building", set())
+    resource_ids = saved.get("resource", set())
+    if not building_ids and not resource_ids:
+        return 0, []
+    tips = Tip.objects.active(now=now).filter(
+        Q(building_id__in=building_ids) | Q(resource_id__in=resource_ids)
+    )
+    total = tips.count()
+    rows = tips.select_related("building", "resource").order_by("-created_at", "-id")[:limit]
+    result = []
+    for tip in rows:
+        if tip.resource_id:
+            kind, place_id, place = "resource", tip.resource_id, tip.resource.name
+        else:
+            kind, place_id, place = "building", tip.building_id, tip.building.name
+        result.append(
+            {
+                "id": tip.id,
+                "type": tip.tip_type,
+                "label": tip.get_tip_type_display(),
+                "tone": TIP_TONES.get(tip.tip_type, "mute"),
+                "text": tip.text or (tip.get_availability_signal_display() or ""),
+                "place": place,
+                "place_url_kind": kind,
+                "place_id": place_id,
+                "created_at": tip.created_at,
+            }
+        )
+    return total, result
