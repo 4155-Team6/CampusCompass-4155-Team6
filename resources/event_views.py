@@ -25,6 +25,7 @@ from django.views.decorators.http import require_POST, require_safe
 from . import study_cards
 from .calendar_links import add_to_calendar_links
 from .clubs import user_can_post_events
+from .directions import directions_for, prefers_apple_maps
 from .event_forms import EventForm, StudySessionForm
 from .events import (
     accept_session_invite,
@@ -286,6 +287,10 @@ def event_detail(request, pk):
         event=event, status=EventRegistration.Status.REGISTERED
     ).count()
     checked_in = list(visible_checked_in_attendees(request.user, event))
+    waitlist_count = EventRegistration.objects.filter(
+        event=event, status=EventRegistration.Status.WAITLISTED
+    ).count()
+    capacity = event.capacity
     inviteable = []
     if can_manage and event.club_id is None and request.user.is_authenticated:
         taken_ids = set(
@@ -316,6 +321,14 @@ def event_detail(request, pk):
             "waitlist": waitlist,
             "registered_count": registered_count,
             "checked_in": checked_in,
+            "waitlist_count": waitlist_count,
+            # The registration card's meter; None for an event with no cap.
+            "spots_left": max(0, capacity - registered_count) if capacity else None,
+            "fill_percent": (
+                min(100, round(100 * registered_count / capacity)) if capacity else None
+            ),
+            "directions": directions_for(event.building) if event.building_id else None,
+            "apple_first": prefers_apple_maps(request.META.get("HTTP_USER_AGENT")),
             "inviteable": inviteable,
             "share_url": request.build_absolute_uri(request.path),
             "calendar": add_to_calendar_links(event, request=request),

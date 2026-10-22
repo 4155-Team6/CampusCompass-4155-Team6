@@ -597,7 +597,7 @@ def visible_checked_in_attendees(viewer, event: Event):
     """
     registered = EventRegistration.objects.filter(
         event=event, status=EventRegistration.Status.REGISTERED
-    ).select_related("user")
+    ).select_related("user", "user__profile_details")
     if viewer is None or not getattr(viewer, "is_authenticated", False):
         return registered.none()
     if not registered.filter(user=viewer).exists():

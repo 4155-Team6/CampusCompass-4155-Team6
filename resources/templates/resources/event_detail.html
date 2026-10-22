@@ -1,196 +1,275 @@
 {% extends "base.html" %}
+{% load static person_extras %}
 
 {% comment %}
-  One event's page (Phase 7 tasks 9-11, Group B; resources.event_views.event_detail).
-  404s (not 403s) for a members-only event a non-member reaches directly —
-  events.visible_events_for already filtered it out, same "hidden means
-  404" rule the rest of the site uses for a pending/rejected club.
-  can_manage (Group A's user_can_manage_event) gates every officer or
-  session-host action: cancel/reactivate, and removing or admitting an attendee.
+  One event's page (Phase 7 tasks 9-11, Group B; redesigned in Phase 20a on the resource page's
+  layout; resources.event_views.event_detail). 404s (not 403s) for a members-only event a
+  non-member reaches directly: events.visible_events_for already filtered it out, the same
+  "hidden means 404" rule the rest of the site uses for a pending/rejected club.
+
+  Header: date tile, title, pills, Copy link, Add to calendar, and Register (a link to the
+  registration card, which holds the real form). Main column: About with the key facts, Who's
+  coming, the overlap warning, and the Manage block. Side column: registration, map, hosting club.
+  Who's coming lists only the viewer and their friends, and only once the viewer is registered
+  (events.visible_checked_in_attendees); everyone else is just counted.
+  can_manage (Group A's user_can_manage_event) gates every officer or session-host action:
+  cancel/reactivate, and removing or admitting an attendee.
 {% endcomment %}
 
 {% block title %}{{ event.title }} — Campus Compass{% endblock %}
 
+{% block extra_head %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="{% static 'css/detail-pages.css' %}">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <script src="{% static 'resources/resource_map.js' %}" defer></script>
+{% endblock %}
+
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
-<section class="cc-page">
-  <div class="cc-title-row">
-    <h1>{{ event.title }}</h1>
-    {% if can_manage %}
-      <a class="cc-link" href="{% url 'event_edit' event.pk %}">Edit</a>
-    {% endif %}
-  </div>
-  <p class="cc-sub">
-    {% if event.club %}{{ event.club.name }}{% else %}Study session{% endif %}
-    {% if event.course_tag %} · {{ event.course_tag }}{% endif %}
-    {% if event.club_id is None %} · {{ event.get_meeting_mode_display }} · {{ event.get_visibility_display }}{% endif %}
-    {% if event.members_only %} · Members only{% endif %}
-    {% if event.status == "cancelled" %} · <strong>Cancelled</strong>{% elif event.status == "archived" %} · <strong>Archived</strong>{% endif %}
-  </p>
+<section class="cc-page cc-resource cc-event">
+  <nav class="cc-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'events' %}">Events</a></li>
+      <li>{{ event.title }}</li>
+    </ol>
+  </nav>
 
-  <div class="cc-card">
-    <p><strong>When:</strong> {{ event.start_time|date:"l, F j, g:i A" }}–{{ event.end_time|date:"g:i A" }}</p>
-    <p>
-      <strong>Where:</strong>
-      {% if event.building %}<a href="{% url 'building_detail' event.building.pk %}">{{ event.building.name }}</a>{% if event.location_detail %} — {{ event.location_detail }}{% endif %}{% else %}{{ event.location_detail|default:"Not listed" }}{% endif %}
-    </p>
-    {% if event.capacity %}
-      <p><strong>Capacity:</strong> {{ registered_count }} / {{ event.capacity }} registered</p>
-    {% else %}
-      <p><strong>Capacity:</strong> {{ registered_count }} registered, no cap</p>
-    {% endif %}
-    {% if event.description %}<p>{{ event.description }}</p>{% endif %}
-    {% if event.external_link %}
-      <p><a href="{{ event.external_link }}" rel="noopener noreferrer" target="_blank">Join link</a></p>
-    {% endif %}
-  </div>
-
-  {% if overlaps %}
-    <p class="cc-muted">Heads up: this overlaps with {% for o in overlaps %}{{ o.event.title }}{% if not forloop.last %}, {% endif %}{% endfor %}, which you're also registered for.</p>
-  {% endif %}
-
-  {% if user.is_authenticated %}
-    {% if event.status == "active" %}
-      {% if registration and registration.status == "registered" %}
-        <p class="cc-card">You're registered.</p>
-        <form method="post" action="{% url 'event_unregister' event.pk %}" class="cc-actions">
-          {% csrf_token %}
-          <button type="submit" class="cc-button cc-button--quiet">Unregister</button>
-        </form>
-      {% elif registration and registration.status == "waitlisted" %}
-        <p class="cc-card">You're #{{ registration.waitlist_position }} on the waitlist.</p>
-        <form method="post" action="{% url 'event_unregister' event.pk %}" class="cc-actions">
-          {% csrf_token %}
-          <button type="submit" class="cc-button cc-button--quiet">Leave the waitlist</button>
-        </form>
-      {% elif registration and registration.status == "invited" %}
-        <p class="cc-card">You're invited to this session.</p>
-        <div class="cc-actions">
-          <form method="post" action="{% url 'event_invite_accept' event.pk %}" class="cc-inline-form">
-            {% csrf_token %}
-            <button type="submit" class="cc-button">Accept invite</button>
-          </form>
-          <form method="post" action="{% url 'event_invite_decline' event.pk %}" class="cc-inline-form">
-            {% csrf_token %}
-            <button type="submit" class="cc-button cc-button--quiet">Decline</button>
-          </form>
-        </div>
-      {% elif registration and registration.status == "removed_by_officer" %}
-        <p class="cc-card">You were removed from this event by an organizer and can't register again.</p>
-      {% else %}
-        <form method="post" action="{% url 'event_register' event.pk %}" class="cc-actions">
-          {% csrf_token %}
-          <button type="submit" class="cc-button">Register</button>
-        </form>
-      {% endif %}
-    {% endif %}
-  {% else %}
-    <div class="cc-actions">
-      <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to register</a>
+  <header class="cc-resource-head">
+    <span class="cc-datebox cc-datebox--big" aria-hidden="true"><span>{{ event.start_time|date:"M"|upper }}</span><strong>{{ event.start_time|date:"j" }}</strong></span>
+    <div class="cc-resource-title">
+      <h1>{{ event.title }}</h1>
+      <p class="cc-muted">{{ event.start_time|date:"l, F j · g:i A" }}–{{ event.end_time|date:"g:i A" }}</p>
+      <p class="cc-pills">
+        {% if event.club %}<span class="cc-pill cc-pill--quiet">{{ event.club.name }}</span>{% else %}<span class="cc-pill cc-pill--quiet">Study session</span>{% endif %}
+        {% if event.course_tag %}<span class="cc-pill cc-pill--mute">{{ event.course_tag }}</span>{% endif %}
+        {% if event.club_id is None %}<span class="cc-pill cc-pill--mute">{{ event.get_meeting_mode_display }}</span><span class="cc-pill cc-pill--mute">{{ event.get_visibility_display }}</span>{% endif %}
+        {% if event.members_only %}<span class="cc-pill cc-pill--food">Members only</span>{% endif %}
+        {% if event.status == "cancelled" %}<span class="cc-pill cc-pill--warn">Cancelled</span>{% elif event.status == "archived" %}<span class="cc-pill cc-pill--warn">Archived</span>{% endif %}
+      </p>
     </div>
-  {% endif %}
+    <div class="cc-resource-actions">
+      <button type="button" class="cc-button cc-button--quiet" data-copy-url="{{ share_url }}">Copy link</button>
+      {% if calendar %}<a class="cc-button cc-button--quiet" href="{{ calendar.ics_url }}">Add to calendar</a>{% endif %}
+      {% if can_manage %}<a class="cc-button cc-button--quiet" href="{% url 'event_edit' event.pk %}">Edit</a>{% endif %}
+      {% if event.status == "active" and not registration %}
+        {% if user.is_authenticated %}
+          <a class="cc-button" href="#registration">Register</a>
+        {% else %}
+          <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to register</a>
+        {% endif %}
+      {% endif %}
+    </div>
+  </header>
 
-  {% if checked_in %}
-    <h2>Who's coming</h2>
-    <ul class="cc-rows">
-      {% for row in checked_in %}
-        <li>{{ row.user.username }}</li>
-      {% endfor %}
-    </ul>
-  {% endif %}
+  <div class="cc-resource-grid">
+    <div class="cc-resource-main">
+      <section class="cc-card cc-tabcard" aria-labelledby="about-heading">
+        <div class="cc-tabpanel">
+          <h2 id="about-heading">About this event</h2>
+          {% if event.description %}<p>{{ event.description|linebreaksbr }}</p>{% else %}<p class="cc-muted">No description yet.</p>{% endif %}
+          <dl class="cc-kv">
+            <dt>When</dt>
+            <dd>{{ event.start_time|date:"l, F j, g:i A" }}–{{ event.end_time|date:"g:i A" }}</dd>
+            <dt>Where</dt>
+            <dd>
+              {% if event.building %}<a href="{% url 'building_detail' event.building.pk %}">{{ event.building.name }}</a>{% if event.location_detail %} — {{ event.location_detail }}{% endif %}{% else %}{{ event.location_detail|default:"Not listed" }}{% endif %}
+            </dd>
+            <dt>Capacity</dt>
+            <dd>{% if event.capacity %}{{ registered_count }} / {{ event.capacity }} registered{% else %}{{ registered_count }} registered, no cap{% endif %}</dd>
+            <dt>Host</dt>
+            <dd>{% if event.club %}<a href="{% url 'club_detail' event.club.pk %}">{{ event.club.name }}</a>{% else %}Study session{% endif %}</dd>
+            {% if event.external_link %}
+              <dt>Link</dt>
+              <dd><a href="{{ event.external_link }}" rel="noopener noreferrer" target="_blank">Join link</a></dd>
+            {% endif %}
+          </dl>
+        </div>
+      </section>
 
-  {% if can_manage %}
-    <section class="cc-manage" aria-labelledby="event-manage-heading">
-      <h2 id="event-manage-heading">Manage</h2>
-
-      {% if event.status == "active" %}
-        <form method="post" action="{% url 'event_cancel' event.pk %}" class="cc-actions">
-          {% csrf_token %}
-          <button type="submit" class="cc-button cc-button--quiet">Cancel event</button>
-        </form>
-      {% elif event.status == "archived" %}
-        <form method="post" action="{% url 'event_reactivate' event.pk %}" class="cc-actions">
-          {% csrf_token %}
-          <button type="submit" class="cc-button cc-button--quiet">Reactivate</button>
-        </form>
+      {% if overlaps %}
+        <div class="cc-banner cc-banner--food" role="note">
+          <span class="cc-pill cc-pill--food">Overlap</span>
+          <p>Heads up: this overlaps with {% for o in overlaps %}{{ o.event.title }}{% if not forloop.last %}, {% endif %}{% endfor %}, which you're also registered for.</p>
+        </div>
       {% endif %}
 
-      <h3>Registered ({{ attendees|length }})</h3>
-      {% if attendees %}
-        <ul class="cc-rows">
-          {% for row in attendees %}
-            <li>
-              <span>{{ row.user.get_full_name|default:row.user.username }} <span class="cc-muted">{{ row.user.username }}</span></span>
+      <section class="cc-card cc-tabcard" aria-labelledby="coming-heading">
+        <div class="cc-tabpanel">
+          <h2 id="coming-heading">Who's coming <span class="cc-pill cc-pill--mute">{{ registered_count }}</span></h2>
+          {% if checked_in %}
+            <ul class="cc-people cc-people--row">
+              {% for row in checked_in %}
+                <li><span class="cc-av cc-av--{{ row.user|avatar_tone }}" aria-hidden="true">{{ row.user|initials }}</span><span>{{ row.user.username }}</span></li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+          <p class="cc-muted">
+            {{ registered_count }} going{% if event.capacity %} of {{ event.capacity }} spots{% endif %}.
+            {% if not checked_in %}{% if user.is_authenticated %}Register to see which friends are going.{% else %}Sign in and register to see which friends are going.{% endif %}{% endif %}
+          </p>
+        </div>
+      </section>
+
+      {% if can_manage %}
+  <section class="cc-manage" aria-labelledby="event-manage-heading">
+    <h2 id="event-manage-heading">Manage</h2>
+
+    {% if event.status == "active" %}
+      <form method="post" action="{% url 'event_cancel' event.pk %}" class="cc-actions">
+        {% csrf_token %}
+        <button type="submit" class="cc-button cc-button--quiet">Cancel event</button>
+      </form>
+    {% elif event.status == "archived" %}
+      <form method="post" action="{% url 'event_reactivate' event.pk %}" class="cc-actions">
+        {% csrf_token %}
+        <button type="submit" class="cc-button cc-button--quiet">Reactivate</button>
+      </form>
+    {% endif %}
+
+    <h3>Registered ({{ attendees|length }})</h3>
+    {% if attendees %}
+      <ul class="cc-rows">
+        {% for row in attendees %}
+          <li>
+            <span>{{ row.user.get_full_name|default:row.user.username }} <span class="cc-muted">{{ row.user.username }}</span></span>
+            <form method="post" action="{% url 'event_attendee_remove' event.pk row.user_id %}" class="cc-inline-form">
+              {% csrf_token %}
+              <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="cc-muted">No one registered yet.</p>
+    {% endif %}
+
+    <h3>Waitlist ({{ waitlist|length }})</h3>
+    {% if waitlist %}
+      <ul class="cc-rows">
+        {% for row in waitlist %}
+          <li>
+            <span>#{{ row.waitlist_position }} {{ row.user.get_full_name|default:row.user.username }} <span class="cc-muted">{{ row.user.username }}</span></span>
+            <span class="cc-row-end">
+              <form method="post" action="{% url 'event_attendee_admit' event.pk row.user_id %}" class="cc-inline-form">
+                {% csrf_token %}
+                <button type="submit" class="cc-button cc-button--small">Admit</button>
+              </form>
               <form method="post" action="{% url 'event_attendee_remove' event.pk row.user_id %}" class="cc-inline-form">
                 {% csrf_token %}
                 <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
               </form>
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="cc-muted">No one registered yet.</p>
-      {% endif %}
-
-      <h3>Waitlist ({{ waitlist|length }})</h3>
-      {% if waitlist %}
-        <ul class="cc-rows">
-          {% for row in waitlist %}
-            <li>
-              <span>#{{ row.waitlist_position }} {{ row.user.get_full_name|default:row.user.username }} <span class="cc-muted">{{ row.user.username }}</span></span>
-              <span class="cc-row-end">
-                <form method="post" action="{% url 'event_attendee_admit' event.pk row.user_id %}" class="cc-inline-form">
-                  {% csrf_token %}
-                  <button type="submit" class="cc-button cc-button--small">Admit</button>
-                </form>
-                <form method="post" action="{% url 'event_attendee_remove' event.pk row.user_id %}" class="cc-inline-form">
-                  {% csrf_token %}
-                  <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
-                </form>
-              </span>
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="cc-muted">No one waitlisted.</p>
-      {% endif %}
-
-      {% if event.club_id is None %}
-        <h3>Invite a friend</h3>
-        {% if inviteable %}
-          <form method="post" action="{% url 'event_invite' event.pk %}" class="cc-form">
-            {% csrf_token %}
-            <p>
-              <label for="invite-user">Friend</label>
-              <select id="invite-user" name="user_id">
-                {% for person in inviteable %}
-                  <option value="{{ person.pk }}">{{ person.username }}</option>
-                {% endfor %}
-              </select>
-            </p>
-            <button type="submit" class="cc-button">Invite</button>
-          </form>
-        {% else %}
-          <p class="cc-muted">No friends left to invite.</p>
-        {% endif %}
-      {% endif %}
-    </section>
-  {% endif %}
-
-  <div class="cc-actions">
-    <button type="button" class="cc-button cc-button--quiet" data-copy-url="{{ share_url }}">Copy link</button>
-    {% if calendar %}
-      <a class="cc-button cc-button--quiet" href="{{ calendar.ics_url }}">Add to calendar</a>
-    {% endif %}
-    {% if event.club %}
-      <a class="cc-button cc-button--quiet" href="{% url 'club_detail' event.club.pk %}">{{ event.club.name }}</a>
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
     {% else %}
-      <a class="cc-button cc-button--quiet" href="{% url 'study' %}">Study groups</a>
+      <p class="cc-muted">No one waitlisted.</p>
     {% endif %}
-    <a class="cc-button cc-button--quiet" href="{% url 'events' %}">All events</a>
+
+    {% if event.club_id is None %}
+      <h3>Invite a friend</h3>
+      {% if inviteable %}
+        <form method="post" action="{% url 'event_invite' event.pk %}" class="cc-form">
+          {% csrf_token %}
+          <p>
+            <label for="invite-user">Friend</label>
+            <select id="invite-user" name="user_id">
+              {% for person in inviteable %}
+                <option value="{{ person.pk }}">{{ person.username }}</option>
+              {% endfor %}
+            </select>
+          </p>
+          <button type="submit" class="cc-button">Invite</button>
+        </form>
+      {% else %}
+        <p class="cc-muted">No friends left to invite.</p>
+      {% endif %}
+    {% endif %}
+  </section>
+      {% endif %}
+    </div>
+
+    <aside class="cc-resource-aside" aria-label="Around this event">
+      <section class="cc-card cc-aside-card cc-aside-body" id="registration" aria-labelledby="reg-heading">
+        <p class="cc-label" id="reg-heading">Registration</p>
+        {% if event.capacity %}
+          <p><strong>{{ registered_count }} of {{ event.capacity }}</strong> registered</p>
+          <div class="cc-meter" aria-hidden="true"><span style="width: {{ fill_percent }}%"></span></div>
+          <p class="cc-muted">{% if spots_left %}{{ spots_left }} spot{{ spots_left|pluralize }} left{% else %}Full{% endif %}{% if waitlist_count %} · {{ waitlist_count }} on the waitlist{% elif not spots_left and event.waitlist_cap %} · waitlist open{% endif %}</p>
+        {% else %}
+          <p><strong>{{ registered_count }}</strong> registered, no cap</p>
+        {% endif %}
+
+        {% if user.is_authenticated %}
+          {% if event.status == "active" %}
+            {% if registration and registration.status == "registered" %}
+              <p class="cc-state cc-state--ok">You're registered.</p>
+              <form method="post" action="{% url 'event_unregister' event.pk %}" class="cc-actions">
+                {% csrf_token %}
+                <button type="submit" class="cc-button cc-button--quiet">Unregister</button>
+              </form>
+            {% elif registration and registration.status == "waitlisted" %}
+              <p class="cc-state cc-state--wait">You're #{{ registration.waitlist_position }} on the waitlist.</p>
+              <form method="post" action="{% url 'event_unregister' event.pk %}" class="cc-actions">
+                {% csrf_token %}
+                <button type="submit" class="cc-button cc-button--quiet">Leave the waitlist</button>
+              </form>
+            {% elif registration and registration.status == "invited" %}
+              <p class="cc-state">You're invited to this session.</p>
+              <div class="cc-actions">
+                <form method="post" action="{% url 'event_invite_accept' event.pk %}" class="cc-inline-form">
+                  {% csrf_token %}
+                  <button type="submit" class="cc-button">Accept invite</button>
+                </form>
+                <form method="post" action="{% url 'event_invite_decline' event.pk %}" class="cc-inline-form">
+                  {% csrf_token %}
+                  <button type="submit" class="cc-button cc-button--quiet">Decline</button>
+                </form>
+              </div>
+            {% elif registration and registration.status == "removed_by_officer" %}
+              <p class="cc-state">You were removed from this event by an organizer and can't register again.</p>
+            {% else %}
+              <form method="post" action="{% url 'event_register' event.pk %}" class="cc-actions">
+                {% csrf_token %}
+                <button type="submit" class="cc-button">{% if event.capacity and not spots_left %}Join the waitlist{% else %}Register{% endif %}</button>
+              </form>
+            {% endif %}
+          {% else %}
+            <p class="cc-muted">Registration is closed: this event is {{ event.get_status_display|lower }}.</p>
+          {% endif %}
+        {% else %}
+          <div class="cc-actions">
+            <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to register</a>
+          </div>
+        {% endif %}
+      </section>
+
+      {% if event.building %}
+        <section class="cc-card cc-aside-card cc-aside-map">
+          <div class="cc-mini-map" data-resource-map data-lat="{{ event.building.latitude }}" data-lng="{{ event.building.longitude }}" hidden></div>
+          <div class="cc-aside-body">
+            <p><strong><a href="{% url 'building_detail' event.building.pk %}">{{ event.building.name }}</a></strong>{% if event.location_detail %}<br><span class="cc-muted">{{ event.location_detail }}</span>{% endif %}</p>
+            <div class="cc-actions">{% include "resources/_directions.html" %}</div>
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="cc-card cc-aside-card cc-aside-body" aria-labelledby="host-heading">
+        <p class="cc-label" id="host-heading">{% if event.club %}Hosted by{% else %}Study session{% endif %}</p>
+        {% if event.club %}
+          <p><strong>{{ event.club.name }}</strong></p>
+          {% if event.club.description %}<p class="cc-muted">{{ event.club.description|truncatechars:140 }}</p>{% endif %}
+          <a href="{% url 'club_detail' event.club.pk %}">View club</a>
+        {% else %}
+          <p class="cc-muted">Hosted by a student. See other sessions on the Study groups page.</p>
+          <a href="{% url 'study' %}">Study groups</a>
+        {% endif %}
+        <a href="{% url 'events' %}">All events</a>
+      </section>
+    </aside>
   </div>
-  <p class="cc-muted">{{ share_url }}</p>
 </section>
 {% endblock %}
 

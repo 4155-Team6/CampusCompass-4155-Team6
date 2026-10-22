@@ -55,3 +55,54 @@
   align-items: center;
   min-height: 2.75rem;
 }
+
+.cc-people--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+
+.cc-datebox--big {
+  min-width: 3.6rem;
+  padding: 0.35rem 0;
+  font-size: 0.75rem;
+}
+
+.cc-datebox--big strong {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.cc-meter {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+.cc-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.cc-state {
+  margin: 0;
+  font-weight: 650;
+}
+
+.cc-state--ok {
+  color: var(--accent);
+}
+
+.cc-state--wait {
+  color: var(--food-ink);
+}
+
+.cc-event .cc-manage {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+}
