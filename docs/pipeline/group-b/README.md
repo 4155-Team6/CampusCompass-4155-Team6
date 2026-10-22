@@ -1,5 +1,21 @@
 # Group B — Frontend, Map & Events
 
+## State (2026-10-22): Phase 18 tasks 8, 9 and 10
+- Branch `group-b/phase-18-task-7-9` (from `origin/main` `da6fb56`). Work is
+  **uncommitted**, waiting for the owner's review. Nothing pushed.
+- Plan: `19-phase18-tasks-8-10-plan.md`. Build notes, acceptance evidence,
+  role/flag matrix, screenshot comparison and judgement calls:
+  `20-phase18-tasks-8-10-build-notes.md`.
+- Task 8 (club page redesign), task 9 (Manage tab, built by Group B on the
+  owner's request, including small additions to Group D's `views.py`,
+  `clubs.py` and `forms.py` and 403s on D's Manage actions) and task 10
+  (Student Union Theater showtimes on the resource page) are done.
+- New files: `resources/club_page.py`, `_club_event_row.html`,
+  `static/resources/club_page.js`, tests `test_phase18_club_page.py`,
+  `test_phase18_manage_tab.py`, `test_phase18_showtimes.py`.
+- The sections below describe earlier phases and are kept as history; the
+  club page description under "Clubs" is superseded by the build notes above.
+
 ## State (2026-09-30)
 - Working branch: `group-b/phase-6`, with `origin/main` merged in (Group D's
   PRs #37 and #38, Group C's #36). The merge is **uncommitted**, waiting for

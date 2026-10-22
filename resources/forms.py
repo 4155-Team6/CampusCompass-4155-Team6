@@ -143,3 +143,22 @@ class ClubAnnouncementForm(forms.ModelForm):
             # Radio, not <select>: club pages are tested to have no role picker.
             "audience": forms.RadioSelect,
         }
+
+
+class ClubInfoForm(forms.ModelForm):
+    """The Manage tab's club info form (Phase 18 task 9): the four fields a
+    leader with ``can_edit_club_info`` may change. ``category`` keeps Django's
+    default ``<select>``: the reference design shows a dropdown, and the club
+    page's no-select test only rules out a role picker. The model's ``clean()``
+    checks the contact email when the form validates."""
+
+    class Meta:
+        model = Club
+        fields = ("description", "category", "contact_email", "meeting_info")
+        labels = {
+            "description": "Description",
+            "category": "Category",
+            "contact_email": "Contact email",
+            "meeting_info": "When and where you meet",
+        }
+        widgets = {"description": forms.Textarea(attrs={"rows": 4})}

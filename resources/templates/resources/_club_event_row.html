@@ -1,0 +1,45 @@
+{% comment %}
+  One event row on the club page (Phase 18 task 8). ``row`` comes from
+  resources.club_page.club_events: event, place, spots and state. The action
+  depends on state: Register / Join waitlist (a POST to event_register; for a
+  signed-out visitor, a link to sign in, so the page has no form), a
+  Registered or On the waitlist pill, the word Full, or nothing for a
+  cancelled or past event. A pending club's page shows no action at all.
+{% endcomment %}
+<li class="cc-event-row cc-club-event">
+  <span class="cc-datebox"><span>{{ row.event.start_time|date:"M"|upper }}</span><strong>{{ row.event.start_time|date:"j" }}</strong></span>
+  <span class="cc-club-event-text">
+    {% if row.state == "cancelled" %}
+      <span><s><a href="{% url 'event_detail' row.event.pk %}">{{ row.event.title }}</a></s> <span class="cc-pill cc-pill--warn">Cancelled</span></span>
+    {% else %}
+      <a href="{% url 'event_detail' row.event.pk %}">{{ row.event.title }}</a>
+    {% endif %}
+    <span class="cc-muted">{{ row.event.start_time|date:"g:i A" }}{% if row.place %} · {{ row.place }}{% endif %}{% if row.state == "register" or row.state == "waitlist" or row.state == "registered" or row.state == "waitlisted" %} · {{ row.spots }}{% endif %}</span>
+  </span>
+  {% if not is_pending %}
+    {% if row.state == "register" or row.state == "waitlist" %}
+      <span class="cc-club-event-action">
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'event_register' row.event.pk %}" class="cc-inline-form">
+            {% csrf_token %}
+            {% if row.state == "register" %}
+              <button type="submit" class="cc-button">Register</button>
+            {% else %}
+              <button type="submit" class="cc-button cc-button--quiet"><span class="cc-subtab-long">Join waitlist</span><span class="cc-subtab-short">Waitlist</span></button>
+            {% endif %}
+          </form>
+        {% elif row.state == "register" %}
+          <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Register</a>
+        {% else %}
+          <a class="cc-button cc-button--quiet" href="{% url 'login' %}?next={{ request.path|urlencode }}"><span class="cc-subtab-long">Join waitlist</span><span class="cc-subtab-short">Waitlist</span></a>
+        {% endif %}
+      </span>
+    {% elif row.state == "registered" %}
+      <span class="cc-club-event-action"><span class="cc-pill cc-pill--acc">Registered</span></span>
+    {% elif row.state == "waitlisted" %}
+      <span class="cc-club-event-action"><span class="cc-pill cc-pill--mute">On the waitlist</span></span>
+    {% elif row.state == "full" %}
+      <span class="cc-club-event-action cc-muted">Full</span>
+    {% endif %}
+  {% endif %}
+</li>

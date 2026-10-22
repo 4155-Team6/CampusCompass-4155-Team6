@@ -91,6 +91,27 @@
                 {% if resource.building %}<a href="{% url 'building_detail' resource.building.pk %}">{{ resource.building.name }}</a>{% else %}Not inside a building{% endif %}{% if resource.floor %}, floor {{ resource.floor }}{% endif %}
               </dd>
             </dl>
+            {% if showtimes is not None %}
+              <div class="cc-showtimes" id="showtimes">
+                <h2 class="cc-label">Showtimes</h2>
+                {% for day in showtimes %}
+                  <h3 class="cc-showtimes-day">{{ day.label }}</h3>
+                  <ul class="cc-showtimes-list">
+                    {% for row in day.rows %}
+                      <li>
+                        <span class="cc-showtimes-time">{{ row.time|date:"g:i A" }}</span>
+                        <span class="cc-showtimes-film">
+                          <span><strong>{{ row.title }}</strong>{% if row.rating %} <span class="cc-pill cc-pill--mute">{{ row.rating }}</span>{% endif %}{% if row.runtime %} <span class="cc-muted">{{ row.runtime }}</span>{% endif %}</span>
+                          {% if row.synopsis %}<span class="cc-muted cc-showtimes-synopsis">{{ row.synopsis }}</span>{% endif %}
+                        </span>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% empty %}
+                  <p class="cc-muted">No showtimes in the next 7 days.</p>
+                {% endfor %}
+              </div>
+            {% endif %}
 
           {% elif tab == "hours" %}
             <dl class="cc-kv">

@@ -2340,7 +2340,7 @@ def test_president_approves_a_request_from_the_manage_section(client):
     approve_url = reverse("club_approve_member", args=[club.pk, requester.pk])
 
     manage = _p6_manage(client.get(url).content.decode())
-    assert "Pending requests" in manage
+    assert "Join requests" in manage
     assert "Requestername" in manage
     assert f'<form method="post" action="{approve_url}"' in manage
 
@@ -2403,16 +2403,13 @@ def test_a_plain_member_sees_the_full_roster_but_still_not_manage(client):
 
 @pytest.mark.django_db
 def test_a_plain_members_direct_approve_post_changes_nothing(client):
-    """Group D's view decides: it redirects back with an error and changes no row."""
+    """A plain member's direct approve POST returns 403 and changes no row."""
     club, people = _p6_club()
     client.force_login(people["member"])
     before = _p6_rows()
-    response = client.post(
-        reverse("club_approve_member", args=[club.pk, people["requester"].pk]), follow=True
-    )
-    assert response.redirect_chain[-1][0] == reverse("club_detail", args=[club.pk])
+    response = client.post(reverse("club_approve_member", args=[club.pk, people["requester"].pk]))
+    assert response.status_code == 403
     assert _p6_rows() == before
-    assert "You cannot approve join requests for this club." in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -2636,7 +2633,8 @@ def test_club_pages_have_no_role_picker_and_no_succession_banner(client, viewer)
     if viewer:
         client.force_login(people[viewer])
     content = client.get(reverse("club_detail", args=[club.pk])).content.decode()
-    assert "<select" not in content
+    assert content.count("<select") == content.count('<select name="category"')
+    assert 'name="role"' not in content
     assert "Awaiting a new president" not in content
     assert "Pass it on" not in content
 
