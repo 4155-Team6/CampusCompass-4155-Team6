@@ -62,7 +62,7 @@ from .models import (
 )
 from .notifications import category_of, raw_types_for, update_counts, updates_for
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
-from .resource_page import build_resource_page
+from .resource_page import build_resource_page, upcoming_screenings
 from .student_forms import TipForm
 from .tip_display import SAVED_TIPS_SHOWN, TIPS_SHOWN, tips_for_page, tips_on_saved_places
 from .tips import cast_vote, create_tip
@@ -238,6 +238,7 @@ def _render_resource(request, resource, tip_form):
             active_tips=active_tips,
             upcoming_events=context["upcoming_events"],
             tip_cap=TIPS_SHOWN,
+            screenings=upcoming_screenings(resource),
         )
     )
     return render(request, "resources/resource_detail.html", context)

@@ -3139,3 +3139,73 @@ a.cc-chip {
     flex-basis: 7rem;
   }
 }
+
+/* ---- Phase 18 task 10: Showtimes tab on a place with screenings ----
+   One block per day, then one row per film: title, rating pill, runtime, its
+   start times as small bordered chips, and the synopsis. */
+
+.cc-showday {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cc-showday + .cc-showday {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.cc-showday .cc-label {
+  margin: 0;
+}
+
+.cc-films {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-film {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.cc-film-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+}
+
+.cc-film-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-film-times li {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--acc-line);
+  border-radius: 7px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+@media (max-width: 759px) {
+  /* Five tabs do not fit the phone's segmented control, so they keep their own
+     width and the control scrolls sideways (.cc-subtabs already has overflow-x). */
+  .cc-subtabs[data-tab-count="5"] a {
+    flex: none;
+    padding: 0 0.7rem;
+  }
+}

@@ -12,6 +12,10 @@
   (?tab=overview|hours|events|reports, default overview) so the page works
   without JavaScript. The tip list and form are shared with the building page.
 
+  Showtimes (Phase 18 task 10): a place with upcoming showtimes (the Student
+  Union Theater) also gets a Showtimes tab, first and the default, grouped by
+  day then film, and a "Next showing" card in the side column.
+
   Not shown on purpose: the building's contact (admin-only, for the report
   queue) and the resource's structured open/close times (never shown to
   students). Door access is labelled "Access", never "Hours".
@@ -73,7 +77,8 @@
   <div class="cc-resource-grid">
     <div class="cc-resource-main">
       <section class="cc-card cc-tabcard" id="tabs">
-        <nav class="cc-subtabs" aria-label="About this place">
+        <nav class="cc-subtabs" aria-label="About this place"{% if showtimes %} data-tab-count="5"{% endif %}>
+          {% if showtimes %}<a href="?tab=showtimes#tabs"{% if tab == "showtimes" %} aria-current="page"{% endif %}>Showtimes</a>{% endif %}
           <a href="?tab=overview#tabs"{% if tab == "overview" %} aria-current="page"{% endif %}>Overview</a>
           <a href="?tab=hours#tabs"{% if tab == "hours" %} aria-current="page"{% endif %}><span class="cc-subtab-long">Hours and access</span><span class="cc-subtab-short">Hours</span></a>
           <a href="?tab=events#tabs"{% if tab == "events" %} aria-current="page"{% endif %}><span class="cc-subtab-long">Events here</span><span class="cc-subtab-short">Events</span>{% if upcoming_events %} <span class="cc-pill cc-pill--mute">{{ upcoming_events|length }}</span>{% endif %}</a>
@@ -81,7 +86,30 @@
         </nav>
 
         <div class="cc-tabpanel" id="panel-{{ tab }}">
-          {% if tab == "overview" %}
+          {% if tab == "showtimes" %}
+            {% for day in showtimes %}
+              <div class="cc-showday">
+                <h3 class="cc-label">{{ day.label }}</h3>
+                <ul class="cc-films">
+                  {% for film in day.films %}
+                    <li class="cc-film">
+                      <p class="cc-film-head">
+                        <strong>{{ film.title }}</strong>
+                        {% if film.rating %}<span class="cc-pill cc-pill--mute">{{ film.rating }}</span>{% endif %}
+                        {% if film.runtime %}<span class="cc-muted">{{ film.runtime }}</span>{% endif %}
+                      </p>
+                      <ul class="cc-film-times" aria-label="{{ day.label }} times for {{ film.title }}">
+                        {% for start in film.times %}<li><time datetime="{{ start|date:"c" }}">{{ start|time:"g:i A" }}</time></li>{% endfor %}
+                      </ul>
+                      {% if film.synopsis %}<p class="cc-muted">{{ film.synopsis }}</p>{% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              </div>
+            {% endfor %}
+            <p class="cc-muted cc-fine">Showtimes for the next 7 days.</p>
+
+          {% elif tab == "overview" %}
             {% if resource.description %}<p>{{ resource.description }}</p>{% else %}<p class="cc-muted">No description yet.</p>{% endif %}
             <dl class="cc-kv">
               <dt>Category</dt>
@@ -162,6 +190,15 @@
             </p>
             <p class="cc-muted cc-fine">Door access, which can differ from when a service is staffed.</p>
           {% endif %}
+        </section>
+      {% endif %}
+
+      {% if next_showing %}
+        <section class="cc-card cc-aside-card cc-aside-body">
+          <p class="cc-label">Next showing</p>
+          <p><strong>{{ next_showing.title }}</strong></p>
+          <p class="cc-muted">{{ next_showing.start_time|date:"D" }} {{ next_showing.start_time|time:"g:i A" }}{% if next_showing.rating %} · {{ next_showing.rating }}{% endif %}</p>
+          <a href="?tab=showtimes#tabs">All showtimes</a>
         </section>
       {% endif %}
 
