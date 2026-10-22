@@ -85,6 +85,10 @@ class StudySessionForm(forms.ModelForm):
         )
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
+            # Radios, not selects: session_form.html draws them as segmented controls. They post
+            # the same meeting_mode / visibility values as before.
+            "meeting_mode": forms.RadioSelect,
+            "visibility": forms.RadioSelect,
         }
         help_texts = {
             "building": "Leave blank for an online session or a place not on the map.",
@@ -93,6 +97,11 @@ class StudySessionForm(forms.ModelForm):
             "external_link": "https only — Discord, Zoom, or similar.",
             "course_tag": "Optional, like ITSC 4155.",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The blank choice is the "Not on the map" option (an online session or an unlisted place).
+        self.fields["building"].empty_label = "Not on the map"
 
     def clean(self):
         cleaned = super().clean()
