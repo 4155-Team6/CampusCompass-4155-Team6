@@ -335,6 +335,75 @@
     return facility.facility_type || "Parking";
   }
 
+  // ---------------------------------------------------------------------------
+  // Parking availability (Phase 8 task 3). map_payload's `availability` key
+  // (resources/parking_display.py) carries the level and a fill percentage for the meter. Only
+  // the level in words is ever shown ("Plenty of space", "Filling up", "Nearly full", "Full"):
+  // never the free or total spaces and never a percentage, because the numbers are simulated
+  // and a figure looks more exact than it is. Every level is marked "Simulated" beside it. An
+  // untracked facility (no total_spaces) says "Availability not tracked" and gets no level.
+  // ---------------------------------------------------------------------------
+
+  // Filled bars on the pin's fullness gauge per level: the bar count, not
+  // just its colour, tells the levels apart.
+  var PARKING_GAUGE_BARS = { plenty: 1, filling: 2, nearly_full: 3 };
+
+  function parkingAvailability(p) {
+    return p.availability || { tracked: false, text: "Availability not tracked" };
+  }
+
+  /** The pin's accessible name: the place, plus the level in words when it is tracked. */
+  function parkingPinTitle(p) {
+    var a = parkingAvailability(p);
+    return p.name + " — " + (a.tracked ? a.level_label + " (simulated)" : "availability not tracked");
+  }
+
+  /** Pin gauge markup: three rising bars, 1-3 filled by fullness level. */
+  function parkingGaugeHtml(p) {
+    var a = parkingAvailability(p);
+    if (!a.tracked || !PARKING_GAUGE_BARS[a.level]) return "";
+    var filled = PARKING_GAUGE_BARS[a.level];
+    var bars = "";
+    for (var i = 1; i <= 3; i++) {
+      bars += "<i" + (i <= filled ? ' class="on"' : "") + "></i>";
+    }
+    return '<span class="cc-park-gauge cc-park-gauge--' + a.level + '" aria-hidden="true">' + bars + "</span>";
+  }
+
+  /** "Filling up" + a Simulated tag, or the plain not-tracked line. Used by the hover card. */
+  function parkingLevelNode(p) {
+    var a = parkingAvailability(p);
+    if (!a.tracked) return el("p", { className: "cc-meta cc-park-untracked" }, [a.text]);
+    return el("p", { className: "cc-meta cc-park-level cc-park-avail--" + a.level }, [
+      el("strong", {}, [a.level_label]),
+      " ",
+      el("span", { className: "cc-sim-tag" }, ["Simulated"]),
+    ]);
+  }
+
+  /** Panel block: the level in words with a Simulated tag, a meter, and the note. */
+  function parkingAvailabilityNodes(p) {
+    var a = parkingAvailability(p);
+    if (!a.tracked) return el("p", { className: "cc-meta cc-park-untracked" }, [a.text]);
+    var fill = el("span", {});
+    fill.style.width = Math.max(0, Math.min(100, a.percent_full)) + "%";
+    return el("div", { className: "cc-park-avail cc-park-avail--" + a.level }, [
+      el("p", { className: "cc-park-figure" }, [
+        el("strong", {}, [a.level_label]),
+        " ",
+        el("span", { className: "cc-sim-tag" }, ["Simulated"]),
+      ]),
+      el("span", { className: "cc-park-meter", "aria-hidden": "true" }, [fill]),
+      el("p", { className: "cc-meta cc-meta--muted" }, ["Simulated occupancy, not live parking data."]),
+    ]);
+  }
+
+  /** Search-result subtitle: type plus the level in words. */
+  function parkingItemSub(p) {
+    var a = parkingAvailability(p);
+    return parkingTypeLabel(p) + " · " + (a.tracked ? a.level_label + " (simulated)" : a.text);
+  }
+
   /**
    * Favourite star for a building/resource/parking pin's popup or panel
    * (B-5B task 4). Signed out, it's a link to sign in — the same anonymous
@@ -465,7 +534,10 @@
     var node = marker.getElement();
     if (!node || !marker.ccPlace) return;
     node.setAttribute("data-place", marker.ccPlace.kind + ":" + marker.ccPlace.place.id);
-    node.setAttribute("aria-label", marker.ccPlace.place.name);
+    node.setAttribute(
+      "aria-label",
+      marker.ccPlace.kind === "parking" ? parkingPinTitle(marker.ccPlace.place) : marker.ccPlace.place.name
+    );
     node.removeAttribute("title");
     if (selected && selected.place === marker.ccPlace.place) node.classList.add("cc-marker--selected");
   }
@@ -529,13 +601,13 @@
 
   data.parking.forEach(function (p) {
     p.marker = L.marker([p.lat, p.lng], {
-      title: p.name,
-      alt: p.name,
+      title: parkingPinTitle(p),
+      alt: parkingPinTitle(p),
       zIndexOffset: 500,
       riseOnHover: true,
       icon: L.divIcon({
         className: "cc-marker cc-marker--parking",
-        html: '<span class="cc-pin cc-pin--parking">' + svg("parking-facility") + "</span>",
+        html: '<span class="cc-pin cc-pin--parking">' + svg("parking-facility") + "</span>" + parkingGaugeHtml(p),
         iconSize: [SIZE_PARKING, SIZE_PARKING],
         iconAnchor: [SIZE_PARKING / 2, SIZE_PARKING / 2],
       }),
@@ -1115,9 +1187,9 @@
   }
 
   /**
-   * Parking deck or lot panel (Group D's pins). Space counts are left out on
-   * purpose: the payload still carries total_spaces / occupied_spaces, but
-   * students don't see counts until Phase 8 (owner decision).
+   * Parking deck or lot panel (Group D's pins). Since Phase 8 it shows the
+   * simulated availability from the payload's `availability` key (see
+   * parkingAvailabilityNodes), or "Availability not tracked".
    */
   function openParkingPanel(p, quiet) {
     selectPlace("parking", p);
@@ -1130,7 +1202,7 @@
         starShell("parking", p.id)
       ),
       panelActions(directionsLinks(p), null, reportLink("parking", p.id)),
-      [p.rate_details ? el("p", { className: "cc-meta cc-meta--muted" }, [p.rate_details]) : null]
+      [parkingAvailabilityNodes(p), p.rate_details ? el("p", { className: "cc-meta cc-meta--muted" }, [p.rate_details]) : null]
     );
     if (quiet) return;
     flyToVisible(p.lat, p.lng, BUILDING_ZOOM);
@@ -1180,6 +1252,7 @@
     if (kind === "parking") {
       nodes.push(el("div", { className: "cc-hover-head" }, [el("strong", {}, [place.name])]));
       nodes.push(el("p", { className: "cc-meta" }, [[parkingTypeLabel(place), place.permit_type].filter(Boolean).join(" · ")]));
+      nodes.push(parkingLevelNode(place));
     } else {
       var pill = accessPill(kind, place);
       nodes.push(el("div", { className: "cc-hover-head" }, [el("strong", {}, [place.name]), pillNode(pill.label, pill.tone)]));
@@ -1271,7 +1344,7 @@
           iconNode("parking-facility", colorFor("parking-facility")),
           el("span", {}, [
             el("span", { className: "cc-item-name" }, [p.name]),
-            el("span", { className: "cc-item-sub" }, [parkingTypeLabel(p)]),
+            el("span", { className: "cc-item-sub" }, [parkingItemSub(p)]),
           ]),
         ]
       ),
