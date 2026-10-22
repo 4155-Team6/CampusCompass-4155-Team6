@@ -48,8 +48,9 @@
     Site nav (Phase 5A, redesigned in Phase 19b to docs/redesign/Main.dc.html).
     Two navs, one visible at a time (site.css, breakpoint 760px):
       - .cc-nav, the top bar on wide screens: the compass-tile brand, then
-        Explore, Clubs, Events, Study groups, Saved, Profile, each with an icon.
-      - .cc-tabbar, the fixed bottom bar on phones: Explore, Events, Clubs,
+        Resources, Clubs, Events, Study groups, Saved, Profile, each with an icon (the first was
+        "Map", then "Explore"; it is Resources since Phase 20f; its url name is still `map`).
+      - .cc-tabbar, the fixed bottom bar on phones: Resources, Events, Clubs,
         Saved, Profile. Six links do not fit; Study groups is reached from the
         "Events | Study groups" switch at the top of the Events and Study pages.
     Friends is not in the nav: it is a link on the Study groups page.
@@ -70,7 +71,7 @@
       <span class="cc-logo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>
       Campus Compass
     </a>
-    <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="explore" %}<span>Explore</span></a>
+    <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="explore" %}<span>Resources</span></a>
     <a class="cc-tab" href="{% url 'club_list' %}"{% if current == "club_list" or current == "club_detail" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="clubs" %}<span>Clubs</span></a>
     <a class="cc-tab" href="{% url 'events' %}"{% if current == "events" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="events" %}<span>Events</span></a>
     <a class="cc-tab" href="{% url 'study' %}"{% if current == "study" or current == "session_create" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="study" %}<span>Study groups</span></a>
@@ -78,7 +79,7 @@
     <a class="cc-tab" href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="profile" %}<span>Profile</span></a>
   </nav>
   <nav class="cc-tabbar" aria-label="Tab bar">
-    <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="explore" %}<span>Explore</span></a>
+    <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="explore" %}<span>Resources</span></a>
     <a class="cc-tab" href="{% url 'events' %}"{% if current == "events" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="events" %}<span>Events</span></a>
     <a class="cc-tab" href="{% url 'club_list' %}"{% if current == "club_list" or current == "club_detail" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="clubs" %}<span>Clubs</span></a>
     <a class="cc-tab" href="{% url 'saved' %}"{% if current == "saved" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="saved" %}<span>Saved</span></a>

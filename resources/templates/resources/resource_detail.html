@@ -32,7 +32,7 @@
 <section class="cc-page cc-resource">
   <nav class="cc-crumbs" aria-label="Breadcrumb">
     <ol>
-      <li><a href="{% url 'map' %}">Explore</a></li>
+      <li><a href="{% url 'map' %}">Resources</a></li>
       {% if resource.building %}<li><a href="{% url 'building_detail' resource.building.pk %}">{{ resource.building.name }}</a></li>{% endif %}
       <li>{{ resource.name }}</li>
     </ol>

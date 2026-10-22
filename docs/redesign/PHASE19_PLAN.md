@@ -1,5 +1,7 @@
 # Phase 19: UI refresh (Group B templates and CSS)
 
+> **Naming update (Phase 20f, 2026-10-22):** the nav item, page title, breadcrumbs and Saved link that this plan calls "Explore" now read **Resources**. The route (`/map/`) and the url name `map` are unchanged. The rest of this document keeps the original wording.
+
 Source of truth for visuals: the "Campus Compass Redesign" canvas (Version 20). Feature freeze is Nov 9, so each step below ships as its own small PR, in this order. If time runs short, stop after step 5 and the site is still coherent.
 
 ## Decisions locked in

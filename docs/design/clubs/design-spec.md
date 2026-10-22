@@ -45,7 +45,7 @@ Radius 12 to 14 on cards, 8 on buttons and inputs. Page padding 24px on desktop,
 
 ## Navigation
 
-Five items in this order: Explore, Clubs, Events, Saved, Profile. Clubs sits right after Explore and has the people icon (Tabler `users`). Desktop: top bar. Phone: bottom bar, 64px. The active item has the `--accent-bg` pill and bold label.
+Five items in this order: Resources (was Explore; Phase 20f), Clubs, Events, Saved, Profile. Clubs sits right after Resources and has the people icon (Tabler `users`). Desktop: top bar. Phone: bottom bar, 64px. The active item has the `--accent-bg` pill and bold label.
 
 ## Clubs home
 

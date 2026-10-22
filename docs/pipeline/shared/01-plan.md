@@ -531,6 +531,8 @@ resolved by the community. Reports stay admin-only and flag themselves when stal
 ---
 
 ### Phase 11 — Explore, events views and polish
+
+> **Naming update (Phase 20f, 2026-10-22):** "Explore" is now called **Resources** in the nav, page titles, breadcrumbs and the Saved page's link. The route (`/map/`) and url name `map` are unchanged; this plan keeps its original wording below.
 **Deliverable:** the main view is renamed, events have a calendar and a compact
 list, past events are viewable, and the app has a dark theme.
 

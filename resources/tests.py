@@ -1585,7 +1585,7 @@ def test_saved_tab_says_nothing_saved_yet_when_signed_in(client):
     client.force_login(_student())
     content = client.get("/saved/").content.decode()
     assert "Star more places" in content
-    assert 'href="/map/">Open Explore</a>' in content
+    assert 'href="/map/">Open Resources</a>' in content
 
 
 @pytest.mark.django_db

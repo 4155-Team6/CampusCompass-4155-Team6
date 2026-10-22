@@ -437,7 +437,7 @@ def test_the_breadcrumb_links_explore_and_the_building(client):
     bld = building(name="Atkins")
     html = main(page(client, resource("Quiet room", building=bld)))
     crumbs = html[html.index('<nav class="cc-crumbs"') : html.index("</nav>")]
-    assert f'<a href="{reverse("map")}">Explore</a>' in crumbs
+    assert f'<a href="{reverse("map")}">Resources</a>' in crumbs
     assert f'<a href="/buildings/{bld.pk}/">Atkins</a>' in crumbs
     assert crumbs.rstrip().endswith("Quiet room</li>\n    </ol>") or "Quiet room</li>" in crumbs
 

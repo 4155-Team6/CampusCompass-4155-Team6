@@ -26,7 +26,7 @@ _PLAIN_STATIC_STORAGE = override_settings(
 )
 
 TOP_BAR = [
-    ("/map/", "Explore"),
+    ("/map/", "Resources"),
     ("/clubs/", "Clubs"),
     ("/events/", "Events"),
     ("/study/", "Study groups"),
@@ -34,7 +34,7 @@ TOP_BAR = [
     ("/profile/", "Profile"),
 ]
 TAB_BAR = [
-    ("/map/", "Explore"),
+    ("/map/", "Resources"),
     ("/events/", "Events"),
     ("/clubs/", "Clubs"),
     ("/saved/", "Saved"),
@@ -128,7 +128,7 @@ def test_tab_bar_is_explore_events_clubs_saved_profile(page, signed_in):
 @pytest.mark.parametrize(
     "url_name,top,tab",
     [
-        ("map", "Explore", "Explore"),
+        ("map", "Resources", "Resources"),
         ("club_list", "Clubs", "Clubs"),
         ("events", "Events", "Events"),
         ("study", "Study groups", None),  # phones reach it from the Events switch
