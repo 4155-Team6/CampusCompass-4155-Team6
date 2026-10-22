@@ -1023,48 +1023,63 @@
   }
 
   /**
-   * One tip's vote buttons (Phase 20c): an up arrow (Confirm: still true) and a down arrow (No
-   * longer true: sends kind=resolved), each with its count. Signed in, they post to the tip_vote
+   * One tip's vote control (Phase 20c; the stacked layout and shared class names are Phase 20e): an
+   * up arrow (Still true) and a down arrow (No longer true: sends kind=resolved). Signed in, they post to the tip_vote
    * route with `Accept: application/json` (the favourite star's pattern) and update in place from
    * the reply: counts, your own choice (aria-pressed), and the row goes away when the tip is now
    * resolved. A refused vote (already resolved, expired) shows its message under the arrows.
-   * Signed out, the arrows are links to log in that come back to this page. The detail pages'
-   * voting is unchanged.
+   * Signed out, the arrows are links to log in that come back to this page. The resource and
+   * building pages draw the same control server-side (resources/_tip_votes.html, tip-votes.js).
    */
   var TIP_VOTES = [
-    { kind: "confirm", icon: "up", label: "Confirm: this tip is still true", countKey: "confirm_count" },
-    { kind: "resolved", icon: "down", label: "No longer true: mark this tip as resolved", countKey: "resolved_count" },
+    { kind: "confirm", icon: "up", label: "Still true", noun: "confirmed", countKey: "confirm_count" },
+    { kind: "resolved", icon: "down", label: "No longer true", noun: "marked resolved", countKey: "resolved_count" },
   ];
 
+  /** The same stack as the detail pages (resources/_tip_votes.html): up arrow, confirmed count,
+   * down arrow with the resolved count beside it only above zero. Same class names. */
   function tipVoteControls(tip, place) {
-    var group = el("span", { className: "cc-votes" }, []);
+    var group = el("div", { className: "cc-votes" }, []);
+    function labelFor(v) {
+      return v.label + " (" + (tip[v.countKey] || 0) + " " + v.noun + ")";
+    }
     if (!data.is_authenticated) {
       var next = encodeURIComponent(window.location.pathname + window.location.search);
-      TIP_VOTES.forEach(function (v) {
-        group.appendChild(
-          el(
-            "a",
-            {
-              className: "cc-vote-btn",
-              href: data.login_url + "?next=" + next,
-              "aria-label": "Sign in to vote: " + v.label,
-            },
-            [iconNode(v.icon), String(tip[v.countKey] || 0)]
-          )
-        );
+      var href = data.login_url + "?next=" + next;
+      TIP_VOTES.forEach(function (v, i) {
+        var link = el("a", { className: "cc-vote-btn", href: href, "aria-label": "Sign in to vote: " + labelFor(v), title: "Sign in to vote" }, [
+          iconNode(v.icon),
+          v.kind === "resolved" && tip.resolved_count ? el("span", {}, [String(tip.resolved_count)]) : null,
+        ]);
+        group.appendChild(link);
+        if (i === 0) group.appendChild(el("span", { className: "cc-vote-count" }, [String(tip.confirm_count || 0)]));
       });
       return group;
     }
     var message = el("span", { className: "cc-vote-error", role: "alert", hidden: true }, []);
     var buttons = {};
+    var confirmCount = el("span", { className: "cc-vote-count", "aria-hidden": "true" }, [String(tip.confirm_count || 0)]);
     function paint() {
+      confirmCount.textContent = String(tip.confirm_count || 0);
       TIP_VOTES.forEach(function (v) {
         var b = buttons[v.kind];
-        b.setAttribute("aria-pressed", tip.my_vote === v.kind ? "true" : "false");
-        b.classList.toggle("cc-vote-btn--mine", tip.my_vote === v.kind);
-        b.querySelector("[data-count]").textContent = String(tip[v.countKey] || 0);
-        b.setAttribute("aria-label", v.label + " (" + (tip[v.countKey] || 0) + ")");
+        var mine = tip.my_vote === v.kind;
+        b.setAttribute("aria-pressed", mine ? "true" : "false");
+        b.classList.toggle("cc-vote-btn--mine", mine);
+        b.setAttribute("aria-label", labelFor(v));
+        b.setAttribute("title", labelFor(v));
       });
+      var down = buttons.resolved;
+      var count = down.querySelector("[data-resolved-count]");
+      if (tip.resolved_count > 0) {
+        if (!count) {
+          count = el("span", { "data-resolved-count": "", "aria-hidden": "true" }, []);
+          down.appendChild(count);
+        }
+        count.textContent = String(tip.resolved_count);
+      } else if (count) {
+        count.remove();
+      }
     }
     function setBusy(busy) {
       TIP_VOTES.forEach(function (v) { buttons[v.kind].disabled = busy; });
@@ -1073,12 +1088,8 @@
       message.textContent = text;
       message.hidden = !text;
     }
-    TIP_VOTES.forEach(function (v) {
-      var count = el("span", { "data-count": "" }, [String(tip[v.countKey] || 0)]);
-      var button = el("button", { type: "button", className: "cc-vote-btn", "aria-pressed": "false" }, [
-        iconNode(v.icon),
-        count,
-      ]);
+    TIP_VOTES.forEach(function (v, i) {
+      var button = el("button", { type: "button", className: "cc-vote-btn", "aria-pressed": "false" }, [iconNode(v.icon)]);
       buttons[v.kind] = button;
       button.addEventListener("click", function () {
         if (button.disabled) return;
@@ -1123,6 +1134,7 @@
           });
       });
       group.appendChild(button);
+      if (i === 0) group.appendChild(confirmCount);
     });
     group.appendChild(message);
     paint();
@@ -1151,12 +1163,12 @@
           { className: "cc-tips" },
           (place.tips || []).map(function (tip) {
             return el("li", { className: "cc-tip-row", "data-tip-id": String(tip.id) }, [
+              tipVoteControls(tip, place),
               el("span", { className: "cc-tip-text" }, [
                 el("span", { className: "cc-tip-badge cc-tip-badge--" + tip.type }, [tip.label]),
                 el("span", {}, [tip.text]),
                 el("span", { className: "cc-item-sub" }, [timeAgo(tip.created_at)]),
               ]),
-              tipVoteControls(tip, place),
             ]);
           })
         )

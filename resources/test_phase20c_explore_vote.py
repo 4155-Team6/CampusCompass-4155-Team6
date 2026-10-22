@@ -198,7 +198,7 @@ def test_other_peoples_votes_are_not_marked_as_mine(client, tip, voter, building
 def test_map_js_draws_the_arrows_with_labels_and_the_json_call():
     code = _map_js_code()
     assert 'kind: "confirm"' in code and 'kind: "resolved"' in code
-    assert "Confirm: this tip is still true" in code and "No longer true" in code
+    assert 'label: "Still true"' in code and 'label: "No longer true"' in code
     assert '"aria-label"' in code and "aria-pressed" in code
     assert 'Accept: "application/json"' in code and "data.tip_vote_url" in code
     assert 'body: "kind=" + v.kind' in code
@@ -213,7 +213,8 @@ def test_the_vote_buttons_are_at_least_44px():
 
     from django.conf import settings
 
-    css = (Path(settings.BASE_DIR) / "static" / "css" / "map.css").read_text("utf-8")
+    # The vote control's CSS is shared with the detail pages (Phase 20e), so it lives in site.css.
+    css = (Path(settings.BASE_DIR) / "static" / "css" / "site.css").read_text("utf-8")
     block = css[css.index(".cc-vote-btn {") :]
     block = block[: block.index("}")]
     assert re.search(r"min-width:\s*2\.75rem", block) and re.search(

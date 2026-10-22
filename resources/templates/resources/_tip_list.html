@@ -1,6 +1,6 @@
 {% comment %}
-  Active tips with a type filter and Confirm/Resolved votes (Phase 10 task
-  7, Group B), shared by the resource and building pages. Expects ``tips``
+  Active tips with a type filter and a compact vote control per tip (Phase 10 task
+  7, Group B; the control is _tip_votes.html since Phase 20e), shared by the resource and building pages. Expects ``tips``
   (tip_display.tips_for_page), ``tip_type_choices`` and
   ``selected_tip_type``. Expired and resolved tips never reach this list.
   No author is shown: tips are anonymous.
@@ -19,28 +19,20 @@
 {% if tips %}
   <ul class="cc-rows cc-tip-list">
     {% for tip in tips %}
-      <li>
+      <li class="cc-tip-item">
+        {% include "resources/_tip_votes.html" %}
         <div class="cc-tip-body">
           <span class="cc-tip-badge cc-tip-badge--{{ tip.tip_type }}">{{ tip.get_tip_type_display }}</span>
           {% if tip.availability_signal %}<strong>{{ tip.get_availability_signal_display }}</strong>{% endif %}
           {% if tip.text %}<span>{{ tip.text }}</span>{% endif %}
           <span class="cc-muted">{{ tip.created_at|timesince }} ago{% if tip.expires_at %} · expires in {{ tip.expires_at|timeuntil }}{% endif %}</span>
         </div>
-        <div class="cc-row-end">
-          {% if request.user.is_authenticated %}
-            <form method="post" action="{% url 'tip_vote' tip.pk %}" class="cc-inline-form">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <button type="submit" name="kind" value="confirm" class="cc-button cc-button--quiet cc-button--small" aria-label="Confirm ({{ tip.confirm_count }}): this tip is still true">Confirm ({{ tip.confirm_count }})</button>
-              <button type="submit" name="kind" value="resolved" class="cc-button cc-button--quiet cc-button--small" aria-label="Resolved ({{ tip.resolved_count }}): mark this tip as resolved">Resolved ({{ tip.resolved_count }})</button>
-            </form>
-          {% else %}
-            <span class="cc-muted">Confirmed {{ tip.confirm_count }} · Resolved {{ tip.resolved_count }}</span>
-          {% endif %}
-        </div>
       </li>
     {% endfor %}
   </ul>
+  {% if not request.user.is_authenticated %}
+    <p class="cc-tip-vote-signin"><a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Sign in to vote</a> on these tips.</p>
+  {% endif %}
 {% elif selected_tip_type %}
   <p class="cc-muted">No active tips of this type.</p>
 {% else %}

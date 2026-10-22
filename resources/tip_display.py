@@ -13,7 +13,7 @@ tip on both counts on both. A tip attached only to a resource inside a
 building does not count on the building's pin.
 """
 
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 
 from .models import Tip, TipVote
 
@@ -101,22 +101,25 @@ def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN, viewer=None):
     return by_building, by_resource
 
 
-def tips_for_page(tips, *, tip_type=None):
+def tips_for_page(tips, *, tip_type=None, viewer=None):
     """The ``TIPS_SHOWN`` newest active tips from ``tips`` (a ``Tip``
     queryset already narrowed to one building or resource), each with
     ``confirm_count`` and ``resolved_count``, for ``_tip_list.html``.
     ``tip_type`` narrows to one type; an unknown value is ignored rather
-    than showing nothing.
+    than showing nothing. For a signed-in ``viewer`` each tip also has ``my_vote``
+    ("confirm", "resolved" or None), in the same query, so the page can mark their own vote.
     """
     tips = tips.active()
     if tip_type in Tip.TipType.values:
         tips = tips.filter(tip_type=tip_type)
-    return list(
-        tips.annotate(
-            confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)),
-            resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
-        ).order_by("-created_at")[:TIPS_SHOWN]
+    tips = tips.annotate(
+        confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)),
+        resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
     )
+    if viewer is not None and getattr(viewer, "is_authenticated", False):
+        own = TipVote.objects.filter(tip=OuterRef("pk"), user=viewer).values("kind")[:1]
+        tips = tips.annotate(my_vote=Subquery(own))
+    return list(tips.order_by("-created_at")[:TIPS_SHOWN])
 
 
 # Pill tone per tip type (the shared token families), for pages that draw a tip's type.

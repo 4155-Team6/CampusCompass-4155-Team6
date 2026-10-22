@@ -172,8 +172,8 @@ def test_each_tip_row_has_the_vote_controls_a_type_pill_the_age_and_the_expiry(c
     assert "Closed Thursday" in row and " ago" in row
     assert re.search(r"expires in (2|3)\s+days", row)  # Django joins them with a no-break space
     for label in (
-        'aria-label="Confirm (0): this tip is still true"',
-        'aria-label="Resolved (0): mark this tip as resolved"',
+        'aria-label="Still true (0 confirmed)"',
+        'aria-label="No longer true (0 marked resolved)"',
     ):
         assert label in row  # the accessible name contains the visible text
 
