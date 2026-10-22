@@ -17,7 +17,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
@@ -409,6 +409,8 @@ def event_edit(request, pk):
             return redirect("event_detail", pk=event.pk)
     else:
         form = form_class(instance=event)
+    if event.club_id is None:
+        return render(request, SESSION_FORM_TEMPLATE, _session_form_context(form, event))
     return render(
         request, "resources/event_form.html", {"form": form, "club": event.club, "event": event}
     )
@@ -562,6 +564,22 @@ def study_list(request):
     )
 
 
+# A club-less session has its own form page (Phase 20b); club events keep event_form.html.
+SESSION_FORM_TEMPLATE = "resources/session_form.html"
+POPULAR_SPOTS_SHOWN = 6
+
+
+def _session_form_context(form, event):
+    """Context for session_form.html: the form, the session being edited (or None), and the
+    buildings most used for study sessions, as quick picks that fill the Building select."""
+    popular = list(
+        Building.objects.filter(events__club__isnull=True)
+        .annotate(session_count=Count("events"))
+        .order_by("-session_count", "name")[:POPULAR_SPOTS_SHOWN]
+    )
+    return {"form": form, "club": None, "event": event, "popular_spots": popular}
+
+
 @login_required
 def session_create(request):
     """Any signed-in student may host a club-less study session."""
@@ -577,7 +595,7 @@ def session_create(request):
             return redirect("event_detail", pk=event.pk)
     else:
         form = StudySessionForm()
-    return render(request, "resources/event_form.html", {"form": form, "club": None, "event": None})
+    return render(request, SESSION_FORM_TEMPLATE, _session_form_context(form, None))
 
 
 @login_required
