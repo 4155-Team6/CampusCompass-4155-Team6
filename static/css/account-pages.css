@@ -1309,3 +1309,58 @@
     grid-column: auto;
   }
 }
+
+/* ---- Profile: My clubs rows (Phase 19g) ---- */
+
+.cc-clubrows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-clubrow {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.cc-clubrow:first-child {
+  border-top: 0;
+}
+
+.cc-clubrow-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cc-clubrow-body > a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cc-clubrow-body .cc-muted {
+  font-size: 0.85rem;
+}
+
+.cc-manage-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.cc-clubrow-body > a:focus-visible,
+.cc-manage-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

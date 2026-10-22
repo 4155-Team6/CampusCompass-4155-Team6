@@ -1740,7 +1740,7 @@ def test_profile_my_clubs_shows_role_and_pending_requests(client):
     content = client.get(reverse("profile")).content.decode()
 
     assert "Robotics" in content
-    assert "Officer · Active" in content
+    assert "Officer" in content and "cc-tag--accent" in content  # Phase 19g: role line and pill
     assert "Chess" in content
     assert "Request pending" in content
 
