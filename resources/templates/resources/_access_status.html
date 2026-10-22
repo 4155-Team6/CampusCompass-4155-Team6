@@ -8,7 +8,7 @@
 {% endcomment %}
 <div class="cc-card cc-access-card">
   <p class="cc-access-line">
-    <strong>Access:</strong>
+    <strong>{{ door_access.heading|default:"Access" }}:</strong>
     {% if door_access.label %}
       <span class="cc-pill cc-pill--{{ door_access.tone }}">{{ door_access.label }}</span>
       {% if door_access.changes_soon %}<span class="cc-muted">Changes soon{% if door_access.next_change_at %}: at {{ door_access.next_change_at|time:"g:i A" }}{% endif %}</span>{% endif %}
@@ -25,5 +25,5 @@
   {% endif %}
   {% if door_access.note %}<p class="cc-muted">{{ door_access.note }}</p>{% endif %}
   {% if door_access.context %}<p class="cc-muted">{{ door_access.context }}</p>{% endif %}
-  <p class="cc-muted">Door access, not service hours.{% if access_source_url %} <a href="{{ access_source_url }}" target="_blank" rel="noopener">Source</a>{% endif %}</p>
+  <p class="cc-muted">{% if door_access.kind == "service" %}The facility's own hours, not door access.{% else %}Door access, not service hours.{% endif %}{% if access_source_url %} <a href="{{ access_source_url }}" target="_blank" rel="noopener">Source</a>{% endif %}</p>
 </div>

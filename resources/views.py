@@ -75,6 +75,7 @@ from .parking_display import parking_availability
 from .ranking import rank_resources
 from .rate_limit import SubmissionLimitExceeded
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
+from .service_status import service_payload, service_status
 from .tip_display import crowd_by_place, tip_summaries, tips_by_place
 
 
@@ -167,6 +168,9 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             **building_crowd.get(building.id, no_crowd),
             "directions": directions_url(building.latitude, building.longitude)._asdict(),
             "access": access_status_payload(access_now(building, access_at, snapshot=access_snap)),
+            # Phase 20f: a building with no published door schedule shows its own service hours
+            # (Open now / Closed / Reservation only) instead of "Restricted"; null otherwise.
+            "service": service_payload(service_status(building, access_at)),
         }
         for building in building_rows
     ]

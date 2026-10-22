@@ -926,7 +926,18 @@
     return null;
   }
 
+  /** A building with no published door schedule carries `service` (Open now, Closed or
+   * Reservation only, from the facility's own hours); it replaces the door-access wording, which
+   * would call it "Restricted". Null for every other building. */
+  function serviceOf(kind, place) {
+    if (kind === "building") return place.service || null;
+    if (kind === "resource" && place.building) return place.building.service || null;
+    return null;
+  }
+
   function accessPill(kind, place) {
+    var service = serviceOf(kind, place);
+    if (service) return { label: service.label, tone: service.tone };
     var access = accessOf(kind, place);
     return (access && ACCESS_PILLS[access.level]) || UNKNOWN_PILL;
   }
@@ -945,6 +956,13 @@
    * never shown to students, only the access level they imply (site rule).
    */
   function accessLine(kind, place) {
+    var service = serviceOf(kind, place);
+    if (service) {
+      var spans = service.windows.map(function (w) {
+        return formatClock(w.start) + " to " + formatClock(w.end);
+      });
+      return spans.length ? "Today " + spans.join(", ") + " · " + service.label : service.label;
+    }
     var access = accessOf(kind, place);
     var fallback = (kind === "building" ? place.hours : place.hours || (place.building && place.building.hours)) || "";
     if (!access || !ACCESS_LABELS[access.level]) return fallback || "Access schedule not listed";
@@ -1814,6 +1832,8 @@
 
   /** The status wording saved with each result: door access only, never open/close times. */
   function statusText(result) {
+    var building = result.building_id ? buildingsById[result.building_id] : null;
+    if (building && building.service) return building.service.label;
     return ACCESS_LABELS[result.access_level] || "Access not listed";
   }
 

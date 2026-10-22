@@ -515,6 +515,18 @@ def windows_for(facility, day):
     return list(table[day.weekday()]) if table else []
 
 
+def is_reservation_only(facility, day):
+    """True on a day Belk Gymnasium is reservation-only: weekends, and the whole of each UREC
+    period (fall break, Thanksgiving...). Every other facility is just closed when it has no
+    walk-in windows."""
+    if facility != "Belk Gymnasium":
+        return False
+    iso = day.isoformat()
+    if any(_in(iso, p["start"], p["end"]) for p in UREC_PERIODS):
+        return True
+    return day.weekday() >= 5
+
+
 if __name__ == "__main__":
     import datetime as dt
 
