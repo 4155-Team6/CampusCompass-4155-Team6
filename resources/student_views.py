@@ -48,12 +48,15 @@ from .events import (
     upcoming_events_at_resource,
 )
 from .favorites import favorite_ids, favorites_for, toggle_favorite
+from .forms import ProfileDetailsForm
 from .models import (
+    PROFILE_BIO_MAX,
     Building,
     Club,
     ClubMembership,
     Favorite,
     NotificationState,
+    ProfileDetails,
     Resource,
     Tip,
 )
@@ -125,16 +128,51 @@ def profile(request):
     # Which clubs get a "Manage" link: Group D's permission rule, via club_pages.
     manage_link_club_ids = {m.club_id for m in memberships if can_see_members(user, m.club)}
     registered_clubs = Club.objects.filter(submitted_by=user).order_by("name")
+    details = ProfileDetails.objects.filter(user=user).first()
     return render(
         request,
         "resources/profile.html",
         {
+            "bio": details.bio if details else "",
+            "avatar_color": details.avatar_color if details else ProfileDetails.AvatarColor.ACCENT,
+            "initials": _initials(user),
             "memberships": memberships,
             "manage_link_club_ids": manage_link_club_ids,
             "registered_clubs": registered_clubs,
             "submissions_used": len(collect_submission_times(user)),
             "submission_cap": SUBMISSION_CAP,
         },
+    )
+
+
+def _initials(user):
+    """Up to two capital letters for the avatar: first and last name when the account has them,
+    else the first two characters of the username."""
+    first, last = (user.first_name or "").strip(), (user.last_name or "").strip()
+    if first and last:
+        return (first[0] + last[0]).upper()
+    return (first or last or user.username)[:2].upper()
+
+
+@login_required
+def profile_edit(request):
+    """ "Edit intro": the optional bio and the initials-avatar color (Phase 19f). Saves to
+    ``ProfileDetails``, created on first save (see that model for why it is not StudentProfile)."""
+    details = ProfileDetails.objects.filter(user=request.user).first()
+    if request.method == "POST":
+        form = ProfileDetailsForm(request.POST, instance=details)
+        if form.is_valid():
+            saved = form.save(commit=False)
+            saved.user = request.user
+            saved.save()
+            messages.success(request, "Your intro is saved.")
+            return redirect("profile")
+    else:
+        form = ProfileDetailsForm(instance=details)
+    return render(
+        request,
+        "resources/profile_edit.html",
+        {"form": form, "initials": _initials(request.user), "bio_max": PROFILE_BIO_MAX},
     )
 
 

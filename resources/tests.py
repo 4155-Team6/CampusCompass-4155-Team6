@@ -1682,8 +1682,8 @@ def test_profile_shows_account_and_submissions_this_week(client):
     client.force_login(user)
     content = client.get(reverse("profile")).content.decode()
     assert "Jordan Testuser" in content
-    assert "test-5a" in content
-    assert "Test account" in content
+    assert "Signed in as" not in content and "Test account" not in content  # Phase 19f
+    assert "Club officer" not in content
     assert "Submissions this week: 3 of 25" in content
 
 

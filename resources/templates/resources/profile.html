@@ -12,6 +12,7 @@
 {% block title %}Profile — Campus Compass{% endblock %}
 
 {% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/account-pages.css' %}">
   <script src="{% static 'theme.js' %}" defer></script>
 {% endblock %}
 
@@ -26,65 +27,86 @@
   {% include "resources/_theme_selector.html" %}
 </section>
 {% else %}
-<section class="cc-page">
-  <h1>{{ user.get_full_name|default:user.username }}</h1>
-  <p class="cc-sub">{{ user.username }} · Test account</p>
+<section class="cc-page cc-acct">
+  <div class="cc-profile-layout">
+    <aside class="cc-profile-side">
+      <section class="cc-profile-card">
+        <span class="cc-avatar cc-avatar--{{ avatar_color }}" aria-hidden="true">{{ initials }}</span>
+        <h1>{{ user.get_full_name|default:user.username }}</h1>
+        {% if bio %}
+          <p class="cc-bio">{{ bio }}</p>
+          <a class="cc-link-strong" href="{% url 'profile_edit' %}">Edit intro</a>
+        {% else %}
+          <p class="cc-muted">Add a short intro so people know who you are.</p>
+          <a class="cc-link-strong" href="{% url 'profile_edit' %}">Edit intro</a>
+        {% endif %}
+      </section>
+      <form method="post" action="{% url 'logout' %}" class="cc-inline-form">
+        {% csrf_token %}
+        <button type="submit" class="cc-btn cc-btn--block">Sign out</button>
+      </form>
+    </aside>
 
-  <div class="cc-card">
-    <p>Submissions this week: {{ submissions_used }} of {{ submission_cap }}</p>
-    <p class="cc-muted">Reports and club registrations count toward a limit of {{ submission_cap }} every 7 days.</p>
-  </div>
+    <div class="cc-profile-main">
+      {% include "resources/_theme_selector.html" %}
 
-  <h2>My clubs</h2>
-  {% if memberships %}
-    <ul class="cc-rows">
-      {% for membership in memberships %}
-        <li>
-          <a href="{% url 'club_detail' membership.club_id %}">{{ membership.club.name }}</a>
-          <span class="cc-muted">
-            {% if membership.status == "requested" %}Request pending{% else %}{% if membership.role %}{{ membership.role.title }} · {% endif %}{{ membership.get_status_display }}{% endif %}
-            {% if membership.club_id in manage_link_club_ids %} · <a href="{% url 'club_detail' membership.club_id %}#manage">Manage</a>{% endif %}
-          </span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">You're not in any clubs yet.</p>
-  {% endif %}
+      <section class="cc-profile-section">
+        <div class="cc-section-row">
+          <h2>My clubs</h2>
+          <a class="cc-link-strong" href="{% url 'club_list' %}">Browse clubs</a>
+        </div>
+        {% if memberships %}
+          <ul class="cc-rows">
+            {% for membership in memberships %}
+              <li>
+                <a href="{% url 'club_detail' membership.club_id %}">{{ membership.club.name }}</a>
+                <span class="cc-muted">
+                  {% if membership.status == "requested" %}Request pending{% else %}{% if membership.role %}{{ membership.role.title }} · {% endif %}{{ membership.get_status_display }}{% endif %}
+                  {% if membership.club_id in manage_link_club_ids %} · <a href="{% url 'club_detail' membership.club_id %}#manage">Manage</a>{% endif %}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="cc-muted">You're not in any clubs yet.</p>
+        {% endif %}
+      </section>
 
-  <h2>Clubs I registered</h2>
-  {% if registered_clubs %}
-    <ul class="cc-rows">
-      {% for club in registered_clubs %}
-        <li>
-          {% if club.status == "approved" %}
-            <a href="{% url 'club_detail' club.pk %}">{{ club.name }}</a>
-            <span class="cc-muted">Approved</span>
-          {% elif club.status == "rejected" %}
-            <span>{{ club.name }}</span>
-            <span class="cc-muted">Not approved: {{ club.rejection_reason }}</span>
-          {% else %}
-            <span>{{ club.name }}</span>
-            <span class="cc-muted">Waiting for approval</span>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">You haven't registered a club.</p>
-  {% endif %}
+      <section class="cc-profile-section">
+        <h2>Clubs I registered</h2>
+        {% if registered_clubs %}
+          <ul class="cc-rows">
+            {% for club in registered_clubs %}
+              <li>
+                {% if club.status == "approved" %}
+                  <a href="{% url 'club_detail' club.pk %}">{{ club.name }}</a>
+                  <span class="cc-muted">Approved</span>
+                {% elif club.status == "rejected" %}
+                  <span>{{ club.name }}</span>
+                  <span class="cc-muted">Not approved: {{ club.rejection_reason }}</span>
+                {% else %}
+                  <span>{{ club.name }}</span>
+                  <span class="cc-muted">Waiting for approval</span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="cc-muted">You haven't registered a club.</p>
+        {% endif %}
+      </section>
 
-  {% include "resources/_theme_selector.html" %}
+      <section class="cc-profile-section">
+        <p>Submissions this week: {{ submissions_used }} of {{ submission_cap }}</p>
+        <p class="cc-muted">Reports and club registrations count toward a limit of {{ submission_cap }} every 7 days.</p>
+      </section>
 
-  <div class="cc-actions">
-    <a class="cc-button cc-button--quiet" href="{% url 'friends' %}">Friends</a>
-    <a class="cc-button cc-button--quiet" href="{% url 'study' %}">Study groups</a>
-    <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
-    <a class="cc-button cc-button--quiet" href="{% url 'report_new' %}">Report a problem</a>
-    <form method="post" action="{% url 'logout' %}" class="cc-inline-form">
-      {% csrf_token %}
-      <button type="submit" class="cc-button cc-button--quiet">Sign out</button>
-    </form>
+      <div class="cc-actions">
+        <a class="cc-btn" href="{% url 'friends' %}">Friends</a>
+        <a class="cc-btn" href="{% url 'study' %}">Study groups</a>
+        <a class="cc-btn" href="{% url 'report_new' %}">Report a problem</a>
+      </div>
+    </div>
   </div>
 </section>
 {% endif %}

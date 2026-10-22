@@ -4,7 +4,16 @@ from django import forms
 from django.contrib.auth import get_user_model
 
 from resources.clubs import DUPLICATE_CLUB_NAME_MESSAGE
-from resources.models import Building, Club, ClubAnnouncement, ParkingFacility, Report, Resource
+from resources.models import (
+    PROFILE_BIO_MAX,
+    Building,
+    Club,
+    ClubAnnouncement,
+    ParkingFacility,
+    ProfileDetails,
+    Report,
+    Resource,
+)
 
 TARGET_MODELS = {
     Report.TargetType.BUILDING: Building,
@@ -103,6 +112,26 @@ class ReportForm(forms.Form):
         if not model.objects.filter(pk=pk).exists():
             raise forms.ValidationError("That place is no longer on the map.")
         return kind, pk
+
+
+class ProfileDetailsForm(forms.ModelForm):
+    """The optional intro (up to PROFILE_BIO_MAX characters) and the initials-avatar color. The
+    color is one of the model's four token names; anything else is a form error. The intro is
+    plain text: it is escaped wherever it is shown, never rendered as HTML."""
+
+    class Meta:
+        model = ProfileDetails
+        fields = ("bio", "avatar_color")
+        labels = {"bio": "Intro", "avatar_color": "Initials color"}
+        help_texts = {"bio": f"Optional. Up to {PROFILE_BIO_MAX} characters."}
+        widgets = {
+            "bio": forms.Textarea(attrs={"rows": 3, "maxlength": PROFILE_BIO_MAX}),
+            "avatar_color": forms.RadioSelect,
+        }
+
+    def clean_bio(self):
+        # One line of text: runs of spaces and line breaks become single spaces.
+        return " ".join(self.cleaned_data["bio"].split())
 
 
 class ClubAnnouncementForm(forms.ModelForm):
