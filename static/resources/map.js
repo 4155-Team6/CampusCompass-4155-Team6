@@ -335,6 +335,76 @@
     return facility.facility_type || "Parking";
   }
 
+  // ---------------------------------------------------------------------------
+  // Parking availability (Phase 8 task 3). map_payload's `availability` key
+  // (resources/parking_display.py) carries the copy and the level; the
+  // numbers come from Group A's occupancy simulation, so every figure shown
+  // here says "simulated". An untracked facility (no total_spaces) says
+  // "Availability not tracked" and never gets a number.
+  // ---------------------------------------------------------------------------
+
+  // Filled bars on the pin's fullness gauge per level: the bar count, not
+  // just its colour, tells the levels apart.
+  var PARKING_GAUGE_BARS = { plenty: 1, filling: 2, nearly_full: 3 };
+
+  function parkingAvailability(p) {
+    return p.availability || { tracked: false, text: "Availability not tracked" };
+  }
+
+  /** "Filling up · 62% full"; just "Full" when no space is free. */
+  function parkingLevelLine(a, sep) {
+    return a.free === 0 ? a.level_label : a.level_label + sep + a.percent_full + "% full";
+  }
+
+  /** Short level text for the pin's title, e.g. "Filling up, 62% full (simulated)". */
+  function parkingLevelText(a) {
+    return parkingLevelLine(a, ", ") + " (simulated)";
+  }
+
+  /** The parking pin's tooltip and accessible name. */
+  function parkingPinTitle(p) {
+    var a = parkingAvailability(p);
+    return p.name + " — " + (a.tracked ? parkingLevelText(a) : "availability not tracked");
+  }
+
+  /** Pin gauge markup: three rising bars, 1-3 filled by fullness level. */
+  function parkingGaugeHtml(p) {
+    var a = parkingAvailability(p);
+    if (!a.tracked || !PARKING_GAUGE_BARS[a.level]) return "";
+    var filled = PARKING_GAUGE_BARS[a.level];
+    var bars = "";
+    for (var i = 1; i <= 3; i++) {
+      bars += "<i" + (i <= filled ? ' class="on"' : "") + "></i>";
+    }
+    return '<span class="cc-park-gauge cc-park-gauge--' + a.level + '" aria-hidden="true">' + bars + "</span>";
+  }
+
+  /** Panel block: "N of T spaces free" + Simulated tag, a meter and the level. */
+  function parkingAvailabilityNodes(p) {
+    var a = parkingAvailability(p);
+    if (!a.tracked) {
+      return el("p", { className: "cc-meta cc-park-untracked" }, [a.text]);
+    }
+    var fill = el("span", {});
+    fill.style.width = Math.max(0, Math.min(100, a.percent_full)) + "%";
+    return el("div", { className: "cc-park-avail cc-park-avail--" + a.level }, [
+      el("p", { className: "cc-park-figure" }, [
+        el("strong", {}, [a.text]),
+        " ",
+        el("span", { className: "cc-sim-tag" }, ["Simulated"]),
+      ]),
+      el("span", { className: "cc-park-meter", "aria-hidden": "true" }, [fill]),
+      el("p", { className: "cc-meta" }, [parkingLevelLine(a, " · ")]),
+      el("p", { className: "cc-meta cc-meta--muted" }, ["Simulated occupancy, not live parking data."]),
+    ]);
+  }
+
+  /** Search-result subtitle: type plus the short availability. */
+  function parkingItemSub(p) {
+    var a = parkingAvailability(p);
+    return parkingTypeLabel(p) + " · " + (a.tracked ? a.text + " (simulated)" : a.text);
+  }
+
   /**
    * Favourite star for a building/resource/parking pin's popup or panel
    * (B-5B task 4). Signed out, it's a link to sign in — the same anonymous
@@ -529,13 +599,13 @@
 
   data.parking.forEach(function (p) {
     p.marker = L.marker([p.lat, p.lng], {
-      title: p.name,
-      alt: p.name,
+      title: parkingPinTitle(p),
+      alt: parkingPinTitle(p),
       zIndexOffset: 500,
       riseOnHover: true,
       icon: L.divIcon({
         className: "cc-marker cc-marker--parking",
-        html: '<span class="cc-pin cc-pin--parking">' + svg("parking-facility") + "</span>",
+        html: '<span class="cc-pin cc-pin--parking">' + svg("parking-facility") + "</span>" + parkingGaugeHtml(p),
         iconSize: [SIZE_PARKING, SIZE_PARKING],
         iconAnchor: [SIZE_PARKING / 2, SIZE_PARKING / 2],
       }),
@@ -1115,9 +1185,9 @@
   }
 
   /**
-   * Parking deck or lot panel (Group D's pins). Space counts are left out on
-   * purpose: the payload still carries total_spaces / occupied_spaces, but
-   * students don't see counts until Phase 8 (owner decision).
+   * Parking deck or lot panel (Group D's pins). Since Phase 8 it shows the
+   * simulated availability from the payload's `availability` key (see
+   * parkingAvailabilityNodes), or "Availability not tracked".
    */
   function openParkingPanel(p, quiet) {
     selectPlace("parking", p);
@@ -1130,7 +1200,7 @@
         starShell("parking", p.id)
       ),
       panelActions(directionsLinks(p), null, reportLink("parking", p.id)),
-      [p.rate_details ? el("p", { className: "cc-meta cc-meta--muted" }, [p.rate_details]) : null]
+      [parkingAvailabilityNodes(p), p.rate_details ? el("p", { className: "cc-meta cc-meta--muted" }, [p.rate_details]) : null]
     );
     if (quiet) return;
     flyToVisible(p.lat, p.lng, BUILDING_ZOOM);
@@ -1271,7 +1341,7 @@
           iconNode("parking-facility", colorFor("parking-facility")),
           el("span", {}, [
             el("span", { className: "cc-item-name" }, [p.name]),
-            el("span", { className: "cc-item-sub" }, [parkingTypeLabel(p)]),
+            el("span", { className: "cc-item-sub" }, [parkingItemSub(p)]),
           ]),
         ]
       ),
