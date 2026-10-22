@@ -38,6 +38,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
+from . import saved_cards
 from .club_pages import can_see_members
 from .directions import directions_for, prefers_apple_maps
 from .events import (
@@ -65,8 +66,9 @@ NOTIFICATION_PAGE_SIZE = 20
 
 
 def saved_view(request):
-    """The Saved tab: a signed-in student's favourited buildings and
-    resources, newest-favourited-first (``favorites_for``).
+    """The Saved tab: a signed-in student's favourited buildings and resources as cards
+    (Phase 19f, ``saved_cards``), newest-saved-first or by name (``?sort=recent|name``),
+    narrowed with ``?type=buildings|resources``. Both are plain GET links, no JavaScript.
 
     Not login-protected: it is a nav tab, so an anonymous visitor sees a
     sign-in prompt instead of being redirected away, same as the Profile
@@ -76,12 +78,20 @@ def saved_view(request):
     if not request.user.is_authenticated:
         return render(request, "resources/saved.html")
     favorites = favorites_for(request.user)
+    every_card = saved_cards.build_cards(favorites)
+    type_filter = saved_cards.clean_type(request.GET.get("type"))
+    sort = saved_cards.clean_sort(request.GET.get("sort"))
+    cards = saved_cards.filter_and_sort(every_card, type_filter=type_filter, sort=sort)
     return render(
         request,
         "resources/saved.html",
         {
-            "buildings": favorites[Favorite.TargetType.BUILDING],
-            "resources": favorites[Favorite.TargetType.RESOURCE],
+            "cards": cards,
+            "total": len(every_card),
+            "building_count": sum(1 for c in every_card if c["kind"] == "building"),
+            "resource_count": sum(1 for c in every_card if c["kind"] == "resource"),
+            "type_filter": type_filter,
+            "sort": sort,
         },
     )
 

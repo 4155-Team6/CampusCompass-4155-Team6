@@ -1580,8 +1580,8 @@ def test_saved_tab_prompts_anonymous_visitors_to_sign_in_without_redirecting(cli
 def test_saved_tab_says_nothing_saved_yet_when_signed_in(client):
     client.force_login(_student())
     content = client.get("/saved/").content.decode()
-    assert "No saved buildings." in content
-    assert "No saved resources." in content
+    assert "Star more places" in content
+    assert 'href="/map/">Open Explore</a>' in content
 
 
 @pytest.mark.django_db
@@ -1601,8 +1601,7 @@ def test_saved_tab_lists_favourited_buildings_and_resources(client):
 
     assert building.name in content
     assert resource.name in content
-    assert "No saved buildings." not in content
-    assert "No saved resources." not in content
+    assert "Star more places" not in content
 
 
 @pytest.mark.django_db
