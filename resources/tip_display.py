@@ -55,6 +55,41 @@ def tip_summaries(*, now=None):
     return by_building, by_resource
 
 
+# How many tips the map panel lists per place (the rest are one tap away on the detail page).
+MAP_TIPS_SHOWN = 3
+
+
+def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN):
+    """``(by_building, by_resource)``, each ``{id: [tip, ...]}``: up to ``limit`` newest
+    active tips per building/resource for the map panel (Phase 19e), each
+    ``{"id", "type", "label", "text", "created_at", "confirm_count"}``. One query for the
+    whole map, however many pins it has. Attached the same way ``tip_summaries``
+    counts them. A tip with no text (an availability signal alone) shows its signal.
+    """
+    by_building, by_resource = {}, {}
+    rows = (
+        Tip.objects.active(now=now)
+        .annotate(confirm_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.CONFIRM)))
+        .order_by("-created_at")
+    )
+    for tip in rows:
+        entry = {
+            "id": tip.id,
+            "type": tip.tip_type,
+            "label": tip.get_tip_type_display(),
+            "text": tip.text or (tip.get_availability_signal_display() or ""),
+            "created_at": tip.created_at.isoformat(),
+            "confirm_count": tip.confirm_count,
+        }
+        for tips_by_id, key in ((by_building, tip.building_id), (by_resource, tip.resource_id)):
+            if key is None:
+                continue
+            placed = tips_by_id.setdefault(key, [])
+            if len(placed) < limit:
+                placed.append(entry)
+    return by_building, by_resource
+
+
 def tips_for_page(tips, *, tip_type=None):
     """The ``TIPS_SHOWN`` newest active tips from ``tips`` (a ``Tip``
     queryset already narrowed to one building or resource), each with

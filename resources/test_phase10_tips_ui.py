@@ -403,5 +403,7 @@ def test_map_js_draws_tip_badges_on_pins_and_counts_in_panels():
     code = _map_js_code()
     assert "tipPinHtml(r)" in code  # resource pins
     assert "tipPinHtml(b)" in code  # building pins
-    assert "tipSummary(r)" in code  # resource popup
-    assert "tipSummary(b)" in code  # building panel
+    # Phase 19e: resource and building panels list their tips first, under a count line.
+    assert "tipsSection(r, href)" in code  # resource panel
+    assert "tipsSection(b, href)" in code  # building panel
+    assert "tipSummary(place)" in code

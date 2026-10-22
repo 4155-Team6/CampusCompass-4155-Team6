@@ -959,7 +959,8 @@ def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
     # the notification bell's unread-count filter (feature/notification-
     # badge) that base.html runs on every signed-in page view, map included,
     # +1 for Phase 10 task 8's single tip_summaries query (pin tip counts).
-    with django_assert_max_num_queries(12):
+    # +1 for Phase 19e's tips_by_place query (the panel's tip texts).
+    with django_assert_max_num_queries(13):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -975,7 +976,8 @@ def test_map_page_query_count_does_not_grow_with_resources(client, django_assert
         resource.categories.add(category)
     # +1 over the pre-Phase-7 count and +1 for Phase 10's tip_summaries —
     # see the signed-in test above.
-    with django_assert_max_num_queries(9):
+    # +1 for Phase 19e's tips_by_place.
+    with django_assert_max_num_queries(10):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -3048,12 +3050,15 @@ def test_map_lists_filtered_pins_as_text_even_with_no_search_query():
     matching everything (confirmed by the lack of a query-emptiness branch
     inside renderResults() itself, aside from its own no-results message)."""
     code = _map_js_code()
-    # 4 original call sites (onFilterChange, closeOpenPanel, closeNearMe, the
-    # search input handler) plus toggleEventsOnly's fall-through when the
-    # Events toggle is switched back off (item 6).
-    assert code.count("query || hasFilter()) renderResults();") == 5
-    # No leftover call site still gating on query alone.
+    # Phase 19e: one helper decides, and every call site goes through it (onFilterChange,
+    # the search box, the events toggle turning off), so none can gate on the query alone.
+    helper = code[code.index("function showResultsOrIdle") : code.index("function resourceItem")]
+    assert "if (query || hasFilter()) renderResults();" in helper
+    assert code.count("showResultsOrIdle();") >= 3
     assert "if (query) renderResults();" not in code
+    assert "renderResults();" not in code.replace(helper, "").replace(
+        "function renderResults()", ""
+    )
 
 
 @pytest.mark.django_db

@@ -124,14 +124,19 @@ def test_map_js_builds_directions_links_that_open_in_a_new_tab_without_opener():
     assert "https:" in helper  # only https links are ever rendered
 
 
-def test_map_js_shows_directions_in_every_panel_and_in_near_me_rows():
+def test_map_js_shows_directions_in_every_panel():
     code = _map_js_code()
+    resource = code[
+        code.index("function openResourcePanel") : code.index("function openBuildingPanel")
+    ]
     building = code[
         code.index("function openBuildingPanel") : code.index("function openParkingPanel")
     ]
     parking = code[code.index("function openParkingPanel") : code.index("function closeOpenPanel")]
-    near_me = code[code.index("function nearMeItem") : code.index("function renderNearMe")]
+    assert "directionsLinks(r)" in resource
     assert "directionsLinks(b)" in building
     assert "directionsLinks(p)" in parking
-    assert "directionsLinks(result)" in near_me
-    assert "directionsLinks(r)," in code  # the resource popup
+    # Phase 19e: saved Near me rows keep only id, name, walk time and status (no links to store);
+    # tapping a row opens that place's panel, which has the Directions.
+    near_me = code[code.index("function nearMeItem") : code.index("function savedTimeText")]
+    assert "openResourcePanel(r)" in near_me

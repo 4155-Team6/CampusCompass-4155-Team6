@@ -150,7 +150,7 @@ def test_map_payload_parking_key_is_present_when_empty(client):
 @pytest.mark.django_db
 def test_map_search_placeholder_mentions_parking(client):
     response = client.get(reverse("map"))
-    assert b"Search buildings, resources, and parking" in response.content
+    assert b"Search buildings, places, parking" in response.content
 
 
 @pytest.mark.django_db
