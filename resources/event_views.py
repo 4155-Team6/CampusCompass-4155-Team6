@@ -43,7 +43,7 @@ from .events import (
     visible_events_for,
 )
 from .friends import friend_ids_of
-from .models import Building, Club, Event, EventRegistration
+from .models import Building, Club, ClubMembership, Event, EventRegistration
 
 User = get_user_model()
 
@@ -123,15 +123,40 @@ def events_list(request):
         "keep_params": keep,
         "month_param": month_start.strftime("%Y-%m"),
         "week_param": week_start.isoformat(),
+        # Phase 19d: the page header, the Today buttons and dimmed past events.
+        "event_total": sum(len(group["events"]) for group in grouped),
+        "now": timezone.now(),
+        "today_month_param": today.replace(day=1).strftime("%Y-%m"),
+        "today_week_param": _sunday_of(today).isoformat(),
+        "postable_clubs": _clubs_user_can_post_for(request.user),
     }
     if view in ("", "month"):
         context["month"] = _month_grid(visible, month_start, today)
-    if view == "week":
+    # The phone's week strip shows above the list too, so the default view needs it.
+    if view in ("", "week"):
         context["week"] = _week_days(visible, week_start, today)
     return render(request, "resources/events.html", context)
 
 
 EVENT_VIEWS = ("list", "week", "month")
+
+
+def _clubs_user_can_post_for(user):
+    """Approved clubs where ``user`` has an active role that can post events
+    (the same rule as ``clubs.user_can_post_events``, for every club at once),
+    for the "Post event" button. Empty for signed-out users."""
+    if not user.is_authenticated:
+        return []
+    return list(
+        Club.objects.visible()
+        .filter(
+            memberships__user=user,
+            memberships__status=ClubMembership.Status.ACTIVE,
+            memberships__role__can_post_events=True,
+        )
+        .distinct()
+        .order_by("name")
+    )
 
 
 # Paging far outside any real calendar (?month=9999-12, ?week=0001-01-01) overflowed
@@ -204,6 +229,7 @@ def _month_grid(events, month_start, today):
             ]
             for week in weeks
         ],
+        "event_count": sum(len(events_that_day) for events_that_day in by_day.values()),
         "previous": previous.strftime("%Y-%m"),
         "next": following.strftime("%Y-%m"),
     }

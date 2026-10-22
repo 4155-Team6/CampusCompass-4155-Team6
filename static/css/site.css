@@ -897,7 +897,7 @@ main {
 .cc-switch a {
   display: inline-flex;
   align-items: center;
-  min-height: 2.5rem;
+  min-height: 2.75rem; /* 44px tap target (Phase 19d) */
   padding: 0 0.9rem;
   border-radius: 7px;
   color: var(--ink-2);
@@ -967,25 +967,759 @@ a.cc-chip {
   gap: 0.25rem 0.5rem;
 }
 
+/* ---- Events page (Phase 11 task 2, restyled in Phase 19d to docs/redesign/Events-*.dc.html) ----
+   Tokens only, so dark mode follows. Wide screens: a filter rail beside the calendar. Phones:
+   search, a collapsible "Filters" <details>, a week strip and event cards. 760px matches the nav. */
+
+.cc-page.cc-events-page {
+  max-width: 80rem;
+  min-width: 0; /* a flex item of main: do not grow to the calendar's width */
+}
+
+.cc-ico-s {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cc-events-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.cc-events-head h1,
+.cc-events-head .cc-sub {
+  margin: 0;
+}
+
+.cc-events-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.cc-events-actions .cc-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  border-radius: 10px;
+}
+
+.cc-post-menu {
+  position: relative;
+}
+
+.cc-post-menu summary {
+  list-style: none;
+}
+
+.cc-post-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.cc-post-menu ul {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 5;
+  min-width: 14rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px var(--shadow);
+}
+
+.cc-post-menu li a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.cc-post-menu li a:hover {
+  background: var(--surface-2);
+}
+
+.cc-post-menu li a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cc-rail-searchrow .cc-browse-narrow {
+  display: none;
+}
+
+/* Rail: search, sort, Show, Type and Club filters in one GET form. */
+
+.cc-events-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* else the month grid's min-width stretches the page */
+  gap: 1rem;
+}
+
+.cc-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.cc-rail-label {
+  margin: 0 0 0.35rem;
+  color: var(--ink-3);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cc-rail-searchrow {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cc-rail input[type="search"],
+.cc-rail select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.cc-rail input[type="search"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.cc-rail input[type="search"]:focus-visible,
+.cc-rail select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cc-filters {
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.cc-filters > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.cc-filters > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cc-filters > summary:focus-visible,
+.cc-more-clubs > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-filters-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.25rem 0.9rem 0.9rem;
+}
+
+.cc-rail-sec .cc-chips {
+  margin-top: 0;
+}
+
+.cc-rail .cc-chip {
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+}
+
+.cc-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cc-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0 0.55rem;
+  border-radius: 8px;
+  color: var(--ink);
+  font-weight: 560;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.cc-check input {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.cc-check:hover {
+  background: var(--surface-2);
+}
+
+.cc-check:has(input:checked) {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-check:has(input:focus-visible),
+.cc-check--link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cc-check--link {
+  color: var(--accent);
+}
+
+.cc-more-clubs > summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.55rem;
+  color: var(--accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.cc-apply {
+  min-height: 2.75rem;
+  border-radius: 10px;
+}
+
+/* Toolbar: Previous / Today / Next, the title, and the List | Week | Month switch. */
+
+.cc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.cc-toolbar-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.cc-toolbar-nav h2 {
+  margin: 0 0 0 0.4rem;
+  font-size: 1.25rem;
+}
+
+.cc-navbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cc-navbtn:hover,
+.cc-icon-btn:hover {
+  background: var(--surface-2);
+}
+
+.cc-navbtn--today {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cc-navbtn:focus-visible,
+.cc-icon-btn:focus-visible,
+.cc-weekstrip-days a:focus-visible,
+.cc-cal-event:focus-visible,
+.cc-cal-more:focus-visible,
+.cc-view-switch .cc-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
 .cc-view-switch {
-  margin: 0 0 1rem;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin: 0 0 0 auto;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.cc-view-switch .cc-chip {
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.cc-view-switch .cc-chip[aria-current="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* No ?view= chosen: the page carries both the list and the month grid.
    Narrow screens get the list (the plan's default there), wide ones the
-   grid, and the matching chip shows as current. */
-.cc-events--auto .cc-event-month {
+   grid, and the matching view button shows as current. */
+.cc-events--auto .cc-event-month,
+.cc-toolbar-nav--auto,
+.cc-toolbar-nav--week {
   display: none;
 }
 
 .cc-view-switch--auto .cc-view-chip--list {
-  background: var(--accent-bg);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Week strip (phones): seven day links; a dot marks days that have events. */
+.cc-weekstrip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.cc-weekstrip-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cc-weekstrip-head p {
+  flex: 1;
+  margin: 0;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cc-weekstrip-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.cc-weekstrip-days a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 3.25rem;
+  padding: 0.3rem 0 0.6rem;
+  border: 1.5px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.cc-weekstrip-days a span {
+  color: var(--ink-3);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.cc-weekstrip-days a b {
+  font-size: 0.95rem;
+}
+
+.cc-weekstrip-days a.cc-today {
   border-color: var(--accent);
+  background: var(--accent-bg);
   color: var(--accent);
+}
+
+.cc-weekstrip-days a.cc-has-events::after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Event cards (list and week views). The title link is stretched over the whole card. */
+.cc-evrows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-evrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.cc-evrow:hover {
+  border-color: var(--accent);
+}
+
+.cc-evrow--past {
+  opacity: 0.65;
+}
+
+.cc-when {
+  flex: none;
+  width: 3.5rem;
+  padding: 0.3rem 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.cc-when b {
+  display: block;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.cc-when span {
+  color: var(--ink-3);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.cc-evbody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cc-evlink {
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cc-evlink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cc-evlink:focus-visible {
+  outline: none;
+}
+
+.cc-evlink:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-evrow--cancelled .cc-evlink {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.cc-evbody .cc-muted {
+  font-size: 0.85rem;
+}
+
+.cc-evtype {
+  flex: none;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+/* Event type -> tone. Colour only groups; the type's name is always written out. */
+.cc-evtype--food,
+.cc-cal-event--food {
+  background: var(--food-bg);
+  border-color: var(--food-line);
+}
+
+.cc-evtype--study,
+.cc-evtype--career,
+.cc-evtype--study_group,
+.cc-cal-event--study,
+.cc-cal-event--career,
+.cc-cal-event--study_group {
+  background: var(--quiet-bg);
+  border-color: var(--quiet-line);
+}
+
+.cc-evtype--social,
+.cc-evtype--outdoors,
+.cc-cal-event--social,
+.cc-cal-event--outdoors {
+  background: var(--rest-bg);
+  border-color: var(--rest-line);
+}
+
+.cc-evtype--cancelled {
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+  color: var(--warn);
+}
+
+.cc-week {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-week-day {
+  scroll-margin-top: 1rem;
+}
+
+.cc-week-day.cc-cal-today .cc-group-label {
+  color: var(--accent);
+}
+
+/* Month grid. */
+.cc-cal-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.cc-cal {
+  width: calc(100% + 2px);
+  min-width: 32rem;
+  margin: -1px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.cc-cal th {
+  padding: 0.6rem 0.65rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.cc-cal td {
+  height: 7.4rem;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.cc-cal-out {
+  background: var(--cell-out);
+}
+
+.cc-cal-out .cc-cal-date {
+  color: var(--ink-3);
+}
+
+.cc-cal-date {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.cc-cal-today .cc-cal-date {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-cal-event {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+  padding: 3px 7px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 0.75rem;
   font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cc-cal-event > span:first-child {
+  flex: none;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+/* A flex container cannot ellipsize its own text, so the title is its own box. */
+.cc-cal-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-cal-event:hover {
+  border-color: var(--accent);
+}
+
+.cc-cal-event--cancelled {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.cc-cal-event--past {
+  opacity: 0.6;
+}
+
+.cc-cal-more {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0.2rem 0.3rem;
+  border-radius: 6px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.cc-empty {
+  margin: 0.9rem 0 0;
 }
 
 @media (min-width: 760px) {
+  .cc-events-layout {
+    grid-template-columns: 16.25rem minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .cc-rail {
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--surface);
+    gap: 1.1rem;
+  }
+
+  .cc-filters {
+    border: 0;
+    background: transparent;
+  }
+
+  .cc-filters > summary {
+    display: none;
+  }
+
+  .cc-filters-body {
+    padding: 0;
+  }
+
+  .cc-check {
+    min-height: 2.25rem;
+  }
+
+  .cc-rail .cc-chip,
+  .cc-more-clubs > summary {
+    min-height: 2.25rem;
+  }
+
+  .cc-events-actions .cc-button {
+    min-height: 2.5rem;
+  }
+
+  .cc-navbtn {
+    min-height: 2.5rem;
+  }
+
+  .cc-weekstrip {
+    display: none;
+  }
+
+  .cc-toolbar-nav--week,
+  .cc-toolbar-nav--auto {
+    display: flex;
+  }
+
   .cc-events--auto .cc-event-month {
     display: block;
   }
@@ -995,94 +1729,53 @@ a.cc-chip {
   }
 
   .cc-view-switch--auto .cc-view-chip--list {
-    background: var(--surface-2);
-    border-color: transparent;
+    background: transparent;
     color: var(--ink-2);
-    font-weight: normal;
   }
 
   .cc-view-switch--auto .cc-view-chip--month {
-    background: var(--accent-bg);
-    border-color: var(--accent);
-    color: var(--accent);
-    font-weight: 600;
+    background: var(--accent);
+    color: var(--accent-ink);
   }
 }
 
-.cc-cal-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
+@media (max-width: 759px) {
+  .cc-events-actions .cc-browse-wide {
+    display: none;
+  }
 
-.cc-cal-head h2 {
-  margin: 0.5rem 0;
-  font-size: 1.1rem;
-}
+  .cc-rail-searchrow .cc-browse-narrow {
+    display: inline-flex;
+  }
 
-.cc-cal-scroll {
-  overflow-x: auto;
-}
+  .cc-events-head {
+    margin-bottom: 0.5rem;
+  }
 
-.cc-cal {
-  width: 100%;
-  min-width: 32rem;
-  border-collapse: collapse;
-  table-layout: fixed;
-  background: var(--surface);
-}
+  .cc-events-head .cc-sub {
+    font-size: 0.85rem;
+  }
 
-.cc-cal th {
-  padding: 0.35rem;
-  color: var(--ink-3);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-align: left;
-}
+  .cc-rail .cc-rail-search > .cc-rail-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 
-.cc-cal td {
-  height: 5.5rem;
-  padding: 0.3rem;
-  border: 1px solid var(--line);
-  vertical-align: top;
-}
+  .cc-view-switch {
+    margin-left: 0;
+  }
 
-.cc-cal-out {
-  background: var(--surface-2);
-  color: var(--ink-3);
-}
+  .cc-view-switch .cc-chip {
+    min-height: 2.75rem;
+  }
 
-.cc-cal-date {
-  display: block;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.cc-cal-today .cc-cal-date,
-.cc-week-day.cc-cal-today .cc-group-label {
-  color: var(--accent);
-}
-
-.cc-cal-event {
-  display: block;
-  margin-top: 0.2rem;
-  overflow: hidden;
-  font-size: 0.75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cc-cal-event--cancelled {
-  color: var(--ink-3);
-  text-decoration: line-through;
-}
-
-.cc-week {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  .cc-cal-event > span:first-child {
+    display: none;
+  }
 }
 
 /* ---- Clubs home (Phase 18 task 7): carousel, interest tiles, club cards ----
