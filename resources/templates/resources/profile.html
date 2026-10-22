@@ -70,20 +70,45 @@
                 <div class="cc-clubrow-body">
                   <a href="{% url 'club_detail' membership.club_id %}">{{ membership.club.name }}</a>
                   <span class="cc-muted">
-                    {% if membership.status == "requested" %}Request pending{% elif membership.status == "active" %}{{ membership.role.title|default:"Member" }}{% else %}{{ membership.get_status_display }}{% endif %}
+                    {{ membership.role_line }}
                     {% if membership.club_id in manage_link_club_ids %} · <a class="cc-manage-link" href="{% url 'club_detail' membership.club_id %}#manage">Manage</a>{% endif %}
                   </span>
                 </div>
-                {% if membership.status == "requested" %}
+                {% if membership.pill.key == "pending" %}
                   <span class="cc-tag cc-tag--food">Pending</span>
-                {% elif membership.status == "active" and membership.role.can_manage_members or membership.status == "active" and membership.role.can_approve_members or membership.status == "active" and membership.role.can_edit_club_info or membership.status == "active" and membership.role.can_post_events or membership.status == "active" and membership.role.can_post_announcements %}
+                {% elif membership.pill.key == "officer" %}
                   <span class="cc-tag cc-tag--accent">Officer</span>
                 {% endif %}
               </li>
             {% endfor %}
           </ul>
+          {% if view_all_clubs %}
+            <p class="cc-view-all"><a class="cc-link-strong" href="{% url 'my_clubs' %}">View all ({{ membership_total }})</a></p>
+          {% endif %}
         {% else %}
           <p class="cc-muted">You're not in any clubs yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="cc-profile-section" aria-labelledby="my-events-heading">
+        <div class="cc-section-row">
+          <h2 id="my-events-heading">My events</h2>
+          <a class="cc-link-strong" href="{% url 'my_events' %}">See all</a>
+        </div>
+        {% if upcoming_events %}
+          <ul class="cc-eventrows">
+            {% for registration in upcoming_events %}
+              <li class="cc-eventrow">
+                <span class="cc-datebox" aria-hidden="true"><b>{{ registration.event.start_time|date:"D"|upper }}</b><span>{{ registration.event.start_time|date:"j" }}</span></span>
+                <div class="cc-clubrow-body">
+                  <a href="{% url 'event_detail' registration.event.pk %}">{{ registration.event.title }}</a>
+                  <span class="cc-muted">{% if registration.event.club %}{{ registration.event.club.name }}{% else %}Study session{% endif %} · {{ registration.event.start_time|date:"M j, g:i A" }}</span>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="cc-muted">Nothing coming up. <a class="cc-link-strong" href="{% url 'events' %}">Find an event</a></p>
         {% endif %}
       </section>
 

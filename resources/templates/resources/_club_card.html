@@ -1,0 +1,15 @@
+{% comment %}
+  One club card, shared by Browse clubs (club_list.html) and My clubs (my_clubs.html). Needs
+  ``club`` with ``active_member_count``. With a ``membership`` (My clubs, decorated by
+  my_clubs.decorate) it also shows the student's role line and status pill.
+{% endcomment %}
+<li class="cc-club-card">
+  <h3><a class="cc-club-card-link" href="{% url 'club_detail' club.pk %}">{{ club.name }}</a></h3>
+  <span class="cc-pill cc-pill--acc">{{ club.get_category_display }}</span>
+  {% if club.description %}<p>{{ club.description|truncatechars:120 }}</p>{% endif %}
+  {% if club.meeting_info %}<p class="cc-muted">{{ club.meeting_info }}</p>{% endif %}
+  <p class="cc-muted">{{ club.active_member_count }} member{{ club.active_member_count|pluralize }}</p>
+  {% if membership %}
+    <p class="cc-club-role"><span class="cc-muted">{{ membership.role_line }}</span>{% if membership.pill.label %} <span class="cc-tag{% if membership.pill.tone %} cc-tag--{{ membership.pill.tone }}{% endif %}">{{ membership.pill.label }}</span>{% endif %}</p>
+  {% endif %}
+</li>

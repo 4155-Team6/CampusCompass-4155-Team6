@@ -1365,6 +1365,71 @@
   outline-offset: 2px;
 }
 
+/* ---- Profile: View all, My events rows, and the role line on My clubs cards (Phase 19i) ---- */
+
+.cc-view-all {
+  margin: 0.25rem 0 0;
+}
+
+.cc-eventrows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-eventrow {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.cc-eventrow:first-child {
+  border-top: 0;
+}
+
+.cc-eventrow .cc-clubrow-body > a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.cc-datebox {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  min-width: 2.9rem;
+  padding: 0.2rem 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.cc-datebox b {
+  color: var(--ink-3);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+.cc-datebox span {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cc-club-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 /* ---- Sign-up, log in and the rate-limit page (Phase 19h) ---- */
 
 .cc-auth-grid {

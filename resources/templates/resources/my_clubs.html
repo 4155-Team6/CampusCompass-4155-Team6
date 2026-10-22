@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+  My clubs (Phase 19i; resources.student_views.my_clubs_page): every club the student belongs to
+  or has asked to join, as the Browse clubs card (_club_card.html) plus a role line and status
+  pill, 12 to a page. Read-only.
+{% endcomment %}
+
+{% block title %}My clubs — Campus Compass{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/account-pages.css' %}">{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-acct cc-clubs">
+  <p><a class="cc-link-strong" href="{% url 'profile' %}">‹ Back to profile</a></p>
+  <div class="cc-acct-head">
+    <div>
+      <h1>My clubs</h1>
+      {% if total %}<p class="cc-sub">{{ total }} club{{ total|pluralize }}</p>{% endif %}
+    </div>
+    <div class="cc-head-actions"><a class="cc-btn" href="{% url 'club_list' %}">Browse clubs</a></div>
+  </div>
+
+  {% if memberships %}
+    <ul class="cc-club-grid">
+      {% for membership in memberships %}
+        {% include "resources/_club_card.html" with club=membership.club %}
+      {% endfor %}
+    </ul>
+    {% if page_obj.has_other_pages %}
+      <nav class="cc-pager" aria-label="Pages of your clubs">
+        {% if prev_url %}<a class="cc-button cc-button--quiet" href="{{ prev_url }}" rel="prev">Previous</a>{% endif %}
+        <span class="cc-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if next_url %}<a class="cc-button cc-button--quiet" href="{{ next_url }}" rel="next">Next</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="cc-empty-card">
+      <p><strong>You're not in any clubs yet.</strong></p>
+      <p class="cc-muted">Find one you like and ask to join.</p>
+      <a class="cc-btn cc-btn--primary" href="{% url 'club_list' %}">Browse clubs</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

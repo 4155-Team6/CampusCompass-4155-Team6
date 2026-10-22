@@ -115,13 +115,7 @@
     {% if page_obj %}
       <ul class="cc-club-grid">
         {% for club in page_obj %}
-          <li class="cc-club-card">
-            <h3><a class="cc-club-card-link" href="{% url 'club_detail' club.pk %}">{{ club.name }}</a></h3>
-            <span class="cc-pill cc-pill--acc">{{ club.get_category_display }}</span>
-            {% if club.description %}<p>{{ club.description|truncatechars:120 }}</p>{% endif %}
-            {% if club.meeting_info %}<p class="cc-muted">{{ club.meeting_info }}</p>{% endif %}
-            <p class="cc-muted">{{ club.active_member_count }} member{{ club.active_member_count|pluralize }}</p>
-          </li>
+          {% include "resources/_club_card.html" %}
         {% endfor %}
       </ul>
       {% if page_obj.has_other_pages %}
