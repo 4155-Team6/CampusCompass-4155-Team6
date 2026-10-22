@@ -1,7 +1,7 @@
-// Adds a "Show" button next to each password field marked data-password-toggle. Without JS the
+// Adds a "Show" button next to each password field inside a .cc-auth-pwwrap. Without JS the
 // field stays a plain password input; the button is only created here, so nothing is left
 // dangling when scripts are off.
-document.querySelectorAll("[data-password-toggle]").forEach(function (input) {
+document.querySelectorAll(".cc-auth-pwwrap input").forEach(function (input) {
   var button = document.createElement("button");
   button.type = "button";
   button.className = "cc-auth-toggle";
