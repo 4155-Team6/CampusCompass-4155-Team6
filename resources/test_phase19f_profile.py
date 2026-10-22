@@ -226,7 +226,7 @@ def test_the_migration_is_numbered_0025_and_adds_only_this_model():
     names = sorted(
         p.stem for p in (Path(settings.BASE_DIR) / "resources" / "migrations").glob("0*.py")
     )
-    assert "0025_profiledetails" in names  # 0024 is the facility-hours branch's
+    assert "0025_profiledetails" in names  # after 0024_building_facility_hours_note
     source = (
         Path(settings.BASE_DIR) / "resources" / "migrations" / "0025_profiledetails.py"
     ).read_text()
