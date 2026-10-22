@@ -1,37 +1,29 @@
 {% comment %}
-  Building door access (Phase 13 task 5, Group B). Expects ``access``, the
-  dict from resources.access_display.access_display (falsy hides the block),
-  plus optional ``access_heading`` (default "Access"; a resource page passes
-  "Building access") and ``access_source_url``.
-  It is door access from the published Building Access Schedule, so it is
-  labelled "Access", never "Hours". The level is said in words and with an
-  icon, not by colour alone; "Changes soon" is a separate labelled pill.
-  The typical-hours fallback never shows clock times (access_display.py).
+  Building door access on the building page (Phase 13). Expects ``door_access``, the dict from
+  resources.resource_page.building_access (the same one the resource page's Hours tab uses), and
+  ``access_source_url``. It is door access from the published Building Access Schedule, so it is
+  labelled "Access", never "Hours". The level is said in words, not by colour alone. Clock times
+  appear only from published windows: building_access leaves ``windows`` and ``next_change_at``
+  empty for the typical-hours fallback.
 {% endcomment %}
-{% if access %}
-  <div class="cc-card cc-access-card">
-    <p class="cc-access-line">
-      <strong>{{ access_heading|default:"Access" }}:</strong>
-      <span class="cc-access cc-access--{{ access.level }}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          {% if access.level == "open" %}<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>
-          {% elif access.level == "id_required" %}<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M14 10h4M14 13h3"/>
-          {% elif access.level == "restricted" %}<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
-          {% else %}<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01"/>{% endif %}
-        </svg>{{ access.label }}
-      </span>
-      {% if access.changes_soon %}
-        <span class="cc-access-soon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Changes soon
-        </span>
-      {% endif %}
-    </p>
-    {% if access.text != access.label %}<p class="cc-access-text">{{ access.text }}</p>{% endif %}
-    {% if access.changes_soon %}<p class="cc-muted">{{ access.changes_soon_text }}</p>{% endif %}
-    {% if access.note %}<p class="cc-muted">{{ access.note }}</p>{% endif %}
-    {% if access.context %}<p class="cc-muted">{{ access.context }}</p>{% endif %}
-    {% if access_source_url %}
-      <p class="cc-muted">Door access, not service hours. <a href="{{ access_source_url }}" target="_blank" rel="noopener">Source</a></p>
+<div class="cc-card cc-access-card">
+  <p class="cc-access-line">
+    <strong>Access:</strong>
+    {% if door_access.label %}
+      <span class="cc-pill cc-pill--{{ door_access.tone }}">{{ door_access.label }}</span>
+      {% if door_access.changes_soon %}<span class="cc-muted">Changes soon{% if door_access.next_change_at %}: at {{ door_access.next_change_at|time:"g:i A" }}{% endif %}</span>{% endif %}
+    {% else %}
+      {{ door_access.schedule_status }}
     {% endif %}
-  </div>
-{% endif %}
+  </p>
+  {% if door_access.windows %}
+    <ul class="cc-windows">
+      {% for window in door_access.windows %}
+        <li>{{ window.label }}, {{ window.start|time:"g:i A" }} to {{ window.end|time:"g:i A" }}{% if window.note %} ({{ window.note }}){% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if door_access.note %}<p class="cc-muted">{{ door_access.note }}</p>{% endif %}
+  {% if door_access.context %}<p class="cc-muted">{{ door_access.context }}</p>{% endif %}
+  <p class="cc-muted">Door access, not service hours.{% if access_source_url %} <a href="{{ access_source_url }}" target="_blank" rel="noopener">Source</a>{% endif %}</p>
+</div>

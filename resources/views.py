@@ -29,7 +29,6 @@ from django.views.decorators.http import require_safe
 
 from . import report_picker
 from .access import access_now, access_snapshot, access_status_payload
-from .access_display import access_display
 from .announcements import (
     post_announcement,
     user_can_post_announcements,
@@ -113,13 +112,6 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     not tracked" for a facility without a ``total_spaces`` — see
     ``parking_display.parking_availability``.
 
-    Each building carries Group A's ``access`` (``access.access_now`` as
-    data, Phase 13 task 4) and ``access_display`` (Phase 13 task 5): the
-    "Open to all until 7:30pm, 49er ID until 10pm" line, pill label and
-    changes-soon label map.js shows, from ``access_display.access_display``.
-    Both come from one ``access_now`` call per building, so they never
-    disagree; ``access_as_of`` says when that was.
-
     ``include_past`` (Phase 11 task 4) additionally lists events that
     ended within the last ``PAST_EVENT_MAP_WINDOW_DAYS`` days, from
     ``events.past_events_for`` so the viewer-visibility rule is not
@@ -151,10 +143,6 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     access_at = timezone.now()
     building_rows = list(Building.objects.all())
     access_snap = access_snapshot(access_at, [b.id for b in building_rows])
-    access_by_building = {
-        building.id: access_now(building, access_at, snapshot=access_snap)
-        for building in building_rows
-    }
     buildings = [
         {
             "id": building.id,
@@ -170,12 +158,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "top_tip_type": building_tips.get(building.id, no_tips)["top_type"],
             "tips": building_tip_texts.get(building.id, []),
             "directions": directions_url(building.latitude, building.longitude)._asdict(),
-            "access": access_status_payload(access_by_building[building.id]),
-            "access_display": access_display(
-                access_by_building[building.id],
-                at=access_at,
-                schedule_status=building.access_schedule_status,
-            ),
+            "access": access_status_payload(access_now(building, access_at, snapshot=access_snap)),
         }
         for building in building_rows
     ]

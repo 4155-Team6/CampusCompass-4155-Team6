@@ -13,9 +13,7 @@ the site enforces.
 
 Students are never shown a Near Me score or the structured
 ``typical_open_time`` / ``typical_close_time`` fields; detail pages show the
-free-text ``hours`` field, plus (Phase 13 task 5) the building's door access
-from Group A's ``access.access_now`` worded by ``access_display`` — which
-never prints clock times for the typical-hours fallback.
+free-text ``hours`` field only.
 
 Tip submission (B-5B task 1), the favourite toggle (B-5B task 3) and the
 Saved view (B-5B task 5) are implemented against Group A's ``create_tip``
@@ -42,8 +40,6 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
 from . import saved_cards
-from .access import access_now
-from .access_display import access_display
 from .club_pages import can_see_members
 from .directions import directions_for, prefers_apple_maps
 from .events import (
@@ -66,7 +62,7 @@ from .models import (
 )
 from .notifications import category_of, raw_types_for, update_counts, updates_for
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
-from .resource_page import build_resource_page
+from .resource_page import build_resource_page, building_access
 from .student_forms import TipForm
 from .tip_display import SAVED_TIPS_SHOWN, TIPS_SHOWN, tips_for_page, tips_on_saved_places
 from .tips import cast_vote, create_tip
@@ -205,23 +201,9 @@ def _directions_context(request, place):
     }
 
 
-def _access_context(building, heading="Access"):
-    """The access block's data (Phase 13 task 5) for ``building``, or no
-    block (``access`` None) for a resource with no building. Group A's
-    ``access_now`` decides the level; ``access_display`` only words it."""
-    if building is None:
-        return {"access": None}
-    at = timezone.now()
-    return {
-        "access": access_display(
-            access_now(building, at), at=at, schedule_status=building.access_schedule_status
-        ),
-        "access_heading": heading,
-        "access_source_url": building.access_source_url,
-    }
-
-
 def _render_building(request, building, tip_form):
+    """The building page. Its "Access" block (Phase 13) comes from ``building_access``, the same
+    function the resource page uses, so the two always agree."""
     resources = building.resources.prefetch_related("categories").order_by("name")
     is_favorited = False
     if request.user.is_authenticated:
@@ -232,9 +214,10 @@ def _render_building(request, building, tip_form):
         "is_favorited": is_favorited,
         "session_counts": session_counts_for_building(building),
         "studying_friends": list(studying_friends_at_building(request.user, building)),
+        "door_access": building_access(building, timezone.now()),
+        "access_source_url": building.access_source_url,
     }
     context.update(_directions_context(request, building))
-    context.update(_access_context(building))
     context.update(_tip_context(request, building.tips.all(), tip_form))
     return render(request, "resources/building_detail.html", context)
 
@@ -245,7 +228,6 @@ def _render_resource(request, resource, tip_form):
         is_favorited = resource.pk in favorite_ids(request.user)[Favorite.TargetType.RESOURCE]
     context = {"resource": resource, "is_favorited": is_favorited}
     context.update(_directions_context(request, resource))
-    context.update(_access_context(resource.building, heading="Building access"))
     context.update(_tip_context(request, resource.tip_set.all(), tip_form))
     context["upcoming_events"] = upcoming_events_at_resource(request.user, resource)
     # The availability banner and the tip count look at every active tip, not just

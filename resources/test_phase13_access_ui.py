@@ -1,22 +1,17 @@
-"""Phase 13 task 5 (Group B): building door access on map pins, the building
-panel, resource popups, Near Me rows and the detail pages.
+"""Phase 13 task 5 (Group B): building door access on the building page, and that the building
+page, the resource page and the map answer from the same access result.
 
-Group A's rules (``resources/access.py``, ``test_phase13_access.py``) are not
-re-tested here. This file covers the wording helper
-(``access_display.access_display``), the ``access_display`` key it adds to
-``map_payload``'s building entries, the detail pages' "Access" block, and that
-map.js draws that copy rather than working access out itself.
+Rebased onto the 19c/19e redesigns: the map panel, hover card and resource page already show
+access (``test_phase19c_resource_page.py``, ``test_phase19e_explore.py``), and ``access_display``
+was folded into ``resource_page.building_access`` so there is one door-access function. Group A's
+rules (``resources/access.py``, ``test_phase13_access.py``) are not re-tested here.
 
-All instants are 2026, America/New_York. The "term building" matches Group A's
-fixture: weekday open 07:00-19:30, then 49er ID until 22:00, no weekend
-windows, and break weekday 49er ID 07:00-18:00.
-
-In its own file (not appended to tests.py) so it merges without an
-end-of-file conflict, like the other phase test files.
+All instants are 2026, America/New_York. The "term building" matches Group A's fixture: weekday
+open 07:00-19:30, then 49er ID until 22:00, no weekend windows, and break weekday 49er ID
+07:00-18:00.
 """
 
 import itertools
-import re
 from datetime import date, datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -25,16 +20,9 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from resources.access import access_now
-from resources.access_display import (
-    NOT_PUBLISHED_LABEL,
-    UNKNOWN_LABEL,
-    access_display,
-    format_change,
-    format_clock,
-)
 from resources.models import Building, BuildingAccessWindow, CalendarPeriod, Resource
-from resources.tests import _PLAIN_STATIC_STORAGE, _map_js_code, _map_payload_from
+from resources.resource_page import building_access
+from resources.tests import _PLAIN_STATIC_STORAGE, _map_payload_from
 
 EASTERN = ZoneInfo("America/New_York")
 _names = itertools.count(1)
@@ -107,9 +95,7 @@ def term_building(periods):
 
 
 def display(building, moment):
-    return access_display(
-        access_now(building, moment), at=moment, schedule_status=building.access_schedule_status
-    )
+    return building_access(building, moment)
 
 
 @pytest.fixture
@@ -123,72 +109,47 @@ def frozen_now(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# access_display: the status line
+# building_access
 # ---------------------------------------------------------------------------
 
 
-def test_clock_format():
-    assert format_clock(time(19, 30)) == "7:30pm"
-    assert format_clock(time(22)) == "10pm"
-    assert format_clock(time(7)) == "7am"
-    assert format_clock(time(12)) == "12pm"
-    assert format_clock(time(0)) == "midnight"
-    assert format_clock(time(23, 59, 59)) == "midnight"
-
-
-def test_change_format_is_relative_to_today_in_campus_time():
-    now = at(10, 20, 22)
-    assert format_change(at(10, 20, 23), now) == "11pm"
-    assert format_change(at(10, 21, 7), now) == "7am tomorrow"
-    assert format_change(at(10, 26, 7), now) == "7am Mon"
-
-
-def test_open_building_reads_like_the_plan_example(term_building):
+def test_open_building_is_labelled_access_with_published_windows(term_building):
     shown = display(term_building, at(10, 20, 12))
-    assert shown["level"] == "open"
-    assert shown["label"] == "Open to all"
-    assert shown["text"] == "Open to all until 7:30pm, 49er ID until 10pm"
-    assert shown["changes_soon"] is False
-    assert shown["changes_soon_text"] == ""
-    assert shown["context"] == ""
+    assert (shown["level"], shown["label"], shown["tone"]) == ("open", "Open to all", "rest")
+    assert shown["changes_soon"] is False and shown["context"] == ""
+    # Clock times come only from published windows.
+    assert [(w["label"], w["start"], w["end"]) for w in shown["windows"]] == [
+        ("Open to all", time(7), time(19, 30)),
+        ("49er ID required", time(19, 30), time(22)),
+    ]
 
 
 def test_8pm_weekday_reads_49er_id_required_not_closed(term_building):
     shown = display(term_building, at(10, 20, 20))
     assert shown["label"] == "49er ID required"
-    assert shown["text"] == "49er ID required until 10pm"
     assert "closed" not in " ".join(str(v) for v in shown.values()).lower()
 
 
-def test_changes_soon_label_names_the_next_level_and_time(term_building):
+def test_changes_soon_is_flagged_with_the_next_change(term_building):
     shown = display(term_building, at(10, 20, 19, 10))
-    assert shown["changes_soon"] is True
-    assert shown["changes_soon_text"] == "Changes soon: 49er ID required from 7:30pm"
-    late = display(term_building, at(10, 20, 21, 45))
-    assert late["changes_soon_text"] == "Changes soon: restricted from 10pm"
+    assert shown["changes_soon"] is True and shown["next_change_at"].hour == 19
     assert display(term_building, at(10, 20, 18, 59))["changes_soon"] is False
 
 
-def test_restricted_says_when_it_opens(term_building):
-    tonight = display(term_building, at(10, 20, 22, 30))
-    assert tonight["label"] == "Restricted"
-    assert tonight["text"] == "Restricted until 7am tomorrow, then open to all"
-    friday_night = display(term_building, at(10, 23, 23))
-    assert friday_night["text"] == "Restricted until 7am Mon, then open to all"
+def test_restricted_after_hours(term_building):
+    assert display(term_building, at(10, 20, 22, 30))["label"] == "Restricted"
 
 
 def test_break_schedule_applies_and_is_named(term_building):
     shown = display(term_building, at(11, 25, 12))
     assert shown["level"] == "id_required"
-    assert shown["text"] == "49er ID required until 6pm"
     assert shown["context"] == "Thanksgiving no classes schedule."
 
 
 def test_unconfirmed_break_is_labelled_as_assumed(term_building):
     shown = display(term_building, at(10, 13, 12))
     assert shown["level"] == "id_required"
-    assert "Student Recess" in shown["context"]
-    assert "does not confirm" in shown["context"]
+    assert "Student Recess" in shown["context"] and "does not confirm" in shown["context"]
 
 
 def test_holiday_reads_restricted_for_every_building(term_building):
@@ -197,113 +158,39 @@ def test_holiday_reads_restricted_for_every_building(term_building):
         shown = display(building, at(9, 7, 12))
         assert shown["label"] == "Restricted"
         assert shown["context"] == "Labor Day: every building is restricted."
-    # On Thanksgiving the holiday beats the break, and the next opening is Monday.
-    thanksgiving = display(term_building, at(11, 26, 12))
-    assert thanksgiving["text"] == "Restricted until 7am Mon, then open to all"
 
 
-def test_window_note_is_shown(periods):
+def test_window_note_is_kept(periods):
     building = make_building()
     add_window(building, "term", "weekday", time(9), time(17), "open", note="closed noon to 1pm")
     shown = display(building, at(10, 20, 10))
-    assert shown["text"] == "Open to all until 5pm"
     assert shown["note"] == "closed noon to 1pm"
-
-
-def test_open_until_midnight_uses_the_real_next_change(periods):
-    building = make_building()
-    add_window(building, "term", "weekday", time(0), time(23, 59, 59), "open")
-    shown = display(building, at(10, 23, 12))  # Friday: no weekend windows
-    assert shown["text"] == "Open to all until midnight"
-    tuesday = display(building, at(10, 20, 12))
-    assert tuesday["text"] == "Open to all until midnight"
+    assert shown["windows"][0]["note"] == "closed noon to 1pm"
 
 
 def test_typical_hours_fallback_shows_the_level_without_clock_times(periods):
     building = make_building(typical_open_time=time(7, 17), typical_close_time=time(22, 43))
-    open_now = display(building, at(10, 20, 12))
-    assert (open_now["level"], open_now["text"]) == ("open", "Open to all")
-    assert "typical hours" in open_now["context"]
-    soon = display(building, at(10, 20, 22, 20))
-    assert soon["changes_soon_text"] == "Changes soon: restricted within 30 minutes"
-    for shown in (open_now, soon, display(building, at(10, 20, 23))):
-        words = " ".join(str(v) for v in shown.values())
+    for moment in (at(10, 20, 12), at(10, 20, 22, 20), at(10, 20, 23)):
+        shown = display(building, moment)
+        assert shown["label"]
+        assert shown["windows"] == [] and shown["next_change_at"] is None
         for fragment in ("7:17", "07:17", "22:43", "10:43"):
-            assert fragment not in words
+            assert fragment not in " ".join(str(v) for v in shown.values())
 
 
 def test_unknown_access_is_never_restricted(periods):
     unknown = make_building()
-    assert display(unknown, at(10, 20, 12))["label"] == UNKNOWN_LABEL
+    shown = display(unknown, at(10, 20, 12))
+    assert shown["label"] is None and shown["level"] is None
+    assert shown["schedule_status"] != "Restricted"
     not_published = make_building(access_schedule_status="not_published")
-    shown = display(not_published, at(10, 20, 12))
-    assert shown["level"] == "unknown"
-    assert shown["label"] == shown["text"] == NOT_PUBLISHED_LABEL == "Access schedule not published"
-    assert shown["changes_soon"] is False
-
-
-# ---------------------------------------------------------------------------
-# map_payload and the map page
-# ---------------------------------------------------------------------------
-
-
-@_PLAIN_STATIC_STORAGE
-def test_map_payload_buildings_carry_access_display_from_the_same_status(
-    term_building, client, frozen_now
-):
-    frozen_now(at(10, 20, 19, 10))
-    payload = _map_payload_from(client.get(reverse("map")))
-    entry = next(b for b in payload["buildings"] if b["id"] == term_building.id)
-    assert entry["access"]["level"] == entry["access_display"]["level"] == "open"
-    assert entry["access_display"]["text"] == "Open to all until 7:30pm, 49er ID until 10pm"
-    assert entry["access_display"]["changes_soon_text"] == (
-        "Changes soon: 49er ID required from 7:30pm"
+    assert display(not_published, at(10, 20, 12))["schedule_status"] == (
+        "Access schedule not published"
     )
-    assert payload["access_as_of"] == at(10, 20, 19, 10).isoformat()
-
-
-def test_map_js_draws_access_from_the_payload_not_its_own_rules():
-    code = _map_js_code()
-    assert "access_display" in code
-    # No client-side re-implementation of the access rules.
-    for raw in ("today_windows", "next_change_at", "typical_open_time", "typical_close_time"):
-        assert raw not in code
-    # Pins: the level tag, the clock for changes soon, and the words in the title.
-    assert "accessPinHtml(b)" in code
-    assert "title: accessPinTitle(b)" in code
-    assert '"Changes soon"' in code
-    # Building panel, resource popups (the building's access) and Near Me.
-    assert 'accessNodes(b, "Access", false)' in code
-    assert 'r.building ? accessNodes(r.building, "Building access", true) : null' in code
-    assert 'inputs.push(["Access", access])' in code
-    # Labelled "Access", never "Hours".
-    assert '"Hours' not in code
-
-
-def test_map_js_keeps_phase8_parking_and_phase12_directions():
-    code = _map_js_code()
-    assert "parkingAvailabilityNodes(p)" in code
-    assert "parkingGaugeHtml(p)" in code
-    assert code.count("directionsLinks(") >= 5  # definition + building, resource, parking, Near Me
-
-
-def test_access_cue_is_not_colour_alone():
-    from pathlib import Path
-
-    from django.conf import settings
-
-    js = _map_js_code()
-    for level in ("open", "id_required", "restricted", "unknown"):
-        assert f'"access-{level}"' in js  # a distinct icon per level
-    css = (Path(settings.BASE_DIR) / "static" / "css" / "site.css").read_text("utf-8")
-    assert ".cc-access--open" in css and ".cc-access-soon" in css
-    # Only existing theme tokens, so dark mode follows without new colours.
-    block = css[css.index("/* Building door access (Phase 13 task 5)") :]
-    assert not re.search(r"#[0-9a-fA-F]{3,6}\b", block)
 
 
 # ---------------------------------------------------------------------------
-# Detail pages
+# Building page
 # ---------------------------------------------------------------------------
 
 
@@ -312,41 +199,26 @@ def test_building_page_shows_access_with_source(term_building, client, frozen_no
     frozen_now(at(10, 20, 20))
     content = client.get(reverse("building_detail", args=[term_building.pk])).content.decode()
     assert "<strong>Access:</strong>" in content
-    assert "cc-access--id_required" in content
-    assert "49er ID required until 10pm" in content
+    assert "49er ID required" in content
     assert "Door access, not service hours." in content
     assert term_building.access_source_url in content
+    assert "7:00 AM to 7:30 PM" in content  # clock times from a published window
 
 
 @_PLAIN_STATIC_STORAGE
-def test_building_page_changes_soon_pill(term_building, client, frozen_now):
+def test_building_page_never_labels_access_as_hours(term_building, client, frozen_now):
+    frozen_now(at(10, 20, 20))
+    content = client.get(reverse("building_detail", args=[term_building.pk])).content.decode()
+    block = content[content.index("cc-access-card") :]
+    block = block[: block.index("</div>")]
+    assert "Hours" not in block and "hours:" not in block.lower().replace("service hours", "")
+
+
+@_PLAIN_STATIC_STORAGE
+def test_building_page_changes_soon(term_building, client, frozen_now):
     frozen_now(at(10, 20, 19, 10))
     content = client.get(reverse("building_detail", args=[term_building.pk])).content.decode()
-    assert "Changes soon</span>" in re.sub(r"\s+", " ", content).replace(" </span>", "</span>")
-    assert "Changes soon: 49er ID required from 7:30pm" in content
-
-
-@_PLAIN_STATIC_STORAGE
-def test_resource_page_inherits_its_buildings_access(term_building, client, frozen_now):
-    frozen_now(at(10, 20, 22, 30))
-    resource = Resource.objects.create(
-        name="Access UI lounge",
-        building=term_building,
-        latitude=term_building.latitude,
-        longitude=term_building.longitude,
-    )
-    content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
-    assert "<strong>Building access:</strong>" in content
-    assert "Restricted until 7am tomorrow, then open to all" in content
-
-
-@_PLAIN_STATIC_STORAGE
-def test_standalone_resource_page_has_no_access_block(periods, client):
-    resource = Resource.objects.create(
-        name="Access UI bench", latitude=Decimal("35.3"), longitude=Decimal("-80.73")
-    )
-    content = client.get(reverse("resource_detail", args=[resource.pk])).content.decode()
-    assert "cc-access-card" not in content
+    assert "Changes soon" in content
 
 
 @_PLAIN_STATIC_STORAGE
@@ -354,9 +226,8 @@ def test_typical_only_building_page_never_shows_its_typical_times(periods, clien
     building = make_building(typical_open_time=time(7, 17), typical_close_time=time(22, 43))
     frozen_now(at(10, 20, 22, 20))  # changes soon, so every label is on the page
     content = client.get(reverse("building_detail", args=[building.pk])).content.decode()
-    assert "cc-access--open" in content
-    assert "Changes soon: restricted within 30 minutes" in content
-    for fragment in ("7:17", "07:17", "22:43", "10:43"):
+    assert "Open to all" in content and "Changes soon" in content
+    for fragment in ("7:17", "07:17", "22:43", "10:43", "10:43 PM", "7:17 AM"):
         assert fragment not in content
 
 
@@ -365,4 +236,71 @@ def test_not_published_building_page_says_so(periods, client):
     building = make_building(access_schedule_status="not_published")
     content = client.get(reverse("building_detail", args=[building.pk])).content.decode()
     assert "Access schedule not published" in content
-    assert "cc-access--unknown" in content
+
+
+@_PLAIN_STATIC_STORAGE
+def test_the_private_facility_hours_note_is_on_no_page_or_payload(term_building, client):
+    term_building.facility_hours_note = "PRIVATE-FACILITY-NOTE"
+    term_building.save()
+    resource = Resource.objects.create(
+        name="Note lounge",
+        building=term_building,
+        latitude=term_building.latitude,
+        longitude=term_building.longitude,
+    )
+    pages = [
+        client.get(reverse("building_detail", args=[term_building.pk])),
+        client.get(reverse("resource_detail", args=[resource.pk]) + "?tab=hours"),
+        client.get(reverse("map")),
+    ]
+    for response in pages:
+        assert "PRIVATE-FACILITY-NOTE" not in response.content.decode()
+
+
+# ---------------------------------------------------------------------------
+# One answer everywhere
+# ---------------------------------------------------------------------------
+
+
+@_PLAIN_STATIC_STORAGE
+@pytest.mark.parametrize(
+    "moment, label",
+    [
+        (at(10, 20, 12), "Open to all"),
+        (at(10, 20, 20), "49er ID required"),
+        (at(10, 20, 23), "Restricted"),
+    ],
+)
+def test_building_page_resource_page_and_map_use_the_same_access_result(
+    term_building, client, frozen_now, moment, label
+):
+    frozen_now(moment)
+    resource = Resource.objects.create(
+        name="Same answer lounge",
+        building=term_building,
+        latitude=term_building.latitude,
+        longitude=term_building.longitude,
+    )
+    building_page = client.get(reverse("building_detail", args=[term_building.pk])).content.decode()
+    resource_page = client.get(
+        reverse("resource_detail", args=[resource.pk]) + "?tab=hours"
+    ).content.decode()
+    payload = _map_payload_from(client.get(reverse("map")))
+    entry = next(b for b in payload["buildings"] if b["id"] == term_building.id)
+    level = building_access(term_building, moment)["level"]
+    assert label in building_page and label in resource_page
+    assert entry["access"]["level"] == level
+    assert building_access.__module__ == "resources.resource_page"
+
+
+def test_there_is_one_door_access_function():
+    """access_display was folded into resource_page.building_access."""
+    from pathlib import Path
+
+    from django.conf import settings
+
+    assert not (Path(settings.BASE_DIR) / "resources" / "access_display.py").exists()
+    for path in (Path(settings.BASE_DIR) / "resources").glob("*.py"):
+        if path.name.startswith("test_"):
+            continue
+        assert "access_display" not in path.read_text("utf-8"), path.name
