@@ -350,3 +350,15 @@ def test_only_the_tips_filter_reads_tip_rows(client, user):
         get(client)
     tip_reads = [q["sql"] for q in queries if 'FROM "resources_tip"' in q["sql"]]
     assert tip_reads and all("ORDER BY" not in sql for sql in tip_reads)  # only the count
+
+
+def test_icons_in_the_row_tiles_are_drawn_as_strokes_not_black_fills():
+    """Found in the browser: the nav icons carry no class, so inside a tile they drew as solid
+    black shapes (unreadable in dark mode)."""
+    from pathlib import Path
+
+    from django.conf import settings
+
+    css = (Path(settings.BASE_DIR) / "static" / "css" / "account-pages.css").read_text("utf-8")
+    block = css[css.index(".cc-pi-tile svg {") :][:300]
+    assert "fill: none;" in block and "stroke: currentColor;" in block

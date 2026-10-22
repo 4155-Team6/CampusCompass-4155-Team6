@@ -55,7 +55,7 @@
           <div class="cc-notify-card">
             <ul class="cc-notify-rows">
               {% for tip in tips %}
-                <li class="cc-nrow">
+                <li class="cc-nrow cc-nrow--link">
                   <span class="cc-pi-tile cc-pi-tile--{{ tip.tone }}">{% include "resources/_place_icon.html" with name="flag" %}</span>
                   <div class="cc-nbody">
                     <p><span class="cc-tag cc-tag--{{ tip.tone }}">{{ tip.label }}</span>
