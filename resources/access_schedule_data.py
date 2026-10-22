@@ -310,6 +310,101 @@ SEEDED_NOT_ON_ACCESS_PAGE = [
     "Cedar",
 ]
 
+# ---- Hours from the facilities themselves (Phase 13) -------------------------------------
+# Seeded buildings with no entry on the access page (SEEDED_NOT_ON_ACCESS_PAGE) and what is
+# known about each. Keyed by Building.name (the seed name, not the page's).
+#   status       own_page      "published on the facility's own page": `note` holds the hours as
+#                              the facility words them and `source_url` is that page
+#                not_published "access schedule not published": nothing was found
+#   note         text only (Building.facility_hours_note, 500 characters). Never turned into
+#                door-access windows, so a close after midnight (Atkins 2 AM) is fine here.
+#   verify       why this still needs a person before the demo. Printed by the seed; not stored.
+# The loader sets status, source and note only while they are still unknown or empty, so an
+# admin's edit is never overwritten.
+# No entry here creates door-access windows: an off-page building's hours are text (or nothing).
+
+FACILITY_HOURS = [
+    {
+        "seed_name": "University Recreation Center",
+        "status": "own_page",
+        "note": "Mon-Thu 6 AM-11 PM; Fri 6 AM-9 PM; Sat 9 AM-9 PM; Sun 11 AM-11 PM",
+        "source_url": "https://urec.charlotte.edu/",
+        "verify": "The /hours page the data was read from (2026-10-09) now returns 404; "
+        "the link is the site's home page.",
+    },
+    {
+        "seed_name": "Belk Gymnasium",
+        "status": "own_page",
+        "note": "Mon-Fri 7-11 AM; Sat 9 AM-9 PM; Sun 12-11 PM; "
+        "weight room and aquatics have separate schedules",
+        "source_url": "https://urec.charlotte.edu/",
+        "verify": "Incomplete by design (separate schedules). Differs from the older "
+        "Building.hours text (weight room Mon-Fri 4-8 PM). No source URL was given; "
+        "the UREC home page is used.",
+    },
+    {
+        "seed_name": "Barnhardt Student Activity Center",
+        "status": "own_page",
+        "note": "Mon-Thu 7 AM-11 PM; Fri 7 AM-9 PM; Sat-Sun 12-9 PM",
+        "source_url": "https://sac.charlotte.edu/",
+        "verify": "Earlier data cites cres.charlotte.edu for these hours; confirm which page is current.",
+    },
+    {
+        "seed_name": "Cone University Center",
+        "status": "own_page",
+        "note": "Mon-Fri 7 AM-11 PM; Sat-Sun 12-11 PM, academic year",
+        "source_url": "https://cone.charlotte.edu/",
+        "verify": "Earlier data got these hours from a Google AI overview, not the facility's page.",
+    },
+    {
+        "seed_name": "Atkins",
+        "status": "own_page",
+        "note": "Mon-Thu 7 AM-2 AM; Fri 7 AM-9 PM; Sat 10 AM-9 PM; Sun 11 AM-12 AM",
+        "source_url": "https://library.charlotte.edu/visit-study/hours",
+        "verify": "Earlier data got these hours from a Google AI overview; check the library's page.",
+    },
+    {
+        "seed_name": "Popp Martin Student Union",
+        "status": "own_page",
+        "note": "Mon-Fri 7 AM-12 AM; Sat-Sun 9 AM-12 AM; may vary on holidays and breaks",
+        "source_url": "",
+        "verify": "No source URL was given. Earlier data got these hours from a Google AI overview.",
+    },
+    {
+        "seed_name": "Jamil Niner Student Pantry",
+        "status": "own_page",
+        "note": "Tue and Thu 11 AM-4 PM by appointment, 4-4:45 PM walk-ins; "
+        "Wed 11 AM-3:30 PM walk-ins",
+        "source_url": "https://ninerpantry.charlotte.edu/",
+        "verify": "The task text said 'appointments after 4 PM'; the pantry's own page as recorded "
+        "in service_hours_data.py says appointments until 4 PM and walk-ins 4-4:45 PM, "
+        "which is what is loaded.",
+    },
+    {
+        "seed_name": "Cato Hall",
+        "status": "own_page",
+        "note": "Mon-Fri 8 AM-5 PM (office hours); closed weekends",
+        "source_url": "",
+        "verify": "No source URL was given.",
+    },
+    {
+        "seed_name": "Johnson Band Center",
+        "status": "own_page",
+        "note": "Mon-Fri 7 AM-7:30 PM (general academic building hours; unconfirmed)",
+        "source_url": "",
+        "verify": "Unconfirmed and no source URL: these are general academic-building hours.",
+    },
+    {"seed_name": "Robinson Hall", "status": "not_published"},
+    {"seed_name": "Kennedy", "status": "not_published"},
+    {"seed_name": "Hickory", "status": "not_published"},
+    {"seed_name": "Cedar", "status": "not_published"},
+    {"seed_name": "Charlotte Engineering Early College", "status": "not_published"},
+    {"seed_name": "Charlotte Teacher Early College", "status": "not_published"},
+    {"seed_name": "Kulwicki Motorsports Laboratory", "status": "not_published"},
+    {"seed_name": "Prospector", "status": "not_published"},
+    {"seed_name": "South Village Crossing", "status": "not_published"},
+]
+
 # ---- Calendar periods (Registrar, Academic Year Fall 2026 - Summer 2027) ----
 # kind: "holiday" = Registrar says "University Closed" -> every building restricted
 #       "break"   = multi-day no-classes period; the BREAK schedule applies
