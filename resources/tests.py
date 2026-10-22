@@ -2859,12 +2859,15 @@ def _map_js_code():
     return re.sub(r"^\s*//.*$", "", source, flags=re.M)
 
 
-def test_map_popups_never_show_parking_space_counts():
-    """Owner decision: the payload keeps total_spaces (Group D's test checks it),
-    but no space count is shown until Phase 8."""
+def test_map_popups_show_parking_counts_only_from_the_availability_summary():
+    """The payload keeps total_spaces (Group D's test checks it), but map.js
+    never reads the raw counts: since Phase 8 it shows the simulated summary
+    from parking_display (``availability``), so the "simulated" and "not
+    tracked" rules live in one place. Phase 8 UI: test_phase8_parking_ui.py."""
     code = _map_js_code()
     assert "total_spaces" not in code
     assert "occupied_spaces" not in code
+    assert "p.availability" in code
 
 
 # ---------------------------------------------------------------------------

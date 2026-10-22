@@ -44,8 +44,10 @@ lives on Profile. Signed in, a **notification bell** sits beside the nav
 Chips filter resources; the Parking Amenity chip keeps the parking pins up.
 Search lists matching parking under its own heading. Tapping a building opens
 its panel with a "Details" link; tapping a parking pin opens a panel with its
-type, permit and rates, but **no space counts** until Phase 8 (owner
-decision; the payload still carries `total_spaces`). Every panel and resource
+type, permit and rates, and since Phase 8 its **simulated** availability
+("N of T spaces free" + a "Simulated" tag + level), or "Availability not
+tracked" when `total_spaces` is null or 0. Parking pins carry a 1-3 bar
+fullness gauge. See "Phase 8" below. Every panel and resource
 popup has a "Report a problem" link to Group D's report form and a disabled
 favourite star. Near Me as in Phase 4. Dark mode only here.
 
@@ -98,6 +100,16 @@ drawn by `python manage.py make_pwa_icons` into `static/icons/`.
   bell are shells. Interfaces: `08-integration-build-notes.md` §5.
 - Group D: decline, transfer presidency, succession (D-1 to D-3). Until then
   Decline and Transfer are disabled and the succession banner never shows.
+
+## Phase 8 — parking availability (task 3)
+Built on `group-b/phase-8`, uncommitted (2026-10-21). Build notes:
+`14-phase8-build-notes.md`. `resources/parking_display.py`
+(`parking_availability`) turns Group A's simulated `occupied_spaces` into the
+payload's `availability` key. map.js shows it on the pin (a bar gauge, plus a
+title ending "(simulated)"), in the panel and in the search rows. The raw
+`total_spaces`/`occupied_spaces` stay in the payload. The Saved page still
+has no parking section. Coordination: Group C to seed one untracked
+facility.
 
 ## Phase 4 — Near Me ranking
 | Task | State |
@@ -161,6 +173,8 @@ pins are separate and never counted.
   `resources/management/commands/make_pwa_icons.py` — the PWA.
 - `resources/templatetags/club_extras.py` — member count for the club page.
 - `resources/ranking.py`, `resources/management/commands/rank_nearby.py`.
+- `resources/parking_display.py` (Phase 8 parking availability copy/levels),
+  tests in `resources/test_phase8_parking_ui.py`.
 - Templates: `templates/base.html`, `templates/landing.html`,
   `templates/registration/login.html`, and Group B's pages in
   `resources/templates/resources/`.

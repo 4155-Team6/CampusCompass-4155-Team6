@@ -605,6 +605,94 @@ a.cc-link:hover {
   box-shadow: 0 0 0 2px var(--surface);
 }
 
+/* Parking fullness (Phase 8 task 3). The pin's gauge is three rising bars,
+   1-3 filled by level, so the level reads from the bar count and not only
+   from its colour; the pin's title says the level in words, "(simulated)".
+   Untracked facilities get no gauge. */
+.cc-park-gauge {
+  position: absolute;
+  right: -0.45rem;
+  bottom: -0.35rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.95rem;
+  padding: 2px 3px;
+  border-radius: 0.3rem;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-strong);
+  --park-level: var(--ink-2);
+}
+
+.cc-park-gauge i {
+  display: block;
+  width: 3px;
+  background: var(--line-strong);
+  border-radius: 1px;
+}
+
+.cc-park-gauge i:nth-child(1) { height: 35%; }
+.cc-park-gauge i:nth-child(2) { height: 65%; }
+.cc-park-gauge i:nth-child(3) { height: 100%; }
+
+.cc-park-gauge i.on {
+  background: var(--park-level);
+}
+
+.cc-park-gauge--plenty,
+.cc-park-avail--plenty { --park-level: var(--rest); }
+.cc-park-gauge--filling,
+.cc-park-avail--filling { --park-level: var(--food); }
+.cc-park-gauge--nearly_full,
+.cc-park-avail--nearly_full { --park-level: var(--warn); }
+
+/* Panel: "N of T spaces free" + Simulated tag, a meter, the level. */
+.cc-park-avail {
+  margin: 0.6rem 0 0.2rem;
+}
+
+.cc-park-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.cc-sim-tag {
+  display: inline-block;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.cc-park-meter {
+  display: block;
+  height: 0.4rem;
+  margin: 0.35rem 0 0.1rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+.cc-park-meter span {
+  display: block;
+  height: 100%;
+  background: var(--park-level, var(--ink-2));
+}
+
+.cc-park-untracked {
+  margin-top: 0.5rem;
+  font-style: italic;
+}
+
 /* Tip badge (Phase 10 task 8): top-left of a building or resource pin, so it
    never collides with .cc-badge's hidden-resource count at the top-right.
    Shows the active tip count, coloured by the most severe active tip type
