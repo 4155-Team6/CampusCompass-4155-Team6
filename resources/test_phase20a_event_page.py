@@ -79,7 +79,10 @@ def test_the_header_has_date_tile_pills_and_actions(client, club, building):
     event = make_event(club, building, course_tag="", members_only=False)
     html = page(client, event, person())
     head = html[html.index("cc-resource-head") : html.index("cc-resource-grid")]
-    assert "cc-datebox--big" in head and f"<strong>{event.start_time:%-d}</strong>" in head
+    # The page shows the campus (local) date; the stored time is UTC, which is a day ahead on a
+    # US evening. Compare local dates so the test does not depend on the time of day.
+    local_day = timezone.localtime(event.start_time).day
+    assert "cc-datebox--big" in head and f"<strong>{local_day}</strong>" in head
     assert "cc-pill" in head and "Chess Club" in head
     assert 'data-copy-url="' in head and "Copy link" in head
     assert "Add to calendar" in head and reverse("event_ics", args=[event.pk]) in head
