@@ -2,99 +2,59 @@
 {% load static %}
 
 {% comment %}
-  Clubs home (Phase 5A, Group B; Phase 18 task 7, resources.club_pages.club_list).
-  Built to docs/design/clubs/design-spec.md. Only approved clubs ever appear
-  (Club.objects.visible()); no sign-in is needed.
-
-  With no search and no interest chosen (is_home) the page shows the "Featured
-  this week" carousel and the "Browse by interest" tiles above the card grid. With
-  one, it is just the filtered grid. The carousel is CSS scroll-snap; clubs.js only
-  adds the previous/next buttons and shows them when there is something to scroll.
-  Colours are tokens only, so dark mode follows.
+  Clubs home (Phase 5A, Group B; Phase 18 task 7; redesigned in Phase 20k to docs/redesign/Clubs-Home.dc.html,
+  resources.club_pages.club_list). Only approved clubs ever appear (Club.objects.visible()); no sign-in is
+  needed. A search box and the interest chips share a row. With no search and no interest chosen (is_home)
+  the Featured row (clubs with an event in the next 7 days) sits above All clubs, which is sorted by next
+  event. Each card (_club_tile.html) has Join / Joined / Requested and the club's next public event. No
+  JavaScript: search is a GET form, the chips and pager are links, Join is a POST. Colours are tokens only.
 {% endcomment %}
 
 {% block title %}Clubs — Campus Compass{% endblock %}
 
-{% block extra_head %}
-  <script src="{% static 'clubs.js' %}" defer></script>
-{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/clubs-home.css' %}">{% endblock %}
 
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
 <section class="cc-page cc-clubs">
-  <h1>Find your people</h1>
-  <p class="cc-sub">Search student clubs, or browse by interest.</p>
-  <div class="cc-actions">
-    {% include "resources/_register_club_link.html" with link_class="cc-button" %}
+  <header class="cc-clubs-head">
+    <div>
+      <h1>Clubs</h1>
+      <p class="cc-sub">Find a club, see what it is doing this week, and join.</p>
+    </div>
+    <div class="cc-clubs-actions">
+      {% if user.is_authenticated %}<a class="cc-button cc-button--quiet" href="{% url 'my_clubs' %}">My clubs</a>{% endif %}
+      {% include "resources/_register_club_link.html" with link_class="cc-button" %}
+    </div>
+  </header>
+
+  <div class="cc-clubs-find">
+    <form method="get" action="{% url 'club_list' %}" class="cc-search-form" role="search">
+      <label for="club-search" class="cc-visually-hidden">Search clubs by name or description</label>
+      <input id="club-search" type="search" name="q" value="{{ query }}" placeholder="Search clubs by name or interest">
+      {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+      <button type="submit" class="cc-button">Search</button>
+    </form>
+    <nav class="cc-chips" aria-label="Filter by interest">
+      <a class="cc-chip" href="{{ all_url }}"{% if not category %} aria-current="true"{% endif %}>All</a>
+      {% for chip in chips %}
+        <a class="cc-chip" href="{{ chip.url }}"{% if chip.current %} aria-current="true"{% endif %}>{{ chip.label }}</a>
+      {% endfor %}
+    </nav>
   </div>
 
-  <form method="get" action="{% url 'club_list' %}" class="cc-search-form" role="search">
-    <label for="club-search" class="cc-visually-hidden">Search clubs by name or description</label>
-    <input id="club-search" type="search" name="q" value="{{ query }}" placeholder="Search clubs">
-    {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
-    <button type="submit" class="cc-button">Search</button>
-  </form>
-
   {% if is_home %}
-    <section class="cc-featured" data-carousel aria-roledescription="carousel" aria-labelledby="featured-heading">
-      <div class="cc-section-head">
-        <div>
-          <h2 id="featured-heading">Featured this week</h2>
-          <p class="cc-muted">Clubs hosting an event in the next 7 days</p>
-        </div>
-        {% if featured %}
-          <div class="cc-carousel-buttons" data-carousel-controls hidden>
-            <button type="button" class="cc-round-button" data-carousel-prev aria-label="Previous featured clubs">‹</button>
-            <button type="button" class="cc-round-button" data-carousel-next aria-label="Next featured clubs">›</button>
-          </div>
-        {% endif %}
-      </div>
+    <section class="cc-featured-row" aria-labelledby="featured-heading">
+      <h2 id="featured-heading" class="cc-clubs-label">Featured this week</h2>
       {% if featured %}
-        <ul class="cc-carousel" data-carousel-track tabindex="0" aria-label="Featured clubs, scroll sideways">
-          {% for item in featured %}
-            <li class="cc-feature">
-              <div class="cc-feature-strip">
-                <span class="cc-feature-logo" aria-hidden="true">{{ item.club.name|first|upper }}</span>
-                <span class="cc-feature-when">{{ item.event.start_time|date:"D g:i A"|upper }}</span>
-              </div>
-              <div class="cc-feature-body">
-                <h3>{{ item.club.name }}</h3>
-                <span class="cc-pill cc-pill--acc">{{ item.club.get_category_display }}</span>
-                <p class="cc-feature-event">{{ item.event.title }}</p>
-                {% if item.place %}<p class="cc-muted">{{ item.place }}</p>{% endif %}
-                <p class="cc-muted">{{ item.spots }}</p>
-                <a class="cc-button cc-button--quiet" href="{% url 'club_detail' item.club.pk %}">View club<span class="cc-visually-hidden"> {{ item.club.name }}</span></a>
-              </div>
-            </li>
-          {% endfor %}
+        <ul class="cc-ctiles cc-ctiles--featured">
+          {% for card in featured %}{% include "resources/_club_tile.html" %}{% endfor %}
         </ul>
       {% else %}
-        <p class="cc-empty">No clubs have an event in the next 7 days.{% if tiles %} Browse by interest below.{% endif %}</p>
+        <p class="cc-empty">No clubs have an event in the next 7 days. Browse all clubs below.</p>
       {% endif %}
     </section>
-
-    {% if tiles %}
-      <section class="cc-interests-section" aria-labelledby="interests-heading">
-        <h2 id="interests-heading">Browse by interest</h2>
-        <ul class="cc-interests">
-          {% for tile in tiles %}
-            <li>
-              <a class="cc-interest" href="{% url 'club_list' %}?category={{ tile.value }}#all-clubs">
-                <span class="cc-interest-name">{{ tile.label }}</span>
-                <span class="cc-muted">{{ tile.count }} club{{ tile.count|pluralize }}</span>
-              </a>
-            </li>
-          {% endfor %}
-          <li>
-            <a class="cc-interest cc-interest--all" href="#all-clubs">
-              <span class="cc-interest-name">All clubs</span>
-              <span class="cc-muted">{{ total_clubs }} club{{ total_clubs|pluralize }}</span>
-            </a>
-          </li>
-        </ul>
-      </section>
-    {% endif %}
 
     {% if not user.is_authenticated %}
       <p class="cc-signin-strip">
@@ -104,19 +64,15 @@
   {% endif %}
 
   <section id="all-clubs" class="cc-clubs-all" aria-labelledby="all-clubs-heading">
-    <h2 id="all-clubs-heading">{% if category %}{{ category_label }} clubs{% elif query %}Search results{% else %}All clubs{% endif %}</h2>
-    <nav class="cc-chips" aria-label="Filter by interest">
-      <a class="cc-chip" href="{{ all_url }}"{% if not category %} aria-current="true"{% endif %}>All</a>
-      {% for chip in chips %}
-        <a class="cc-chip" href="{{ chip.url }}"{% if chip.current %} aria-current="true"{% endif %}>{{ chip.label }}</a>
-      {% endfor %}
-    </nav>
+    <div class="cc-clubs-allhead">
+      <h2 id="all-clubs-heading" class="cc-clubs-label">{% if category %}{{ category_label }} clubs{% elif query %}Search results{% else %}All clubs{% endif %}</h2>
+      <span class="cc-pill cc-pill--mute">{{ club_total }}</span>
+      <span class="cc-clubs-sorted cc-muted">Sorted by next event</span>
+    </div>
 
-    {% if page_obj %}
-      <ul class="cc-club-grid">
-        {% for club in page_obj %}
-          {% include "resources/_club_card.html" %}
-        {% endfor %}
+    {% if cards %}
+      <ul class="cc-ctiles">
+        {% for card in cards %}{% include "resources/_club_tile.html" %}{% endfor %}
       </ul>
       {% if page_obj.has_other_pages %}
         <nav class="cc-pager" aria-label="Pages of clubs">

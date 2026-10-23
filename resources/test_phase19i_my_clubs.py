@@ -269,18 +269,18 @@ def test_the_page_lists_every_club_as_the_shared_card_with_role_and_status(clien
     assert 'href="/clubs/">Browse clubs</a>' in content
 
 
-def test_the_card_is_one_shared_partial_not_a_copy(client, me):
+def test_my_clubs_draws_its_card_from_the_shared_partial_not_a_copy():
+    """Phase 20k: the Clubs home moved to its own card (_club_tile.html, Clubs-Home board); My clubs
+    keeps the shared _club_card.html partial and does not copy its markup."""
     from pathlib import Path
 
     from django.conf import settings
 
     root = Path(settings.BASE_DIR) / "resources" / "templates" / "resources"
-    for name in ("club_list.html", "my_clubs.html"):
-        assert '{% include "resources/_club_card.html"' in (root / name).read_text()
-        assert 'class="cc-club-card"' not in (root / name).read_text()
-    # and the Browse clubs page still draws the same card
-    join_as(me, "Some Club")
-    assert '<li class="cc-club-card">' in client.get(reverse("club_list")).content.decode()
+    mine = (root / "my_clubs.html").read_text()
+    assert '{% include "resources/_club_card.html"' in mine
+    assert 'class="cc-club-card"' not in mine
+    assert '{% include "resources/_club_tile.html"' in (root / "club_list.html").read_text()
 
 
 def test_the_page_paginates_at_12(client, me):

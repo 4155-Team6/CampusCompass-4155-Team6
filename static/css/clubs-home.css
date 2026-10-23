@@ -1,0 +1,215 @@
+/* Clubs home (Phase 20k, docs/redesign/Clubs-Home.dc.html): the header, the search and interest row,
+   and the club cards. Tokens only; every control is a 44px target. site.css still has the page width
+   and chip styles under .cc-clubs. */
+.cc-clubs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cc-clubs-head h1 {
+  margin: 0;
+}
+
+.cc-clubs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cc-clubs-actions .cc-button,
+.cc-ctile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.cc-clubs-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  margin: 1rem 0 0;
+}
+
+.cc-clubs-find .cc-search-form {
+  flex: 1 1 18rem;
+  max-width: 32rem;
+  margin: 0;
+}
+
+.cc-clubs-find .cc-chips {
+  margin: 0;
+}
+
+.cc-clubs h2.cc-clubs-label {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cc-featured-row,
+.cc-clubs-all {
+  margin-top: 1.4rem;
+}
+
+.cc-featured-row .cc-clubs-label {
+  margin-bottom: 0.5rem;
+}
+
+.cc-clubs-allhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.cc-clubs-sorted {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+
+.cc-ctiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1000px) {
+  .cc-ctiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cc-ctiles--featured {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.cc-ctile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.cc-ctile:hover {
+  border-color: var(--accent);
+}
+
+.cc-ctile:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-ctile-top {
+  display: flex;
+  flex-wrap: wrap; /* in the four-wide Featured row the button drops under the name, not squeezes it */
+  align-items: center;
+  gap: 0.6rem 0.7rem;
+}
+
+.cc-ctile-logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.cc-ctile-logo--acc {
+  border-color: var(--acc-line);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-ctile-logo--quiet {
+  border-color: var(--quiet-line);
+  background: var(--quiet-bg);
+  color: var(--quiet);
+}
+
+.cc-ctile-logo--rest {
+  border-color: var(--rest-line);
+  background: var(--rest-bg);
+  color: var(--rest);
+}
+
+.cc-ctile-logo--food {
+  border-color: var(--food-line);
+  background: var(--food-bg);
+  color: var(--food-ink);
+}
+
+.cc-ctile-logo--mute {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.cc-ctile-name {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.cc-ctile-name h3 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: break-word;
+}
+
+.cc-ctile-name p {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+/* A stretched link: the whole card opens the club; the Join button sits above it. */
+.cc-ctile-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.cc-ctile-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+
+.cc-ctile-top .cc-inline-form,
+.cc-ctile-btn {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+.cc-ctile-event {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.cc-ctile-event .cc-ico-s {
+  flex: none;
+}
