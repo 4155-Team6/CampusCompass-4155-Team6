@@ -1,0 +1,44 @@
+{% comment %}
+  The Events rail's club filter (Phase 20k, docs/redesign/Events-Clubs-Filter.dc.html). Rendered
+  inside the rail form by events.html with ``club_filter`` (events_views.club_filter_rows) and
+  ``selected_club_ids``. Checked clubs post as repeated ``club=`` values. Without JavaScript it is
+  a fixed-height scrolling checkbox list, chips that are links which remove one club, and a Clear
+  link; events-club-filter.js adds the search box and, on phones, the bottom sheet.
+{% endcomment %}
+<div class="cc-rail-sec cc-clubfilter" id="club-filter" data-club-filter>
+  <div class="cc-clubfilter-head">
+    <p class="cc-rail-label" id="events-club-label">Clubs</p>
+    {% if selected_club_ids %}<a class="cc-clubfilter-clear" href="{{ club_filter.clear_url }}">Clear</a>{% endif %}
+  </div>
+
+  <button type="button" class="cc-button cc-button--quiet cc-clubfilter-open" data-club-open aria-haspopup="dialog" hidden>Clubs{% if selected_club_ids %} ({{ selected_club_ids|length }}){% endif %}</button>
+
+  {% if club_filter.chips %}
+    <ul class="cc-clubfilter-chips" aria-label="Clubs you are filtering by">
+      {% for chip in club_filter.chips %}
+        <li><a class="cc-chip cc-chip--removable" href="{{ chip.remove_url }}" aria-label="Remove {{ chip.club.name }} from the filter">{{ chip.club.name }}{% include "resources/_events_icon.html" with name="close" %}</a></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <div class="cc-clubfilter-card" data-club-card role="group" aria-labelledby="events-club-label">
+    <div class="cc-clubfilter-search" data-club-search hidden>
+      <label class="cc-visually-hidden" for="club-find">Find a club</label>
+      <input id="club-find" type="search" placeholder="Find a club" autocomplete="off" aria-controls="club-filter-list">
+    </div>
+    <div class="cc-clubfilter-list" id="club-filter-list" data-club-list tabindex="-1">
+      {% if club_filter.mine %}
+        <p class="cc-clubfilter-group" data-club-group>My clubs</p>
+        {% for row in club_filter.mine %}{% include "resources/_events_club_row.html" with mine=True %}{% endfor %}
+      {% endif %}
+      {% if club_filter.others %}
+        <p class="cc-clubfilter-group" data-club-group>{% if club_filter.mine %}All clubs{% else %}Clubs with events{% endif %}</p>
+        {% for row in club_filter.others %}{% include "resources/_events_club_row.html" with mine=False %}{% endfor %}
+      {% endif %}
+      {% if not club_filter.total %}<p class="cc-clubfilter-empty">No club has an event you can see yet.</p>{% endif %}
+      <p class="cc-clubfilter-empty" data-club-none hidden>No club matches that. Clear the search to see all {{ club_filter.total }}.</p>
+    </div>
+    <p class="cc-clubfilter-note">Scrolls inside the card. {{ club_filter.total }} club{{ club_filter.total|pluralize }}; the number is this month's events.</p>
+    <button type="submit" class="cc-button cc-clubfilter-apply">Show events</button>
+  </div>
+</div>
