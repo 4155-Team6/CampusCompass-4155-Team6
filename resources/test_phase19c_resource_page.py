@@ -215,13 +215,13 @@ def test_the_banner_shows_the_newest_live_availability_tip(client):
     tip(res, "availability", availability_signal="empty", text="Plenty of room")
     banner = main(page(client, res))
     banner = banner[banner.index('class="cc-banner') : banner.index('id="tips"')]
-    assert "Empty right now" in banner and "cc-banner--rest" in banner
+    assert "Quiet right now" in banner and "cc-banner--rest" in banner
     assert "Last reported" in banner and "Plenty of room" in banner and "Packed" not in banner
 
 
 @pytest.mark.parametrize(
     "signal,tone,label",
-    [("empty", "rest", "Empty"), ("moderate", "food", "Moderate"), ("full", "warn", "Full")],
+    [("empty", "rest", "Quiet"), ("moderate", "food", "Moderate"), ("full", "warn", "Busy")],
 )
 def test_the_banner_tone_follows_the_signal(client, signal, tone, label):
     res = resource()

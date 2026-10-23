@@ -295,10 +295,10 @@ def map_fallback_places(payload: dict, query: str, *, hide_full=False) -> list[d
     buildings = {b["id"]: b for b in payload["buildings"]}
 
     def listed(place):
-        return needle in place["name"].lower() and not (hide_full and is_full(place["crowd"]))
+        return needle in place["name"].lower() and not (hide_full and is_full(place.get("crowd")))
 
     def dot(place):
-        return crowd_info(place["crowd"], age_minutes=place["crowd_age_min"])
+        return crowd_info(place.get("crowd"), age_minutes=place.get("crowd_age_min"))
 
     places = [
         {
