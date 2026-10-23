@@ -117,8 +117,9 @@
 
 .cc-ctile-top {
   display: flex;
+  flex-wrap: wrap; /* in the four-wide Featured row the button drops under the name, not squeezes it */
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.6rem 0.7rem;
 }
 
 .cc-ctile-logo {
@@ -165,14 +166,14 @@
 }
 
 .cc-ctile-name {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
 .cc-ctile-name h3 {
   margin: 0;
   font-size: 1rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .cc-ctile-name p {
