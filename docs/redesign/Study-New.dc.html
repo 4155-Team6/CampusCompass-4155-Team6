@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Host a study session</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-weight:650;font-size:13px}.field .input{color:var(--ink)}
+.step{display:flex;gap:14px}.num{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 1240px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 20px 40px 0; display: flex; flex-direction: column; gap: 16px; flex: 1; min-height:0">
+    <p class="fine"><a href="#" style="color: var(--accent); font-weight: 600">Study groups</a>  /  Host a session</p>
+    <div><h1 class="h1">Host a study session</h1><p class="mut" style="margin-top:2px">Pick a place and time. Friends get an invite option, and anyone nearby can join if it's open.</p></div>
+    <div style="display:flex;gap:24px;align-items:flex-start">
+      <section class="card pad" style="flex:1;padding:28px;display:flex;flex-direction:column;gap:22px;min-width:0">
+        <div class="field"><label>Title</label><div class="input"><span>ITSC 4155 sprint review prep</span></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div class="field"><label>Course <span class="fine" style="font-weight:500">(optional)</span></label><div class="input"><span>ITSC 4155</span></div></div>
+          <div class="field"><label>How</label><div class="seg"><a class="on" href="#" style="flex:1;justify-content:center">In person</a><a href="#" style="flex:1;justify-content:center">Online</a><a href="#" style="flex:1;justify-content:center">Hybrid</a></div></div>
+        </div>
+        <div class="sep"></div>
+        <div class="field"><label>Where</label>
+          <div class="input"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span style="flex:1">Atkins Library</span><span class="pill rest">Open until 2 AM</span></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap"><span class="fine">Nearby:</span><span class="chip">Woodward Hall</span><span class="chip">Student Union</span><span class="chip">Cone Center</span><span class="chip">Not on the map</span></div>
+          <div class="input" style="margin-top:4px"><span>3rd floor, near the windows</span></div>
+          <p class="fine">Room or floor detail so people can find you. Leave the building blank for online.</p>
+        </div>
+        <div class="sep"></div>
+        <div class="field"><label>When</label>
+          <div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip">Now</span><span class="chip">In 1 hour</span><span class="chip on">Tonight 7 PM</span><span class="chip">Tomorrow</span></div>
+          <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px;margin-top:4px">
+            <div class="input"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Thu, Oct 22</span></div><div class="input"><span>7:00 PM</span></div><div class="input"><span>9:00 PM</span></div>
+          </div>
+          <p class="fine">2 hours. The session ends on its own at the end time.</p>
+        </div>
+        <div class="sep"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+          <div class="field"><label>Group size</label>
+            <div class="row" style="gap:10px"><div class="input" style="width:110px"><span>6</span></div><span class="chip">No cap</span></div>
+            <p class="fine">Waitlist of up to 5 once full.</p></div>
+          <div class="field"><label>Who can join</label><div class="seg"><a class="on" href="#" style="flex:1;justify-content:center">Open</a><a href="#" style="flex:1;justify-content:center">Friends only</a></div>
+            <p class="fine">Friends only hides it from the Study groups list.</p></div>
+        </div>
+        <div class="field"><label>Join link <span class="fine" style="font-weight:500">(optional, https only)</span></label><div class="input"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span style="color:var(--ink-3)">Discord or Zoom link</span></div></div>
+        <div class="field"><label>Notes <span class="fine" style="font-weight:500">(optional)</span></label><div class="input" style="align-items:flex-start;min-height:64px"><span style="color:var(--ink-3)">What are you working on? Bring chargers?</span></div></div>
+        <div class="row" style="gap:10px"><a class="btn pri" href="#" style="padding:11px 22px">Create session</a><a class="btn ghost" href="#">Cancel</a></div>
+      </section>
+      <aside style="width:340px;display:flex;flex-direction:column;gap:18px">
+        <p class="lbl" style="padding:0 4px">Preview</p>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:10px">
+          <div class="row" style="gap:8px"><span class="pill quiet">Study session</span><span class="pill rest">Open</span></div>
+          <p style="font-weight:700;font-size:17px">ITSC 4155 sprint review prep</p>
+          <div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p class="mut">Thu, Oct 22, 7 to 9 PM</p></div>
+          <div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><p class="mut">Atkins Library, 3rd floor</p></div>
+          <div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg><p class="mut">1 of 6 going (you)</p></div>
+        </section>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:8px">
+          <p class="lbl">Busy at Atkins right now</p>
+          <p class="mut">24 studying now. The 3rd floor is packed, the 4th floor quiet zone has seats.</p>
+          <a href="#" style="color:var(--accent);font-weight:650">See tips for Atkins Library</a>
+        </section>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:8px">
+          <p class="lbl">After you create it</p>
+          <div class="row" style="align-items:flex-start"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><p class="mut">Invite friends from the session page.</p></div>
+          <div class="row" style="align-items:flex-start"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><p class="mut">It shows on Events and in the Study groups list.</p></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

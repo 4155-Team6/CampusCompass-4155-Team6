@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My clubs</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-weight:650;font-size:13px}.field .input{color:var(--ink)}
+.step{display:flex;gap:14px;align-items:flex-start}.num{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.num.off{background:var(--surface-2);color:var(--ink-3);border:1px solid var(--line-strong)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 900px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 20px 40px 0; display:flex; flex-direction:column; gap:16px; flex:1; min-height:0">
+    <p><a href="#" style="color:var(--accent);font-weight:650">‹ Back to profile</a></p>
+    <div class="row"><div style="flex:1"><h1 class="h1">My clubs</h1><p class="mut" style="margin-top:2px">7 clubs</p></div><a class="btn" href="#">Browse clubs</a></div>
+    <div class="row" style="gap:8px"><span class="chip on">All 7</span><span class="chip">I lead 2</span><span class="chip">Member 4</span><span class="chip">Pending 1</span></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+      <section class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="row"><span class="ico acc" style="width:44px;height:44px;border-radius:50%;font-weight:700;font-size:15px;flex:none">CR</span><div style="flex:1"><p style="font-weight:700">Charlotte Robotics Club</p><p class="fine">You are President</p></div><span class="pill acc">President</span></div><div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><p class="mut">Build night, Fri 6 PM</p></div></section>
+      <section class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="row"><span class="ico quiet" style="width:44px;height:44px;border-radius:50%;font-weight:700;font-size:15px;flex:none">DD</span><div style="flex:1"><p style="font-weight:700">Debate &amp; Discourse Society</p><p class="fine">You are an officer</p></div><span class="pill quiet">Officer</span></div><div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><p class="mut">Practice, Wed 5 PM</p></div></section>
+      <section class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="row"><span class="ico rest" style="width:44px;height:44px;border-radius:50%;font-weight:700;font-size:15px;flex:none">CS</span><div style="flex:1"><p style="font-weight:700">ColorStack UNCC</p><p class="fine">Member since Aug 2026</p></div><span class="pill rest">Member</span></div><div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><p class="mut">Study night, Thu 6 PM</p></div></section>
+      <section class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="row"><span class="ico food" style="width:44px;height:44px;border-radius:50%;font-weight:700;font-size:15px;flex:none">CC</span><div style="flex:1"><p style="font-weight:700">Chess Club</p><p class="fine">Member since Sep 2026</p></div><span class="pill rest">Member</span></div><div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><p class="mut">Casual play, Thu 7 PM</p></div></section>
+      <section class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="row"><span class="ico mute" style="width:44px;height:44px;border-radius:50%;font-weight:700;font-size:15px;flex:none">NS</span><div style="flex:1"><p style="font-weight:700">Niner Sustainability</p><p class="fine">Member since Sep 2026</p></div><span class="pill rest">Member</span></div><div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><p class="mut">Cleanup, Sat 10 AM</p></div></section>
+      <section class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="row"><span class="ico rest" style="width:44px;height:44px;border-radius:50%;font-weight:700;font-size:15px;flex:none">DG</span><div style="flex:1"><p style="font-weight:700">Disc Golf Mavericks</p><p class="fine">Member since Oct 2026</p></div><span class="pill rest">Member</span></div><div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><p class="mut">Round at Freedom Park, Sat</p></div></section>
+    </div>
+    <div class="row" style="justify-content:center;gap:14px"><a class="btn sm" href="#">Previous</a><span class="mut">Page 1 of 2</span><a class="btn sm" href="#">Next</a></div>
+    <section class="card pad" style="max-width:520px;align-self:flex-start;border-style:dashed"><p class="lbl">Empty state</p><p style="font-weight:650;margin-top:4px">You're not in any clubs yet.</p><p class="mut">Find one you like and ask to join.</p><a class="btn pri sm" href="#" style="margin-top:8px;display:inline-flex">Browse clubs</a></section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>
