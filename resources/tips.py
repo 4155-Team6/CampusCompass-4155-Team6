@@ -27,6 +27,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from resources.crowd import live_signals
 from resources.models import (
     TIP_AVAILABILITY_SIGNAL_REQUIRED,
     TIP_REQUIRES_RESOURCE_OR_BUILDING,
@@ -295,18 +296,10 @@ def latest_signals(resource_ids, *, now=None) -> dict:
     Replaces the old time-boxed ``RECENT_WINDOW`` approach entirely:
     expiry is now the only "how current is this" rule.
     """
-    now = now or timezone.now()
-    rows = (
-        Tip.objects.active(now=now)
-        .filter(tip_type=Tip.TipType.AVAILABILITY, resource_id__in=resource_ids)
-        .order_by("resource_id", "-created_at")
-        .values_list("resource_id", "availability_signal", "created_at")
-    )
-    result = {}
-    for resource_id, signal, created_at in rows:
-        if resource_id not in result:
-            result[resource_id] = (signal, created_at)
-    return result
+    # The one reader of "what do the live tips say" is resources/crowd.py, shared with the map's
+    # Not full filter and crowd dot, so ranking and those cannot disagree (Phase 20d).
+    by_resource, _by_building = live_signals(resource_ids=list(resource_ids), now=now)
+    return by_resource
 
 
 def _feed_cursor(before):

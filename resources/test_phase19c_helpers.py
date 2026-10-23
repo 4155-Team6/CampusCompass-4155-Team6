@@ -116,9 +116,10 @@ def test_the_banner_is_the_first_availability_tip_in_the_newest_first_list():
 
 @pytest.mark.parametrize(
     "signal,label,tone",
-    [("empty", "Empty", "rest"), ("moderate", "Moderate", "food"), ("full", "Full", "warn")],
+    [("empty", "Quiet", "rest"), ("moderate", "Moderate", "food"), ("full", "Busy", "warn")],
 )
-def test_the_banner_label_is_the_signals_first_word(signal, label, tone):
+def test_the_banner_label_is_the_crowd_word_the_dot_uses(signal, label, tone):
+    """Phase 20d: the banner says Quiet, Moderate or Busy (resources/crowd.py), like the crowd dot."""
     banner = availability_banner([unsaved_tip("availability", signal)])
     assert (banner["label"], banner["tone"]) == (label, tone)
 

@@ -14,6 +14,7 @@ live here too. Group B supplies their templates; the logic is Group D's.
 
 import math
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -51,6 +52,7 @@ from .clubs import (
     user_has_club_permission,
     user_is_club_president,
 )
+from .crowd import crowd_info, is_full
 from .directions import directions_url
 from .events import PAST_EVENT_MAP_WINDOW_DAYS, past_events_for, visible_events_for
 from .favorites import favorite_ids as get_favorite_ids
@@ -132,7 +134,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     building_tip_texts, resource_tip_texts = tips_by_place(viewer=viewer)
     # Phase 20d: how crowded each place is right now (newest live availability tip), one more query.
     building_crowd, resource_crowd = crowd_by_place()
-    no_crowd = {"crowd": None, "crowd_age_min": None}
+    no_crowd = {"crowd": None, "crowd_label": None, "crowd_age_min": None}
     no_tips = {"count": 0, "top_type": None}
     favorited_buildings = favorite_ids.get(Favorite.TargetType.BUILDING, set())
     favorited_resources = favorite_ids.get(Favorite.TargetType.RESOURCE, set())
@@ -270,29 +272,53 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
 MAP_FALLBACK_SHOWN = 60
 
 
-def map_fallback_places(payload: dict, query: str) -> list[dict]:
-    """The places a visitor without JavaScript can open from the Explore page: buildings and
+def _map_url(**params) -> str:
+    """/map/ with only the non-empty parameters, URL-encoded."""
+    params = {name: value for name, value in params.items() if value}
+    return reverse("map") + (f"?{urlencode(params)}" if params else "")
+
+
+def wants_hide_full(params) -> bool:
+    """True when the request asks for the "Not full" filter: ``?hide_full=1``, or the older
+    ``?notfull=1`` that links made before Phase 20d's server side still carry. Anything else is off.
+    """
+    return params.get("hide_full") == "1" or params.get("notfull") == "1"
+
+
+def map_fallback_places(payload: dict, query: str, *, hide_full=False) -> list[dict]:
+    """The places a visitor without JavaScript can open from the Resources page: buildings and
     resources whose name contains ``query`` (all of them for an empty query), built from the
-    payload already computed, so no extra query. ``{"name", "sub", "url"}`` in name order."""
+    payload already computed, so no extra query. ``{"name", "sub", "url"}`` in name order, plus
+    ``crowd`` (``crowd.crowd_info``, or None) for the dot. With ``hide_full`` (the "Not full"
+    filter) a place whose live signal says full is left out; a place with no signal stays."""
     needle = query.lower()
     buildings = {b["id"]: b for b in payload["buildings"]}
+
+    def listed(place):
+        return needle in place["name"].lower() and not (hide_full and is_full(place.get("crowd")))
+
+    def dot(place):
+        return crowd_info(place.get("crowd"), age_minutes=place.get("crowd_age_min"))
+
     places = [
         {
             "name": b["name"],
             "sub": f"Building {b['campus_number']}" if b["campus_number"] else "Building",
             "url": reverse("building_detail", args=[b["id"]]),
+            "crowd": dot(b),
         }
         for b in payload["buildings"]
-        if needle in b["name"].lower()
+        if listed(b)
     ]
     places += [
         {
             "name": r["name"],
             "sub": buildings[r["building_id"]]["name"] if r["building_id"] in buildings else "",
             "url": reverse("resource_detail", args=[r["id"]]),
+            "crowd": dot(r),
         }
         for r in payload["resources"]
-        if needle in r["name"].lower()
+        if listed(r)
     ]
     places.sort(key=lambda place: place["name"].lower())
     return places[:MAP_FALLBACK_SHOWN]
@@ -316,13 +342,19 @@ def campus_map(request):
     payload["is_authenticated"] = request.user.is_authenticated
     payload["login_url"] = None if request.user.is_authenticated else reverse("login")
     query = request.GET.get("q", "").strip()
+    hide_full = wants_hide_full(request.GET)
+    # map.js starts its "Not full" chip from this, so the page and the script agree on first paint.
+    payload["hide_full"] = hide_full
     return render(
         request,
         "resources/map.html",
         {
             "map_data": payload,
             "fallback_query": query,
-            "fallback_places": map_fallback_places(payload, query),
+            "fallback_places": map_fallback_places(payload, query, hide_full=hide_full),
+            "hide_full": hide_full,
+            "hide_full_off_url": _map_url(q=query),
+            "hide_full_on_url": _map_url(q=query, hide_full="1"),
         },
     )
 
@@ -365,7 +397,8 @@ def near_me(request):
     The starting point is either the browser's location (``lat`` and ``lng``)
     or, when location is denied or unavailable, a building (``building``, an
     id). Repeating ``category`` limits the ranking to those category ids, so
-    the results follow the map's active filter chips.
+    the results follow the map's active filter chips. ``hide_full=1`` leaves out resources whose
+    live availability signal says full (the "Not full" chip); resources with no signal stay.
     """
     building_id = request.GET.get("building")
     if building_id:
@@ -396,7 +429,15 @@ def near_me(request):
         resources = resources.filter(categories__id__in=category_ids).distinct()
 
     viewer = request.user if request.user.is_authenticated else None
-    ranked = rank_resources(lat, lng, resources=resources, limit=NEAR_ME_LIMIT, viewer=viewer)
+    # ?hide_full=1: the "Not full" filter, applied by the ranking itself (Phase 20d).
+    ranked = rank_resources(
+        lat,
+        lng,
+        resources=resources,
+        limit=NEAR_ME_LIMIT,
+        viewer=viewer,
+        hide_full=request.GET.get("hide_full") == "1",
+    )
     return JsonResponse(
         {
             "origin": origin,

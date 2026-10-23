@@ -7,6 +7,7 @@ and the map answer from one result. The building's contact is admin-only and is 
 
 from django.utils import timezone
 
+from .crowd import place_crowd
 from .events import upcoming_events_for
 from .resource_page import availability_banner, building_access, events_this_week, status_pill
 
@@ -43,6 +44,7 @@ def build_building_page(building, *, user, tab, active_tips, tip_cap, now=None):
     return {
         "tab": clean_tab(tab),
         "availability_banner": availability_banner(active_tips),
+        "crowd": place_crowd(building=building, now=now),
         "tip_total": len(active_tips),
         "tip_total_capped": len(active_tips) >= tip_cap,
         "door_access": access,

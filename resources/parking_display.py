@@ -39,6 +39,9 @@ def parking_availability(total_spaces, occupied_spaces) -> dict:
     ``free``, ``total``, ``percent_full`` (0-100, rounded down), ``level`` (a key
     from ``LEVELS``), ``level_label`` and ``text`` ("N of T spaces free").
 
+    ``full`` is True when no space is free (the label is then "Full" although ``level`` stays
+    ``nearly_full``); the "Not full" filter hides exactly those lots (``crowd.parking_is_full``).
+
     ``occupied_spaces`` is clamped to ``[0, total_spaces]``: an admin can
     lower ``total_spaces`` below the current occupancy before the next
     simulation step clamps it, and the map should never say "-3 free".
@@ -62,5 +65,6 @@ def parking_availability(total_spaces, occupied_spaces) -> dict:
         "percent_full": percent_full,
         "level": level,
         "level_label": label,
+        "full": free == 0,
         "text": f"{free} of {total_spaces} spaces free",
     }

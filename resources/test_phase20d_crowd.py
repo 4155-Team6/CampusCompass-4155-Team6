@@ -174,7 +174,9 @@ def test_the_map_page_stays_a_fixed_number_of_queries(
 def test_map_js_has_the_not_full_chip_and_hides_only_full_places():
     code = _map_js_code()
     assert '"Not full"' in code and "toggleNotFull" in code
-    assert 'return !(notFullFilter && place.crowd === "full");' in code
+    not_full = code[code.index("function notFullOk") :][:400]
+    assert 'if (place.crowd === "full") return false;' in not_full
+    assert "place.availability && place.availability.full" in not_full  # a lot with no space left
     # It joins the existing rules in refreshPins instead of replacing them.
     pins = code[code.index("function refreshPins") : code.index('map.on("zoomend"')]
     assert "notFullOk(b)" in pins and "notFullOk(r)" in pins
@@ -183,13 +185,15 @@ def test_map_js_has_the_not_full_chip_and_hides_only_full_places():
 
 def test_the_not_full_choice_is_remembered_and_shared():
     code = _map_js_code()
-    assert 'NOT_FULL_KEY = "cc-notfull"' in code and 'params.set("notfull", "1")' in code
+    assert 'NOT_FULL_KEY = "cc-notfull"' in code and 'params.set("hide_full", "1")' in code
+    assert 'params.delete("notfull")' in code and 'urlParams.has("hide_full")' in code
     assert "window.localStorage.getItem(NOT_FULL_KEY)" in code
 
 
 def test_the_dot_comes_with_words_in_the_hover_card_and_the_panel_header():
     code = _map_js_code()
-    assert 'moderate: "Busy"' in code and '", reported " + crowdAgeText(place)' in code
+    assert "place.crowd_label + " in code and '", reported " + crowdAgeText(place)' in code
+    assert 'moderate: "Busy"' not in code  # the words come from the payload (resources/crowd.py)
     assert '"aria-hidden": "true"' in code[code.index("function crowdNode") :][:600]
     assert "nodes.push(crowdNode(place));" in code
     assert "crowdNode(r)" in code and "crowdNode(b)" in code
@@ -201,8 +205,8 @@ def test_the_dot_colours_are_theme_tokens():
 
     from django.conf import settings
 
-    css = (Path(settings.BASE_DIR) / "static" / "css" / "map.css").read_text("utf-8")
-    block = css[css.index("/* Crowding (Phase 20d)") :]
+    css = (Path(settings.BASE_DIR) / "static" / "css" / "site.css").read_text("utf-8")
+    block = css[css.index("/* Crowding (Phase 20d)") :][:1600]
     assert not re.search(r"#[0-9a-fA-F]{3,6}\b", block)
     for token in ("var(--rest)", "var(--food)", "var(--warn)"):
         assert token in block

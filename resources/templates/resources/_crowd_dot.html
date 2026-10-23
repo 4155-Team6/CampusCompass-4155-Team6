@@ -1,0 +1,7 @@
+{% comment %}
+  The crowd dot (Phase 20d): a coloured dot with its word (Quiet, Moderate or Busy), from
+  crowd.crowd_info. Pass ``crowd`` (that dict). With no live signal
+  (``crowd`` empty) nothing is drawn. The colour is decoration (aria-hidden); the words carry the meaning,
+  and the visually-hidden "Crowding:" says what they are about.
+{% endcomment %}
+{% if crowd %}<span class="cc-crowd cc-crowd--inline"><span class="cc-crowd-dot cc-crowd-dot--{{ crowd.level }}" aria-hidden="true"></span><span class="cc-visually-hidden">Crowding: </span>{{ crowd.label }}</span>{% endif %}

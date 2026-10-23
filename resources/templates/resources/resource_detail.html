@@ -51,6 +51,7 @@
           {% if status_pill %}<span class="cc-pill cc-pill--{{ status_pill.tone }}">{{ status_pill.label }}</span>{% endif %}
         </p>
       {% endif %}
+      {% include "resources/_crowd_dot.html" with crowd=crowd %}
     </div>
     <div class="cc-resource-actions">
       {% include "resources/_star_shell.html" with target_type="resource" target_id=resource.pk is_favorited=is_favorited %}

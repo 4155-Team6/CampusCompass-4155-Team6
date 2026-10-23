@@ -46,6 +46,7 @@
       {% elif door_access.schedule_status %}
         <p class="cc-pills"><span class="cc-pill cc-pill--mute">{{ door_access.schedule_status }}</span></p>
       {% endif %}
+      {% include "resources/_crowd_dot.html" with crowd=crowd %}
     </div>
     <div class="cc-resource-actions">
       {% include "resources/_star_shell.html" with target_type="building" target_id=building.pk is_favorited=is_favorited %}
