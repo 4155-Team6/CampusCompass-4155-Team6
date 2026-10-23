@@ -14,6 +14,8 @@
 
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/account-pages.css' %}">{% endblock %}
 
+{% block extra_body %}<script src="{% static 'resources/study-suggest.js' %}" defer></script>{% endblock %}
+
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
@@ -38,11 +40,13 @@
   <form method="get" class="cc-study-filters" aria-label="Filter study sessions">
     <div class="cc-field-q">
       <label for="study-q">Search</label>
-      <input id="study-q" type="search" name="q" value="{{ query }}" placeholder="Course or topic, like ITSC 4155">
+      <input id="study-q" type="search" name="q" value="{{ query }}" placeholder="Course or topic, like ITSC 4155"
+             autocomplete="off" data-suggest-url="{% url 'study_suggest' %}">
     </div>
     <div>
       <label for="study-course">Course tag</label>
-      <input id="study-course" type="text" name="course_tag" value="{{ course_tag }}" placeholder="ITSC 4155">
+      <input id="study-course" type="text" name="course_tag" value="{{ course_tag }}" placeholder="ITSC 4155" list="study-course-tags">
+      <datalist id="study-course-tags">{% for tag in course_tags %}<option value="{{ tag }}">{% endfor %}</datalist>
     </div>
     <div>
       <label for="study-mode">Meeting mode</label>

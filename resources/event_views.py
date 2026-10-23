@@ -18,6 +18,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
@@ -38,7 +39,9 @@ from .events import (
     overlapping_registrations,
     reactivate_event,
     register_for_event,
+    study_course_tags,
     study_sessions_for,
+    study_suggestions,
     unregister_from_event,
     user_can_manage_event,
     visible_checked_in_attendees,
@@ -562,8 +565,20 @@ def study_list(request):
             "when": when,
             "meeting_mode_choices": Event.MeetingMode.choices,
             "buildings": Building.objects.order_by("name"),
+            "course_tags": study_course_tags(request.user, now=now),
         },
     )
+
+
+@require_safe
+def study_suggest(request):
+    """``/study/suggest/?q=``: JSON ``{"suggestions": [{"kind", "text"}]}`` for the Study search
+    box (Phase 20j), at most 8, from the sessions this viewer may see only. An empty ``q`` gets an
+    empty list. Never cached, since what a viewer may see changes with their friends."""
+    found = study_suggestions(request.user, request.GET.get("q", ""))
+    response = JsonResponse({"suggestions": found})
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 # A club-less session has its own form page (Phase 20b); club events keep event_form.html.

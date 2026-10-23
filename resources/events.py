@@ -36,11 +36,13 @@ top-of-file one — importing ``resources.clubs`` here at the top and
 side needs to defer.
 """
 
+import re
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Value
+from django.db.models.functions import Lower, Replace
 from django.urls import reverse
 from django.utils import timezone
 
@@ -188,6 +190,12 @@ def upcoming_events_at_resource(user, resource, *, now=None, limit=RESOURCE_EVEN
     )
 
 
+def squash_tag(value) -> str:
+    """``value`` lowercased with every space removed: the form course tags are compared in
+    ("MATH 2214", "math2214" and " Math  2214 " are all ``math2214``). "" for nothing."""
+    return re.sub(r"\s+", "", value or "").lower()
+
+
 def study_sessions_for(
     user,
     *,
@@ -214,9 +222,21 @@ def study_sessions_for(
         else:
             sessions = sessions.filter(created_by_id__in=friend_ids_of(user))
     if query:
-        sessions = sessions.filter(Q(title__icontains=query) | Q(description__icontains=query))
-    if course_tag:
-        sessions = sessions.filter(course_tag__iexact=course_tag)
+        # Case-insensitive "contains" across what a student might type: the title, the
+        # description, the course tag and the building's name (Phase 20j).
+        sessions = sessions.filter(
+            Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(course_tag__icontains=query)
+            | Q(building__name__icontains=query)
+        )
+    needle = squash_tag(course_tag)
+    if needle:
+        # "math", "MATH 22" and "math2214" all find "MATH 2214": compare with spaces and case
+        # removed from both sides, as a contains.
+        sessions = sessions.annotate(
+            course_squashed=Replace(Lower("course_tag"), Value(" "), Value(""))
+        ).filter(course_squashed__contains=needle)
     if meeting_mode:
         sessions = sessions.filter(meeting_mode=meeting_mode)
     if building_id:
@@ -742,3 +762,63 @@ def archive_events_created_by(user, club) -> None:
     Event.objects.filter(club=club, created_by=user, status=Event.Status.ACTIVE).update(
         status=Event.Status.ARCHIVED
     )
+
+
+SUGGESTIONS_MAX = 8
+
+
+def _listable_sessions(user, *, now=None):
+    """The club-less sessions this viewer could be shown on the Study page right now: whatever
+    ``visible_events_for`` lets them see (a friends-only session stays hidden from a stranger),
+    not archived and not over. Suggestions and the course list are built only from these, so
+    neither can name a session the page would not show."""
+    now = now or timezone.now()
+    return (
+        visible_events_for(user)
+        .filter(club__isnull=True, end_time__gte=now)
+        .exclude(status=Event.Status.ARCHIVED)
+    )
+
+
+def study_course_tags(user, *, now=None) -> list:
+    """The distinct course tags of the sessions ``user`` can see, case-insensitively unique
+    (the first spelling wins), sorted: the options of the Study page's course field."""
+    seen = {}
+    tags = (
+        _listable_sessions(user, now=now)
+        .exclude(course_tag="")
+        .values_list("course_tag", flat=True)
+    )
+    for tag in sorted(set(tags), key=lambda tag: (tag.lower(), tag)):
+        seen.setdefault(squash_tag(tag), tag)
+    return list(seen.values())
+
+
+def study_suggestions(user, query, *, limit=SUGGESTIONS_MAX, now=None) -> list:
+    """Up to ``limit`` suggestions for the Study search box: ``[{"kind", "text"}]`` for course
+    tags, then buildings, then session titles that contain ``query`` (a course tag ignoring spaces
+    and case), drawn only from the sessions ``user`` can see. Three queries. Nothing for an empty
+    query."""
+    query = (query or "").strip()
+    if not query:
+        return []
+    sessions = _listable_sessions(user, now=now)
+    needle = squash_tag(query)
+    courses = (
+        sessions.exclude(course_tag="")
+        .annotate(course_squashed=Replace(Lower("course_tag"), Value(" "), Value("")))
+        .filter(course_squashed__contains=needle)
+        .values_list("course_tag", flat=True)
+    )
+    buildings = sessions.filter(building__name__icontains=query).values_list(
+        "building__name", flat=True
+    )
+    titles = sessions.filter(title__icontains=query).values_list("title", flat=True)
+    found, seen = [], set()
+    for kind, texts in (("course", courses), ("building", buildings), ("title", titles)):
+        for text in sorted(set(texts), key=lambda text: (text.lower(), text)):
+            key = (kind, squash_tag(text) if kind == "course" else text.lower())
+            if key not in seen:
+                seen.add(key)
+                found.append({"kind": kind, "text": text})
+    return found[:limit]

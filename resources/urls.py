@@ -27,6 +27,7 @@ urlpatterns = [
     path("events/", event_views.events_list, name="events"),
     path("events/mine/", event_views.my_events, name="my_events"),
     path("study/", event_views.study_list, name="study"),
+    path("study/suggest/", event_views.study_suggest, name="study_suggest"),
     path("study/new/", event_views.session_create, name="session_create"),
     path("friends/", friends_views.friends_page, name="friends"),
     path("friends/request/", friends_views.friend_request, name="friend_request"),
