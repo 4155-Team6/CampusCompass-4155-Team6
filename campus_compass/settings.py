@@ -100,6 +100,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "resources.demo_middleware.DemoDateRollMiddleware",
 ]
 
 ROOT_URLCONF = "campus_compass.urls"
@@ -165,6 +166,15 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# --- Demo dates (Phase 20i) --------------------------------------------------------------------
+
+# Set DEMO_MODE=True on the site that serves the class demo. It turns on the daily roll of the seed's
+# events and showtimes (resources/demo_dates.py, run on the first request each day); DEMO_AUTO_ROLL
+# overrides that on its own. Off by default: a normal deployment never rewrites event dates.
+DEMO_MODE = _env_bool("DEMO_MODE", default="False")
+DEMO_AUTO_ROLL = _env_bool("DEMO_AUTO_ROLL", default="True" if DEMO_MODE else "False")
+
 
 # --- Accounts (Phase 19h) ----------------------------------------------------
 
