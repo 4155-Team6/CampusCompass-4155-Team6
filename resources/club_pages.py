@@ -19,23 +19,29 @@ from ``Club.objects.visible()``, and who may see member data is decided by
 Group D's ``user_has_club_permission``.
 """
 
+import re
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Min, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from .club_discovery import featured_clubs
 from .clubs import user_has_club_permission
-from .models import Club, ClubMembership, EventRegistration
+from .events import visible_events_for
+from .models import Club, ClubMembership, Event
 
 CLUBS_PER_PAGE = 12
 
-_ACTIVE_MEMBERS = Count("memberships", filter=Q(memberships__status=ClubMembership.Status.ACTIVE))
+# distinct: the clubs list also joins events (for the next-event sort), which would repeat each row.
+_ACTIVE_MEMBERS = Count(
+    "memberships", filter=Q(memberships__status=ClubMembership.Status.ACTIVE), distinct=True
+)
 
 # Active members listed by role rank (members with no role last), then username.
 _MEMBER_ORDER = (F("role__rank").asc(nulls_last=True), "user__username")
@@ -94,42 +100,69 @@ def _event_place(event):
     return " · ".join(part for part in parts if part)
 
 
-def _featured_cards():
-    """The "Featured this week" carousel: ``club_discovery.featured_clubs`` plus
-    what a card shows beyond the club and its soonest event: the place and the
-    spots left. Two queries however many cards (the event list, then one grouped
-    registration count)."""
-    featured = featured_clubs()
-    registered = dict(
-        EventRegistration.objects.filter(
-            event_id__in=[item.event.pk for item in featured],
-            status=EventRegistration.Status.REGISTERED,
-        )
-        .values_list("event_id")
-        .annotate(total=Count("id"))
+TONES = ("acc", "quiet", "rest", "food", "mute")
+FEATURED_SHOWN = 4  # the board's Featured row is four cards wide
+
+
+def _initials(name):
+    """Up to two capital letters from the first two words ("Debate & Discourse Society" -> "DD")."""
+    words = re.findall(r"[A-Za-z0-9]+", name)
+    return ("".join(word[0] for word in words[:2]) or name[:1]).upper()
+
+
+def _next_public_events(club_ids, now):
+    """``{club_id: Event}``: each club's soonest upcoming event that a signed-out visitor could see
+    (active, not members-only), in one query."""
+    found = {}
+    upcoming = (
+        visible_events_for(None)
+        .filter(club_id__in=club_ids, status=Event.Status.ACTIVE, end_time__gte=now)
+        .order_by("start_time", "id")
     )
+    for event in upcoming:
+        found.setdefault(event.club_id, event)
+    return found
+
+
+def club_cards(user, clubs, now, *, events=None):
+    """The Clubs home cards for ``clubs`` (each with ``active_member_count``): the club, its
+    initials and tone, its member count, the viewer's membership status (``active`` and ``requested`` change the button; anything else, or
+    ``none``, is Join) and its next public event (or None). ``events`` may carry those already (the Featured
+    row has them); otherwise one query finds them. Two queries however many clubs."""
+    ids = [club.pk for club in clubs]
+    states = {}
+    if user.is_authenticated:
+        states = dict(
+            ClubMembership.objects.filter(user=user, club_id__in=ids).values_list(
+                "club_id", "status"
+            )
+        )
+    events = _next_public_events(ids, now) if events is None else events
     return [
         {
-            "club": item.club,
-            "event": item.event,
-            "place": _event_place(item.event),
-            "spots": _spots_text(item.event, registered.get(item.event.pk, 0)),
+            "club": club,
+            "initials": _initials(club.name),
+            "tone": TONES[club.pk % len(TONES)],
+            "members": club.active_member_count,
+            "state": states.get(club.pk, "none"),
+            "event": events.get(club.pk),
         }
-        for item in featured
+        for club in clubs
     ]
 
 
-def _category_tiles():
-    """``(tiles, total)``: one tile per interest that has an approved club, with
-    its count, in the model's order, and the number of approved clubs overall.
-    An interest with no clubs gets no tile (it would open an empty list)."""
-    counts = dict(Club.objects.visible().values_list("category").annotate(total=Count("id")))
-    tiles = [
-        {"value": value, "label": label, "count": counts[value]}
-        for value, label in Club.Category.choices
-        if counts.get(value)
-    ]
-    return tiles, sum(counts.values())
+def _featured_cards(user, now):
+    """The Featured row: ``club_discovery.featured_clubs`` (clubs hosting an event in the next 7
+    days, soonest first), the first ``FEATURED_SHOWN`` of them as cards. Three queries."""
+    featured = featured_clubs(now)[:FEATURED_SHOWN]
+    counted = {
+        club.pk: club
+        for club in Club.objects.filter(pk__in=[item.club.pk for item in featured]).annotate(
+            active_member_count=_ACTIVE_MEMBERS
+        )
+    }
+    clubs = [counted[item.club.pk] for item in featured]
+    return club_cards(user, clubs, now, events={item.club.pk: item.event for item in featured})
 
 
 def _clubs_url(**params):
@@ -144,16 +177,34 @@ def club_list(request):
 
     ``?q=`` searches name and description, ``?category=`` narrows to one
     interest (an unknown value is ignored), ``?page=`` pages the 12-per-page
-    card grid. With neither a search nor an interest the page also shows the
-    "Featured this week" carousel and the "Browse by interest" tiles; with one,
-    it is just the filtered grid with a way back. Only approved clubs ever
-    appear. No sign-in is needed.
+    card grid (clubs with an event coming up first, soonest first). With neither
+    a search nor an interest the page also shows the Featured row (clubs with an
+    event in the next 7 days); with one, it is just the filtered grid with a way
+    back. Only approved clubs ever appear. No sign-in is needed, and a card's
+    Join is a POST to ``club_join``.
     """
     query = request.GET.get("q", "").strip()
     category = request.GET.get("category", "")
     if category not in Club.Category.values:
         category = ""
-    clubs = Club.objects.visible().annotate(active_member_count=_ACTIVE_MEMBERS).order_by("name")
+    now = timezone.now()
+    # Clubs with an event coming up first, soonest first; the rest by name. Only public events count,
+    # the same ones the cards show.
+    clubs = (
+        Club.objects.visible()
+        .annotate(
+            active_member_count=_ACTIVE_MEMBERS,
+            next_event_at=Min(
+                "events__start_time",
+                filter=Q(
+                    events__status=Event.Status.ACTIVE,
+                    events__end_time__gte=now,
+                    events__members_only=False,
+                ),
+            ),
+        )
+        .order_by(F("next_event_at").asc(nulls_last=True), "name")
+    )
     if query:
         clubs = clubs.filter(Q(name__icontains=query) | Q(description__icontains=query))
     if category:
@@ -162,6 +213,8 @@ def club_list(request):
 
     context = {
         "page_obj": page,
+        "cards": club_cards(request.user, list(page), now),
+        "club_total": page.paginator.count,
         "query": query,
         "category": category,
         "category_label": Club.Category(category).label if category else "",
@@ -188,8 +241,7 @@ def club_list(request):
         ),
     }
     if context["is_home"]:
-        context["featured"] = _featured_cards()
-        context["tiles"], context["total_clubs"] = _category_tiles()
+        context["featured"] = _featured_cards(request.user, now)
     return render(request, "resources/club_list.html", context)
 
 
