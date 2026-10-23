@@ -104,7 +104,7 @@ TONES = ("acc", "quiet", "rest", "food", "mute")
 FEATURED_SHOWN = 4  # the board's Featured row is four cards wide
 
 
-def _initials(name):
+def club_initials(name):
     """Up to two capital letters from the first two words ("Debate & Discourse Society" -> "DD")."""
     words = re.findall(r"[A-Za-z0-9]+", name)
     return ("".join(word[0] for word in words[:2]) or name[:1]).upper()
@@ -141,7 +141,7 @@ def club_cards(user, clubs, now, *, events=None):
     return [
         {
             "club": club,
-            "initials": _initials(club.name),
+            "initials": club_initials(club.name),
             "tone": TONES[club.pk % len(TONES)],
             "members": club.active_member_count,
             "state": states.get(club.pk, "none"),

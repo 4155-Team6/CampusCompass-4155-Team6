@@ -518,14 +518,6 @@ main {
   color: var(--warn);
 }
 
-.club-register {
-  max-width: 28rem;
-}
-
-.club-register h1 {
-  color: var(--accent);
-}
-
 .messages {
   width: 100%;
   max-width: 40rem;

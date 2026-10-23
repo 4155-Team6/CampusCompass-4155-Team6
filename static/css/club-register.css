@@ -1,0 +1,153 @@
+/* Club register (Phase 20l, docs/redesign/Club-Register.dc.html). Tokens only; every control is a 44px
+   target; the side column drops under the form on phones. */
+.cc-page.cc-reg {
+  max-width: 64rem;
+  min-width: 0;
+}
+
+.cc-reg-layout {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+
+.cc-reg-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+  padding: 1.25rem;
+}
+
+.cc-reg-field label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 650;
+}
+
+.cc-reg-field input[type="text"] {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.cc-reg-field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cc-reg-field p,
+.cc-reg-form > p {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+}
+
+.cc-reg-form > p {
+  margin: 0;
+}
+
+.cc-reg-note {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+
+.cc-reg-form .cc-actions .cc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.cc-reg-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cc-reg-box {
+  padding: 1rem;
+}
+
+.cc-reg-box h2 {
+  margin: 0 0 0.75rem;
+}
+
+.cc-reg-steps,
+.cc-reg-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-reg-steps li,
+.cc-reg-pending li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+.cc-reg-pending li {
+  align-items: center;
+}
+
+.cc-reg-steps p,
+.cc-reg-pending p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.cc-reg-pending div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-reg-num,
+.cc-reg-logo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.cc-reg-num {
+  width: 1.75rem;
+  height: 1.75rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-reg-num--off {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.cc-reg-logo {
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 1px solid var(--quiet-line);
+  background: var(--quiet-bg);
+  color: var(--quiet);
+  font-size: 0.75rem;
+}
+
+@media (min-width: 900px) {
+  .cc-reg-layout {
+    grid-template-columns: minmax(0, 1fr) 22.5rem;
+    align-items: start;
+  }
+}
