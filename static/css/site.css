@@ -3738,3 +3738,124 @@ a.cc-chip {
   margin: 0.35rem 0 0;
   overflow-wrap: anywhere;
 }
+
+/* ---- Toasts (Phase 20h): Django messages and live notifications ----
+   Bottom centre on wide screens, top on phones (clear of the bell and the tab bar). Tokens only.
+   Without JavaScript none of this exists: the messages stay as the inline .messages list. */
+.cc-toasts {
+  position: fixed;
+  right: 0;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+.cc-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 32rem;
+  padding: 0.35rem 0.4rem 0.35rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 6px 20px var(--shadow);
+  color: var(--ink);
+  pointer-events: auto;
+  animation: cc-toast-in 0.2s ease-out;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.cc-toast--error {
+  border-left-color: var(--warn);
+}
+
+.cc-toast--warning {
+  border-left-color: var(--food);
+}
+
+.cc-toast--leaving {
+  opacity: 0;
+  transform: translateY(0.5rem);
+}
+
+.cc-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.35rem 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-toast-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.cc-toast-close {
+  flex: none;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cc-toast-close:hover {
+  background: var(--surface-2);
+}
+
+.cc-toast-close:focus-visible,
+.cc-toast-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@keyframes cc-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@media (max-width: 759px) {
+  .cc-toasts {
+    top: calc(4rem + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+
+  @keyframes cc-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(-0.5rem);
+    }
+  }
+
+  .cc-toast--leaving {
+    transform: translateY(-0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-toast {
+    animation: none;
+    transition: none;
+  }
+}

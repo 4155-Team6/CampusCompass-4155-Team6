@@ -6,6 +6,7 @@ from resources import (
     event_views,
     feed_views,
     friends_views,
+    notification_api,
     pwa,
     student_views,
     views,
@@ -15,6 +16,11 @@ urlpatterns = [
     path("clubs/register/", views.register_club_view, name="club_register"),
     path("api/near-me/", views.near_me, name="near_me"),
     path("api/tips/feed/", feed_views.tips_feed_view, name="tips_feed"),
+    path(
+        "api/notifications/summary/",
+        notification_api.notifications_summary,
+        name="notifications_summary",
+    ),
     # Phase 5A (Group B): nav tabs, place pages, clubs browse. Sign-in and
     # sign-out are Group D's StudentLoginView / LogoutView, wired in
     # campus_compass/urls.py; Group B supplies registration/login.html.

@@ -86,15 +86,20 @@
     <a class="cc-tab" href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="profile" %}<span>Profile</span></a>
   </nav>
   {% if user.is_authenticated %}
-  <a class="cc-bell" href="{% url 'notifications' %}" aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}"{% if current == "notifications" %} aria-current="page"{% endif %}>
+  <a class="cc-bell" href="{% url 'notifications' %}" data-summary-url="{% url 'notifications_summary' %}" aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}"{% if current == "notifications" %} aria-current="page"{% endif %}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg>
     {% if unread %}<span class="cc-bell-badge">{{ unread }}</span>{% endif %}
   </a>
   {% endif %}
   {% endwith %}
   <main>
+    {% comment %}
+      Django messages (Phase 20h). The list is real markup, so without JavaScript every message
+      still shows inline, in order, with its text unchanged. toasts.js (below) moves each one into
+      a toast (role="status", or role="alert" for errors) and removes the inline list.
+    {% endcomment %}
     {% if messages %}
-      <ul class="messages">
+      <ul class="messages" data-toasts>
         {% for message in messages %}
           <li class="{{ message.tags }}">{{ message }}</li>
         {% endfor %}
@@ -102,6 +107,8 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+  <script src="{% static 'resources/toasts.js' %}"></script>
+  {% if user.is_authenticated %}<script src="{% static 'resources/notify-live.js' %}" defer></script>{% endif %}
   {% block extra_body %}{% endblock %}
 </body>
 </html>
