@@ -1,6 +1,7 @@
 {% comment %}
-  Active tips with a type filter and a compact vote control per tip (Phase 10 task
-  7, Group B; the control is _tip_votes.html since Phase 20e), shared by the resource and building pages. Expects ``tips``
+  Active tips with a type filter and a compact vote pill per tip (Phase 10 task
+  7, Group B; the pill is _tip_votes.html since Phase 20e). Phase 20g: a header line (type pill,
+  age and expiry, vote pill at the right) with the tip text full width below, shared by the resource and building pages. Expects ``tips``
   (tip_display.tips_for_page), ``tip_type_choices`` and
   ``selected_tip_type``. Expired and resolved tips never reach this list.
   No author is shown: tips are anonymous.
@@ -20,13 +21,14 @@
   <ul class="cc-rows cc-tip-list">
     {% for tip in tips %}
       <li class="cc-tip-item">
-        {% include "resources/_tip_votes.html" %}
-        <div class="cc-tip-body">
+        <div class="cc-tip-head">
           <span class="cc-tip-badge cc-tip-badge--{{ tip.tip_type }}">{{ tip.get_tip_type_display }}</span>
-          {% if tip.availability_signal %}<strong>{{ tip.get_availability_signal_display }}</strong>{% endif %}
-          {% if tip.text %}<span>{{ tip.text }}</span>{% endif %}
-          <span class="cc-muted">{{ tip.created_at|timesince }} ago{% if tip.expires_at %} · expires in {{ tip.expires_at|timeuntil }}{% endif %}</span>
+          <span class="cc-tip-meta">{{ tip.created_at|timesince }} ago{% if tip.expires_at %} · expires in {{ tip.expires_at|timeuntil }}{% endif %}</span>
+          {% include "resources/_tip_votes.html" %}
         </div>
+        {% if tip.availability_signal or tip.text %}
+          <p class="cc-tip-copy">{% if tip.availability_signal %}<strong>{{ tip.get_availability_signal_display }}</strong>{% if tip.text %} {% endif %}{% endif %}{% if tip.text %}{{ tip.text }}{% endif %}</p>
+        {% endif %}
       </li>
     {% endfor %}
   </ul>

@@ -95,8 +95,8 @@ MAP_TIPS_SHOWN = 3
 def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN, viewer=None):
     """``(by_building, by_resource)``, each ``{id: [tip, ...]}``: up to ``limit`` newest
     active tips per building/resource for the map panel (Phase 19e), each
-    ``{"id", "type", "label", "text", "created_at", "confirm_count", "resolved_count",
-    "my_vote"}``. One query for the whole map, however many pins it has (plus one for the
+    ``{"id", "type", "label", "text", "created_at", "expires_at", "confirm_count",
+    "resolved_count", "my_vote"}``. One query for the whole map, however many pins it has (plus one for the
     ``viewer``'s own votes). Attached the same way ``tip_summaries`` counts them. A tip with no
     text (an availability signal alone) shows its signal. ``my_vote`` is the signed-in viewer's
     own vote on that tip ("confirm" or "resolved"), else None; it is what lets the map panel mark
@@ -113,7 +113,11 @@ def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN, viewer=None):
     )
     my_votes = {}
     if viewer is not None and getattr(viewer, "is_authenticated", False):
-        my_votes = dict(TipVote.objects.filter(user=viewer).values_list("tip_id", "kind"))
+        my_votes = dict(
+            TipVote.objects.filter(
+                user=viewer, kind__in=(TipVote.Kind.CONFIRM, TipVote.Kind.RESOLVED)
+            ).values_list("tip_id", "kind")
+        )
     for tip in rows:
         entry = {
             "id": tip.id,
@@ -121,6 +125,7 @@ def tips_by_place(*, now=None, limit=MAP_TIPS_SHOWN, viewer=None):
             "label": tip.get_tip_type_display(),
             "text": tip.text or (tip.get_availability_signal_display() or ""),
             "created_at": tip.created_at.isoformat(),
+            "expires_at": tip.expires_at.isoformat() if tip.expires_at else None,
             "confirm_count": tip.confirm_count,
             "resolved_count": tip.resolved_count,
             "my_vote": my_votes.get(tip.id),
@@ -150,7 +155,11 @@ def tips_for_page(tips, *, tip_type=None, viewer=None):
         resolved_count=Count("votes", filter=Q(votes__kind=TipVote.Kind.RESOLVED)),
     )
     if viewer is not None and getattr(viewer, "is_authenticated", False):
-        own = TipVote.objects.filter(tip=OuterRef("pk"), user=viewer).values("kind")[:1]
+        own = TipVote.objects.filter(
+            tip=OuterRef("pk"),
+            user=viewer,
+            kind__in=(TipVote.Kind.CONFIRM, TipVote.Kind.RESOLVED),
+        ).values("kind")[:1]
         tips = tips.annotate(my_vote=Subquery(own))
     return list(tips.order_by("-created_at")[:TIPS_SHOWN])
 

@@ -109,7 +109,8 @@ def test_a_form_post_of_clear_redirects_like_any_vote(client, tip, building):
     client.post(reverse("tip_vote", args=[tip.pk]), {"kind": "confirm"})
     response = client.post(reverse("tip_vote", args=[tip.pk]), {"kind": "clear", "next": "/map/"})
     assert response.status_code == 302 and response["Location"] == "/map/"
-    assert not TipVote.objects.exists()
+    # The cleared vote had extended the tip, so it is kept as a "cleared" row: it is no vote.
+    assert not TipVote.objects.filter(kind__in=["confirm", "resolved"]).exists()
 
 
 def test_clearing_a_resolved_vote_just_removes_it(tip):
@@ -142,7 +143,7 @@ def test_switching_confirm_and_resolved_never_leaves_more_than_one_extension(tip
         cast_vote(user=me, tip=tip, kind=kind)
     assert gained(tip, start) == EXT  # ends on confirm: one extension
     cast_vote(user=me, tip=tip, kind="resolved")
-    assert gained(tip, start) == timedelta(0)  # no longer a confirm: it is taken back
+    assert gained(tip, start) == EXT  # the extension was earned once and is not taken back
 
 
 def test_clearing_and_re_voting_never_stacks(tip):
@@ -150,7 +151,7 @@ def test_clearing_and_re_voting_never_stacks(tip):
     for _ in range(4):
         cast_vote(user=me, tip=tip, kind="confirm")
         cast_vote(user=me, tip=tip, kind=CLEAR_VOTE)
-    assert gained(tip, start) == timedelta(0)
+    assert gained(tip, start) == EXT  # the first confirm extended; the others could not
     cast_vote(user=me, tip=tip, kind="confirm")
     assert gained(tip, start) == EXT
 

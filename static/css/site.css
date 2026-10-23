@@ -2336,44 +2336,12 @@ a.cc-chip {
 }
 
 .cc-tipcard .cc-tip-list > li {
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 0.75rem;
-  padding: 0.85rem 0;
+  display: block;
+  padding: 0.65rem 0;
 }
 
 .cc-tipcard .cc-tip-list > li:first-child {
   border-top: 0;
-}
-
-/* The vote boxes sit to the left of the tip, like the board's vote control. */
-.cc-tipcard .cc-row-end {
-  flex: none;
-  order: -1;
-}
-
-.cc-tipcard .cc-inline-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.cc-tipcard .cc-inline-form .cc-button {
-  min-width: 6.25rem;
-  min-height: 2.75rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: 9px;
-  text-align: center;
-  border-color: var(--line-strong);
-  background: var(--surface);
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-
-.cc-tipcard .cc-inline-form .cc-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 /* Wide: tabs beside the side column. Phones: stacked, side column last. */
@@ -3606,25 +3574,28 @@ a.cc-chip {
   gap: 0.4rem;
 }
 
-/* Vote control on a tip (Phase 20e; first built for the Explore panel in 20c). One vertical stack:
-   an up arrow (Still true), the confirmed count, a down arrow (No longer true) with the resolved
-   count beside it only above zero. The resource and building pages and the Explore panel use
-   these same class names. Buttons are 44px; your own vote is a filled arrow on the accent tint. */
+/* Vote pill on a tip (Phase 20e; first built for the Explore panel in 20c; a compact horizontal pill
+   since Phase 20g): an up arrow (Still true), the confirmed count, a down arrow (No longer true)
+   with the resolved count beside it only above zero. The resource and building pages and the
+   Explore panel use these same class names. About 30px high with a mouse, 44px targets on touch
+   (pointer: coarse); your own vote is a filled arrow on the accent tint. */
 .cc-votes {
   display: flex;
   flex: none;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   gap: 0.15rem;
-  min-width: 2.75rem;
 }
 
 .cc-votes-form {
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: 0.1rem;
   margin: 0;
+  padding: 0 0.15rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
 }
 
 .cc-vote-btn {
@@ -3632,12 +3603,12 @@ a.cc-chip {
   align-items: center;
   justify-content: center;
   gap: 0.2rem;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0 0.5rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 9px;
-  background: var(--surface);
+  min-width: 1.9rem;
+  min-height: 1.9rem;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   color: var(--ink-2);
   font: inherit;
   font-size: 0.85rem;
@@ -3647,8 +3618,8 @@ a.cc-chip {
 }
 
 .cc-vote-btn svg {
-  width: 1rem;
-  height: 1rem;
+  width: 0.95rem;
+  height: 0.95rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -3657,12 +3628,11 @@ a.cc-chip {
 }
 
 .cc-vote-btn:hover:not(:disabled) {
-  border-color: var(--accent);
+  background: var(--surface-2);
   color: var(--accent);
 }
 
 .cc-vote-btn--mine {
-  border-color: var(--accent);
   background: var(--accent-bg);
   color: var(--accent);
 }
@@ -3678,17 +3648,36 @@ a.cc-chip {
 
 .cc-vote-btn:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 .cc-vote-count {
+  min-width: 1ch;
   color: var(--ink);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   font-weight: 650;
-  line-height: 1.2;
+  text-align: center;
 }
 
-/* Signed out: the same stack with the counts and no buttons. */
+@media (pointer: coarse) {
+  .cc-vote-btn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+/* Signed out: the same pill with the counts and no buttons. */
+.cc-votes--readonly {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 1.9rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
 .cc-votes--readonly .cc-vote-static {
   display: inline-flex;
   align-items: center;
@@ -3699,8 +3688,8 @@ a.cc-chip {
 }
 
 .cc-votes--readonly svg {
-  width: 1rem;
-  height: 1rem;
+  width: 0.95rem;
+  height: 0.95rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -3709,10 +3698,10 @@ a.cc-chip {
 }
 
 .cc-vote-error {
-  max-width: 9rem;
+  max-width: 12rem;
   color: var(--warn);
   font-size: 0.8rem;
-  text-align: center;
+  text-align: right;
 }
 
 .cc-vote-error[hidden] {
@@ -3723,14 +3712,29 @@ a.cc-chip {
   margin: 0.5rem 0 0;
 }
 
-/* A tip row on the detail pages: the vote stack on the left, the tip on the right. */
+/* A tip row (Phase 20g): one header line (type pill, age and expiry, vote pill at the right) and
+   the tip text full width underneath. */
 .cc-tip-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.8rem;
+  display: block;
 }
 
-.cc-tip-item .cc-tip-body {
-  flex: 1 1 auto;
-  min-width: 0;
+.cc-tip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+
+.cc-tip-meta {
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+.cc-tip-head .cc-votes {
+  margin-left: auto;
+}
+
+.cc-tip-copy {
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
 }
