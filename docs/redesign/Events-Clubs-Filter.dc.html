@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Events club filter</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 640px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 24px 40px 0; display: flex; gap: 40px; align-items:flex-start; flex:1; min-height:0">
+    <section class="card pad" style="width:300px;display:flex;flex-direction:column;gap:10px">
+      <div class="row"><p class="lbl" style="flex:1">Clubs</p><a href="#" style="color:var(--accent);font-weight:650">Clear</a></div>
+      <div class="input"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span style="color:var(--ink-3)">Find a club</span></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="chip on">ColorStack <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></span><span class="chip on">Robotics <svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></span></div>
+      <div style="max-height:260px;overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+        <p class="fine" style="padding:8px 4px 0">My clubs</p>
+        <div style="display:flex;align-items:center;gap:10px;padding:7px 4px"><span style="width:18px;height:18px;border-radius:5px;border:2px solid var(--accent);background:var(--accent);display:flex;align-items:center;justify-content:center;flex:none;color:var(--accent-ink)"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><span style="flex:1;font-weight:650">ColorStack UNCC</span><span class="pill acc">Mine</span><span class="fine">4</span></div><div style="display:flex;align-items:center;gap:10px;padding:7px 4px"><span style="width:18px;height:18px;border-radius:5px;border:2px solid var(--accent);background:var(--accent);display:flex;align-items:center;justify-content:center;flex:none;color:var(--accent-ink)"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span><span style="flex:1;font-weight:650">Charlotte Robotics</span><span class="pill acc">Mine</span><span class="fine">3</span></div><div style="display:flex;align-items:center;gap:10px;padding:7px 4px"><span style="width:18px;height:18px;border-radius:5px;border:2px solid var(--line-strong);background:transparent;display:flex;align-items:center;justify-content:center;flex:none;color:var(--accent-ink)"></span><span style="flex:1;font-weight:500">Debate &amp; Discourse</span><span class="pill acc">Mine</span><span class="fine">2</span></div>
+        <p class="fine" style="padding:8px 4px 0">All clubs</p>
+        <div style="display:flex;align-items:center;gap:10px;padding:7px 4px"><span style="width:18px;height:18px;border-radius:5px;border:2px solid var(--line-strong);background:transparent;display:flex;align-items:center;justify-content:center;flex:none;color:var(--accent-ink)"></span><span style="flex:1;font-weight:500">Chess Club</span><span class="fine">2</span></div><div style="display:flex;align-items:center;gap:10px;padding:7px 4px"><span style="width:18px;height:18px;border-radius:5px;border:2px solid var(--line-strong);background:transparent;display:flex;align-items:center;justify-content:center;flex:none;color:var(--accent-ink)"></span><span style="flex:1;font-weight:500">Disc Golf Mavericks</span><span class="fine">1</span></div><div style="display:flex;align-items:center;gap:10px;padding:7px 4px"><span style="width:18px;height:18px;border-radius:5px;border:2px solid var(--line-strong);background:transparent;display:flex;align-items:center;justify-content:center;flex:none;color:var(--accent-ink)"></span><span style="flex:1;font-weight:500">Free Hugs Compliance</span><span class="fine">0</span></div>
+      </div>
+      <p class="fine">Scrolls inside the card, so the page never gets longer. 38 clubs.</p>
+    </section>
+    <div style="display:flex;flex-direction:column;gap:14px;max-width:560px">
+      <h1 class="h1">Many clubs in the Events filter</h1>
+      <p class="mut">Replaces the "Show more clubs" button that grew the page one row at a time.</p>
+      <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px" class="mut">
+        <li>One fixed-height card with its own scroll, whatever the number of clubs.</li>
+        <li>Search narrows the list as you type, matching anywhere in the name.</li>
+        <li>Selected clubs become removable chips at the top, so you can see the filter without scrolling.</li>
+        <li>Your own clubs are listed first and tagged Mine. Counts show events in the current month.</li>
+        <li>On phones the card opens as a bottom sheet from a "Clubs (2)" button.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

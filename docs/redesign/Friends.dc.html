@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Friends</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.frow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.frow:first-of-type{border-top:none}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--rest);display:inline-block}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 860px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 20px 40px 0; display: flex; flex-direction: column; gap: 16px; flex: 1; min-height:0">
+    <div class="row">
+      <div style="flex:1"><h1 class="h1">Friends</h1><p class="mut" style="margin-top:2px">See who is studying nearby and invite them to a session.</p></div>
+      <a class="btn pri" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Host a session</a>
+    </div>
+    <div style="display:flex;gap:24px;align-items:flex-start">
+      <div style="flex:1;display:flex;flex-direction:column;gap:16px;min-width:0">
+        <section class="card">
+          <div class="tabs row" style="padding:0 10px;border-bottom:1px solid var(--line);gap:4px">
+            <a class="tab on" href="#">All friends <span class="pill mute">14</span></a><a class="tab" href="#">Studying now <span class="pill acc">3</span></a>
+          </div>
+          <div class="pad" style="padding-top:4px;padding-bottom:6px">
+            <p class="lbl" style="padding:10px 0 2px">Studying now</p>
+            <div class="frow"><span class="ico acc" style="width:42px;height:42px;border-radius:50%;font-weight:700;font-size:15px;flex:none">MC</span><div style="flex:1;min-width:0"><p style="font-weight:650">Marcus Conlon <span class="fine" style="font-weight:500">@mconlon3</span></p><p class="fine" style="display:flex;gap:6px;align-items:center"><span class="dot"></span>Atkins Library, 3rd floor  ·  until 5:30 PM</p></div><a class="btn sm" href="#">Remove</a></div>
+            <div class="frow"><span class="ico food" style="width:42px;height:42px;border-radius:50%;font-weight:700;font-size:15px;flex:none">TJ</span><div style="flex:1;min-width:0"><p style="font-weight:650">Tre Jackson <span class="fine" style="font-weight:500">@tre</span></p><p class="fine" style="display:flex;gap:6px;align-items:center"><span class="dot"></span>Woodward Hall lounge  ·  until 4:00 PM</p></div><a class="btn sm" href="#">Remove</a></div>
+            <div class="frow"><span class="ico quiet" style="width:42px;height:42px;border-radius:50%;font-weight:700;font-size:15px;flex:none">DN</span><div style="flex:1;min-width:0"><p style="font-weight:650">Duyen Nguyen <span class="fine" style="font-weight:500">@duyen</span></p><p class="fine" style="display:flex;gap:6px;align-items:center"><span class="dot"></span>Student Union  ·  until 6:00 PM</p></div><a class="btn sm" href="#">Remove</a></div>
+            <p class="lbl" style="padding:14px 0 2px">Everyone else</p>
+            <div class="frow"><span class="ico rest" style="width:42px;height:42px;border-radius:50%;font-weight:700;font-size:15px;flex:none">SR</span><div style="flex:1;min-width:0"><p style="font-weight:650">Smriti R. <span class="fine" style="font-weight:500">@smriti</span></p><p class="fine" style="display:flex;gap:6px;align-items:center">Not studying right now</p></div><a class="btn sm" href="#">Remove</a></div>
+            <div class="frow"><span class="ico mute" style="width:42px;height:42px;border-radius:50%;font-weight:700;font-size:15px;flex:none">AK</span><div style="flex:1;min-width:0"><p style="font-weight:650">Alex Kim <span class="fine" style="font-weight:500">@akim</span></p><p class="fine" style="display:flex;gap:6px;align-items:center">Not studying right now</p></div><a class="btn sm" href="#">Remove</a></div>
+            <div class="frow"><span class="ico warn" style="width:42px;height:42px;border-radius:50%;font-weight:700;font-size:15px;flex:none">LP</span><div style="flex:1;min-width:0"><p style="font-weight:650">Lena Park <span class="fine" style="font-weight:500">@lpark</span></p><p class="fine" style="display:flex;gap:6px;align-items:center">Not studying right now</p></div><a class="btn sm" href="#">Remove</a></div>
+          </div>
+        </section>
+      </div>
+      <aside style="width:380px;display:flex;flex-direction:column;gap:16px">
+        <section class="card pad" style="display:flex;flex-direction:column;gap:10px">
+          <p class="lbl">Find students</p>
+          <div class="input"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span style="flex:1">jkarr</span></div>
+          <div class="frow" style="border-top:none;padding-bottom:0"><span class="ico acc" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">JK</span><div style="flex:1"><p style="font-weight:650">Jeremy K. <span class="fine" style="font-weight:500">@jkarr2</span></p></div><a class="btn pri sm" href="#">Add friend</a></div>
+          <div class="frow" style="padding-bottom:0"><span class="ico quiet" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">JK</span><div style="flex:1"><p style="font-weight:650">Jordan K. <span class="fine" style="font-weight:500">@jkarr_</span></p></div><span class="pill rest">Friends</span></div>
+          <p class="fine">Search by username. Names and IDs of people who aren't your friends stay hidden.</p>
+        </section>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:2px">
+          <div class="row"><p class="lbl">Requests</p><span class="pill warn">2</span></div>
+          <div class="frow" style="border-top:none"><span class="ico food" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">PL</span><div style="flex:1"><p style="font-weight:650">Priya L. <span class="fine" style="font-weight:500">@priyal</span></p></div><a class="btn pri sm" href="#">Accept</a><a class="btn sm" href="#">Decline</a></div>
+          <div class="frow"><span class="ico rest" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">OB</span><div style="flex:1"><p style="font-weight:650">Omar B. <span class="fine" style="font-weight:500">@omarb</span></p></div><a class="btn pri sm" href="#">Accept</a><a class="btn sm" href="#">Decline</a></div>
+          <p class="lbl" style="padding-top:12px">Sent</p>
+          <div class="frow" style="border-top:none"><span class="ico mute" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">NG</span><div style="flex:1"><p style="font-weight:650">Nate G. <span class="fine" style="font-weight:500">@nateg</span></p></div><span class="fine">Waiting</span></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>
