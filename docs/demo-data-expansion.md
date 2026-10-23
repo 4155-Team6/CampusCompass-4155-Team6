@@ -23,7 +23,7 @@ The loader skips what is not built yet and logs it. These start working the day 
 - `Club.category`, `description`, `contact_email`, `meeting_info`
 - `contact_name`, `contact_email`, `contact_phone` on `Building` and `ParkingFacility`: filled only when all three are blank, so a contact an admin set (even partly) is never touched by a re-run
 - `Event.resource`
-- `Screening` (title, rating, runtime_minutes, synopsis, start_time): 42 showtimes over 14 days at the Student Union Theater
+- `Screening` (title, rating, runtime_minutes, synopsis, start_time): 126 showtimes over 42 days (six weeks) at the Student Union Theater
 
 All of these were tested against a throwaway copy of the models that added exactly those fields.
 

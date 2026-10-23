@@ -136,6 +136,8 @@ before it merges.
 | `SECRET_KEY` | yes | Django secret key. No default — startup fails without it. Generate a separate one for each environment; never reuse your local key in a deploy. |
 | `DEBUG` | no (default `False`) | `True` enables debug pages and the SQLite fallback. |
 | `ALLOWED_HOSTS` | yes in deploys | Comma-separated hostnames, no scheme. Defaults to `localhost,127.0.0.1` when unset **and** `DEBUG=True`. Unset with `DEBUG=False` is a hard startup error. |
+| `DEMO_MODE` | no | `True` on the site that serves the class demo. Turns on the daily roll of the seed's events and showtimes (below). Default `False`. |
+| `DEMO_AUTO_ROLL` | no | Overrides the daily roll on its own; defaults to `DEMO_MODE`. |
 | `CSRF_TRUSTED_ORIGINS` | no | Comma-separated full origins including scheme (`https://host`). Needed for the Render deploy. |
 | `DATABASE_URL` | yes in deploys | PostgreSQL connection string. |
 | `PYTHON_VERSION` | Render only | Must be `3.12.13` or newer. |
@@ -201,3 +203,13 @@ rather than uploaded through the admin.
 | `ImproperlyConfigured: SECRET_KEY` | `.env` missing or `SECRET_KEY` unset. |
 | Pip installs fail on Django or Pillow | Virtual environment built with Python 3.11 or older. Delete `venv` and rebuild with `python3.12 -m venv venv`. |
 | Commit rejected by a hook | A hook reformatted a file. Re-stage and commit again. |
+
+## Keeping the demo's dates current
+
+`seed_demo --full` anchors the demo's events and the Student Union Theater's showtimes to the day it
+runs (six weeks of each), and `build.sh` runs it on every deploy. Between deploys,
+`python manage.py roll_demo_dates` moves the seed's own events and showtimes that are more than a day
+old forward by whole weeks (same weekday and time of day), never a student's event and never an
+event the seed made past on purpose; `--dry-run` prints what would move. With `DEMO_MODE=True` (or
+`DEMO_AUTO_ROLL=True`) the first request each day runs it automatically, under a database lock so two
+workers cannot both run it. `build.sh` also runs it after seeding. `check_seed_drift` accepts a roll.
