@@ -92,12 +92,15 @@ def test_a_member_whose_role_cannot_post_gets_the_explanation(client, user):
     assert "can't post events for a club yet" in get(client)
 
 
-def test_one_club_is_preselected(client, user):
+def test_one_club_is_preselected_and_the_picker_is_hidden(client, user):
+    """Phase 20k5: with exactly one club there is no picker; the club is fixed and posted as a hidden
+    field (the server still checks it on POST)."""
     club = make_club("Chess")
     join(user, club)
     html = get(client)
-    assert picker_names(html) == ["Chess"]
-    assert re.search(rf'id="club-{club.pk}"[^>]*checked', html)
+    assert 'id="club-picker"' not in html and 'type="radio" name="club"' not in html
+    assert f'<input type="hidden" name="club" value="{club.pk}">' in html
+    assert "You're posting for Chess" in html
 
 
 def test_the_picker_lists_only_clubs_the_role_can_post_for_with_the_role_tag(client, user):
@@ -137,7 +140,7 @@ def test_thirty_one_clubs_all_listed_in_a_scrolling_list_with_search(client, use
     assert len(picker_names(html)) == 31
     assert "data-pick-search" in html and "event-pick.js" in html
     css = (Path(__file__).resolve().parent.parent / "static/css/event-pick.css").read_text()
-    assert "max-height: calc(4 * 2.75rem" in css and "overflow-y: auto" in css
+    assert "max-height: calc(4 * 3.5rem" in css and "overflow-y: auto" in css
 
 
 def test_a_short_list_needs_no_search_box(client, user):

@@ -25,6 +25,7 @@ from django.views.decorators.http import require_POST, require_safe
 
 from . import study_cards
 from .calendar_links import add_to_calendar_links
+from .club_pages import TONES, club_initials
 from .clubs import user_can_post_events
 from .directions import directions_for, prefers_apple_maps
 from .event_forms import EventForm, StudySessionForm
@@ -466,7 +467,7 @@ def event_create(request, club_id):
 def _postable_memberships(user):
     """The signed-in user's active memberships on approved clubs whose role can post events (the
     same rule as ``clubs.user_can_post_events``, for every club at once), with the club and role
-    loaded, ordered by club name. One query."""
+    loaded and ``member_count`` (the club's active members), ordered by club name. One query."""
     return list(
         ClubMembership.objects.filter(
             user=user,
@@ -475,8 +476,32 @@ def _postable_memberships(user):
             club__status=Club.Status.APPROVED,
         )
         .select_related("club", "role")
+        .annotate(
+            member_count=Count(
+                "club__memberships",
+                filter=Q(club__memberships__status=ClubMembership.Status.ACTIVE),
+                distinct=True,
+            )
+        )
         .order_by("club__name")
     )
+
+
+def _club_rows(memberships):
+    """The picker's rows: the membership with the club's initials and tone for its avatar and a
+    subtitle from real data ("Academic · 17 members"). Same people, same order."""
+    return [
+        {
+            "membership": membership,
+            "initials": club_initials(membership.club.name),
+            "tone": TONES[membership.club_id % len(TONES)],
+            "subtitle": (
+                f"{membership.club.get_category_display()} · {membership.member_count} "
+                f"member{'' if membership.member_count == 1 else 's'}"
+            ),
+        }
+        for membership in memberships
+    ]
 
 
 @login_required
@@ -489,7 +514,13 @@ def event_create_pick(request):
     is checked again, here on the server: the form's radio list is only a convenience.
     """
     memberships = _postable_memberships(request.user)
-    context = {"event": None, "club": None, "picking": True, "memberships": memberships}
+    context = {
+        "event": None,
+        "club": None,
+        "picking": True,
+        "memberships": memberships,
+        "rows": _club_rows(memberships),
+    }
     if not memberships:
         if request.method == "POST":
             raise PermissionDenied  # nothing to post to, so a POST can only be hand-made
