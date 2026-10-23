@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.db import connection
 from django.test import Client, RequestFactory
@@ -36,6 +37,14 @@ urlpatterns = [
     path("denied/", denied),
     path("", include("campus_compass.urls")),
 ]
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limit_counters():
+    """The 429 test fills the failed-sign-in counter for the test client's address; leave none behind."""
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture(autouse=True)
