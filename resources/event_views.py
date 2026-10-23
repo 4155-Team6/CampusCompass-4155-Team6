@@ -49,6 +49,7 @@ from .events import (
 )
 from .friends import friend_ids_of
 from .models import Building, Club, ClubMembership, Event, EventRegistration
+from .my_events_page import my_events_context
 
 User = get_user_model()
 
@@ -561,22 +562,11 @@ def my_events(request):
     automatically in this project.
     """
     complete_past_events()
-    registrations = (
-        EventRegistration.objects.filter(
-            user=request.user,
-            status__in=[
-                EventRegistration.Status.REGISTERED,
-                EventRegistration.Status.WAITLISTED,
-                EventRegistration.Status.COMPLETED,
-            ],
-        )
-        .select_related("event", "event__club")
-        .order_by("event__start_time")
-    )
-    by_status = {"registered": [], "waitlisted": [], "completed": []}
-    for registration in registrations:
-        by_status[registration.status].append(registration)
-    return render(request, "resources/my_events.html", {"by_status": by_status})
+    context = my_events_context(request.user, request.GET.get("tab", ""))
+    # "Clubs I can post for" (Phase 20k): the same clubs the create-event page lists.
+    postable = _postable_memberships(request.user)
+    context.update({"postable": postable[:2], "postable_total": len(postable)})
+    return render(request, "resources/my_events.html", context)
 
 
 @require_safe
