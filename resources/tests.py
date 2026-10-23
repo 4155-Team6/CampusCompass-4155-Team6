@@ -2475,7 +2475,9 @@ def test_member_leaves_through_the_confirm_page(client):
     content = confirm.content.decode()
     assert "Leave Robotics?" in content
     assert f'<form method="post" action="{reverse("club_leave", args=[club.pk])}"' in content
-    assert '<button type="submit" class="cc-button">Leave club</button>' in content
+    assert (
+        '<button type="submit" class="cc-button cc-button--danger">Leave club</button>' in content
+    )
     assert "Stay in the club" in content
 
     response = client.post(reverse("club_leave", args=[club.pk]))
@@ -2509,14 +2511,14 @@ def test_leave_confirm_warns_a_president_their_role_is_lost_not_kept(client):
     club, people = _p6_club()
     client.force_login(people["president"])
     content = client.get(reverse("club_leave_confirm", args=[club.pk])).content.decode()
-    assert "removes your role immediately" in content
+    assert "removes your role right away" in content
     assert f'href="{reverse("club_transfer", args=[club.pk])}"' in content
     assert "You can ask to join again later" not in content
 
     client.force_login(people["member"])
     content = client.get(reverse("club_leave_confirm", args=[club.pk])).content.decode()
     assert "You can ask to join again later" in content
-    assert "removes your role immediately" not in content
+    assert "removes your role right away" not in content
 
 
 @pytest.mark.django_db

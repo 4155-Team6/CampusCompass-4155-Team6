@@ -104,7 +104,7 @@ TONES = ("acc", "quiet", "rest", "food", "mute")
 FEATURED_SHOWN = 4  # the board's Featured row is four cards wide
 
 
-def _initials(name):
+def club_initials(name):
     """Up to two capital letters from the first two words ("Debate & Discourse Society" -> "DD")."""
     words = re.findall(r"[A-Za-z0-9]+", name)
     return ("".join(word[0] for word in words[:2]) or name[:1]).upper()
@@ -141,7 +141,7 @@ def club_cards(user, clubs, now, *, events=None):
     return [
         {
             "club": club,
-            "initials": _initials(club.name),
+            "initials": club_initials(club.name),
             "tone": TONES[club.pk % len(TONES)],
             "members": club.active_member_count,
             "state": states.get(club.pk, "none"),
@@ -275,7 +275,20 @@ def club_transfer(request, club_id):
         .select_related("user", "role")
         .order_by(*_MEMBER_ORDER)
     )
-    return render(request, "resources/club_transfer.html", {"club": club, "candidates": candidates})
+    # The initials and tone beside each name (Phase 20l); same people, same order.
+    rows = [
+        {
+            "candidate": candidate,
+            "initials": club_initials(candidate.user.get_full_name() or candidate.user.username),
+            "tone": TONES[candidate.user_id % len(TONES)],
+        }
+        for candidate in candidates
+    ]
+    return render(
+        request,
+        "resources/club_transfer.html",
+        {"club": club, "candidates": candidates, "rows": rows},
+    )
 
 
 @require_safe

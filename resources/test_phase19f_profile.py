@@ -123,9 +123,11 @@ def test_edit_intro_shows_the_four_colors_as_labelled_radios_and_a_labelled_text
     assert content.count('type="radio" name="avatar_color"') == 4
     for value in ("accent", "quiet", "food", "park"):
         assert f'value="{value}"' in content and f"cc-avatar--{value}" in content
-    assert re.search(r'<label for="id_bio">Intro</label>', content)
+    assert re.search(
+        r'<label for="id_bio">Short intro <span[^>]*>\(optional\)</span></label>', content
+    )
     assert f'maxlength="{PROFILE_BIO_MAX}"' in content and "Up to 160 characters." in content
-    assert "<legend>Initials color</legend>" in content
+    assert "<legend>Avatar color</legend>" in content
 
 
 def test_saving_creates_the_details_then_updates_them(client, user):

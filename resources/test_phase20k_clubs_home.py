@@ -128,12 +128,12 @@ def test_the_next_event_is_public_active_and_not_over(client):
 
 
 def test_initials_come_from_the_first_two_words():
-    from resources.club_pages import _initials
+    from resources.club_pages import club_initials
 
-    assert _initials("Debate & Discourse Society") == "DD"
-    assert _initials("Chess") == "C"
-    assert _initials("  quantum snacks reading group") == "QS"
-    assert _initials("!!!") == "!"
+    assert club_initials("Debate & Discourse Society") == "DD"
+    assert club_initials("Chess") == "C"
+    assert club_initials("  quantum snacks reading group") == "QS"
+    assert club_initials("!!!") == "!"
 
 
 # --- Join, Joined, Requested ----------------------------------------------------------------

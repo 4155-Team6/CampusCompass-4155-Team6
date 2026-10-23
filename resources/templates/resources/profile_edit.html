@@ -2,22 +2,43 @@
 {% load static %}
 
 {% comment %}
-  "Edit intro" (Phase 19f): the optional bio and the initials-avatar color, saved to ProfileDetails.
-  Plain form post; the intro is plain text, escaped everywhere it is shown. No photo upload.
+  "Edit intro" (Phase 19f; redesigned in Phase 20l to docs/redesign/Profile-Edit.dc.html): the optional bio
+  and the initials-avatar color, saved to ProfileDetails. Plain form post, the same two fields and the
+  same POST; the intro is plain text, escaped everywhere it is shown. No photo upload.
+
+  The big avatar at the top shows the picked color with no JavaScript: profile-edit CSS restyles it with
+  :has(input:checked) as the radio cards change. The character count under the box is right on load; with
+  profile-edit.js it also follows the typing. The box itself stops at the limit either way (maxlength).
 {% endcomment %}
 
 {% block title %}Edit intro — Campus Compass{% endblock %}
 
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/account-pages.css' %}">{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/account-pages.css' %}">
+  <script src="{% static 'resources/profile-edit.js' %}" defer></script>
+{% endblock %}
 
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
 <section class="cc-page cc-acct cc-page--narrow-form">
+  <nav class="cc-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'profile' %}">Profile</a></li>
+      <li>Edit intro</li>
+    </ol>
+  </nav>
   <div class="cc-acct-head"><h1>Edit intro</h1></div>
   <form method="post" class="cc-profile-edit">
     {% csrf_token %}
     {% if form.non_field_errors %}<ul class="errorlist" role="alert">{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+    <div class="cc-edit-head">
+      <span class="cc-avatar cc-avatar--{{ form.avatar_color.value|default:'accent' }} cc-avatar--live" aria-hidden="true">{{ initials }}</span>
+      <div>
+        <p class="cc-edit-name">{{ display_name }}</p>
+        {% if campus_id %}<p class="cc-muted">Campus Compass ID {{ campus_id }}</p>{% endif %}
+      </div>
+    </div>
     <fieldset class="cc-avatar-choice">
       <legend>{{ form.avatar_color.label }}</legend>
       {{ form.avatar_color.errors }}
@@ -30,11 +51,15 @@
           </label>
         {% endfor %}
       </div>
+      <p class="cc-muted">Photo upload is not available yet. Your initials are shown on the color you pick.</p>
     </fieldset>
     <div class="cc-field">
-      <label for="{{ form.bio.id_for_label }}">{{ form.bio.label }}</label>
+      <label for="{{ form.bio.id_for_label }}">{{ form.bio.label }} <span class="cc-muted cc-optional">(optional)</span></label>
       {{ form.bio }}
-      <p class="cc-muted" id="{{ form.bio.id_for_label }}-help">{{ form.bio.help_text }}</p>
+      <div class="cc-bio-row">
+        <p class="cc-muted" id="{{ form.bio.id_for_label }}-help">{{ form.bio.help_text }}</p>
+        <p class="cc-muted cc-bio-count"><span data-bio-count>{{ form.bio.value|default_if_none:""|length }}</span> / {{ bio_max }}</p>
+      </div>
       {{ form.bio.errors }}
     </div>
     <div class="cc-actions">
