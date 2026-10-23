@@ -1,67 +1,107 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
-  A student's own registrations (Phase 7 task 12, Group B;
-  resources.event_views.my_events). by_status is
-  {"registered": [...], "waitlisted": [...], "completed": [...]} of
-  EventRegistration rows, each with .event prefetched. The view runs
-  events.complete_past_events() before rendering, so "completed" here is
-  always current even though nothing schedules that flip automatically in
-  this project (see resources/events.py's complete_past_events docstring).
+  My events (Phase 7 task 12, redesigned in Phase 20k to docs/redesign/My-Events.dc.html;
+  resources.event_views.my_events, data from resources/my_events_page.py). Four tabs, each a plain
+  link (?tab=): Upcoming, Hosting, Past, Waitlist. Rows are grouped Today / This week / Later (Past is
+  newest first). Each row has the one action it can take: Unregister or Leave (POST event_unregister),
+  Accept (POST event_invite_accept) or Manage (the event page, where the manage actions live). Side
+  column: this month with the days that have something on, and the clubs the viewer can post for.
+  Works without JavaScript; there is none on this page.
 {% endcomment %}
 
 {% block title %}My events — Campus Compass{% endblock %}
 
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/my-events.css' %}">{% endblock %}
+
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
-<section class="cc-page">
-  <h1>My events</h1>
+<section class="cc-page cc-me">
+  <header class="cc-me-head">
+    <div>
+      <h1>My events</h1>
+      <p class="cc-sub">Everything you registered for, are waitlisted on, or host.</p>
+    </div>
+    <a class="cc-button cc-me-post" href="{% url 'event_create_pick' %}">Post event</a>
+  </header>
 
-  <h2>Registered</h2>
-  {% if by_status.registered %}
-    <ul class="cc-rows">
-      {% for registration in by_status.registered %}
-        <li>
-          <a href="{% url 'event_detail' registration.event.pk %}">{{ registration.event.title }}</a>
-          <span class="cc-muted">{{ registration.event.club.name }} · {{ registration.event.start_time|date:"M j, g:i A" }}</span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">Nothing you're registered for yet.</p>
+  {% if is_new %}
+  <div class="cc-card cc-me-new" role="status">
+    <h2>You haven't registered for anything yet</h2>
+    <p>Find something on this week, or join a study group.</p>
+    <div class="cc-actions">
+      <a class="cc-button" href="{% url 'events' %}">Browse events</a>
+      <a class="cc-button cc-button--quiet" href="{% url 'study' %}">Find a study group</a>
+    </div>
+  </div>
   {% endif %}
 
-  <h2>Waitlisted</h2>
-  {% if by_status.waitlisted %}
-    <ul class="cc-rows">
-      {% for registration in by_status.waitlisted %}
-        <li>
-          <a href="{% url 'event_detail' registration.event.pk %}">{{ registration.event.title }}</a>
-          <span class="cc-muted">#{{ registration.waitlist_position }} · {{ registration.event.club.name }} · {{ registration.event.start_time|date:"M j, g:i A" }}</span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">Not on any waitlists.</p>
-  {% endif %}
+  <div class="cc-me-layout">
+    <section class="cc-card cc-me-main" aria-label="Your events">
+      <nav class="cc-me-tabs" aria-label="My events">
+        <a href="?tab=upcoming"{% if tab == "upcoming" %} aria-current="page"{% endif %}>Upcoming{% if counts.upcoming %} <span class="cc-pill cc-pill--acc">{{ counts.upcoming }}</span>{% endif %}</a>
+        <a href="?tab=hosting"{% if tab == "hosting" %} aria-current="page"{% endif %}>Hosting{% if counts.hosting %} <span class="cc-pill cc-pill--mute">{{ counts.hosting }}</span>{% endif %}</a>
+        <a href="?tab=past"{% if tab == "past" %} aria-current="page"{% endif %}>Past</a>
+        <a href="?tab=waitlist"{% if tab == "waitlist" %} aria-current="page"{% endif %}>Waitlist{% if counts.waitlist %} <span class="cc-pill cc-pill--mute">{{ counts.waitlist }}</span>{% endif %}</a>
+      </nav>
 
-  <h2>Completed</h2>
-  {% if by_status.completed %}
-    <ul class="cc-rows">
-      {% for registration in by_status.completed %}
-        <li>
-          <a href="{% url 'event_detail' registration.event.pk %}">{{ registration.event.title }}</a>
-          <span class="cc-muted">{{ registration.event.club.name }} · {{ registration.event.start_time|date:"M j, Y" }}</span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="cc-muted">No past events yet.</p>
-  {% endif %}
+      <div class="cc-me-list">
+        {% if tab == "past" %}
+          {% for row in past_rows %}{% include "resources/_my_event_row.html" %}{% endfor %}
+        {% else %}
+          {% for group in groups %}
+            <h2 class="cc-me-group">{{ group.label }}</h2>
+            {% for row in group.rows %}{% include "resources/_my_event_row.html" %}{% endfor %}
+          {% endfor %}
+        {% endif %}
 
-  <div class="cc-actions">
-    <a class="cc-button cc-button--quiet" href="{% url 'events' %}">All events</a>
+        {% if not shown and not is_new %}
+          <p class="cc-muted cc-me-empty">
+            {% if tab == "upcoming" %}Nothing coming up. <a class="cc-link-strong" href="{% url 'events' %}">Find an event</a>
+            {% elif tab == "hosting" %}You aren't hosting anything coming up. <a class="cc-link-strong" href="{% url 'event_create_pick' %}">Post an event</a> or <a class="cc-link-strong" href="{% url 'session_create' %}">host a study session</a>.
+            {% elif tab == "waitlist" %}You aren't on any waitlists.
+            {% else %}No past events yet.{% endif %}
+          </p>
+        {% endif %}
+
+        {% if tab != "past" %}<a class="cc-link-strong cc-me-past" href="?tab=past">See past events</a>{% endif %}
+      </div>
+    </section>
+
+    <aside class="cc-me-side">
+      <section class="cc-card cc-me-cal" aria-labelledby="me-cal-title">
+        <h2 id="me-cal-title" class="cc-rail-label">{{ month_label }}</h2>
+        <table class="cc-me-grid">
+          <thead><tr>{% for letter in "MTWTFSS" %}<th scope="col" abbr="{% cycle 'Monday' 'Tuesday' 'Wednesday' 'Thursday' 'Friday' 'Saturday' 'Sunday' %}">{{ letter }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for week in month_grid %}
+              <tr>
+                {% for cell in week %}
+                  <td{% if cell.other %} class="is-other"{% endif %}>{% if cell.other %}<span class="cc-visually-hidden">{{ cell.day }}</span><span aria-hidden="true">&nbsp;</span>{% else %}<span class="cc-me-day{% if cell.today %} is-today{% endif %}{% if cell.busy %} is-busy{% endif %}">{{ cell.day }}{% if cell.busy %}<span class="cc-visually-hidden"> (you have something on)</span>{% endif %}{% if cell.today %}<span class="cc-visually-hidden"> (today)</span>{% endif %}</span>{% endif %}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="cc-muted">Days you have something on are in green.</p>
+      </section>
+
+      <section class="cc-card cc-me-clubs" aria-labelledby="me-clubs-title">
+        <h2 id="me-clubs-title" class="cc-rail-label">Clubs I can post for</h2>
+        {% if postable %}
+          <ul>
+            {% for membership in postable %}
+              <li><a href="{% url 'club_detail' membership.club_id %}">{{ membership.club.name }}</a><span class="cc-pill cc-pill--quiet">{{ membership.role.title }}</span></li>
+            {% endfor %}
+          </ul>
+          {% if postable_total > 2 %}<a class="cc-link-strong" href="{% url 'event_create_pick' %}">See all {{ postable_total }} clubs</a>{% endif %}
+        {% else %}
+          <p class="cc-muted">You can post events once a club gives you a role that can. <a class="cc-link-strong" href="{% url 'club_list' %}">Browse clubs</a></p>
+        {% endif %}
+      </section>
+    </aside>
   </div>
 </section>
 {% endblock %}

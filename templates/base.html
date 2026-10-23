@@ -76,14 +76,14 @@
     <a class="cc-tab" href="{% url 'events' %}"{% if current == "events" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="events" %}<span>Events</span></a>
     <a class="cc-tab" href="{% url 'study' %}"{% if current == "study" or current == "session_create" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="study" %}<span>Study groups</span></a>
     <a class="cc-tab" href="{% url 'saved' %}"{% if current == "saved" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="saved" %}<span>Saved</span></a>
-    <a class="cc-tab" href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="profile" %}<span>Profile</span></a>
+    <a class="cc-tab" href="{% url 'profile' %}"{% if current == "profile" or current == "my_events" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="profile" %}<span>Profile</span></a>
   </nav>
   <nav class="cc-tabbar" aria-label="Tab bar">
     <a class="cc-tab" href="{% url 'map' %}"{% if current == "map" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="explore" %}<span>Resources</span></a>
     <a class="cc-tab" href="{% url 'events' %}"{% if current == "events" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="events" %}<span>Events</span></a>
     <a class="cc-tab" href="{% url 'club_list' %}"{% if current == "club_list" or current == "club_detail" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="clubs" %}<span>Clubs</span></a>
     <a class="cc-tab" href="{% url 'saved' %}"{% if current == "saved" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="saved" %}<span>Saved</span></a>
-    <a class="cc-tab" href="{% url 'profile' %}"{% if current == "profile" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="profile" %}<span>Profile</span></a>
+    <a class="cc-tab" href="{% url 'profile' %}"{% if current == "profile" or current == "my_events" %} aria-current="page"{% endif %}>{% include "_nav_icon.html" with name="profile" %}<span>Profile</span></a>
   </nav>
   {% if user.is_authenticated %}
   <a class="cc-bell" href="{% url 'notifications' %}" data-summary-url="{% url 'notifications_summary' %}" aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}"{% if current == "notifications" %} aria-current="page"{% endif %}>

@@ -1,0 +1,29 @@
+{% comment %}One My events row. ``row`` is my_events_page.Row; ``now`` is in the page context.{% endcomment %}
+{% with event=row.event %}
+<div class="cc-me-row">
+  <span class="cc-datebox" aria-hidden="true"><b>{{ event.start_time|date:"D"|upper }}</b><span>{{ event.start_time|date:"j" }}</span></span>
+  <div class="cc-me-body">
+    <a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
+    <span class="cc-muted">{{ event.start_time|date:"M j" }} · {{ event.start_time|time:"g:i A" }}{% if event.building %} · {{ event.building.name }}{% elif event.location_detail %} · {{ event.location_detail }}{% endif %} · {% if event.club %}{{ event.club.name }}{% else %}Study session{% endif %}</span>
+  </div>
+  <div class="cc-me-state">
+    {% if row.kind == "hosting" %}<span class="cc-pill cc-pill--acc">Hosting</span>
+    {% elif row.kind == "waitlisted" %}<span class="cc-pill cc-pill--warn">Waitlist{% if row.waitlist_position %} #{{ row.waitlist_position }}{% endif %}</span>
+    {% elif row.kind == "invited" %}<span class="cc-pill cc-pill--quiet">Invited</span>
+    {% elif row.kind == "completed" %}<span class="cc-pill cc-pill--mute">Completed</span>
+    {% else %}<span class="cc-pill cc-pill--rest">Registered</span>{% endif %}
+    {% if event.members_only %}<span class="cc-pill cc-pill--warn">Members only</span>{% endif %}
+    {% if event.end_time >= now %}
+      {% if row.kind == "hosting" %}
+        <a class="cc-button cc-button--quiet cc-me-act" href="{% url 'event_detail' event.pk %}" aria-label="Manage {{ event.title }}">Manage</a>
+      {% elif row.kind == "waitlisted" %}
+        <form method="post" action="{% url 'event_unregister' event.pk %}" class="cc-inline-form">{% csrf_token %}<button type="submit" class="cc-button cc-button--quiet cc-me-act" aria-label="Leave the waitlist for {{ event.title }}">Leave</button></form>
+      {% elif row.kind == "invited" %}
+        <form method="post" action="{% url 'event_invite_accept' event.pk %}" class="cc-inline-form">{% csrf_token %}<button type="submit" class="cc-button cc-me-act" aria-label="Accept the invite to {{ event.title }}">Accept</button></form>
+      {% elif row.kind == "registered" %}
+        <form method="post" action="{% url 'event_unregister' event.pk %}" class="cc-inline-form">{% csrf_token %}<button type="submit" class="cc-button cc-button--quiet cc-me-act" aria-label="Unregister from {{ event.title }}">Unregister</button></form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endwith %}
