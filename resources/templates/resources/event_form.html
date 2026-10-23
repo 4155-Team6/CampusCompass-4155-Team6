@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% comment %}
   Event creation/editing form (Phase 7 task 11, Group B;
@@ -6,19 +7,58 @@
   template — ``event`` is None on create, the instance being edited on
   edit. Gated server-side by resources.clubs.user_can_post_events; this
   template doesn't re-check it.
+
+  Phase 20k: on /events/new/ (event_create_pick) ``picking`` is set and the page also carries a club
+  picker, a radio list of the clubs the viewer can post for (``memberships``) with a search box and
+  each role as a tag. The radios are the whole feature without JavaScript; event-pick.js only adds
+  the filtering. ``club`` is None there, so every title and label below reads "Post an event".
+  With no postable club there is no form, just an explanation and a link to Clubs.
 {% endcomment %}
 
-{% block title %}{% if event %}Edit {{ event.title }}{% elif club %}Post an event{% else %}Host a session{% endif %} — Campus Compass{% endblock %}
+{% block title %}{% if event %}Edit {{ event.title }}{% elif club or picking %}Post an event{% else %}Host a session{% endif %} — Campus Compass{% endblock %}
+
+{% block extra_head %}{% if picking %}<link rel="stylesheet" href="{% static 'css/event-pick.css' %}">{% endif %}{% endblock %}
 
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
 <section class="cc-page">
-  <h1>{% if event %}Edit event{% elif club %}Post an event{% else %}Host a session{% endif %}</h1>
-  <p class="cc-sub">{% if club %}{{ club.name }}{% else %}Study session{% endif %}</p>
+  <h1>{% if event %}Edit event{% elif club or picking %}Post an event{% else %}Host a session{% endif %}</h1>
+  <p class="cc-sub">{% if picking %}Choose the club, then fill in the details.{% elif club %}{{ club.name }}{% else %}Study session{% endif %}</p>
 
+  {% if picking and not memberships %}
+  <div class="cc-card cc-pick-empty" role="status">
+    <h2>You can't post events for a club yet</h2>
+    <p>Events are posted by a club's officers. Join a club, or ask its president for a role that can post events, and it will show up here.</p>
+    <a class="cc-button" href="{% url 'club_list' %}">Browse clubs</a>
+  </div>
+  {% else %}
   <form method="post" class="cc-form cc-card">
     {% csrf_token %}
+    {% if picking %}
+    <fieldset class="cc-pick" id="club-picker">
+      <legend>Club</legend>
+      {% if memberships|length > 4 %}
+      <div class="cc-pick-search" data-pick-search hidden>
+        <label for="club-pick-q">Search your clubs</label>
+        <input id="club-pick-q" type="search" placeholder="Club name" autocomplete="off" aria-controls="club-pick-list">
+        <p class="cc-muted" data-pick-none hidden>No club matches that. Clear the search to see all {{ memberships|length }}.</p>
+      </div>
+      {% endif %}
+      <ul class="cc-pick-list" id="club-pick-list">
+        {% for membership in memberships %}
+        <li data-name="{{ membership.club.name|lower }}">
+          <label for="club-{{ membership.club_id }}">
+            <input type="radio" name="club" id="club-{{ membership.club_id }}" value="{{ membership.club_id }}" {% if membership.club_id == selected_club_id %}checked{% endif %} required>
+            <span class="cc-pick-name">{{ membership.club.name }}</span>
+            <span class="cc-pick-role">{{ membership.role.title }}</span>
+          </label>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if club_error %}<ul class="errorlist" role="alert"><li>{{ club_error }}</li></ul>{% endif %}
+    </fieldset>
+    {% endif %}
     {% if form.non_field_errors %}
       <ul class="errorlist" role="alert">
         {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
@@ -32,12 +72,15 @@
         {{ field.errors }}
       </p>
     {% endfor %}
-    <button type="submit" class="cc-button">{% if event %}Save changes{% elif club %}Create event{% else %}Create session{% endif %}</button>
+    <button type="submit" class="cc-button">{% if event %}Save changes{% elif club or picking %}Create event{% else %}Create session{% endif %}</button>
   </form>
+  {% endif %}
 
   <div class="cc-actions">
     {% if event %}
       <a class="cc-button cc-button--quiet" href="{% url 'event_detail' event.pk %}">Cancel</a>
+    {% elif picking %}
+      <a class="cc-button cc-button--quiet" href="{% url 'events' %}">Cancel</a>
     {% elif club %}
       <a class="cc-button cc-button--quiet" href="{% url 'club_detail' club.pk %}">Cancel</a>
     {% else %}
@@ -45,4 +88,5 @@
     {% endif %}
   </div>
 </section>
+{% if picking and memberships|length > 4 %}<script src="{% static 'resources/event-pick.js' %}" defer></script>{% endif %}
 {% endblock %}

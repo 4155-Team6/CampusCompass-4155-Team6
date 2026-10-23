@@ -315,7 +315,7 @@
               <summary><h3>Events you can manage</h3></summary>
               <div class="cc-manage-section-head">
                 <p class="cc-muted">Post an event, then edit or cancel it here. Registrations and the waitlist are on each event's page.</p>
-                <a class="cc-button cc-manage-new" href="{% url 'event_create' club.pk %}">New event</a>
+                <a class="cc-button cc-manage-new" href="{% url 'event_create_pick' %}?club={{ club.pk }}">New event</a>
               </div>
               {% if manage_events %}
                 <ul class="cc-manage-list">
