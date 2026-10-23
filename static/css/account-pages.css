@@ -1680,7 +1680,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  box-shadow: 0 8px 24px var(--shadow);
 }
 
 .cc-suggest[hidden] {
@@ -1702,7 +1702,7 @@
 .cc-suggest li[aria-selected="true"],
 .cc-suggest li:hover {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
 
 .cc-suggest small {
