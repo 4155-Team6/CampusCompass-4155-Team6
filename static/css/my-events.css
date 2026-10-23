@@ -213,3 +213,19 @@
     align-items: start;
   }
 }
+
+/* The page is two columns on wide screens, so it gets the Events page's width, not the 40rem default. */
+.cc-page.cc-me {
+  max-width: 72rem;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .cc-me-tabs {
+    padding: 0 0.25rem;
+  }
+
+  .cc-me-tabs a {
+    padding: 0 0.55rem;
+  }
+}
