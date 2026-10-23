@@ -9,20 +9,42 @@
   template doesn't re-check it.
 
   Phase 20k: on /events/new/ (event_create_pick) ``picking`` is set and the page also carries a club
-  picker, a radio list of the clubs the viewer can post for (``memberships``) with a search box and
-  each role as a tag. The radios are the whole feature without JavaScript; event-pick.js only adds
-  the filtering. ``club`` is None there, so every title and label below reads "Post an event".
-  With no postable club there is no form, just an explanation and a link to Clubs.
+  picker, a radio list of the clubs the viewer can post for (``rows``: avatar, name, subtitle, role)
+  with a search box (only above four clubs) that scrolls after four rows. The radios are the whole
+  feature without JavaScript; event-pick.js only adds the filtering. With exactly one club there is no
+  picker: that club is a read-only line plus a hidden ``club`` field (the server still checks it on
+  POST). ``club`` is None there, so every title and label below reads "Post an event". With no
+  postable club there is no form, just an explanation and a link to Clubs.
+
+  Phase 20k5 (docs/redesign/Post-Event.dc.html): a breadcrumb, the event type as radio chips and
+  Members only as a switch. Same field names and posted values as before; the live Preview and the
+  "Good to know" cards of the board are not built.
 {% endcomment %}
 
 {% block title %}{% if event %}Edit {{ event.title }}{% elif club or picking %}Post an event{% else %}Host a session{% endif %} — Campus Compass{% endblock %}
 
-{% block extra_head %}{% if picking %}<link rel="stylesheet" href="{% static 'css/event-pick.css' %}">{% endif %}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/event-pick.css' %}">{% endblock %}
 
 {% block body_class %}cc-content{% endblock %}
 
 {% block content %}
 <section class="cc-page">
+  <nav class="cc-crumbs" aria-label="Breadcrumb">
+    <ol>
+      {% if event %}
+        <li><a href="{% url 'events' %}">Events</a></li>
+        <li><a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a></li>
+        <li>Edit</li>
+      {% elif club and not picking %}
+        <li><a href="{% url 'club_list' %}">Clubs</a></li>
+        <li><a href="{% url 'club_detail' club.pk %}">{{ club.name }}</a></li>
+        <li>Post an event</li>
+      {% else %}
+        <li><a href="{% url 'events' %}">Events</a></li>
+        <li>Post an event</li>
+      {% endif %}
+    </ol>
+  </nav>
   <h1>{% if event %}Edit event{% elif club or picking %}Post an event{% else %}Host a session{% endif %}</h1>
   <p class="cc-sub">{% if picking %}Choose the club, then fill in the details.{% elif club %}{{ club.name }}{% else %}Study session{% endif %}</p>
 
@@ -35,7 +57,21 @@
   {% else %}
   <form method="post" class="cc-form cc-card">
     {% csrf_token %}
-    {% if picking %}
+    {% if picking and memberships|length == 1 %}
+    {% comment %}One club: no picker. The club is fixed and posted as a hidden field.{% endcomment %}
+    {% with row=rows.0 %}
+    <div class="cc-pick-one">
+      <input type="hidden" name="club" value="{{ row.membership.club_id }}">
+      <p class="cc-pick-label">Club</p>
+      <div class="cc-pick-row cc-pick-row--static">
+        <span class="cc-pick-logo cc-pick-logo--{{ row.tone }}" aria-hidden="true">{{ row.initials }}</span>
+        <span class="cc-pick-text"><span class="cc-pick-name">{{ row.membership.club.name }}</span><span class="cc-pick-sub">{{ row.subtitle }}</span></span>
+        <span class="cc-pick-role">{{ row.membership.role.title }}</span>
+      </div>
+      <p class="cc-muted">You're posting for {{ row.membership.club.name }}, the only club your role can post for.</p>
+    </div>
+    {% endwith %}
+    {% elif picking %}
     <fieldset class="cc-pick" id="club-picker">
       <legend>Club</legend>
       {% if memberships|length > 4 %}
@@ -46,16 +82,18 @@
       </div>
       {% endif %}
       <ul class="cc-pick-list" id="club-pick-list">
-        {% for membership in memberships %}
-        <li data-name="{{ membership.club.name|lower }}">
-          <label for="club-{{ membership.club_id }}">
-            <input type="radio" name="club" id="club-{{ membership.club_id }}" value="{{ membership.club_id }}" {% if membership.club_id == selected_club_id %}checked{% endif %} required>
-            <span class="cc-pick-name">{{ membership.club.name }}</span>
-            <span class="cc-pick-role">{{ membership.role.title }}</span>
+        {% for row in rows %}
+        <li data-name="{{ row.membership.club.name|lower }}">
+          <label for="club-{{ row.membership.club_id }}">
+            <input type="radio" name="club" id="club-{{ row.membership.club_id }}" value="{{ row.membership.club_id }}" {% if row.membership.club_id == selected_club_id %}checked{% endif %} required>
+            <span class="cc-pick-logo cc-pick-logo--{{ row.tone }}" aria-hidden="true">{{ row.initials }}</span>
+            <span class="cc-pick-text"><span class="cc-pick-name">{{ row.membership.club.name }}</span><span class="cc-pick-sub">{{ row.subtitle }}</span></span>
+            <span class="cc-pick-role">{{ row.membership.role.title }}</span>
           </label>
         </li>
         {% endfor %}
       </ul>
+      {% if memberships|length > 4 %}<p class="cc-muted cc-pick-count">{{ memberships|length }} clubs. Scroll for more.</p>{% endif %}
       {% if club_error %}<ul class="errorlist" role="alert"><li>{{ club_error }}</li></ul>{% endif %}
     </fieldset>
     {% endif %}
@@ -65,12 +103,32 @@
       </ul>
     {% endif %}
     {% for field in form %}
+      {% if field.name == "event_type" %}
+      <fieldset class="cc-typechips">
+        <legend>{{ field.label }}</legend>
+        <div class="cc-typechips-row">
+          {% for radio in field %}
+            <label class="cc-typechip" for="{{ radio.id_for_label }}">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
+          {% endfor %}
+        </div>
+        {{ field.errors }}
+      </fieldset>
+      {% elif field.name == "members_only" %}
+      <div class="cc-switch-field">
+        <label class="cc-switchrow" for="{{ field.id_for_label }}">
+          <span class="cc-switch-text"><span class="cc-switch-title">{{ field.label }}</span><span class="cc-muted">Only people who joined the club can see and register.</span></span>
+          {{ field }}
+        </label>
+        {{ field.errors }}
+      </div>
+      {% else %}
       <p>
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
         {% if field.help_text %}<span class="cc-muted">{{ field.help_text }}</span>{% endif %}
         {{ field.errors }}
       </p>
+      {% endif %}
     {% endfor %}
     <button type="submit" class="cc-button">{% if event %}Save changes{% elif club or picking %}Create event{% else %}Create session{% endif %}</button>
   </form>

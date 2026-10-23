@@ -37,6 +37,10 @@ class EventForm(forms.ModelForm):
         )
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
+            # Phase 20k5: chips and a switch, drawn by event_form.html. Same field names and the same
+            # posted values as the select and the checkbox they replace; both work without JavaScript.
+            "event_type": forms.RadioSelect,
+            "members_only": forms.CheckboxInput(attrs={"role": "switch"}),
         }
         help_texts = {
             "building": "Leave blank for an off-campus or outdoor event, and describe it below.",
