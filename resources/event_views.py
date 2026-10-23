@@ -69,10 +69,13 @@ def events_list(request):
     if query:
         visible = visible.filter(Q(title__icontains=query) | Q(club__name__icontains=query))
 
-    club_id = request.GET.get("club")
-    selected_club_id = int(club_id) if club_id and club_id.isdigit() else None
-    if selected_club_id:
-        visible = visible.filter(club_id=selected_club_id)
+    # ?club= may repeat (Phase 20k: the rail's club filter is multi-select); a lone ?club=5 from an
+    # old link still means that one club. Blank and non-numeric values are ignored.
+    selected_club_ids = list(
+        dict.fromkeys(int(raw) for raw in request.GET.getlist("club") if raw.isdigit())
+    )
+    if selected_club_ids:
+        visible = visible.filter(club_id__in=selected_club_ids)
 
     selected_type = request.GET.get("type", "")
     if selected_type not in dict(Event.EventType.choices):
@@ -98,9 +101,6 @@ def events_list(request):
             grouped.append(current_group)
         current_group["events"].append(event)
 
-    club_ids_with_events = visible_events_for(request.user).values_list("club_id", flat=True)
-    clubs_with_events = Club.objects.filter(pk__in=club_ids_with_events).order_by("name")
-
     # Phase 11 task 2: list, week or month. With no ?view=, the page carries
     # both the list and the month grid and CSS picks one by screen width
     # (events.html), so the list stays the default on narrow screens. Every
@@ -114,13 +114,21 @@ def events_list(request):
     week_start = _sunday_of(_parse_day(request.GET.get("week"), today))
     # Everything except the view/date choice, so switching views or paging
     # keeps the search, club, type, past and sort filters.
-    keep = urlencode([(k, v) for k, v in request.GET.items() if k not in ("view", "month", "week")])
+    # (lists(), not items(): items() keeps only the last of a repeated ?club=.)
+    keep = urlencode(
+        [
+            (key, value)
+            for key, values in request.GET.lists()
+            for value in values
+            if key not in ("view", "month", "week")
+        ]
+    )
 
     context = {
         "grouped_events": grouped,
         "query": query,
-        "selected_club_id": selected_club_id,
-        "clubs_with_events": clubs_with_events,
+        "selected_club_ids": selected_club_ids,
+        "club_filter": club_filter_rows(request, selected_club_ids),
         "show_past": show_past,
         "sort": sort,
         "selected_type": selected_type,
@@ -145,6 +153,60 @@ def events_list(request):
 
 
 EVENT_VIEWS = ("list", "week", "month")
+
+
+def club_filter_rows(request, selected_ids):
+    """The Events rail's club filter (Phase 20k): ``{"mine", "others", "chips", "clear_url",
+    "total"}``. ``mine`` are the viewer's own clubs (an active membership, even with no events)
+    and ``others`` every other club with an event they may see; each row is ``{"club", "count",
+    "selected"}`` with ``count`` the viewer-visible events starting this calendar month. ``chips``
+    are the selected clubs with the URL that removes each (every other filter kept), by name.
+    Four queries."""
+    user = request.user
+    visible = visible_events_for(user).exclude(status=Event.Status.ARCHIVED)
+    today = timezone.localdate()
+    month_start = timezone.make_aware(datetime.combine(today.replace(day=1), time.min))
+    next_month = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
+    month_end = timezone.make_aware(datetime.combine(next_month, time.min))
+    counts = dict(
+        visible.filter(club__isnull=False, start_time__gte=month_start, start_time__lt=month_end)
+        .values_list("club_id")
+        .annotate(total=Count("pk"))
+    )
+    mine_ids = set()
+    if user.is_authenticated:
+        mine_ids = set(
+            ClubMembership.objects.filter(user=user, status=ClubMembership.Status.ACTIVE)
+            .filter(club__status=Club.Status.APPROVED)
+            .values_list("club_id", flat=True)
+        )
+    listed_ids = mine_ids | set(
+        visible_events_for(user).filter(club__isnull=False).values_list("club_id", flat=True)
+    )
+    clubs = list(Club.objects.filter(pk__in=listed_ids).order_by("name"))
+    rows = [
+        {"club": club, "count": counts.get(club.pk, 0), "selected": club.pk in selected_ids}
+        for club in clubs
+    ]
+    pairs = [(k, v) for k, values in request.GET.lists() for v in values]
+
+    def url_without(club_id=None):
+        kept = [
+            (k, v) for k, v in pairs if k != "club" or (club_id is not None and v != str(club_id))
+        ]
+        return "?" + urlencode(kept) if kept else request.path
+
+    return {
+        "mine": [row for row in rows if row["club"].pk in mine_ids],
+        "others": [row for row in rows if row["club"].pk not in mine_ids],
+        "chips": [
+            {"club": row["club"], "remove_url": url_without(row["club"].pk)}
+            for row in rows
+            if row["selected"]
+        ],
+        "clear_url": url_without(),
+        "total": len(rows),
+    }
 
 
 def _clubs_user_can_post_for(user):

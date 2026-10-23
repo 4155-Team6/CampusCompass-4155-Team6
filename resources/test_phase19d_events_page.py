@@ -123,7 +123,7 @@ def test_the_rail_shows_the_applied_filters(client):
     on_day(club, president, 12, "Match Me", event_type="study")
     form = rail(page(client, q="Match", club=club.pk, type="study", past="1", sort="newest"))
     assert 'value="Match"' in form
-    assert re.search(rf'<input type="radio" name="club" value="{club.pk}" checked>', form)
+    assert re.search(rf'<input type="checkbox" name="club" value="{club.pk}" checked>', form)
     assert re.search(r'name="past" value="1" checked', form)
     assert '<option value="newest" selected>' in form
     assert 'name="type" value="study" class="cc-chip" aria-pressed="true"' in form
@@ -135,13 +135,14 @@ def test_my_events_is_a_rail_link_only_when_signed_in(client):
     assert f'href="{reverse("my_events")}"' in rail(page(client))
 
 
-def test_more_than_five_clubs_fold_the_rest_into_show_more(client):
+def test_many_clubs_are_one_scrolling_list_not_a_show_more_button(client):
+    """Phase 20k: the "Show N more" fold is gone; every club is in the one fixed-height list."""
     for number in range(7):
         club, president = _approved_club(f"Club Number {number}")
         on_day(club, president, 10 + number, f"Event {number}")
     form = rail(page(client))
-    assert "Show 2 more" in form
-    assert form.count('type="radio" name="club"') == 8  # All clubs + 7
+    assert "more</summary>" not in form and "cc-more-clubs" not in form
+    assert form.count('type="checkbox" name="club"') == 7
 
 
 # --- Previous / Today / Next carry the filters ------------------------------------

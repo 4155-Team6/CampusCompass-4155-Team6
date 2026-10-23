@@ -1,0 +1,5 @@
+<label class="cc-clubrow" data-name="{{ row.club.name|lower }}">
+  <input type="checkbox" name="club" value="{{ row.club.pk }}"{% if row.selected %} checked{% endif %}>
+  <span class="cc-clubrow-name">{{ row.club.name }}{% if mine %} <span class="cc-pill-mine">Mine</span>{% endif %}</span>
+  <span class="cc-clubrow-count" title="Events this month">{{ row.count }}<span class="cc-visually-hidden"> event{{ row.count|pluralize }} this month</span></span>
+</label>
