@@ -310,6 +310,6 @@ def test_the_live_preview_and_good_to_know_cards_are_not_built(client, user):
 def test_the_stylesheet_uses_tokens_and_44px_targets():
     css = (ROOT / "static/css/event-pick.css").read_text()
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css)
-    for selector in (".cc-typechip {", ".cc-switchrow {"):
+    for selector in (".cc-form .cc-typechip {", ".cc-form .cc-switchrow {"):
         assert "min-height" in css[css.index(selector) :][:400], selector
     assert "prefers-reduced-motion" in css

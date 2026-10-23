@@ -190,9 +190,10 @@
   gap: 0.5rem;
 }
 
-.cc-typechip {
+.cc-form .cc-typechip {
   position: relative;
   display: inline-flex;
+  margin: 0;
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
@@ -215,13 +216,13 @@
   cursor: pointer;
 }
 
-.cc-typechip:has(input:checked) {
+.cc-form .cc-typechip:has(input:checked) {
   border-color: var(--accent);
   background: var(--accent-bg);
   color: var(--accent);
 }
 
-.cc-typechip:has(input:focus-visible) {
+.cc-form .cc-typechip:has(input:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -231,8 +232,9 @@
   margin: 0 0 1rem;
 }
 
-.cc-switchrow {
+.cc-form .cc-switchrow {
   display: flex;
+  margin: 0;
   align-items: center;
   gap: 1rem;
   min-height: 3.25rem;
