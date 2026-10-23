@@ -69,11 +69,17 @@ def _bump(key, window_seconds) -> None:
         cache.set(key, 1, timeout=window_seconds)
 
 
+def _wait_text(minutes) -> str:
+    """The 429 page's sentence: how long to wait, in plain words."""
+    unit = "minute" if minutes == 1 else "minutes"
+    return f"Too many attempts from this network. Please wait {minutes} {unit} before trying again."
+
+
 def _too_many(request, window_seconds):
     return render(
         request,
         "registration/rate_limited.html",
-        {"minutes": window_seconds // 60},
+        {"minutes": window_seconds // 60, "wait_text": _wait_text(window_seconds // 60)},
         status=429,
     )
 
