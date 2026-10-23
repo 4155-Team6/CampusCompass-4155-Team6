@@ -483,7 +483,7 @@ class ExpansionSeeder:
     def _events(self):
         resource_fk = has_field(Event, "resource")
         created_count = 0
-        for row in data.EXTRA_EVENTS + data.EXTRA_SESSIONS:
+        for row in data.EXTRA_EVENTS + data.EXTRA_SESSIONS + data.REPEAT_EVENTS:
             club = None
             if row["club"]:
                 club = self._club(row["club"])

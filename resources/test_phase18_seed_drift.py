@@ -65,8 +65,7 @@ def test_changing_one_screening_time_is_drift(seeded):
     screening.save()
     failed, text = drift()
     assert failed
-    assert f"[MISSING] Screening '{screening.title}'" in text  # the slot it left
-    assert "[EXTRA] Screening" in text  # and the stray one it created
+    assert "[EXTRA] Screening" in text and "not at one of the seed's showtimes" in text
 
 
 def test_removing_one_registration_is_drift(seeded):
@@ -143,3 +142,9 @@ def test_a_missing_registration_for_an_event_still_to_come_is_still_drift(seeded
     EventRegistration.objects.get(user__username=row["user"], event=event).delete()
     failed, text = drift()
     assert failed and f"Registration {row['user']} for '{row['title']}'" in text
+
+
+def test_deleting_one_screening_is_drift(seeded):
+    Screening.objects.order_by("start_time").first().delete()
+    failed, text = drift()
+    assert failed and "[MISSING] 1 Student Union Theater showtime(s)" in text

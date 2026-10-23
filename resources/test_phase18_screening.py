@@ -147,7 +147,10 @@ def test_the_demo_seed_loads_the_theater_schedule_once():
     theater_ = Resource.objects.get(name="Student Union Theater")
     shows = Screening.objects.filter(resource=theater_)
     first = shows.count()
-    assert first == 42  # 14 days x 3 showtimes (seed_demo_expansion_data)
+    # Six weeks (Phase 20i): SCREENING_DAYS days x the showtimes a day (seed_demo_expansion_data).
+    from resources.seed_demo_expansion_data import SCREENING_DAYS, SCREENING_HOURS
+
+    assert first == SCREENING_DAYS * len(SCREENING_HOURS) == 126
     assert not shows.filter(rating="").exists()
     assert not shows.filter(runtime_minutes__isnull=True).exists()
     assert not shows.filter(synopsis="").exists()

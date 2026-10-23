@@ -5511,7 +5511,8 @@ FILMS = [
     },
 ]
 
-SCREENING_DAYS = 14
+# Six weeks of showtimes (Phase 20i), so the schedule never looks short between deploys.
+SCREENING_DAYS = 42
 SCREENING_HOURS = [16, 19, 21.5]
 
 EXTRA_NOTIFICATIONS = [
@@ -5837,3 +5838,44 @@ EXTRA_NOTIFICATIONS = [
 ]
 
 UNREAD_DEMO_USERNAMES = ["test-0001", "test-0002", "test-0003"]
+
+
+# ---------------------------------------------------------------------------
+# Weekly repeats (Phase 20i). The hand-written events above cover about two weeks, so the demo's
+# horizon is widened to six: each of REPEAT_CLUBS clubs' soonest first-week event (public and active)
+# repeats on the same weekday and time for the next REPEAT_WEEKS weeks. A copy's title carries its
+# week ("Blitz Night (week 2)"), because the seed finds an event by (club, title) and two events
+# with one title would be the same row. They have no registrations of their own.
+# ---------------------------------------------------------------------------
+
+REPEAT_WEEKS = 5
+REPEAT_CLUBS = 24
+
+
+def _weekly_repeats():
+    soonest = {}
+    for row in EXTRA_EVENTS:
+        offset = row.get("start_offset_days")
+        if not (
+            row["club"]
+            and row.get("status", "active") == "active"
+            and not row.get("members_only")
+            and offset is not None
+            and 0 <= offset <= 6
+        ):
+            continue
+        key = (offset, row.get("start_hour", 12.0), row["title"])
+        if row["club"] not in soonest or key < soonest[row["club"]][0]:
+            soonest[row["club"]] = (key, row)
+    picked = [row for _key, row in sorted(soonest.values(), key=lambda pair: pair[1]["club"])]
+    copies = []
+    for week in range(1, REPEAT_WEEKS + 1):
+        for row in picked[:REPEAT_CLUBS]:
+            copy = dict(row)
+            copy["title"] = f"{row['title']} (week {week + 1})"
+            copy["start_offset_days"] = row["start_offset_days"] + 7 * week
+            copies.append(copy)
+    return copies
+
+
+REPEAT_EVENTS = _weekly_repeats()

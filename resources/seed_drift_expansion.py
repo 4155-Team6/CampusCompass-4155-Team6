@@ -11,11 +11,14 @@ Theater screenings, and the door-access windows and calendar periods.
 
 What they leave out on purpose, because the seed itself leaves it to people: tips, reports,
 notifications, contacts (filled only when blank) and an event's ``status``. Registrations for an
-event that has already ended are not expected either (the seed cannot create them). Dates are checked
-against today: the seed re-anchors events and screenings to the day it runs, so a seed that is a
-day old reads as drift, which is exactly what a demo needs to know.
+event that has already ended are not expected either (the seed cannot create them). Dates are not
+compared with today: the seed re-anchors events and screenings to the day it runs and
+``roll_demo_dates`` moves them on by whole weeks, so an event is judged by its time of day and by
+being on the seed's day or a whole number of weeks from it (the seed's day is read from the events
+themselves), and a showtime by its slot and film.
 """
 
+from collections import Counter
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -63,7 +66,6 @@ class ExpansionDriftChecks:
         if not loaded:
             self.stdout.write("Expanded seed not loaded (seed_demo --full); skipping its checks.")
             return 0
-        self.anchor = timezone.localtime().replace(hour=12, minute=0, second=0, microsecond=0)
         return sum(
             check()
             for check in (
@@ -239,19 +241,38 @@ class ExpansionDriftChecks:
         return self._drift("featured_clubs()", "at least one featured club", "none")
 
     # -------------------------------------------------------------- events
-    def _expected_start(self, row):
-        """The start the seed would give ``row`` today, or None for an offset in hours (that one
-        is relative to the minute the seed ran, so it cannot be recomputed)."""
-        if "start_offset_days" not in row:
-            return None
+    def _event_rows(self):
+        return data.EXTRA_EVENTS + data.EXTRA_SESSIONS + data.REPEAT_EVENTS
+
+    def _seed_day_residue(self):
+        """Which day of the week-cycle the seed was anchored to, read from the events themselves:
+        an event's local date minus its offset in days, modulo 7, is the same for every event the
+        seed placed (``roll_demo_dates`` only ever moves one by whole weeks, which keeps it), so the
+        most common value is the seed's. None when no event has a day offset to read it from."""
+        seen = Counter()
+        for row in self._event_rows():
+            if "start_offset_days" not in row:
+                continue
+            club = Club.objects.filter(name__iexact=row["club"]).first() if row["club"] else None
+            event = Event.objects.filter(club=club, title=row["title"]).first()
+            if event is not None:
+                seen[self._residue(event, row)] += 1
+        return seen.most_common(1)[0][0] if seen else None
+
+    @staticmethod
+    def _residue(event, row):
+        local_date = timezone.localtime(event.start_time).date()
+        return (local_date.toordinal() - row["start_offset_days"]) % 7
+
+    def _expected_time_of_day(self, row):
         hour = row.get("start_hour", 12.0)
-        start = self.anchor + timedelta(days=row["start_offset_days"])
-        return start.replace(hour=int(hour), minute=round((hour % 1) * 60))
+        return int(hour), round((hour % 1) * 60)
 
     def _check_expansion_events(self):
         self.stdout.write("Checking expansion events...")
         count = 0
-        for row in data.EXTRA_EVENTS + data.EXTRA_SESSIONS:
+        residue = self._seed_day_residue()
+        for row in self._event_rows():
             club = None
             if row["club"]:
                 club = Club.objects.filter(name__iexact=row["club"]).first()
@@ -284,18 +305,26 @@ class ExpansionDriftChecks:
             else:
                 expected["building"] = row.get("building")
             count += self._diff(label, event, expected, list(expected))
-            start = self._expected_start(row)
-            if start is not None:
-                if event.start_time != start:
+            if "start_offset_days" in row and residue is not None:
+                local = timezone.localtime(event.start_time)
+                wanted = self._expected_time_of_day(row)
+                if (local.hour, local.minute) != wanted:
                     count += self._drift(
-                        f"{label} — start_time (re-anchors to the day the seed runs)",
-                        start.isoformat(),
-                        timezone.localtime(event.start_time).isoformat(),
+                        f"{label} — time of day",
+                        f"{wanted[0]:02d}:{wanted[1]:02d}",
+                        local.strftime("%H:%M"),
                     )
-                end = start + timedelta(hours=row["duration_hours"])
-                if event.end_time != end:
+                if self._residue(event, row) != residue:
+                    # Moved by something other than whole weeks from the seed's day.
                     count += self._drift(
-                        f"{label} — end_time", end.isoformat(), event.end_time.isoformat()
+                        f"{label} — start_time (the seed keeps events on its day or a whole number of weeks from it)",
+                        f"a whole number of weeks from the seed's {row['start_offset_days']:+d} days",
+                        local.isoformat(),
+                    )
+                duration = timedelta(hours=row["duration_hours"])
+                if event.end_time - event.start_time != duration:
+                    count += self._drift(
+                        f"{label} — length", str(duration), str(event.end_time - event.start_time)
                     )
         return count
 
@@ -323,42 +352,53 @@ class ExpansionDriftChecks:
         return count
 
     def _check_screenings(self):
+        """The theater's showtimes. ``roll_demo_dates`` moves them by whole weeks, so a showing is
+        judged by its slot and film, not by its date: it must start at one of the seed's slots with
+        a film the seed puts in that slot, and there must be at least as many as the seed makes
+        (a deleted showing is a missing one). Older showings left by earlier seeds are not drift."""
         self.stdout.write("Checking Student Union Theater screenings...")
         theater = Resource.objects.filter(name="Student Union Theater").first()
         if theater is None:
             return self._missing("Resource not in db: Student Union Theater")
-        expected = {}
-        for day in range(data.SCREENING_DAYS):
-            for slot, hour in enumerate(data.SCREENING_HOURS):
-                film = data.FILMS[(day * len(data.SCREENING_HOURS) + slot) % len(data.FILMS)]
-                start = (self.anchor + timedelta(days=day)).replace(
-                    hour=int(hour), minute=round((hour % 1) * 60)
+        films = {film["title"]: film for film in data.FILMS}
+        slots = {}
+        for slot, hour in enumerate(data.SCREENING_HOURS):
+            key = (int(hour), round((hour % 1) * 60))
+            slots[key] = {
+                data.FILMS[(day * len(data.SCREENING_HOURS) + slot) % len(data.FILMS)]["title"]
+                for day in range(data.SCREENING_DAYS)
+            }
+        count = valid = 0
+        for screening in Screening.objects.filter(resource=theater, title__in=films):
+            local = timezone.localtime(screening.start_time)
+            when = local.strftime("%Y-%m-%d %H:%M")
+            allowed = slots.get((local.hour, local.minute))
+            if allowed is None:
+                self.stdout.write(
+                    f"  [EXTRA] Screening '{screening.title}' at {when} is not at one of the "
+                    f"seed's showtimes ({', '.join(f'{h:02d}:{m:02d}' for h, m in sorted(slots))})"
                 )
-                expected[(film["title"], start)] = film
-        window_end = self.anchor + timedelta(days=data.SCREENING_DAYS)
-        actual = {
-            (s.title, s.start_time): s
-            for s in Screening.objects.filter(
-                resource=theater, start_time__gte=self.anchor, start_time__lt=window_end
-            )
-        }
-        count = 0
-        for (title, start), film in sorted(expected.items(), key=lambda kv: kv[0][1]):
-            screening = actual.get((title, start))
-            when = timezone.localtime(start).strftime("%Y-%m-%d %H:%M")
-            if screening is None:
-                count += self._missing(f"Screening '{title}' at {when}")
+                count += 1
                 continue
+            if screening.title not in allowed:
+                self.stdout.write(
+                    f"  [EXTRA] Screening '{screening.title}' at {when} is not a film the seed "
+                    "puts in that slot"
+                )
+                count += 1
+                continue
+            valid += 1
             count += self._diff(
-                f"Screening '{title}' at {when}",
+                f"Screening '{screening.title}' at {when}",
                 screening,
-                film,
+                films[screening.title],
                 ["rating", "runtime_minutes", "synopsis"],
             )
-        for title, start in sorted(set(actual) - set(expected), key=lambda k: k[1]):
-            when = timezone.localtime(start).strftime("%Y-%m-%d %H:%M")
-            self.stdout.write(f"  [EXTRA] Screening '{title}' at {when} is not in the file")
-            count += 1
+        expected = data.SCREENING_DAYS * len(data.SCREENING_HOURS)
+        if valid < expected:
+            count += self._missing(
+                f"{expected - valid} Student Union Theater showtime(s): found {valid}, the seed makes {expected}"
+            )
         return count
 
     # -------------------------------------------------------------- door access
