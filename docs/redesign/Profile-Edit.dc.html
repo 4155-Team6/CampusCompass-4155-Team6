@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit intro</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-weight:650;font-size:13px}.field .input{color:var(--ink)}
+.step{display:flex;gap:14px;align-items:flex-start}.num{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.num.off{background:var(--surface-2);color:var(--ink-3);border:1px solid var(--line-strong)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 760px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 20px 40px 0; display:flex; flex-direction:column; gap:16px; flex:1; min-height:0; align-items:center">
+    <div style="width:640px;display:flex;flex-direction:column;gap:16px">
+      <p class="fine"><a href="#" style="color:var(--accent);font-weight:600">Profile</a>  /  Edit intro</p>
+      <h1 class="h1">Edit intro</h1>
+      <section class="card pad" style="padding:28px;display:flex;flex-direction:column;gap:22px">
+        <div class="row" style="gap:16px"><span class="ico acc" style="width:72px;height:72px;border-radius:50%;font-weight:700;font-size:25px;flex:none">JK</span><div><p style="font-weight:700;font-size:18px">Jeremy Karr</p><p class="fine">Campus Compass ID 100042</p></div></div>
+        <div class="field"><label>Avatar color</label><div class="row" style="gap:12px"><div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 16px;border-radius:12px;border:2px solid var(--accent);background:var(--accent-bg)"><span class="ico acc" style="width:52px;height:52px;border-radius:50%;font-weight:700;font-size:18px;flex:none">JK</span><span class="fine" style="font-weight:650">Green</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 16px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface)"><span class="ico quiet" style="width:52px;height:52px;border-radius:50%;font-weight:700;font-size:18px;flex:none">JK</span><span class="fine" style="font-weight:500">Blue</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 16px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface)"><span class="ico food" style="width:52px;height:52px;border-radius:50%;font-weight:700;font-size:18px;flex:none">JK</span><span class="fine" style="font-weight:500">Amber</span></div><div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 16px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface)"><span class="ico warn" style="width:52px;height:52px;border-radius:50%;font-weight:700;font-size:18px;flex:none">JK</span><span class="fine" style="font-weight:500">Rust</span></div></div><p class="fine">Photo upload is not available yet. Your initials are shown on the color you pick.</p></div>
+        <div class="field"><label>Short intro <span class="fine" style="font-weight:500">(optional)</span></label><div class="input" style="align-items:flex-start;min-height:92px"><span>CS senior. Robotics club president. Always looking for a quiet table on the 4th floor.</span></div><div class="row"><p class="fine" style="flex:1">Plain text. Shown on your profile card.</p><p class="fine">88 / 160</p></div></div>
+        <div class="row" style="gap:10px"><a class="btn pri" href="#" style="padding:11px 22px">Save</a><a class="btn ghost" href="#">Cancel</a></div>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

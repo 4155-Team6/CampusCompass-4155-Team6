@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Post an event</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-weight:650;font-size:13px}.field .input{color:var(--ink)}
+.sw{width:42px;height:24px;border-radius:14px;background:var(--accent);position:relative;flex:none}.sw i{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--accent-ink)}
+.sw.off{background:var(--line-strong)}.sw.off i{right:auto;left:3px;background:var(--surface)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 1560px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 20px 40px 0; display: flex; flex-direction: column; gap: 16px; flex: 1; min-height:0">
+    <p class="fine"><a href="#" style="color: var(--accent); font-weight: 600">Events</a>  /  Post an event</p>
+    <div><h1 class="h1">Post an event</h1><p class="mut" style="margin-top:2px">Choose a club you can post for, then fill in the details. It shows on the club page, the calendar and the building.</p></div>
+    <div style="display:flex;gap:24px;align-items:flex-start">
+      <section class="card pad" style="flex:1;padding:28px;display:flex;flex-direction:column;gap:22px;min-width:0">
+        <div class="field"><label>Club</label>
+          <div class="input"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span style="flex:1;color:var(--ink-3)">Search your clubs</span><span class="fine">7 clubs</span></div>
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:236px;overflow:hidden;padding:2px 0">
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:11px;border:2px solid var(--accent);background:var(--accent-bg)"><span style="width:18px;height:18px;border-radius:50%;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;flex:none"><i style="width:8px;height:8px;border-radius:50%;background:var(--accent);display:block"></i></span><span class="ico acc" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">CR</span><div style="flex:1"><p style="font-weight:650">Charlotte Robotics Club</p><p class="fine">Open to all students</p></div><span class="pill acc">President</span></div>
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:11px;border:1px solid var(--line-strong);background:var(--surface)"><span style="width:18px;height:18px;border-radius:50%;border:2px solid var(--line-strong);display:flex;align-items:center;justify-content:center;flex:none"></span><span class="ico quiet" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">DD</span><div style="flex:1"><p style="font-weight:650">Debate &amp; Discourse Society</p><p class="fine">Members only events allowed</p></div><span class="pill quiet">Officer</span></div>
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:11px;border:1px solid var(--line-strong);background:var(--surface)"><span style="width:18px;height:18px;border-radius:50%;border:2px solid var(--line-strong);display:flex;align-items:center;justify-content:center;flex:none"></span><span class="ico rest" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">DG</span><div style="flex:1"><p style="font-weight:650">Disc Golf Mavericks</p><p class="fine"></p></div><span class="pill quiet">Event manager</span></div>
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:11px;border:1px solid var(--line-strong);background:var(--surface)"><span style="width:18px;height:18px;border-radius:50%;border:2px solid var(--line-strong);display:flex;align-items:center;justify-content:center;flex:none"></span><span class="ico food" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">FH</span><div style="flex:1"><p style="font-weight:650">Free Hugs Compliance Office</p><p class="fine"></p></div><span class="pill quiet">Officer</span></div>
+            <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:11px;border:1px solid var(--line-strong);background:var(--surface)"><span style="width:18px;height:18px;border-radius:50%;border:2px solid var(--line-strong);display:flex;align-items:center;justify-content:center;flex:none"></span><span class="ico mute" style="width:36px;height:36px;border-radius:50%;font-weight:700;font-size:12px;flex:none">PI</span><div style="flex:1"><p style="font-weight:650">Pun Intended</p><p class="fine"></p></div><span class="pill acc">President</span></div>
+          </div>
+          <div class="row" style="gap:8px"><span class="fine">Scroll for 2 more</span><span class="sp"></span><span class="fine">Only clubs where your role can post events are listed.</span></div>
+        </div>
+        <div class="sep"></div>
+        <div class="field"><label>Title</label><div class="input"><span>Robotics build night</span></div></div>
+        <div class="field"><label>Description</label><div class="input" style="align-items:flex-start;min-height:84px"><span>Bring a laptop. We are wiring up the new drive base.</span></div></div>
+        <div class="field"><label>Type</label><div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip on">Meeting</span><span class="chip">Social</span><span class="chip">Workshop</span><span class="chip">Talk</span><span class="chip">Fundraiser</span><span class="chip">Other</span></div></div>
+        <div class="sep"></div>
+        <div class="field"><label>Where</label>
+          <div class="input"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span style="flex:1">Woodward Hall</span></div>
+          <div class="input" style="margin-top:2px"><span>Room 130</span></div>
+          <p class="fine">Leave the building blank for an off-campus or outdoor event, and describe it in the second box.</p></div>
+        <div class="field"><label>When</label>
+          <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px"><div class="input"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Fri, Oct 30</span></div><div class="input"><span>6:00 PM</span></div><div class="input"><span>8:00 PM</span></div></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+          <div class="field"><label>Capacity</label><div class="row" style="gap:10px"><div class="input" style="width:110px"><span>30</span></div><span class="chip">No cap</span></div></div>
+          <div class="field"><label>Waitlist</label><div class="input" style="width:110px"><span>10</span></div></div>
+        </div>
+        <div class="row" style="padding:12px 14px;border:1px solid var(--line);border-radius:11px"><div style="flex:1"><p style="font-weight:650">Members only</p><p class="fine">Only people who joined Charlotte Robotics Club can see and register.</p></div><span class="sw"><i></i></span></div>
+        <div class="row" style="gap:10px"><a class="btn pri" href="#" style="padding:11px 22px">Create event</a><a class="btn ghost" href="#">Cancel</a></div>
+      </section>
+      <aside style="width:340px;display:flex;flex-direction:column;gap:18px">
+        <p class="lbl" style="padding:0 4px">Preview</p>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:10px">
+          <div class="row" style="gap:8px"><span class="pill acc">Charlotte Robotics Club</span><span class="pill warn">Members only</span></div>
+          <p style="font-weight:700;font-size:17px">Robotics build night</p>
+          <div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p class="mut">Fri, Oct 30, 6 to 8 PM</p></div>
+          <div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><p class="mut">Woodward Hall, Room 130</p></div>
+          <div class="row"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg><p class="mut">0 of 30 registered</p></div>
+        </section>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:8px">
+          <p class="lbl">Good to know</p>
+          <p class="mut">With one club, it is chosen for you and the picker is hidden.</p>
+          <p class="mut">With no club role, this page explains who can post events and links to Clubs.</p>
+          <p class="mut">Opened from a club page, that club is already selected.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>
