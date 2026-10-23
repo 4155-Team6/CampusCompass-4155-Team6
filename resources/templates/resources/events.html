@@ -23,6 +23,7 @@
 
 {% block extra_head %}
   <script src="{% static 'resources/events.js' %}" defer></script>
+  <script src="{% static 'resources/events-club-filter.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -35,7 +36,7 @@
   <header class="cc-events-head">
     <div>
       <h1>Events</h1>
-      <p class="cc-sub">{% if month %}{{ month.start|date:"F Y" }} · {% endif %}{{ event_total }} event{{ event_total|pluralize }}{% if query or selected_club_id or selected_type or show_past %} matching your filters{% endif %}</p>
+      <p class="cc-sub">{% if month %}{{ month.start|date:"F Y" }} · {% endif %}{{ event_total }} event{{ event_total|pluralize }}{% if query or selected_club_ids or selected_type or show_past %} matching your filters{% endif %}</p>
     </div>
     <div class="cc-events-actions">
       <a class="cc-button cc-button--quiet cc-browse-wide" href="{% url 'club_list' %}">{% include "resources/_events_icon.html" with name="clubs" %}Browse clubs</a>
@@ -99,20 +100,7 @@
             </div>
           </div>
 
-          <div class="cc-rail-sec">
-            <p class="cc-rail-label" id="events-club-label">Club</p>
-            <div class="cc-checks" role="radiogroup" aria-labelledby="events-club-label">
-              <label class="cc-check"><input type="radio" name="club" value="" {% if not selected_club_id %}checked{% endif %}> All clubs</label>
-              {% for club in clubs_with_events %}
-                {% if forloop.counter == 6 %}
-                  <details class="cc-more-clubs"{% if selected_club_id %} open{% endif %}>
-                    <summary>Show {{ clubs_with_events|length|add:"-5" }} more</summary>
-                {% endif %}
-                <label class="cc-check"><input type="radio" name="club" value="{{ club.pk }}" {% if club.pk == selected_club_id %}checked{% endif %}> {{ club.name }}</label>
-                {% if forloop.last and forloop.counter > 5 %}</details>{% endif %}
-              {% endfor %}
-            </div>
-          </div>
+          {% include "resources/_events_club_filter.html" %}
 
           <button type="submit" class="cc-button cc-apply">Apply</button>
         </div>
@@ -214,7 +202,7 @@
             </table>
           </div>
           {% if not month.event_count %}
-            <p class="cc-muted cc-empty">Nothing scheduled in {{ month.start|date:"F Y" }}{% if query or selected_club_id or selected_type %} matching those filters{% endif %}. Try another month{% if query or selected_club_id or selected_type or show_past %} or <a href="{% url 'events' %}?view=month&amp;month={{ month_param }}">clear the filters</a>{% endif %}.</p>
+            <p class="cc-muted cc-empty">Nothing scheduled in {{ month.start|date:"F Y" }}{% if query or selected_club_ids or selected_type %} matching those filters{% endif %}. Try another month{% if query or selected_club_ids or selected_type or show_past %} or <a href="{% url 'events' %}?view=month&amp;month={{ month_param }}">clear the filters</a>{% endif %}.</p>
           {% endif %}
         </section>
       {% endif %}
@@ -229,7 +217,7 @@
           </ul>
         {% endfor %}
       {% else %}
-        <p class="cc-muted">Nothing scheduled{% if query or selected_club_id or selected_type %} matching that search{% endif %}.</p>
+        <p class="cc-muted">Nothing scheduled{% if query or selected_club_ids or selected_type %} matching that search{% endif %}.</p>
       {% endif %}
       </div>
       {% endif %}

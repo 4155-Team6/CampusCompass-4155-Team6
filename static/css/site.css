@@ -3859,3 +3859,208 @@ a.cc-chip {
     transition: none;
   }
 }
+
+/* Events rail: the club filter (Phase 20k, docs/redesign/Events-Clubs-Filter.dc.html). A card of fixed
+   height that scrolls inside, selected clubs as removable chips, "Mine" tags and this month's counts.
+   On phones, with JavaScript, the card is a bottom sheet (events-club-filter.js adds the classes). */
+.cc-clubfilter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.cc-clubfilter-head .cc-rail-label {
+  margin-bottom: 0.35rem;
+}
+
+.cc-clubfilter-clear {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.cc-clubfilter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-chip--removable {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cc-chip--removable .cc-ico-s {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.cc-clubfilter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cc-clubfilter-search input {
+  width: 100%;
+}
+
+.cc-clubfilter-list {
+  max-height: 16rem;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+
+.cc-clubfilter-group {
+  margin: 0;
+  padding: 0.5rem 0.25rem 0;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+
+.cc-clubfilter-group[hidden],
+.cc-clubrow[hidden] {
+  display: none;
+}
+
+.cc-clubrow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cc-clubrow:hover {
+  background: var(--surface-2);
+}
+
+.cc-clubrow:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.cc-clubrow input {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.cc-clubrow-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-weight: 500;
+}
+
+.cc-clubrow:has(input:checked) .cc-clubrow-name {
+  font-weight: 650;
+}
+
+.cc-pill-mine {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.cc-clubrow-count {
+  flex: none;
+  min-width: 1.2rem;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.cc-clubfilter-empty,
+.cc-clubfilter-note {
+  margin: 0;
+  padding: 0.5rem 0.25rem;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+
+.cc-clubfilter-empty[hidden] {
+  display: none;
+}
+
+.cc-clubfilter-note {
+  padding: 0;
+}
+
+.cc-clubfilter-open,
+.cc-clubfilter-apply,
+.cc-clubfilter-backdrop {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  .cc-clubfilter--sheet .cc-clubfilter-open {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .cc-clubfilter--sheet .cc-clubfilter-head {
+    display: none;
+  }
+
+  .cc-clubfilter--sheet .cc-clubfilter-card {
+    display: none;
+  }
+
+  .cc-clubfilter--sheet.is-open .cc-clubfilter-card {
+    position: fixed;
+    z-index: 1011; /* above the tab bar (1000) and the toasts (1001) */
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    max-height: 80vh;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    border-radius: 1rem 1rem 0 0;
+    background: var(--surface);
+    box-shadow: 0 -8px 32px var(--shadow);
+  }
+
+  .cc-clubfilter--sheet.is-open .cc-clubfilter-list {
+    flex: 1;
+    max-height: none;
+  }
+
+  .cc-clubfilter--sheet.is-open .cc-clubfilter-apply {
+    display: inline-flex;
+    justify-content: center;
+    min-height: 2.75rem;
+  }
+
+  .cc-clubfilter-backdrop {
+    position: fixed;
+    z-index: 1010;
+    inset: 0;
+    background: rgb(0 0 0 / 0.45);
+  }
+
+  .cc-clubfilter-backdrop:not([hidden]) {
+    display: block;
+  }
+}
