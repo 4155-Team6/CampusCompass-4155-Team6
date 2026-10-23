@@ -1,0 +1,21 @@
+{% comment %}
+  One card on My clubs (Phase 20l, docs/redesign/My-Clubs.dc.html), in the Clubs home card style: initials,
+  club name, the viewer's role line and status pill, and the club's next public event. ``card`` comes from
+  my_clubs.my_club_cards; ``card.membership`` carries ``pill`` (my_clubs.status_pill).
+{% endcomment %}
+{% with club=card.club event=card.event membership=card.membership %}
+<li class="cc-ctile">
+  <div class="cc-ctile-top">
+    <span class="cc-ctile-logo cc-ctile-logo--{{ card.tone }}" aria-hidden="true">{{ card.initials }}</span>
+    <div class="cc-ctile-name">
+      <h3><a class="cc-ctile-link" href="{% url 'club_detail' club.pk %}">{{ club.name }}</a></h3>
+      <p class="cc-muted">{% if membership.status == "active" %}{% if membership.role %}You are {{ membership.role.title }}{% else %}You're a member{% endif %}{% elif membership.status == "requested" %}Request pending{% else %}{{ membership.get_status_display }}{% endif %}</p>
+    </div>
+    <span class="cc-pill {% if membership.pill.tone == 'accent' %}cc-pill--acc{% elif membership.pill.tone == 'food' %}cc-pill--food{% elif membership.pill.key == 'member' %}cc-pill--rest{% else %}cc-pill--mute{% endif %}">{{ membership.pill.label }}</span>
+  </div>
+  <p class="cc-ctile-event">
+    <svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+    {% if event %}<span>{{ event.title }}, {{ event.start_time|date:"D g:i A" }}</span>{% else %}<span class="cc-muted">No upcoming events</span>{% endif %}
+  </p>
+</li>
+{% endwith %}

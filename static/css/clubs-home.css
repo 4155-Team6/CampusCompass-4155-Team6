@@ -213,3 +213,22 @@
 .cc-ctile-event .cc-ico-s {
   flex: none;
 }
+
+/* My clubs (Phase 20l): the filter chips carry their count, and the role pill sits where Join sits. */
+.cc-myclubs-chips {
+  margin: 0 0 1rem;
+}
+
+.cc-myclubs-count {
+  margin-left: 0.3rem;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.cc-chips a[aria-current="true"] .cc-myclubs-count {
+  color: inherit;
+}
+
+.cc-ctile-top > .cc-pill {
+  flex: none;
+}

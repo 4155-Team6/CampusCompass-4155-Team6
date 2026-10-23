@@ -251,58 +251,56 @@ def test_the_page_needs_sign_in_and_keeps_the_url_name(client):
     assert reverse("my_clubs") == "/profile/clubs/"
 
 
-def test_the_page_lists_every_club_as_the_shared_card_with_role_and_status(client, me):
+def test_the_page_lists_every_club_as_a_card_with_role_and_status(client, me):
     join_as(me, "Robotics Club", "Vice President")
     join_as(me, "Chess Club", "Member")
     pending, _ = make_club("Garden Club")
     request_to_join(user=me, club=pending)
     content = client.get(reverse("my_clubs")).content.decode()
-    assert content.count('<li class="cc-club-card">') == 3
+    assert content.count('<li class="cc-ctile">') == 3
     assert (
         content.index("Garden Club") < content.index("Robotics Club") < content.index("Chess Club")
     )
     assert "Request pending" in content and ">Pending</span>" in content
-    assert "Vice President" in content and ">Officer</span>" in content
-    assert ">Member</span>" in content
-    assert re.search(r"\d+ members?", content)  # the Browse clubs card's own member count
+    assert "You are Vice President" in content and ">Officer</span>" in content
+    assert "You are Member" in content and ">Member</span>" in content
+    assert "No upcoming events" in content
     assert f'href="{reverse("profile")}">‹ Back to profile</a>' in content
     assert 'href="/clubs/">Browse clubs</a>' in content
 
 
-def test_my_clubs_draws_its_card_from_the_shared_partial_not_a_copy():
-    """Phase 20k: the Clubs home moved to its own card (_club_tile.html, Clubs-Home board); My clubs
-    keeps the shared _club_card.html partial and does not copy its markup."""
+def test_my_clubs_draws_its_card_from_its_own_partial():
+    """Phase 20l: My clubs and the Clubs home each have a card (_my_club_tile.html and
+    _club_tile.html, from the boards); the old shared _club_card.html is gone."""
     from pathlib import Path
 
     from django.conf import settings
 
     root = Path(settings.BASE_DIR) / "resources" / "templates" / "resources"
     mine = (root / "my_clubs.html").read_text()
-    assert '{% include "resources/_club_card.html"' in mine
-    assert 'class="cc-club-card"' not in mine
+    assert '{% include "resources/_my_club_tile.html"' in mine and 'class="cc-ctile"' not in mine
     assert '{% include "resources/_club_tile.html"' in (root / "club_list.html").read_text()
+    assert not (root / "_club_card.html").exists()
 
 
 def test_the_page_paginates_at_12(client, me):
     for index in range(14):
         join_as(me, f"Club {index:02}")
     first = client.get(reverse("my_clubs")).content.decode()
-    assert first.count('<li class="cc-club-card">') == 12
+    assert first.count('<li class="cc-ctile">') == 12
     assert 'href="?page=2" rel="next">Next</a>' in first and "Page 1 of 2" in first
     second = client.get(reverse("my_clubs"), {"page": 2}).content.decode()
-    assert second.count('<li class="cc-club-card">') == 2
+    assert second.count('<li class="cc-ctile">') == 2
     assert 'href="?page=1" rel="prev">Previous</a>' in second
     junk = client.get(reverse("my_clubs"), {"page": "banana"}).content.decode()
-    assert (
-        junk.count('<li class="cc-club-card">') == 12
-    )  # a bad page number is page 1, not an error
+    assert junk.count('<li class="cc-ctile">') == 12  # a bad page number is page 1, not an error
 
 
 def test_the_page_empty_state_links_to_browse_clubs(client, me):
     content = client.get(reverse("my_clubs")).content.decode()
     assert "You're not in any clubs yet." in content
     assert f'href="{reverse("club_list")}">Browse clubs</a>' in content
-    assert "cc-club-card" not in content
+    assert "cc-ctile" not in content
 
 
 def test_the_page_only_shows_the_viewers_own_clubs(client, me):

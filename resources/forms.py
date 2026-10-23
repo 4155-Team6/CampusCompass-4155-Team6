@@ -27,6 +27,11 @@ class ClubRegistrationForm(forms.ModelForm):
         model = Club
         fields = ("name",)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The page's help line under the field (club_register.html) is read out with it.
+        self.fields["name"].widget.attrs["aria-describedby"] = "club-name-help"
+
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
         if Club.objects.filter(name__iexact=name).exists():

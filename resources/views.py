@@ -35,6 +35,7 @@ from .announcements import (
     visible_announcements_for,
 )
 from .club_page import build_club_page
+from .club_pages import club_initials
 from .clubs import (
     accept_nomination,
     add_member,
@@ -452,7 +453,20 @@ def register_club_view(request):
                 return redirect("landing")
     else:
         form = ClubRegistrationForm()
-    return render(request, "resources/club_register.html", {"form": form})
+    # Read-only, for the side column: this person's clubs still waiting for an admin (Phase 20l).
+    waiting = Club.objects.filter(submitted_by=request.user, status=Club.Status.PENDING).order_by(
+        "-created_at"
+    )
+    return render(
+        request,
+        "resources/club_register.html",
+        {
+            "form": form,
+            "waiting_clubs": [
+                {"club": club, "initials": club_initials(club.name)} for club in waiting
+            ],
+        },
+    )
 
 
 def _require_signed_in(request):
