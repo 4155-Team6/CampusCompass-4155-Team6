@@ -89,6 +89,8 @@ class StudySessionForm(forms.ModelForm):
             # the same meeting_mode / visibility values as before.
             "meeting_mode": forms.RadioSelect,
             "visibility": forms.RadioSelect,
+            # Suggestions from the tags in use (a datalist in session_form.html). Still free text.
+            "course_tag": forms.TextInput(attrs={"list": "study-course-tags"}),
         }
         help_texts = {
             "building": "Leave blank for an online session or a place not on the map.",
