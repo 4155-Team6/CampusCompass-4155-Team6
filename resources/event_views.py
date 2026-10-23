@@ -548,7 +548,9 @@ def event_edit(request, pk):
     else:
         form = form_class(instance=event)
     if event.club_id is None:
-        return render(request, SESSION_FORM_TEMPLATE, _session_form_context(form, event))
+        return render(
+            request, SESSION_FORM_TEMPLATE, _session_form_context(form, event, request.user)
+        )
     return render(
         request, "resources/event_form.html", {"form": form, "club": event.club, "event": event}
     )
@@ -708,15 +710,23 @@ SESSION_FORM_TEMPLATE = "resources/session_form.html"
 POPULAR_SPOTS_SHOWN = 6
 
 
-def _session_form_context(form, event):
-    """Context for session_form.html: the form, the session being edited (or None), and the
-    buildings most used for study sessions, as quick picks that fill the Building select."""
+def _session_form_context(form, event, user):
+    """Context for session_form.html: the form, the session being edited (or None), the
+    buildings most used for study sessions, as quick picks that fill the Building select, and the
+    course tags in use (``course_tags``, the course field's datalist; the viewer's own visibility).
+    """
     popular = list(
         Building.objects.filter(events__club__isnull=True)
         .annotate(session_count=Count("events"))
         .order_by("-session_count", "name")[:POPULAR_SPOTS_SHOWN]
     )
-    return {"form": form, "club": None, "event": event, "popular_spots": popular}
+    return {
+        "form": form,
+        "club": None,
+        "event": event,
+        "popular_spots": popular,
+        "course_tags": study_course_tags(user),
+    }
 
 
 @login_required
@@ -734,7 +744,7 @@ def session_create(request):
             return redirect("event_detail", pk=event.pk)
     else:
         form = StudySessionForm()
-    return render(request, SESSION_FORM_TEMPLATE, _session_form_context(form, None))
+    return render(request, SESSION_FORM_TEMPLATE, _session_form_context(form, None, request.user))
 
 
 @login_required

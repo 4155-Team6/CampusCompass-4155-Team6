@@ -124,6 +124,7 @@
       <div class="cc-sfield">
         <label for="{{ form.course_tag.id_for_label }}">{{ form.course_tag.label }}</label>
         {{ form.course_tag }}
+        <datalist id="study-course-tags">{% for tag in course_tags %}<option value="{{ tag }}">{% endfor %}</datalist>
         <span class="cc-muted">{{ form.course_tag.help_text }}</span>
         {{ form.course_tag.errors }}
       </div>

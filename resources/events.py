@@ -36,7 +36,6 @@ top-of-file one — importing ``resources.clubs`` here at the top and
 side needs to defer.
 """
 
-import re
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
@@ -190,10 +189,26 @@ def upcoming_events_at_resource(user, resource, *, now=None, limit=RESOURCE_EVEN
     )
 
 
+# What does not count when course tags are compared: spaces (a tab, a non-breaking space) and every
+# kind of dash (hyphen-minus, the Unicode hyphens, figure, en and em dashes, the minus sign).
+TAG_SEPARATORS = " \t\u00a0-\u2010\u2011\u2012\u2013\u2014\u2212"
+_SEPARATOR_REMOVAL = str.maketrans("", "", TAG_SEPARATORS)
+
+
 def squash_tag(value) -> str:
-    """``value`` lowercased with every space removed: the form course tags are compared in
-    ("MATH 2214", "math2214" and " Math  2214 " are all ``math2214``). "" for nothing."""
-    return re.sub(r"\s+", "", value or "").lower()
+    """``value`` lowercased with spaces and dashes removed: the form course tags are compared in
+    ("MATH 2214", "math2214", "math-2214" and " Math  2214 " are all ``math2214``). "" for nothing.
+    """
+    return (value or "").translate(_SEPARATOR_REMOVAL).lower()
+
+
+def squashed_course_tag():
+    """The database side of ``squash_tag``: ``course_tag`` lowercased with the same characters taken
+    out, for ``annotate``. Built from ``TAG_SEPARATORS`` so the two sides cannot drift apart."""
+    expression = Lower("course_tag")
+    for separator in TAG_SEPARATORS:
+        expression = Replace(expression, Value(separator), Value(""))
+    return expression
 
 
 def study_sessions_for(
@@ -221,22 +236,28 @@ def study_sessions_for(
             sessions = sessions.none()
         else:
             sessions = sessions.filter(created_by_id__in=friend_ids_of(user))
+    query_needle = squash_tag(query)
+    needle = squash_tag(course_tag)
+    if query_needle or needle:
+        sessions = sessions.annotate(course_squashed=squashed_course_tag())
     if query:
         # Case-insensitive "contains" across what a student might type: the title, the
-        # description, the course tag and the building's name (Phase 20j).
-        sessions = sessions.filter(
+        # description, the course tag and the building's name (Phase 20j). The course tag is also
+        # compared without spaces and dashes, so "itsc-4155" finds "ITSC 4155" here too (Phase 20n);
+        # a query that is only spaces and dashes has nothing to compare, so it adds no such clause.
+        match = (
             Q(title__icontains=query)
             | Q(description__icontains=query)
             | Q(course_tag__icontains=query)
             | Q(building__name__icontains=query)
         )
-    needle = squash_tag(course_tag)
+        if query_needle:
+            match |= Q(course_squashed__contains=query_needle)
+        sessions = sessions.filter(match)
     if needle:
-        # "math", "MATH 22" and "math2214" all find "MATH 2214": compare with spaces and case
-        # removed from both sides, as a contains.
-        sessions = sessions.annotate(
-            course_squashed=Replace(Lower("course_tag"), Value(" "), Value(""))
-        ).filter(course_squashed__contains=needle)
+        # "math", "MATH 22", "math2214" and "math-2214" all find "MATH 2214": compare with spaces,
+        # dashes and case removed from both sides, as a contains.
+        sessions = sessions.filter(course_squashed__contains=needle)
     if meeting_mode:
         sessions = sessions.filter(meeting_mode=meeting_mode)
     if building_id:
@@ -780,18 +801,28 @@ def _listable_sessions(user, *, now=None):
     )
 
 
-def study_course_tags(user, *, now=None) -> list:
-    """The distinct course tags of the sessions ``user`` can see, case-insensitively unique
-    (the first spelling wins), sorted: the options of the Study page's course field."""
-    seen = {}
+STUDY_TAGS_MAX = 30
+
+
+def study_course_tags(user, *, now=None, limit=STUDY_TAGS_MAX) -> list:
+    """The course tags of the upcoming sessions ``user`` can see, for the datalist on the Study
+    page's course field and the Host-a-session form (Phase 20n): at most ``limit``, taken from the
+    soonest sessions first, each once however it is spelled ("ITSC 4155", "itsc4155" and "ITSC-4155"
+    are one; the first spelling in time order wins), then sorted by name."""
+    chosen = {}
     tags = (
         _listable_sessions(user, now=now)
         .exclude(course_tag="")
+        .order_by("start_time", "id")
         .values_list("course_tag", flat=True)
     )
-    for tag in sorted(set(tags), key=lambda tag: (tag.lower(), tag)):
-        seen.setdefault(squash_tag(tag), tag)
-    return list(seen.values())
+    for tag in tags.iterator():
+        key = squash_tag(tag)
+        if key and key not in chosen:
+            chosen[key] = tag
+            if len(chosen) == limit:
+                break
+    return sorted(chosen.values(), key=lambda tag: (tag.lower(), tag))
 
 
 def study_suggestions(user, query, *, limit=SUGGESTIONS_MAX, now=None) -> list:
@@ -804,11 +835,14 @@ def study_suggestions(user, query, *, limit=SUGGESTIONS_MAX, now=None) -> list:
         return []
     sessions = _listable_sessions(user, now=now)
     needle = squash_tag(query)
+    # A query that is only spaces and dashes has nothing to compare, so it suggests no course.
     courses = (
         sessions.exclude(course_tag="")
-        .annotate(course_squashed=Replace(Lower("course_tag"), Value(" "), Value("")))
+        .annotate(course_squashed=squashed_course_tag())
         .filter(course_squashed__contains=needle)
         .values_list("course_tag", flat=True)
+        if needle
+        else []
     )
     buildings = sessions.filter(building__name__icontains=query).values_list(
         "building__name", flat=True
