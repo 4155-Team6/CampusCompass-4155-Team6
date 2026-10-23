@@ -17,6 +17,7 @@ from itertools import groupby
 from django.utils import dateformat, timezone
 
 from .access import access_now
+from .crowd import crowd_label, place_crowd
 from .models import BuildingAccessWindow, Tip
 from .service_status import service_status
 
@@ -59,7 +60,7 @@ def availability_banner(active_tips):
     for tip in active_tips:
         if tip.tip_type == Tip.TipType.AVAILABILITY and tip.availability_signal:
             return {
-                "label": tip.get_availability_signal_display().split(" — ")[0],
+                "label": crowd_label(tip.availability_signal),
                 "tone": TONE_BY_AVAILABILITY.get(tip.availability_signal, "mute"),
                 "created_at": tip.created_at,
                 "text": tip.text,
@@ -224,6 +225,7 @@ def build_resource_page(resource, *, tab, active_tips, upcoming_events, tip_cap,
         "tab": clean_tab(tab),
         "type_pill": type_pill(resource),
         "availability_banner": availability_banner(active_tips),
+        "crowd": place_crowd(resource=resource, now=now),
         "tip_total": len(active_tips),
         "tip_total_capped": len(active_tips) >= tip_cap,
         "door_access": access,

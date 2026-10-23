@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from django.utils import timezone
 
 from .access import access_now, access_snapshot, inside_typical_hours
+from .crowd import is_full
 from .models import Resource
 from .tips import latest_signals
 from .utils import distance_miles
@@ -137,7 +138,7 @@ def _friend_session_building_ids(viewer, now):
 
 
 def rank_resources(
-    lat, lng, *, resources=None, now=None, limit=None, viewer=None
+    lat, lng, *, resources=None, now=None, limit=None, viewer=None, hide_full=False
 ) -> list[RankedResource]:
     """Rank resources from a starting point, highest score first.
 
@@ -161,6 +162,9 @@ def rank_resources(
     a friend registered for an upcoming study session gets
     ``FRIEND_REGISTERED_BONUS`` (Phase 14 task 10). Anonymous ranking is
     unchanged and does no friendship queries.
+
+    ``hide_full`` (the "Not full" filter, Phase 20d) leaves out a resource whose live availability
+    signal, the very one scored here, says full. A resource with no live signal stays.
     """
     if resources is None:
         resources = Resource.objects.all()
@@ -176,6 +180,8 @@ def rank_resources(
 
     ranked = []
     for resource in resource_list:
+        if hide_full and is_full(signals.get(resource.id, (None, None))[0]):
+            continue
         miles = distance_miles(lat, lng, resource.latitude, resource.longitude)
         minutes = walk_minutes(miles)
         tier = best_tier(resource)

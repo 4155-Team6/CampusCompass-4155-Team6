@@ -35,6 +35,7 @@
         <span class="cc-visually-hidden">Search campus</span>
         <input id="cc-search" type="search" name="q" value="{{ fallback_query }}" placeholder="Search buildings, places, parking" autocomplete="off">
       </label>
+      {% if hide_full %}<input type="hidden" name="hide_full" value="1">{% endif %}
       <button type="submit" class="cc-btn cc-search-go">Search</button>
     </form>
     <div class="cc-chiprow">
@@ -50,14 +51,26 @@
     {% endcomment %}
     <div class="cc-fallback">
         <p class="cc-hint cc-fallback-note">The interactive map needs JavaScript. You can still open any place from this list{% if fallback_query %} (matching “{{ fallback_query }}”){% endif %}.</p>
+        {% comment %}
+          The "Not full" filter without JavaScript (Phase 20d): a link that adds ?hide_full=1, or, when it is
+          on, a chip that removes it. The search above keeps it.
+        {% endcomment %}
+        <p class="cc-fallback-filter">
+          {% if hide_full %}
+            <a class="cc-chip cc-chip--removable" href="{{ hide_full_off_url }}" aria-label="Remove the Not full filter">Not full {% include "resources/_events_icon.html" with name="close" %}</a>
+            <span class="cc-hint">Places reported full are hidden.</span>
+          {% else %}
+            <a class="cc-chip" href="{{ hide_full_on_url }}">Not full</a>
+          {% endif %}
+        </p>
         {% if fallback_places %}
           <ul class="cc-list">
             {% for place in fallback_places %}
-              <li><a class="cc-item" href="{{ place.url }}"><span><span class="cc-item-name">{{ place.name }}</span>{% if place.sub %}<span class="cc-item-sub">{{ place.sub }}</span>{% endif %}</span></a></li>
+              <li><a class="cc-item" href="{{ place.url }}"><span><span class="cc-item-name">{{ place.name }}</span>{% if place.sub %}<span class="cc-item-sub">{{ place.sub }}</span>{% endif %}</span>{% include "resources/_crowd_dot.html" with crowd=place.crowd %}</a></li>
             {% endfor %}
           </ul>
         {% else %}
-          <p class="cc-hint">No places match “{{ fallback_query }}”. <a class="cc-link" href="{% url 'map' %}">Show all places</a></p>
+          <p class="cc-hint">No places match{% if fallback_query %} “{{ fallback_query }}”{% endif %}{% if hide_full %} that are not reported full{% endif %}. <a class="cc-link" href="{% url 'map' %}">Show all places</a></p>
         {% endif %}
     </div>
   </div>

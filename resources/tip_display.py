@@ -16,6 +16,7 @@ building does not count on the building's pin.
 from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils import timezone
 
+from .crowd import crowd_label, live_signals
 from .models import Tip, TipVote
 
 # Most severe first: issue over heads_up over the rest (master plan Phase
@@ -68,24 +69,20 @@ def crowd_by_place(*, now=None):
     Resolved and expired tips are left out by ``Tip.objects.active``.
     """
     now = now or timezone.now()
-    by_building, by_resource = {}, {}
-    rows = (
-        Tip.objects.active(now=now)
-        .filter(tip_type=Tip.TipType.AVAILABILITY)
-        .order_by("-created_at", "-id")
-        .values_list("building_id", "resource_id", "availability_signal", "created_at")
-    )
-    for building_id, resource_id, signal, created_at in rows:
-        if resource_id is not None:
-            target, key = by_resource, resource_id
-        elif building_id is not None:
-            target, key = by_building, building_id
-        else:
-            continue
-        if key not in target:
+    signals_by_resource, signals_by_building = live_signals(now=now)
+
+    def describe(signals):
+        found = {}
+        for key, (signal, created_at) in signals.items():
             minutes = max(0, int((now - created_at).total_seconds() // 60))
-            target[key] = {"crowd": signal, "crowd_age_min": minutes}
-    return by_building, by_resource
+            found[key] = {
+                "crowd": signal,
+                "crowd_label": crowd_label(signal),
+                "crowd_age_min": minutes,
+            }
+        return found
+
+    return describe(signals_by_building), describe(signals_by_resource)
 
 
 # How many tips the map panel lists per place (the rest are one tap away on the detail page).

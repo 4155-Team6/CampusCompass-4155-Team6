@@ -283,12 +283,15 @@
   var selectedCategoryIds = {}; // id -> true; empty means "show everything"
   var eventsOnlyFilter = false; // true hides every building/resource/parking pin (item 6)
 
-  // "Not full" (Phase 20d): on, pins reported full by their newest live availability tip drop out.
-  // Places with no live signal stay. Remembered in localStorage ("cc-notfull") and shared as ?notfull=1.
+  // "Not full" (Phase 20d): on, pins reported full by their newest live availability tip, and parking
+  // lots with no space left, drop out. Places with no live signal stay. The page's ?hide_full=1 (the
+  // server's own filter, also read from the older ?notfull=1) decides first; otherwise the choice
+  // is remembered in localStorage ("cc-notfull").
   var NOT_FULL_KEY = "cc-notfull";
   var notFullFilter = (function () {
-    if (new URLSearchParams(window.location.search).has("notfull")) {
-      return new URLSearchParams(window.location.search).get("notfull") === "1";
+    var urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has("hide_full") || urlParams.has("notfull")) {
+      return urlParams.get("hide_full") === "1" || urlParams.get("notfull") === "1";
     }
     try {
       return window.localStorage.getItem(NOT_FULL_KEY) === "1";
@@ -304,15 +307,19 @@
       // Expected where storage is blocked; the URL below still carries the choice.
     }
     var params = new URLSearchParams(window.location.search);
-    if (notFullFilter) params.set("notfull", "1");
-    else params.delete("notfull");
+    params.delete("notfull"); // the older name; hide_full is the one the server reads
+    if (notFullFilter) params.set("hide_full", "1");
+    else params.delete("hide_full");
     var query = params.toString();
     history.replaceState(null, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
   }
 
-  /** False for a place the "Not full" chip should hide: its newest live signal says full. */
+  /** False for a place the "Not full" chip should hide: its newest live signal says full, or it is
+   * a parking lot with no space free (``availability.full``). No signal means it stays. */
   function notFullOk(place) {
-    return !(notFullFilter && place.crowd === "full");
+    if (!notFullFilter) return true;
+    if (place.crowd === "full") return false;
+    return !(place.availability && place.availability.full);
   }
   var query = "";
   var openBuilding = null;
@@ -753,7 +760,10 @@
     });
 
     data.parking.forEach(function (p) {
-      var showParking = !eventsOnlyFilter && (!hasFilter() || parkingAmenityFilterOn() || p === openParking);
+      var showParking =
+        !eventsOnlyFilter &&
+        (!hasFilter() || parkingAmenityFilterOn() || p === openParking) &&
+        (notFullOk(p) || p === openParking);
       setVisible(p.marker, showParking);
     });
 
@@ -827,6 +837,7 @@
           el("span", { className: "cc-item-name" }, [r.name]),
           el("span", { className: "cc-item-sub" }, [subtitle]),
         ]),
+        crowdTag(r),
       ]),
     ]);
   }
@@ -1054,7 +1065,6 @@
 
   // -- Crowding (Phase 20d): a dot plus words, from the payload's crowd and crowd_age_min -------
 
-  var CROWD_LABELS = { empty: "Quiet", moderate: "Busy", full: "Full" };
   var pageLoadedAt = Date.now();
 
   /** "just now", "15 min ago", "2 hours ago": the report's age, counted on from page load. */
@@ -1069,10 +1079,22 @@
   /** "Busy, reported 15 min ago" with a coloured dot (the words carry it, the dot is decoration);
    * null when the place has no live signal. */
   function crowdNode(place) {
-    if (!place.crowd || !CROWD_LABELS[place.crowd]) return null;
+    if (!place.crowd || !place.crowd_label) return null;
     return el("p", { className: "cc-meta cc-crowd" }, [
       el("span", { className: "cc-crowd-dot cc-crowd-dot--" + place.crowd, "aria-hidden": "true" }),
-      CROWD_LABELS[place.crowd] + ", reported " + crowdAgeText(place),
+      el("span", { className: "cc-visually-hidden" }, ["Crowding: "]),
+      place.crowd_label + ", reported " + crowdAgeText(place),
+    ]);
+  }
+
+  /** The small dot and word on a result row ("Quiet", "Moderate", "Busy"; same words as the panel,
+   * from the payload); null with no live signal. The dot is decoration, the words carry it. */
+  function crowdTag(place) {
+    if (!place || !place.crowd || !place.crowd_label) return null;
+    return el("span", { className: "cc-crowd cc-crowd--inline" }, [
+      el("span", { className: "cc-crowd-dot cc-crowd-dot--" + place.crowd, "aria-hidden": "true" }),
+      el("span", { className: "cc-visually-hidden" }, ["Crowding: "]),
+      place.crowd_label,
     ]);
   }
 
@@ -1948,6 +1970,7 @@
           el("span", { className: "cc-item-name" }, [result.name]),
           el("span", { className: "cc-item-sub" }, [walkLabel(result.walk) + " · " + result.status]),
         ]),
+        crowdTag(r),
       ]),
     ]);
   }
@@ -2018,7 +2041,7 @@
       // Category chips narrow the results already returned (Phase 11 task 5).
       var shown = nearMe.results.filter(function (result) {
         var r = resourcesById[result.id];
-        return r && matchesFilter(r);
+        return r && matchesFilter(r) && notFullOk(r);
       }).slice(0, NEAR_ME_SHOWN);
       if (!nearMe.results.length) {
         body.push(el("p", { className: "cc-hint" }, ["Nothing to rank yet."]));
@@ -2132,7 +2155,7 @@
    * the category chips and the Events toggle, and is remembered. */
   function toggleNotFull() {
     notFullFilter = !notFullFilter;
-    notFullToggle.setAttribute("aria-pressed", String(notFullFilter));
+    paintNotFullChip();
     saveNotFull();
     refreshPins();
     if (!eventsOnlyFilter) showResultsOrIdle();
@@ -2146,8 +2169,22 @@
       title: "Hide places reported full right now",
       onclick: toggleNotFull,
     },
-    [el("span", { className: "cc-crowd-dot cc-crowd-dot--empty", "aria-hidden": "true" }), "Not full"]
+    []
   );
+  /** The chip's face: "Not full", and when it is on a close mark and a name that says it removes it. */
+  function paintNotFullChip() {
+    var on = notFullFilter;
+    var face = [
+      el("span", { className: "cc-crowd-dot cc-crowd-dot--empty", "aria-hidden": "true" }),
+      "Not full",
+    ];
+    if (on) face.push(iconNode("close"));
+    notFullToggle.replaceChildren.apply(notFullToggle, face);
+    notFullToggle.setAttribute("aria-pressed", String(on));
+    notFullToggle.setAttribute("aria-label", on ? "Not full, on. Remove this filter" : "Not full");
+    notFullToggle.classList.toggle("cc-chip--removable", on);
+  }
+  paintNotFullChip();
   document.getElementById("cc-event-chips").appendChild(notFullToggle);
   refreshPins();
 

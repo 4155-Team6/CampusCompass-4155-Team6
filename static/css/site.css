@@ -4024,3 +4024,57 @@ a.cc-chip {
     display: block;
   }
 }
+
+/* Crowding (Phase 20d): a dot beside words ("Quiet", "Moderate", "Busy"), never colour alone. Shared by the
+   map panel, the no-JavaScript list and the detail headers; the dot is decoration and the words carry it. */
+.cc-crowd {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cc-crowd--inline {
+  display: inline-flex;
+  margin-left: auto;
+  padding-left: 0.5rem;
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cc-crowd-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--rest);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.cc-crowd-dot--empty {
+  background: var(--rest);
+}
+
+.cc-crowd-dot--moderate {
+  background: var(--food);
+}
+
+.cc-crowd-dot--full {
+  background: var(--warn);
+}
+
+.cc-fallback-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+/* In a detail page header the crowd tag sits under the pills, not pushed to the end of a row. */
+.cc-resource-title .cc-crowd--inline {
+  margin-left: 0;
+  padding-left: 0;
+}
