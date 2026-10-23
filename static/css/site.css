@@ -3963,7 +3963,7 @@ a.cc-chip {
 .cc-clubrow-name {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-weight: 500;
 }
 
@@ -3972,7 +3972,8 @@ a.cc-chip {
 }
 
 .cc-pill-mine {
-  flex: none;
+  display: inline-block;
+  margin-left: 0.25rem;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
   background: var(--accent-bg);
@@ -4014,6 +4015,8 @@ a.cc-chip {
 @media (max-width: 759px) {
   .cc-clubfilter--sheet .cc-clubfilter-open {
     display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
     margin-bottom: 0.5rem;
   }
 
@@ -4027,7 +4030,7 @@ a.cc-chip {
 
   .cc-clubfilter--sheet.is-open .cc-clubfilter-card {
     position: fixed;
-    z-index: 60;
+    z-index: 1011; /* above the tab bar (1000) and the toasts (1001) */
     left: 0;
     right: 0;
     bottom: 0;
@@ -4052,7 +4055,7 @@ a.cc-chip {
 
   .cc-clubfilter-backdrop {
     position: fixed;
-    z-index: 55;
+    z-index: 1010;
     inset: 0;
     background: rgb(0 0 0 / 0.45);
   }

@@ -53,7 +53,7 @@ def rows(html):
     """[(name, count, mine)] in page order."""
     out = []
     for block in re.findall(r'<label class="cc-clubrow".*?</label>', html, flags=re.S):
-        name = re.search(r'cc-clubrow-name">([^<]*)<', block).group(1)
+        name = re.search(r'cc-clubrow-name">([^<]*)<', block).group(1).strip()
         count = int(re.search(r'cc-clubrow-count"[^>]*>(\d+)<', block).group(1))
         out.append((name, count, "Mine" in block))
     return out
