@@ -400,6 +400,76 @@ def event_create(request, club_id):
     return render(request, "resources/event_form.html", {"form": form, "club": club, "event": None})
 
 
+def _postable_memberships(user):
+    """The signed-in user's active memberships on approved clubs whose role can post events (the
+    same rule as ``clubs.user_can_post_events``, for every club at once), with the club and role
+    loaded, ordered by club name. One query."""
+    return list(
+        ClubMembership.objects.filter(
+            user=user,
+            status=ClubMembership.Status.ACTIVE,
+            role__can_post_events=True,
+            club__status=Club.Status.APPROVED,
+        )
+        .select_related("club", "role")
+        .order_by("club__name")
+    )
+
+
+@login_required
+def event_create_pick(request):
+    """One create-event page for every club (Phase 20k): ``/events/new/``.
+
+    The club is chosen on the page, from only the clubs where the viewer's role can post events;
+    ``?club=<id>`` preselects one (the club page links here) and a lone club is preselected. A
+    viewer who can post for no club gets an explanation instead of a form. On POST the chosen club
+    is checked again, here on the server: the form's radio list is only a convenience.
+    """
+    memberships = _postable_memberships(request.user)
+    context = {"event": None, "club": None, "picking": True, "memberships": memberships}
+    if not memberships:
+        if request.method == "POST":
+            raise PermissionDenied  # nothing to post to, so a POST can only be hand-made
+        return render(request, "resources/event_form.html", context)
+    by_club = {membership.club_id: membership for membership in memberships}
+
+    club = None
+    club_error = ""
+    if request.method == "POST":
+        raw = request.POST.get("club", "")
+        if raw.isdigit() and int(raw) in by_club:
+            club = by_club[int(raw)].club
+        elif raw:
+            # A club the viewer cannot post for (someone else's, unapproved, or made up): refuse,
+            # exactly as the per-club URL does, rather than quietly picking another one.
+            raise PermissionDenied
+        else:
+            club_error = "Choose which club this event is for."
+    else:
+        raw = request.GET.get("club", "")
+        if raw.isdigit() and int(raw) in by_club:
+            club = by_club[int(raw)].club
+        elif len(memberships) == 1:
+            club = memberships[0].club
+
+    # The instance carries the club before validation so Event.clean() sees a club event (a
+    # members-only event is only valid with a club).
+    if request.method == "POST":
+        form = EventForm(request.POST, instance=Event(club=club))
+        if form.is_valid() and club is not None:
+            event = form.save(commit=False)
+            event.created_by = request.user
+            event.save()
+            messages.success(request, "Event created.")
+            return redirect("event_detail", pk=event.pk)
+    else:
+        form = EventForm(instance=Event(club=club))
+    context.update(
+        {"form": form, "selected_club_id": club.pk if club else None, "club_error": club_error}
+    )
+    return render(request, "resources/event_form.html", context)
+
+
 @login_required
 def event_edit(request, pk):
     event = get_object_or_404(Event, pk=pk)

@@ -229,7 +229,7 @@ def test_the_events_section_lists_events_with_their_registrations(client):
     content = page(client, club, people["officer"])
     events = content[content.index('id="manage-events"') :]
     events = events[: events.index("</details>")]
-    assert f'href="{reverse("event_create", args=[club.pk])}">New event</a>' in events
+    assert f'href="{reverse("event_create_pick")}?club={club.pk}">New event</a>' in events
     assert "· 2 registered" in events
     assert "· Full, 3 on the waitlist" in events
     assert f'href="{reverse("event_edit", args=[open_event.pk])}"' in events

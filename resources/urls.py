@@ -62,6 +62,7 @@ urlpatterns = [
         event_views.event_attendee_admit,
         name="event_attendee_admit",
     ),
+    path("events/new/", event_views.event_create_pick, name="event_create_pick"),
     path("clubs/<int:club_id>/events/new/", event_views.event_create, name="event_create"),
     path("saved/", student_views.saved_view, name="saved"),
     path("profile/", student_views.profile, name="profile"),

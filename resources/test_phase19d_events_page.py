@@ -76,38 +76,22 @@ def test_browse_clubs_is_at_the_top_for_everyone(client):
     assert "Post event" not in top
 
 
-def test_post_event_is_hidden_from_signed_out_visitors_and_plain_students(client):
+def test_post_event_is_hidden_from_signed_out_visitors(client):
+    assert "Post event" not in page(client)
+
+
+def test_post_event_goes_to_the_one_create_page_for_everyone_signed_in(client):
+    """Phase 20k: one button, one page (event_create_pick). Which clubs the viewer may post for
+    is decided there, so even a plain member sees the button and gets the explanation."""
     club, president = _approved_club()
     plain = get_user_model().objects.create_user(username="plain")
     add_member(actor=president, club=club, user=plain, role=club.roles.get(title="Member"))
-    assert "Post event" not in page(client)
-    client.force_login(plain)
-    assert "Post event" not in page(client)
-
-
-def test_post_event_links_to_the_one_club_the_viewer_can_post_for(client):
-    club, president = _approved_club()
-    client.force_login(president)
-    top = head(page(client))
-    assert "Post event" in top
-    assert f'href="{reverse("event_create", args=[club.pk])}"' in top
-    assert "cc-post-menu" not in top  # no picker when there is only one club
-
-
-def test_post_event_lists_each_club_when_the_viewer_can_post_for_several(client):
-    first, president = _approved_club("Chess Club")
-    second, _ = _approved_club("Film Society")
-    add_member(
-        actor=second.memberships.get(role__rank=1).user,
-        club=second,
-        user=president,
-        role=second.roles.get(title="Officer"),
-    )
-    client.force_login(president)
-    top = head(page(client))
-    assert 'class="cc-post-menu"' in top
-    for club in (first, second):
-        assert f'href="{reverse("event_create", args=[club.pk])}"' in top
+    for user in (plain, president):
+        client.force_login(user)
+        top = head(page(client))
+        assert "Post event" in top
+        assert f'href="{reverse("event_create_pick")}"' in top
+        assert "cc-post-menu" not in top
 
 
 # --- the filter rail --------------------------------------------------------------

@@ -39,17 +39,8 @@
     </div>
     <div class="cc-events-actions">
       <a class="cc-button cc-button--quiet cc-browse-wide" href="{% url 'club_list' %}">{% include "resources/_events_icon.html" with name="clubs" %}Browse clubs</a>
-      {% if postable_clubs|length == 1 %}
-        <a class="cc-button cc-post" href="{% url 'event_create' postable_clubs.0.pk %}">{% include "resources/_events_icon.html" with name="plus" %}Post event</a>
-      {% elif postable_clubs %}
-        <details class="cc-post-menu">
-          <summary class="cc-button cc-post">{% include "resources/_events_icon.html" with name="plus" %}Post event</summary>
-          <ul aria-label="Post an event for">
-            {% for club in postable_clubs %}
-              <li><a href="{% url 'event_create' club.pk %}">{{ club.name }}</a></li>
-            {% endfor %}
-          </ul>
-        </details>
+      {% if user.is_authenticated %}
+        <a class="cc-button cc-post" href="{% url 'event_create_pick' %}">{% include "resources/_events_icon.html" with name="plus" %}Post event</a>
       {% endif %}
     </div>
   </header>

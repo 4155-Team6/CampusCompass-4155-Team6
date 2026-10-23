@@ -377,4 +377,4 @@ def test_club_page_offers_post_an_event_only_to_someone_who_can_post_events(clie
 
     assert "Post an event" not in as_member
     assert "Post an event" in as_officer
-    assert reverse("event_create", args=[club.pk]) in as_officer
+    assert f'{reverse("event_create_pick")}?club={club.pk}' in as_officer
