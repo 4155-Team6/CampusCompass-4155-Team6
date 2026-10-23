@@ -64,7 +64,13 @@ from .models import (
     Tip,
     TipVote,
 )
-from .notifications import category_of, raw_types_for, update_counts, updates_for
+from .notifications import (
+    category_of,
+    raw_types_for,
+    safe_notification_link,
+    update_counts,
+    updates_for,
+)
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
 from .resource_page import build_resource_page
 from .student_forms import TipForm
@@ -473,11 +479,9 @@ def favorite_toggle(request):
 
 
 def _safe_notification_link(url):
-    """Only a same-site path is ever rendered as a link — never a
-    ``javascript:`` URI and never a scheme-relative ``//host`` (which
-    browsers resolve to a different origin, same risk as an absolute URL to
-    somewhere else)."""
-    return url if url.startswith("/") and not url.startswith("//") else ""
+    """Only a same-site path is ever rendered as a link; see
+    ``notifications.safe_notification_link`` (the one rule, shared with the live summary)."""
+    return safe_notification_link(url)
 
 
 NOTIFICATION_FILTERS = ("all", "events", "clubs", "study", "tips")

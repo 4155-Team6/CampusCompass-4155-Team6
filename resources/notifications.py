@@ -20,6 +20,13 @@ TIP_NOTIFICATION_REFUSED = (
 )
 
 
+def safe_notification_link(url):
+    """Only a same-site path is ever rendered as a link, never a ``javascript:`` URI and never a
+    scheme-relative ``//host`` (which browsers resolve to a different origin, the same risk as an
+    absolute URL to somewhere else). Anything else is the empty string."""
+    return url if url.startswith("/") and not url.startswith("//") else ""
+
+
 def notify(*, user, type, message, link_url=""):
     """Append one newest-first notification for ``user``.
 
