@@ -913,7 +913,7 @@
 
 /* Edit intro */
 .cc-page--narrow-form {
-  max-width: 34rem;
+  max-width: 40rem;
 }
 
 .cc-profile-edit {
@@ -938,21 +938,23 @@
 }
 
 .cc-avatar-options {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
   gap: 0.75rem;
 }
 
+/* Large radio cards (docs/redesign/Profile-Edit.dc.html): the whole card is the control. */
 .cc-avatar-option {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.3rem;
-  min-width: 4.5rem;
+  gap: 0.4rem;
   min-height: 2.75rem;
-  padding: 0.4rem;
+  padding: 0.75rem 0.5rem;
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
+  background: var(--surface);
   cursor: pointer;
   font-size: 0.85rem;
 }
@@ -969,14 +971,85 @@
 }
 
 .cc-avatar--sample {
-  width: 3rem;
-  height: 3rem;
-  font-size: 1.05rem;
+  width: 3.25rem;
+  height: 3.25rem;
+  font-size: 1.1rem;
 }
 
 .cc-avatar-option:has(input:checked) {
+  border-color: var(--accent);
   background: var(--accent-bg);
   outline: 2px solid var(--accent);
+}
+
+.cc-avatar-option:has(input:checked) .cc-avatar-name {
+  font-weight: 650;
+}
+
+.cc-avatar-choice > p {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+}
+
+/* The header avatar follows the picked card with no JavaScript. */
+.cc-edit-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.cc-edit-head p {
+  margin: 0;
+}
+
+.cc-edit-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.cc-avatar--live {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.cc-profile-edit:has(input[value="accent"]:checked) .cc-avatar--live {
+  border-color: var(--acc-line);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-profile-edit:has(input[value="quiet"]:checked) .cc-avatar--live {
+  border-color: var(--quiet-line);
+  background: var(--quiet-bg);
+  color: var(--quiet);
+}
+
+.cc-profile-edit:has(input[value="food"]:checked) .cc-avatar--live {
+  border-color: var(--food-line);
+  background: var(--food-bg);
+  color: var(--food-ink);
+}
+
+.cc-profile-edit:has(input[value="park"]:checked) .cc-avatar--live {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.cc-optional {
+  font-weight: 500;
+}
+
+.cc-bio-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.cc-bio-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .cc-avatar-option:has(input:focus-visible) {

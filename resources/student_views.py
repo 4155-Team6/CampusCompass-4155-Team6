@@ -222,7 +222,14 @@ def profile_edit(request):
     return render(
         request,
         "resources/profile_edit.html",
-        {"form": form, "initials": _initials(request.user), "bio_max": PROFILE_BIO_MAX},
+        {
+            "form": form,
+            "initials": _initials(request.user),
+            "bio_max": PROFILE_BIO_MAX,
+            # Read-only, for the card's header (Phase 20l).
+            "display_name": request.user.get_full_name() or request.user.username,
+            "campus_id": details.campus_id,
+        },
     )
 
 

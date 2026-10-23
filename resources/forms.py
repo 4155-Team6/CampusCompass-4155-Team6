@@ -122,10 +122,14 @@ class ProfileDetailsForm(forms.ModelForm):
     class Meta:
         model = ProfileDetails
         fields = ("bio", "avatar_color")
-        labels = {"bio": "Intro", "avatar_color": "Initials color"}
+        labels = {"bio": "Short intro", "avatar_color": "Avatar color"}
         help_texts = {"bio": f"Optional. Up to {PROFILE_BIO_MAX} characters."}
         widgets = {
-            "bio": forms.Textarea(attrs={"rows": 3, "maxlength": PROFILE_BIO_MAX}),
+            "bio": forms.Textarea(
+                # The help line and the character count under the box (profile_edit.html) are read
+                # out with it.
+                attrs={"rows": 3, "maxlength": PROFILE_BIO_MAX, "aria-describedby": "id_bio-help"}
+            ),
             "avatar_color": forms.RadioSelect,
         }
 
