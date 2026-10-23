@@ -1662,3 +1662,52 @@
 .cc-signout {
   margin-bottom: 1.5rem;
 }
+
+/* Study search suggestions (Phase 20j): the listbox under #study-q, added by study-suggest.js. */
+.cc-field-q {
+  position: relative;
+}
+
+.cc-suggest {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 0.2rem 0 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+.cc-suggest[hidden] {
+  display: none;
+}
+
+.cc-suggest li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cc-suggest li[aria-selected="true"],
+.cc-suggest li:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-suggest small {
+  flex: none;
+  color: inherit;
+  opacity: 0.75;
+  font-size: 0.72rem;
+}
