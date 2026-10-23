@@ -54,15 +54,26 @@
     </div>
   {% endif %}
 
+  <nav class="cc-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'club_list' %}">Clubs</a></li>
+      <li>{{ club.name }}</li>
+    </ol>
+  </nav>
+
   <header class="cc-club-head">
     <span class="cc-club-logo" aria-hidden="true">{{ logo_letter }}</span>
     <div class="cc-club-title">
-      <p class="cc-club-category">{{ club.get_category_display }}</p>
+      <p class="cc-club-pills">
+        <span class="cc-pill cc-pill--acc">{{ club.get_category_display }}</span>
+        <span class="cc-pill {% if is_pending %}cc-pill--warn{% else %}cc-pill--rest{% endif %}">{% if is_pending %}Waiting for approval{% else %}{{ club.get_status_display }}{% endif %}</span>
+      </p>
       <h1>{{ club.name }}</h1>
       <p class="cc-club-meta">{{ header_meta }}</p>
     </div>
     {% if not is_pending %}
       <div class="cc-club-action">
+        <a class="cc-button cc-button--quiet" href="#announcements">Announcements</a>
         {% if not user.is_authenticated %}
           <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to join</a>
         {% elif membership.status == member_status.ACTIVE %}
@@ -90,10 +101,10 @@
   </header>
 
   <nav class="cc-subtabs cc-subtabs--line cc-club-tabs" aria-label="Club sections">
-    <a href="#overview" id="overview-tab"{% if initial_tab != "manage" %} aria-current="page"{% endif %}>Overview</a>
+    <a href="#overview" id="overview-tab"{% if initial_tab != "manage" %} aria-current="page"{% endif %}>About</a>
     <a href="#events" id="events-tab">Events{% if club_events.upcoming_count %} <span class="cc-pill cc-pill--mute">{{ club_events.upcoming_count }}</span>{% endif %}</a>
-    <a href="#members" id="members-tab">Members <span class="cc-pill cc-pill--mute">{{ member_count }}</span></a>
     <a href="#announcements" id="announcements-tab"><span class="cc-subtab-long">Announcements</span><span class="cc-subtab-short">News</span>{% if new_announcement_count %} <span class="cc-count cc-count--warn">{{ new_announcement_count }}<span class="cc-visually-hidden"> new</span></span>{% endif %}</a>
+    <a href="#members" id="members-tab">Members <span class="cc-pill cc-pill--mute">{{ member_count }}</span></a>
     {% if manage.any %}
       <a href="#manage" id="manage-tab"{% if initial_tab == "manage" %} aria-current="page"{% endif %}>Manage</a>
     {% endif %}
@@ -125,7 +136,7 @@
             {% if club_officers %}
               <ul class="cc-club-facts">
                 {% for officer in club_officers %}
-                  <li><span>{{ officer.user.get_full_name|default:officer.user.username }}</span><span class="cc-muted">{{ officer.role.title }}</span></li>
+                  <li><span>{{ officer.user.get_full_name|default:officer.user.username }}</span><span class="cc-pill {% if officer.role.rank == 1 %}cc-pill--acc{% else %}cc-pill--quiet{% endif %}">{{ officer.role.title }}</span></li>
                 {% endfor %}
               </ul>
             {% else %}
@@ -149,6 +160,18 @@
               <p class="cc-muted">Only members can see who is in the club.</p>
             {% endif %}
           </div>
+
+          {% if manage.any %}
+            <div class="cc-card cc-club-box cc-club-officer">
+              <h2 class="cc-label">Officer view</h2>
+              <p class="cc-muted">The Manage tab covers members, roles, join requests, announcements and posting events for this club.</p>
+              <div class="cc-club-officer-actions">
+                {% if manage.can_post_events %}<a class="cc-button cc-button--quiet" href="{% url 'event_create_pick' %}?club={{ club.pk }}">Post event</a>{% endif %}
+                {% if pending_requests %}<a class="cc-button cc-button--quiet" href="#manage-requests">Requests ({{ pending_requests|length }})</a>{% endif %}
+                <a class="cc-button cc-button--quiet" href="#manage">Manage</a>
+              </div>
+            </div>
+          {% endif %}
         </div>
       </details>
     </aside>

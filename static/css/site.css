@@ -2675,14 +2675,15 @@ a.cc-chip {
 }
 
 /* Header strip */
+/* Phase 20k: the header follows docs/redesign/Club-Detail.dc.html: a plain header on the page
+   background (initials circle, pills, name, meta, actions), not the old green banner. */
 .cc-club-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
-  padding: 18px var(--cc-club-gutter);
-  background: var(--accent);
-  color: var(--accent-ink);
+  padding: 8px var(--cc-club-gutter) 18px;
+  color: var(--ink);
 }
 
 .cc-club-notices + .cc-club-head {
@@ -2696,10 +2697,11 @@ a.cc-chip {
   justify-content: center;
   width: 64px;
   height: 64px;
-  border-radius: 14px;
-  background: var(--uncc-gold);
-  color: var(--uncc-gold-ink);
-  font-size: 1.6rem;
+  border: 1px solid var(--acc-line);
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 1.5rem;
   font-weight: 700;
 }
 
@@ -2712,22 +2714,23 @@ a.cc-chip {
   margin: 0;
 }
 
-.cc-club-category {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.cc-club-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
 }
 
 .cc-page.cc-club .cc-club-head h1 {
   margin: 0.1rem 0;
-  color: var(--accent-ink);
+  color: var(--ink);
   font-size: 1.6rem;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .cc-club-meta {
+  color: var(--ink-2);
   font-size: 0.95rem;
 }
 
@@ -2739,22 +2742,17 @@ a.cc-chip {
 }
 
 .cc-club-head .cc-button {
-  border-color: var(--surface);
-  background: var(--surface);
-  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
-.cc-club-head .cc-button:focus-visible,
-.cc-club-head summary:focus-visible {
-  outline-color: var(--accent-ink);
-}
-
-.cc-club-head .cc-pill {
+.cc-club-action .cc-pill {
   min-height: 2rem;
   padding: 0 0.85rem;
-  border: 1px solid var(--accent-ink);
-  background: transparent;
-  color: var(--accent-ink);
+  border-color: var(--acc-line);
+  background: var(--accent-bg);
+  color: var(--accent);
   font-size: 0.85rem;
 }
 
@@ -2768,7 +2766,7 @@ a.cc-chip {
   justify-content: center;
   width: 2.75rem;
   height: 2.75rem;
-  border: 1px solid var(--accent-ink);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   font-weight: 700;
   list-style: none;
@@ -3858,4 +3856,26 @@ a.cc-chip {
     animation: none;
     transition: none;
   }
+}
+
+/* Club details (Phase 20k, docs/redesign/Club-Detail.dc.html): the breadcrumb takes the page's gutter,
+   and the Officer view card is dashed with its quick actions in a row. */
+.cc-page.cc-club > .cc-crumbs {
+  padding: 12px var(--cc-club-gutter) 0;
+}
+
+.cc-club-officer {
+  border-style: dashed;
+}
+
+.cc-club-officer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cc-club-officer-actions .cc-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
