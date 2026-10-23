@@ -7,9 +7,14 @@ members last), then by club name, so neither page asks the database anything per
 here and not in two templates.
 """
 
+from functools import reduce
+from operator import or_
+
 from django.db.models import Case, Count, F, IntegerField, Q, Value, When
 from django.db.models.functions import Lower
+from django.utils import timezone
 
+from .club_pages import club_cards
 from .models import Club, ClubMembership
 
 # A role with any of these can manage something about the club: that is what "Officer" means here.
@@ -25,6 +30,37 @@ OFFICER_FLAGS = (
 PROFILE_CLUBS_SHOWN = 4
 # How many cards a page of My clubs holds (the same as Browse clubs).
 MY_CLUBS_PER_PAGE = 12
+
+# ?filter= on My clubs (Phase 20l): "I lead" (an active member whose role can manage something),
+# "Member" (any other active member) and "Pending" (a join request). Anything else means all.
+FILTERS = ("lead", "member", "pending")
+_OFFICER = reduce(or_, (Q(**{f"role__{flag}": True}) for flag in OFFICER_FLAGS))
+_ACTIVE = Q(status=ClubMembership.Status.ACTIVE)
+_FILTER_Q = {
+    "lead": _ACTIVE & _OFFICER,
+    "member": _ACTIVE & ~_OFFICER,  # a member with no role at all counts too
+    "pending": Q(status=ClubMembership.Status.REQUESTED),
+}
+
+
+def clean_filter(value) -> str:
+    """``value`` if it is one of ``FILTERS``, else "" (all). Never raises on junk."""
+    return value if value in FILTERS else ""
+
+
+def apply_filter(memberships, name):
+    """``memberships`` narrowed to ``name`` (a value from ``clean_filter``; "" leaves it alone)."""
+    return memberships.filter(_FILTER_Q[name]) if name else memberships
+
+
+def filter_counts(user) -> dict:
+    """``{"all", "lead", "member", "pending"}``: how many of ``user``'s memberships of approved
+    clubs each chip would show, in one query. "all" is every row the page can list, so a removed
+    membership counts there and under no other chip."""
+    return ClubMembership.objects.filter(user=user, club__status=Club.Status.APPROVED).aggregate(
+        all=Count("pk"),
+        **{name: Count("pk", filter=q) for name, q in _FILTER_Q.items()},
+    )
 
 
 def membership_queryset(user):
@@ -90,3 +126,13 @@ def decorate(memberships):
         membership.pill = status_pill(membership)
         membership.club.active_member_count = membership.active_member_count
     return memberships
+
+
+def my_club_cards(user, memberships, now=None):
+    """The My clubs cards for ``memberships`` (already ``decorate`` d): the Clubs home card data
+    (initials, tone, next public event; ``club_pages.club_cards``) with the ``membership`` beside
+    each, so the card can show its role line and pill. Two more queries however many cards."""
+    cards = club_cards(user, [membership.club for membership in memberships], now or timezone.now())
+    for card, membership in zip(cards, memberships, strict=True):
+        card["membership"] = membership
+    return cards

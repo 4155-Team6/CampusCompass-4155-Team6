@@ -28,6 +28,8 @@ form, a type filter, and Confirm/Resolved votes through Group A's
 ``cast_vote``. Display shaping lives in ``resources/tip_display.py``.
 """
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -179,20 +181,45 @@ def my_clubs_page(request):
     """ "My clubs": every club the signed-in student belongs to or has asked to join, as the same
     cards Browse clubs uses, each with its role line and status pill, 12 to a page (Phase 19i).
     Read-only; one query for the page, one for the count, however many memberships there are."""
-    page = Paginator(my_clubs.membership_queryset(request.user), my_clubs.MY_CLUBS_PER_PAGE)
+    selected = my_clubs.clean_filter(request.GET.get("filter"))
+    counts = my_clubs.filter_counts(request.user)
+    page = Paginator(
+        my_clubs.apply_filter(my_clubs.membership_queryset(request.user), selected),
+        my_clubs.MY_CLUBS_PER_PAGE,
+    )
     page_obj = page.get_page(request.GET.get("page"))
     memberships = my_clubs.decorate(page_obj.object_list)
+
+    def url(page_number=None, *, filter_name=selected):
+        params = {"filter": filter_name, "page": page_number}
+        query = urlencode({key: value for key, value in params.items() if value})
+        return f"?{query}" if query else reverse("my_clubs")
+
+    chips = [
+        {
+            "label": label,
+            "count": counts[key],
+            "url": url(filter_name=name),
+            "current": name == selected,
+        }
+        for key, name, label in (
+            ("all", "", "All"),
+            ("lead", "lead", "I lead"),
+            ("member", "member", "Member"),
+            ("pending", "pending", "Pending"),
+        )
+    ]
     return render(
         request,
         "resources/my_clubs.html",
         {
-            "memberships": memberships,
+            "cards": my_clubs.my_club_cards(request.user, memberships),
             "page_obj": page_obj,
-            "total": page.count,
-            "prev_url": (
-                f"?page={page_obj.previous_page_number()}" if page_obj.has_previous() else ""
-            ),
-            "next_url": f"?page={page_obj.next_page_number()}" if page_obj.has_next() else "",
+            "total": counts["all"],
+            "chips": chips,
+            "filter": selected,
+            "prev_url": url(page_obj.previous_page_number()) if page_obj.has_previous() else "",
+            "next_url": url(page_obj.next_page_number()) if page_obj.has_next() else "",
         },
     )
 

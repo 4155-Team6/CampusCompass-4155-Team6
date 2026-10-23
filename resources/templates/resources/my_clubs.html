@@ -2,14 +2,19 @@
 {% load static %}
 
 {% comment %}
-  My clubs (Phase 19i; resources.student_views.my_clubs_page): every club the student belongs to
-  or has asked to join, as the Browse clubs card (_club_card.html) plus a role line and status
-  pill, 12 to a page. Read-only.
+  My clubs (Phase 19i; redesigned in Phase 20l to docs/redesign/My-Clubs.dc.html;
+  resources.student_views.my_clubs_page): every club the student belongs to or has asked to join, as
+  the Clubs home card style (_my_club_tile.html) with a role line, a status pill and the club's next
+  public event, 12 to a page. Filter chips are plain ?filter= links (All, I lead, Member, Pending; an
+  unknown value means All) and paging keeps the filter. Read-only; no JavaScript.
 {% endcomment %}
 
 {% block title %}My clubs — Campus Compass{% endblock %}
 
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/account-pages.css' %}">{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/account-pages.css' %}">
+  <link rel="stylesheet" href="{% static 'css/clubs-home.css' %}">
+{% endblock %}
 
 {% block body_class %}cc-content{% endblock %}
 
@@ -24,11 +29,17 @@
     <div class="cc-head-actions"><a class="cc-btn" href="{% url 'club_list' %}">Browse clubs</a></div>
   </div>
 
-  {% if memberships %}
-    <ul class="cc-club-grid">
-      {% for membership in memberships %}
-        {% include "resources/_club_card.html" with club=membership.club %}
+  {% if total %}
+    <nav class="cc-chips cc-myclubs-chips" aria-label="Filter my clubs">
+      {% for chip in chips %}
+        <a class="cc-chip" href="{{ chip.url }}"{% if chip.current %} aria-current="true"{% endif %}>{{ chip.label }} <span class="cc-myclubs-count">{{ chip.count }}</span></a>
       {% endfor %}
+    </nav>
+  {% endif %}
+
+  {% if cards %}
+    <ul class="cc-ctiles">
+      {% for card in cards %}{% include "resources/_my_club_tile.html" %}{% endfor %}
     </ul>
     {% if page_obj.has_other_pages %}
       <nav class="cc-pager" aria-label="Pages of your clubs">
@@ -37,6 +48,12 @@
         {% if next_url %}<a class="cc-button cc-button--quiet" href="{{ next_url }}" rel="next">Next</a>{% endif %}
       </nav>
     {% endif %}
+  {% elif total %}
+    <div class="cc-empty-card">
+      <p><strong>None of your clubs are in this group.</strong></p>
+      <p class="cc-muted">Pick another group above to see the rest.</p>
+      <a class="cc-btn cc-btn--primary" href="{% url 'my_clubs' %}">Show all {{ total }}</a>
+    </div>
   {% else %}
     <div class="cc-empty-card">
       <p><strong>You're not in any clubs yet.</strong></p>
