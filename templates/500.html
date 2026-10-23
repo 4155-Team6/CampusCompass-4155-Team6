@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!-- The server-error page (Phase 20l, docs/redesign/Error-Pages.dc.html). Django renders it with no request, no context processors and no database, so it is plain HTML: no template tags, no stylesheet, hard-coded links. It follows the system light or dark setting. Keep it that way: anything that can fail here turns a 500 into a blank page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Something went wrong — Campus Compass</title>
+  <style>
+    :root { --bg:#f7f7f4; --surface:#ffffff; --line:#deded7; --ink:#1b1c1a; --ink-2:#55564f; --accent:#005035; --accent-ink:#ffffff; --accent-bg:#e2ede8; --acc-line:#b7d2c5; color-scheme: light; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#131513; --surface:#1c1f1d; --line:#333833; --ink:#e9eae5; --ink-2:#a9aba3; --accent:#5fbf8d; --accent-ink:#0e1610; --accent-bg:#1e3329; --acc-line:#2e5640; color-scheme: dark; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+    .bar { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem 1.25rem; padding:.5rem 1.5rem; background:var(--surface); border-bottom:1px solid var(--line); }
+    .brand { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:700; text-decoration:none; }
+    .bar nav { display:flex; flex-wrap:wrap; gap:0 .25rem; }
+    .bar nav a { display:inline-flex; align-items:center; min-height:44px; padding:0 .6rem; color:var(--ink-2); font-weight:600; text-decoration:none; }
+    main { display:flex; justify-content:center; padding:2rem 1rem 3rem; }
+    .card { width:100%; max-width:30rem; padding:2rem 1.5rem; border:1px solid var(--line); border-radius:14px; background:var(--surface); text-align:center; }
+    .icon { display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border:1px solid var(--acc-line); border-radius:18px; background:var(--accent-bg); color:var(--accent); }
+    .code { margin:.75rem 0 0; color:var(--ink-2); font-size:.8rem; font-weight:700; letter-spacing:.06em; }
+    h1 { margin:.25rem 0 .5rem; font-size:1.5rem; line-height:1.25; }
+    p { margin:.25rem 0; color:var(--ink-2); }
+    .actions { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; margin-top:1.25rem; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 1.1rem; border:1px solid var(--accent); border-radius:999px; background:var(--accent); color:var(--accent-ink); font-weight:600; text-decoration:none; }
+    .btn.quiet { background:transparent; color:var(--accent); }
+    a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    @media (max-width: 480px) { .bar { padding:.25rem 1rem; } .card { padding:1.5rem 1rem; } }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="/">Campus Compass</a>
+    <nav aria-label="Main">
+      <a href="/map/">Resources</a><a href="/clubs/">Clubs</a><a href="/events/">Events</a><a href="/study/">Study groups</a><a href="/saved/">Saved</a><a href="/profile/">Profile</a>
+    </nav>
+  </header>
+  <main>
+    <section class="card">
+      <span class="icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+      <p class="code">500</p>
+      <h1>Something went wrong on our side</h1>
+      <p>Try again in a moment. If it keeps happening, tell us what you were doing.</p>
+      <div class="actions"><a class="btn" href="">Reload</a><a class="btn quiet" href="/reports/new/">Report a problem</a></div>
+    </section>
+  </main>
+</body>
+</html>

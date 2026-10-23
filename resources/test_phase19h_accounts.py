@@ -328,7 +328,7 @@ def test_ten_failed_logins_lock_the_address_even_for_the_right_password():
     for _ in range(10):
         assert failing_login(http).status_code == 200
     blocked = http.post(reverse("login"), {"username": "real_user", "password": GOOD_PASSWORD})
-    assert blocked.status_code == 429 and "Slow down" in blocked.content.decode()
+    assert blocked.status_code == 429 and "Too many attempts" in blocked.content.decode()
 
 
 def test_signups_are_limited_to_five_an_hour_per_address():

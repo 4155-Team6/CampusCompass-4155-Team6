@@ -1,0 +1,22 @@
+{% comment %}
+  The card on the 404, 403 and 429 pages (Phase 20l, docs/redesign/Error-Pages.dc.html). Pass ``code``,
+  ``heading``, ``text`` (plain words, no technical terms), ``icon`` ("search", "lock" or "clock"),
+  ``primary_url``/``primary_label`` and, optionally, ``secondary_url``/``secondary_label``. Every action is
+  a real link.
+{% endcomment %}
+<div class="cc-card cc-err-card"{% if alert %} role="alert"{% endif %}>
+  <span class="cc-err-icon" aria-hidden="true">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+      {% if icon == "lock" %}<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+      {% elif icon == "clock" %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+      {% else %}<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>{% endif %}
+    </svg>
+  </span>
+  <p class="cc-err-code">{{ code }}</p>
+  <h1>{{ heading }}</h1>
+  <p class="cc-muted">{{ text }}</p>
+  <div class="cc-err-actions">
+    <a class="cc-button" href="{{ primary_url }}">{{ primary_label }}</a>
+    {% if secondary_url %}<a class="cc-button cc-button--quiet" href="{{ secondary_url }}">{{ secondary_label }}</a>{% endif %}
+  </div>
+</div>

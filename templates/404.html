@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+  Page not found (Phase 20l, docs/redesign/Error-Pages.dc.html). Django picks this up for any 404 when
+  DEBUG is off (with DEBUG on you still get its technical page) and answers with status 404.
+{% endcomment %}
+
+{% block title %}We couldn't find that page — Campus Compass{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/error-pages.css' %}">{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-err">
+  {% url 'map' as resources_url %}{% url 'events' as events_url %}
+  {% include "_error_card.html" with code="404" icon="search" heading="We couldn't find that page" text="It may have moved, or the link is out of date." primary_url=resources_url primary_label="Back to Resources" secondary_url=events_url secondary_label="Search events" %}
+</section>
+{% endblock %}

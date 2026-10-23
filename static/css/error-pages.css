@@ -1,0 +1,66 @@
+/* 404, 403 and 429 (Phase 20l, docs/redesign/Error-Pages.dc.html): one centered card under the usual top
+   bar. Tokens only; both actions are 44px targets. The 500 and timed-out pages carry their own inline
+   copy of this look because they must not depend on a stylesheet. */
+.cc-page.cc-err {
+  display: flex;
+  justify-content: center;
+  max-width: 40rem;
+}
+
+.cc-err-card {
+  width: 100%;
+  max-width: 30rem;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+.cc-err-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--acc-line);
+  border-radius: 18px;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.cc-err-code {
+  margin: 0.75rem 0 0;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.cc-err-card h1 {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.cc-err-card .cc-muted {
+  margin: 0.25rem 0;
+}
+
+.cc-err-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.cc-err-actions .cc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+@media (max-width: 480px) {
+  .cc-err-card {
+    padding: 1.5rem 1rem;
+  }
+}
