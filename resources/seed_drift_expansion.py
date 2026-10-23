@@ -10,7 +10,8 @@ has anything to show, events (including their resource link), registrations, the
 Theater screenings, and the door-access windows and calendar periods.
 
 What they leave out on purpose, because the seed itself leaves it to people: tips, reports,
-notifications, contacts (filled only when blank) and an event's ``status``. Dates are checked
+notifications, contacts (filled only when blank) and an event's ``status``. Registrations for an
+event that has already ended are not expected either (the seed cannot create them). Dates are checked
 against today: the seed re-anchors events and screenings to the day it runs, so a seed that is a
 day old reads as drift, which is exactly what a demo needs to know.
 """
@@ -309,6 +310,11 @@ class ExpansionDriftChecks:
                 event = Event.objects.filter(club__isnull=True, title=row["title"]).first()
             if event is None:
                 continue  # a missing event is reported by the event checks
+            if event.end_time <= timezone.now():
+                # An event that has already ended cannot be registered for, so the seed skips
+                # its registrations (register_for_event refuses): none are expected, and a
+                # fresh seed late in the day must not read as drift for an event from this morning.
+                continue
             exists = EventRegistration.objects.filter(
                 event=event, user__username=row["user"]
             ).exists()
