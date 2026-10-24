@@ -20,21 +20,21 @@ Group D's ``user_has_club_permission``.
 """
 
 import re
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Min, Q
+from django.db.models import CharField, Count, F, Min, OuterRef, Q, Subquery, Value
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import dateformat, timezone
 from django.views.decorators.http import require_safe
 
-from .club_discovery import featured_clubs
 from .clubs import user_has_club_permission
 from .events import visible_events_for
-from .models import Club, ClubMembership, Event
+from .models import Club, ClubMembership, Event, EventRegistration
 
 CLUBS_PER_PAGE = 12
 
@@ -101,7 +101,6 @@ def _event_place(event):
 
 
 TONES = ("acc", "quiet", "rest", "food", "mute")
-FEATURED_SHOWN = 4  # the board's Featured row is four cards wide
 
 
 def club_initials(name):
@@ -151,18 +150,91 @@ def club_cards(user, clubs, now, *, events=None):
     ]
 
 
-def _featured_cards(user, now):
-    """The Featured row: ``club_discovery.featured_clubs`` (clubs hosting an event in the next 7
-    days, soonest first), the first ``FEATURED_SHOWN`` of them as cards. Three queries."""
-    featured = featured_clubs(now)[:FEATURED_SHOWN]
-    counted = {
-        club.pk: club
-        for club in Club.objects.filter(pk__in=[item.club.pk for item in featured]).annotate(
-            active_member_count=_ACTIVE_MEMBERS
+FEATURED_WINDOW_DAYS = 7
+FEATURED_MAX = 12  # events shown from the next 7 days
+FEATURED_MIN = 8  # below this many, the carousel fills from the following 7 days
+
+
+def featured_events(user, now):
+    """The Clubs home carousel: club events a visitor could register for, soonest first.
+
+    Up to ``FEATURED_MAX`` events starting in the next 7 days; when fewer than ``FEATURED_MIN``
+    qualify, the following 7 days fill it up to ``FEATURED_MIN`` so it never looks empty. Returns
+    ``{"cards", "week_total", "filled"}``: ``week_total`` is how many events start in the next 7
+    days (the "N events in the next 7 days" line), ``filled`` how many cards come from the week
+    after. Only public events of approved clubs count (``visible_events_for(None)``), the same
+    ones the club cards show.
+
+    Always two queries, whatever the number of events or clubs and whether or not anyone is signed
+    in: the week's count, and one query for the events with their club, place, how many are going
+    and the viewer's own registration (a subquery, not a lookup that is skipped when the list is
+    empty), so the page's query count never depends on the clock or the data.
+    """
+    week_end = now + timedelta(days=FEATURED_WINDOW_DAYS)
+    fill_end = now + timedelta(days=2 * FEATURED_WINDOW_DAYS)
+    upcoming = visible_events_for(None).filter(
+        club__isnull=False, status=Event.Status.ACTIVE, start_time__gte=now
+    )
+    week_total = upcoming.filter(start_time__lte=week_end).count()
+    own = EventRegistration.objects.none()
+    if user.is_authenticated:
+        own = EventRegistration.objects.filter(
+            event=OuterRef("pk"),
+            user=user,
+            status__in=[EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED],
+        ).values("status")[:1]
+    rows = list(
+        upcoming.filter(start_time__lte=fill_end)
+        .select_related("club", "resource", "building")
+        .annotate(
+            going=Count(
+                "registrations",
+                filter=Q(registrations__status=EventRegistration.Status.REGISTERED),
+            ),
+            waiting=Count(
+                "registrations",
+                filter=Q(registrations__status=EventRegistration.Status.WAITLISTED),
+            ),
+            own_status=Subquery(own) if user.is_authenticated else Value(None, CharField()),
         )
+        .order_by("start_time", "id")[: FEATURED_MAX + FEATURED_MIN]
+    )
+    this_week = [event for event in rows if event.start_time <= week_end][:FEATURED_MAX]
+    later = [event for event in rows if event.start_time > week_end]
+    fill = later[: max(FEATURED_MIN - len(this_week), 0)]
+    return {
+        "cards": [_featured_card(event) for event in this_week + fill],
+        "week_total": week_total,
+        "filled": len(fill),
     }
-    clubs = [counted[item.club.pk] for item in featured]
-    return club_cards(user, clubs, now, events={item.club.pk: item.event for item in featured})
+
+
+def _featured_card(event):
+    """One carousel card: the date tile, time and place, the club and what the viewer can do."""
+    local = timezone.localtime(event.start_time)
+    club = event.club
+    if event.own_status == EventRegistration.Status.REGISTERED:
+        action = "registered"
+    elif event.own_status == EventRegistration.Status.WAITLISTED:
+        action = "waitlisted"
+    elif event.capacity is not None and event.going >= event.capacity:
+        action = "waitlist" if event.waiting < event.waitlist_cap else "full"
+    else:
+        action = "register"
+    place = _event_place(event)
+    return {
+        "event": event,
+        "club": club,
+        "initials": club_initials(club.name),
+        "tone": TONES[club.pk % len(TONES)],
+        "weekday": dateformat.format(local, "D").upper(),
+        "day": local.day,
+        "line": " · ".join(
+            part for part in (dateformat.time_format(local, "g:i A"), place) if part
+        ),
+        "going": event.going,
+        "action": action,
+    }
 
 
 def _clubs_url(**params):
@@ -241,7 +313,7 @@ def club_list(request):
         ),
     }
     if context["is_home"]:
-        context["featured"] = _featured_cards(request.user, now)
+        context["featured"] = featured_events(request.user, now)
     return render(request, "resources/club_list.html", context)
 
 

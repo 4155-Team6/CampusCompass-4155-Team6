@@ -5,14 +5,17 @@
   Clubs home (Phase 5A, Group B; Phase 18 task 7; redesigned in Phase 20k to docs/redesign/Clubs-Home.dc.html,
   resources.club_pages.club_list). Only approved clubs ever appear (Club.objects.visible()); no sign-in is
   needed. A search box and the interest chips share a row. With no search and no interest chosen (is_home)
-  the Featured row (clubs with an event in the next 7 days) sits above All clubs, which is sorted by next
-  event. Each card (_club_tile.html) has Join / Joined / Requested and the club's next public event. No
+  the Featured carousel (events starting in the next 7 days, filled from the week after when there are
+  fewer than 8) sits above All clubs, which is sorted by next event. Each card (_club_tile.html) has Join / Joined / Requested and the club's next public event. No
   JavaScript: search is a GET form, the chips and pager are links, Join is a POST. Colours are tokens only.
 {% endcomment %}
 
 {% block title %}Clubs — Campus Compass{% endblock %}
 
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/clubs-home.css' %}">{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/clubs-home.css' %}">
+  <script src="{% static 'resources/clubs-carousel.js' %}" defer></script>
+{% endblock %}
 
 {% block body_class %}cc-content{% endblock %}
 
@@ -45,14 +48,25 @@
   </div>
 
   {% if is_home %}
-    <section class="cc-featured-row" aria-labelledby="featured-heading">
-      <h2 id="featured-heading" class="cc-clubs-label">Featured this week</h2>
-      {% if featured %}
-        <ul class="cc-ctiles cc-ctiles--featured">
-          {% for card in featured %}{% include "resources/_club_tile.html" %}{% endfor %}
+    <section class="cc-fcar" data-carousel aria-roledescription="carousel" aria-labelledby="featured-heading">
+      <div class="cc-fcar-head">
+        <h2 id="featured-heading" class="cc-clubs-label">Featured this week</h2>
+        <span class="cc-muted cc-fcar-count">{{ featured.week_total }} event{{ featured.week_total|pluralize }} in the next 7 days</span>
+        {% if featured.cards %}
+          <div class="cc-fcar-arrows" data-carousel-controls hidden>
+            <button type="button" class="cc-round-button" data-carousel-prev aria-label="Previous events"><svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 6-6 6 6 6"/></svg></button>
+            <button type="button" class="cc-round-button" data-carousel-next aria-label="Next events"><svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></button>
+          </div>
+        {% endif %}
+      </div>
+      {% if featured.cards %}
+        {% if not featured.week_total %}<p class="cc-muted cc-fcar-note">Nothing starts in the next 7 days. Here is what comes the week after.</p>{% elif featured.filled %}<p class="cc-muted cc-fcar-note">The last {{ featured.filled }} start the week after.</p>{% endif %}
+        <ul class="cc-fcar-track" data-carousel-track tabindex="0" aria-label="Featured events, scroll sideways">
+          {% for card in featured.cards %}{% include "resources/_featured_event.html" %}{% endfor %}
         </ul>
+        <div class="cc-fcar-dots" data-carousel-dots hidden></div>
       {% else %}
-        <p class="cc-empty">No clubs have an event in the next 7 days. Browse all clubs below.</p>
+        <p class="cc-empty">No club events are coming up yet. Browse all clubs below.</p>
       {% endif %}
     </section>
 
