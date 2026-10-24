@@ -187,7 +187,6 @@ def user_can_edit_club_info(user, club: Club) -> bool:
 
 NOT_ACCEPTING_MEMBERS = "This club is not accepting members yet."
 ALREADY_A_MEMBER = "That student is already a member of this club."
-ALREADY_REQUESTED = "You already have a pending request to join this club."
 CANNOT_APPROVE_MEMBERS = "You cannot approve join requests for this club."
 CANNOT_MANAGE_MEMBERS = "You cannot manage members for this club."
 CANNOT_REMOVE_PRESIDENT = "The president cannot be removed this way. Transfer ownership first."

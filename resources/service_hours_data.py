@@ -299,6 +299,9 @@ FACILITY_HOURS = {
     },
     # Atkins "community access" (anyone). Source: Google AI overview citing the library
     # (not the library's own page; re-check). Term time; breaks differ.
+    # After these hours a valid UNC Charlotte ID is needed ("typically starting at 10pm"): Mon-Thu to
+    # 2 AM and Sun to midnight. The app does not show that late ID-only window; the data was removed
+    # from here unused (it used to be FACILITY_ID_HOURS) and is in git history if it is wanted.
     "Atkins": {
         0: [("07:00", "22:00")],
         1: [("07:00", "22:00")],
@@ -350,20 +353,6 @@ FACILITY_HOURS = {
         4: [],
         5: [],
         6: [],
-    },
-}
-
-# Atkins: ID-ONLY hours that follow the community hours (a valid UNC Charlotte ID is
-# required for late-night and overnight access, "typically starting at 10pm").
-FACILITY_ID_HOURS = {
-    "Atkins": {
-        0: [("22:00", "02:00")],
-        1: [("22:00", "02:00")],
-        2: [("22:00", "02:00")],
-        3: [("22:00", "02:00")],
-        4: [],
-        5: [],
-        6: [("22:00", "00:00")],
     },
 }
 
