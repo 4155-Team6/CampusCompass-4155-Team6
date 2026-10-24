@@ -11,7 +11,8 @@
 | Active memberships | about 10 | 558, with every role filled, plus 36 pending join requests for the Manage tab |
 | Events | 10 | 91: club events, campus events hosted by the Student Activities Board, 7 study sessions (one always in progress), 16 past events, one cancelled |
 | Registrations | 3 | 511, including two on waitlists |
-| Tips | 12 | 132, including every Phase 10 tip type and 357 confirm votes |
+| Tips | 12 | 132, including every Phase 10 tip type and 357 confirm votes; the availability ones are re-based on every seed and by `roll_demo_dates` so they stay live (see `docs/setup.md`) |
+| Favourites | 0 | 23 saved places for `test-0001` to `test-0008` (buildings, resources and parking) |
 | Reports | 0 | 18 (2 more are in the data and load once `Report` can target a tip), covering open, in progress, resolved and dismissed, two older than 14 days |
 | Resources | 71 | 80: eight Atkins study areas and the Student Union Theater |
 | Notifications | 7 | 60, with a small unread badge for test-0001 to test-0003 |
