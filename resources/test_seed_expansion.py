@@ -53,11 +53,15 @@ def snapshot():
 def row_dump():
     """Every column of the tables a re-run could drift, so a changed value is caught and
     not only a changed row count. Event times are left out: some are anchored to the
-    current hour and legitimately move when a run crosses an hour boundary."""
+    current hour and legitimately move when a run crosses an hour boundary. The same goes for a tip's
+    ``created_at`` and ``expires_at``: each seed puts the seed's availability tips back to new."""
     return {
         "users": list(User.objects.order_by("pk").values()),
         "clubs": list(Club.objects.order_by("pk").values()),
-        "tips": list(Tip.objects.order_by("pk").values()),
+        "tips": [
+            {k: v for k, v in row.items() if k not in ("created_at", "expires_at")}
+            for row in Tip.objects.order_by("pk").values()
+        ],
         "reports": list(Report.objects.order_by("pk").values()),
         # The three demo-unread accounts are reset by design on every run (see
         # seed_demo._seed_notification_state and the expansion's _notifications).
