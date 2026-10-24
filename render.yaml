@@ -45,19 +45,19 @@ services:
       - key: PYTHON_VERSION
         value: "3.12.13"
 
-  # Phase 8 Task 1-2 (Group A): steps every tracked ParkingFacility's
-  # simulated occupancy on a schedule, so numbers visibly move in
-  # production (resources/parking.py). Render has no free tier for Cron
-  # Jobs -- web services and the database do, cron jobs don't -- so this is
-  # the cheapest paid tier that runs one; see docs/setup.md before
-  # deploying this blueprint if that's a problem.
+  # The one scheduled job (resources/management/commands/run_scheduled_jobs.py). Every 10 minutes
+  # it steps the simulated parking numbers (resources/parking.py), sends study session reminders
+  # and marks ended registrations completed, each wrapped so a failure does not stop the others;
+  # the run fails if any of them did. Render has no free tier for Cron Jobs -- web services and
+  # the database do, cron jobs don't -- so this is the cheapest paid tier that runs one; see
+  # docs/setup.md before deploying this blueprint if that's a problem.
   - type: cron
-    name: campus-compass-step-parking-occupancy
+    name: campus-compass-scheduled-jobs
     runtime: python
     plan: starter
     buildCommand: "./build.sh"
     schedule: "*/10 * * * *"
-    startCommand: "python manage.py step_parking_occupancy"
+    startCommand: "python manage.py run_scheduled_jobs"
     envVars:
       - key: DATABASE_URL
         fromDatabase:
