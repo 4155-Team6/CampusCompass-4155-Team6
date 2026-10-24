@@ -8,4 +8,4 @@ psycopg2-binary==2.9.12     # PostgreSQL driver
 gunicorn==23.0.0            # WSGI server used to run the app on Render
 whitenoise==6.11.0          # serve collected static files from the app process
 python-dotenv==1.2.2        # load .env into the environment for local development
-Pillow==12.3.0              # required by Django's ImageField (Resource.photo)
+Pillow==13.0.0              # required by Django's ImageField (Resource.photo)

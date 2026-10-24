@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Python 3.12 or newer.** Django 5.2 and Pillow 12 do not run on 3.11 or below.
+- **Python 3.12 or newer.** Django 5.2 and Pillow 13 do not run on 3.11 or below.
   Check with `python3.12 --version`. On macOS, `brew install python@3.12` if you
   do not have it. CI and Render pin **3.12**; a newer local interpreter (e.g.
   3.14) may run, but it is not what the pipeline tests.
