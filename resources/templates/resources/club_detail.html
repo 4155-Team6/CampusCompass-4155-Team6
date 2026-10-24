@@ -37,6 +37,7 @@
 {% block title %}{{ club.name }} — Campus Compass{% endblock %}
 
 {% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/club-announcements.css' %}">
   <script src="{% static 'resources/club_page.js' %}" defer></script>
 {% endblock %}
 
@@ -258,23 +259,51 @@
       <section class="cc-club-panel" id="announcements" aria-labelledby="announcements-tab">
         <h2 class="cc-visually-hidden">Announcements</h2>
         <div class="cc-card cc-club-box">
-          <h3>Announcements</h3>
-          {% if announcements %}
-            <ul class="cc-club-news">
-              {% for announcement in announcements %}
-                <li>
-                  <p class="cc-club-news-head">
-                    <strong>{{ announcement.title }}</strong>
-                    {% if announcement.pinned %}<span class="cc-pill cc-pill--warn">Pinned</span>{% endif %}
-                    {% if announcement.audience == "members" %}<span class="cc-pill cc-pill--mute">Members only</span>{% endif %}
-                    <span class="cc-muted">{{ announcement.created_at|date:"M j" }}</span>
-                  </p>
-                  {% if announcement.body %}<p>{{ announcement.body|linebreaksbr }}</p>{% endif %}
-                </li>
-              {% endfor %}
-            </ul>
+          <div class="cc-club-box-head">
+            <h3>Announcements</h3>
+            <span class="cc-muted">Members and officers only</span>
+          </div>
+          {% if can_read_announcements %}
+            <form method="get" action="{{ request.path }}#announcements" class="cc-club-news-search" role="search">
+              <label class="cc-visually-hidden" for="club-aq">Search announcements</label>
+              <input id="club-aq" type="search" name="aq" value="{{ announcement_query }}" placeholder="Search announcements" autocomplete="off">
+              <button type="submit" class="cc-button cc-button--quiet">Search</button>
+            </form>
+            {% if announcement_page.object_list %}
+              <ul class="cc-club-news">
+                {% for announcement in announcement_page.object_list %}
+                  <li id="news-{{ announcement.pk }}">
+                    <p class="cc-club-news-head">
+                      {% if announcement.pinned %}<span class="cc-pill cc-pill--warn">Pinned</span>{% endif %}
+                      <span class="cc-muted">{{ announcement.author|short_name }} · {{ announcement.created_at|date:"M j" }}{% if announcement.edited_at %} · edited{% endif %}</span>
+                      {% if announcement.author_id != user.pk %}
+                        {% if announcement.pk in reported_announcement_ids %}
+                          <span class="cc-news-flag cc-news-flag--sent" title="You reported this announcement"><svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4h11l-2 4 2 4H5"/></svg><span class="cc-visually-hidden">You reported this announcement</span></span>
+                        {% else %}
+                          <a class="cc-news-flag" href="{% url 'club_announcement_report' club.pk announcement.pk %}"><svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4h11l-2 4 2 4H5"/></svg><span class="cc-visually-hidden">Report "{{ announcement.title }}"</span></a>
+                        {% endif %}
+                      {% endif %}
+                    </p>
+                    <p><strong>{{ announcement.title }}</strong></p>
+                    {% if announcement.body %}<p>{{ announcement.body|linebreaksbr }}</p>{% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+              {% if announcement_page.paginator.num_pages > 1 %}
+                <nav class="cc-pager" aria-label="Pages of announcements">
+                  {% if announcement_page.has_previous %}<a class="cc-button cc-button--quiet" rel="prev" href="?{% if announcement_query %}aq={{ announcement_query|urlencode }}&amp;{% endif %}ap={{ announcement_page.previous_page_number }}#announcements">Previous</a>{% endif %}
+                  <span class="cc-muted">Page {{ announcement_page.number }} of {{ announcement_page.paginator.num_pages }}</span>
+                  {% if announcement_page.has_next %}<a class="cc-button cc-button--quiet" rel="next" href="?{% if announcement_query %}aq={{ announcement_query|urlencode }}&amp;{% endif %}ap={{ announcement_page.next_page_number }}#announcements">Next</a>{% endif %}
+                </nav>
+              {% endif %}
+            {% elif announcement_query %}
+              <p class="cc-empty"><strong>No matches.</strong> <a href="{{ request.path }}#announcements">Show all announcements</a></p>
+            {% else %}
+              <p class="cc-muted">No announcements yet.</p>
+            {% endif %}
           {% else %}
-            <p class="cc-muted">No announcements yet.</p>
+            <p class="cc-empty">Join the club to read announcements.</p>
+            <p class="cc-muted">Everything else on this page, including events open to everyone, stays visible.</p>
           {% endif %}
         </div>
       </section>
@@ -423,31 +452,13 @@
             </details>
           {% endif %}
 
-          {% if manage.can_post_announcements and announcement_form %}
+          {% if manage.can_post_announcements %}
             <details class="cc-card cc-manage-section" id="manage-announcements" open>
               <summary><h3>Announcements</h3></summary>
-              <form method="post" action="{% url 'club_post_announcement' club.pk %}" class="cc-form cc-manage-form">
-                {% csrf_token %}
-                <p>
-                  <label for="{{ announcement_form.title.id_for_label }}">{{ announcement_form.title.label }}</label>
-                  {{ announcement_form.title }}
-                </p>
-                <p>
-                  <label for="{{ announcement_form.body.id_for_label }}">{{ announcement_form.body.label }}</label>
-                  {{ announcement_form.body }}
-                </p>
-                <p>
-                  <label for="{{ announcement_form.audience.id_for_label }}">{{ announcement_form.audience.label }}</label>
-                  {{ announcement_form.audience }}
-                </p>
-                <p class="cc-manage-checkrow">
-                  {{ announcement_form.pinned }}
-                  <label for="{{ announcement_form.pinned.id_for_label }}">{{ announcement_form.pinned.label }}</label>
-                </p>
-                <div class="cc-manage-buttons">
-                  <button type="submit" class="cc-button">Post announcement</button>
-                </div>
-              </form>
+              <div class="cc-manage-section-head">
+                <p class="cc-muted">{{ announcements|length }} posted · {{ pinned_announcement_count }} pinned · members only</p>
+                <a class="cc-button" href="{% url 'club_announcements_manage' club.pk %}">Manage announcements</a>
+              </div>
             </details>
           {% endif %}
 

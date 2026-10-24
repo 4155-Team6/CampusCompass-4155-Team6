@@ -144,14 +144,24 @@ class ProfileDetailsForm(forms.ModelForm):
 
 
 class ClubAnnouncementForm(forms.ModelForm):
+    """A new announcement: title, message and whether to pin it. Announcements are for members,
+    so there is no audience choice."""
+
     class Meta:
         model = ClubAnnouncement
-        fields = ("title", "body", "audience", "pinned")
-        widgets = {
-            "body": forms.Textarea(attrs={"rows": 4}),
-            # Radio, not <select>: club pages are tested to have no role picker.
-            "audience": forms.RadioSelect,
-        }
+        fields = ("title", "body", "pinned")
+        labels = {"body": "Message", "pinned": "Pin to top"}
+        widgets = {"body": forms.Textarea(attrs={"rows": 4})}
+
+
+class ClubAnnouncementEditForm(forms.ModelForm):
+    """Editing a post changes its title and message only (pinning has its own buttons)."""
+
+    class Meta:
+        model = ClubAnnouncement
+        fields = ("title", "body")
+        labels = {"body": "Message"}
+        widgets = {"body": forms.Textarea(attrs={"rows": 4})}
 
 
 class ClubInfoForm(forms.ModelForm):

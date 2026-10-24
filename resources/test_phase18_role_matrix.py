@@ -103,8 +103,8 @@ def attempt(client, action, club, public, members_only, target):
         return ClubMembership.objects.filter(club=club, user=target).exists()
     if action == "post announcement":
         client.post(
-            reverse("club_post_announcement", args=[club.pk]),
-            {"title": "News", "body": "Hello", "audience": ClubAnnouncement.Audience.PUBLIC},
+            reverse("club_announcements_manage", args=[club.pk]),
+            {"title": "News", "body": "Hello"},
         )
         return ClubAnnouncement.objects.filter(club=club, title="News").exists()
     if action == "create event":

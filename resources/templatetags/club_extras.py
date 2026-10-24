@@ -88,3 +88,21 @@ def roster(club):
         .select_related("user", "role")
         .order_by(*_MEMBER_ORDER)
     )
+
+
+@register.filter
+def short_name(user):
+    """ "Marcus C." for a user with a name, the username when they have none, and "A former
+    member" when the account is gone (announcements keep a post whose author left)."""
+    if user is None:
+        return "A former member"
+    first, last = (user.first_name or "").strip(), (user.last_name or "").strip()
+    if first and last:
+        return f"{first} {last[0]}."
+    return first or user.get_username()
+
+
+@register.filter
+def dict_get(mapping, key):
+    """``mapping[key]`` or None, for a template that looks up an id (``counts|dict_get:item.pk``)."""
+    return (mapping or {}).get(key)

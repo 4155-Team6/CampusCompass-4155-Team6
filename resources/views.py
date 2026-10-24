@@ -31,7 +31,9 @@ from django.views.decorators.http import require_safe
 from . import report_picker
 from .access import access_now, access_snapshot, access_status_payload
 from .announcements import (
-    post_announcement,
+    can_read_announcements,
+    reported_by,
+    tab_announcements,
     user_can_post_announcements,
     visible_announcements_for,
 )
@@ -58,7 +60,6 @@ from .events import PAST_EVENT_MAP_WINDOW_DAYS, past_events_for, visible_events_
 from .favorites import favorite_ids as get_favorite_ids
 from .forms import (
     AddMemberForm,
-    ClubAnnouncementForm,
     ClubInfoForm,
     ClubRegistrationForm,
     ReportForm,
@@ -606,6 +607,11 @@ def _club_page_context(request, club, **extra):
         else []
     )
     announcements = list(visible_announcements_for(club, request.user))
+    announcement_page, announcement_query = tab_announcements(
+        announcements,
+        query=request.GET.get("aq", ""),
+        page=request.GET.get("ap", 1),
+    )
     context = {
         "club": club,
         "membership": membership,
@@ -627,10 +633,14 @@ def _club_page_context(request, club, **extra):
             else []
         ),
         "announcements": announcements,
-        "can_post_announcements": user_can_post_announcements(request.user, club),
-        "announcement_form": (
-            ClubAnnouncementForm() if user_can_post_announcements(request.user, club) else None
+        "pinned_announcement_count": sum(1 for item in announcements if item.pinned),
+        "announcement_page": announcement_page,
+        "announcement_query": announcement_query,
+        "can_read_announcements": can_read_announcements(request.user, club),
+        "reported_announcement_ids": reported_by(
+            request.user, [item.pk for item in announcement_page.object_list]
         ),
+        "can_post_announcements": user_can_post_announcements(request.user, club),
         "is_pending": club.status == Club.Status.PENDING,
     }
     context.update(
@@ -645,6 +655,9 @@ def _club_page_context(request, club, **extra):
     if club_info_form is None and context["manage"]["can_edit_info"]:
         club_info_form = ClubInfoForm(instance=club)
     context["club_info_form"] = club_info_form
+    # A search or page of announcements reloads the page: open on that tab, not on About.
+    if request.GET.get("aq") or request.GET.get("ap"):
+        context["initial_tab"] = "announcements"
     context.update(extra)
     return context
 
@@ -686,32 +699,6 @@ def club_edit_info(request, club_id):
         return redirect(_manage_url(club, "manage-info"))
     context = _club_page_context(request, club, club_info_form=form, initial_tab="manage")
     return render(request, "resources/club_detail.html", context)
-
-
-def club_post_announcement(request, club_id):
-    bounced = _require_signed_in(request)
-    if bounced:
-        return bounced
-    club = get_object_or_404(Club.objects.visible(), pk=club_id)
-    _forbid_without(request, club, "can_post_announcements")
-    if request.method == "POST":
-        form = ClubAnnouncementForm(request.POST)
-        if form.is_valid():
-            try:
-                post_announcement(
-                    actor=request.user,
-                    club=club,
-                    title=form.cleaned_data["title"],
-                    body=form.cleaned_data.get("body", ""),
-                    pinned=form.cleaned_data.get("pinned", False),
-                    audience=form.cleaned_data.get("audience"),
-                )
-                messages.success(request, "Announcement posted.")
-            except ValidationError as error:
-                messages.error(request, error.messages[0] if error.messages else str(error))
-        else:
-            messages.error(request, form.errors.as_text())
-    return redirect(_manage_url(club, "manage-announcements"))
 
 
 def club_join(request, club_id):

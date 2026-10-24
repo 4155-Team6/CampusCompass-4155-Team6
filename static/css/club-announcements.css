@@ -1,0 +1,313 @@
+/* Manage announcements and Report an announcement (docs/redesign/Announcements-Manage.dc.html and
+   Club-Public-View.dc.html). Tokens only; every control is a 44px target. */
+.cc-page.cc-ann {
+  max-width: 68rem;
+}
+
+.cc-ann-head h1 {
+  margin-bottom: 0.25rem;
+}
+
+.cc-ann-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 860px) {
+  .cc-ann-layout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+
+.cc-ann-main,
+.cc-ann-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.cc-ann-new,
+.cc-ann-report {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem;
+}
+
+.cc-ann-new h2,
+.cc-ann-report h1,
+.cc-ann-report p {
+  margin: 0;
+}
+
+.cc-ann-new p,
+.cc-ann-edit p {
+  margin: 0;
+}
+
+.cc-ann .cc-form input[type="text"],
+.cc-ann .cc-form input[type="search"],
+.cc-ann .cc-form textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+}
+
+.cc-ann-pinrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+.cc-ann .cc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.cc-ann-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.cc-ann .cc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.cc-ann .cc-button--small {
+  min-height: 2.75rem;
+  padding-inline: 0.9rem;
+}
+
+.cc-ann-error,
+.cc-ann .errorlist {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--warn-line);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  list-style: none;
+}
+
+.cc-ann-search {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cc-ann-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  box-sizing: border-box;
+}
+
+.cc-ann-filters {
+  margin: 0;
+}
+
+.cc-ann-filters .cc-chip {
+  min-height: 2.75rem;
+}
+
+.cc-ann-count {
+  margin-left: 0.2rem;
+  color: var(--ink-3);
+}
+
+.cc-ann-section {
+  margin: 0.5rem 0 0;
+}
+
+.cc-ann-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-ann-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  scroll-margin-top: 5rem;
+}
+
+.cc-ann-item--pinned {
+  border-color: var(--warn-line);
+}
+
+.cc-ann-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.cc-ann-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.cc-ann-body {
+  margin: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.cc-ann-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+}
+
+.cc-ann-actions form {
+  margin: 0;
+}
+
+.cc-ann-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--warn-line);
+  border-radius: 11px;
+  background: var(--warn-bg);
+}
+
+.cc-ann-confirm p,
+.cc-ann-confirm fieldset {
+  margin: 0;
+}
+
+.cc-ann-confirm fieldset {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+}
+
+.cc-ann-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.cc-ann-empty {
+  padding: 1.25rem;
+  text-align: center;
+}
+
+.cc-ann-empty p {
+  margin: 0.2rem 0;
+}
+
+.cc-ann-rules {
+  padding: 1rem;
+}
+
+.cc-ann-rules h2 {
+  margin: 0 0 0.5rem;
+}
+
+.cc-ann-rules ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--ink-2);
+}
+
+.cc-ann-rules li + li {
+  margin-top: 0.35rem;
+}
+
+.cc-ann-rules p {
+  margin: 0;
+}
+
+.cc-ann-report fieldset {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+}
+
+.cc-ann-report legend {
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+}
+
+.cc-ann-report textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* The report flag and the search on the club page's Announcements tab (club_detail.html). */
+.cc-club-news-search {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.cc-club-news-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  box-sizing: border-box;
+}
+
+.cc-news-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.6rem -0.6rem -0.6rem auto;
+  border-radius: 10px;
+  color: var(--ink-3);
+}
+
+a.cc-news-flag:hover {
+  background: var(--surface-2);
+  color: var(--warn);
+}
+
+a.cc-news-flag:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-news-flag--sent {
+  color: var(--warn);
+}
+
+.cc-news-flag--sent svg {
+  fill: currentColor;
+}

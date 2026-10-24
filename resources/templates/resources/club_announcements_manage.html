@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% load static club_extras %}
+
+{% comment %}
+  Manage announcements (docs/redesign/Announcements-Manage.dc.html), rendered by
+  resources.club_announcement_views.club_announcements_manage for someone whose role has
+  can_post_announcements. Everything is a link or a form, so it works with JavaScript off:
+  ?q= and ?f= search and filter, ?page= pages, ?edit=<id>, ?delete=<id> and ?pin=<id> open that
+  post's edit form, delete confirmation and "which one to unpin" choice. The buttons post to
+  club_announcement_action and come back to the same view of the page.
+{% endcomment %}
+
+{% block title %}Manage announcements — {{ club.name }} — Campus Compass{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/club-announcements.css' %}">{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-ann">
+  <nav class="cc-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'club_list' %}">Clubs</a></li>
+      <li><a href="{% url 'club_detail' club.pk %}">{{ club.name }}</a></li>
+      <li>Manage announcements</li>
+    </ol>
+  </nav>
+
+  <header class="cc-ann-head">
+    <h1>Announcements</h1>
+    <p class="cc-sub">Post, edit, pin and remove announcements for {{ club.name }}. Only members and officers see them.</p>
+  </header>
+
+  <div class="cc-ann-layout">
+    <div class="cc-ann-main">
+      <form method="post" action="{% url 'club_announcements_manage' club.pk %}" class="cc-card cc-form cc-ann-new" id="new-announcement">
+        {% csrf_token %}
+        <h2 class="cc-label">New announcement</h2>
+        {% if form.non_field_errors %}<div class="cc-ann-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        <p>
+          <label for="{{ form.title.id_for_label }}">Title</label>
+          {{ form.title }}
+          {{ form.title.errors }}
+        </p>
+        <p>
+          <label for="{{ form.body.id_for_label }}">Message</label>
+          {{ form.body }}
+          {{ form.body.errors }}
+        </p>
+        <p class="cc-ann-pinrow">
+          <label class="cc-check" for="{{ form.pinned.id_for_label }}">{{ form.pinned }} Pin to top</label>
+          <span class="cc-muted">Posting notifies members. Editing later doesn't notify anyone again, it just shows "edited".</span>
+        </p>
+        <div class="cc-ann-buttons"><button type="submit" class="cc-button">Post announcement</button></div>
+      </form>
+
+      <form method="get" action="{% url 'club_announcements_manage' club.pk %}" class="cc-ann-search" role="search">
+        <label class="cc-visually-hidden" for="ann-q">Search announcements by title or text</label>
+        <input id="ann-q" type="search" name="q" value="{{ page.query }}" placeholder="Search announcements by title or text" autocomplete="off">
+        {% if page.filter != "all" %}<input type="hidden" name="f" value="{{ page.filter }}">{% endif %}
+        <button type="submit" class="cc-button cc-button--quiet">Search</button>
+      </form>
+
+      <nav class="cc-chips cc-ann-filters" aria-label="Show">
+        {% for key, label, count in filters %}
+          <a class="cc-chip" href="?{% if page.query %}q={{ page.query|urlencode }}&amp;{% endif %}{% if key != 'all' %}f={{ key }}{% endif %}"{% if page.filter == key %} aria-current="true"{% endif %}>{{ label }} <span class="cc-ann-count">{{ count }}</span></a>
+        {% endfor %}
+      </nav>
+
+      {% if page.pinned %}
+        <h2 class="cc-label cc-ann-section">Pinned ({{ pinned_total }} of {{ max_pinned }})</h2>
+        <ul class="cc-ann-list">
+          {% for item in page.pinned %}{% include "resources/_club_announcement_manage_row.html" %}{% endfor %}
+        </ul>
+      {% endif %}
+
+      {% if page.rows %}
+        <h2 class="cc-label cc-ann-section">{% if page.filter == "reported" %}Reported{% else %}Recent{% endif %}</h2>
+        <ul class="cc-ann-list">
+          {% for item in page.rows %}{% include "resources/_club_announcement_manage_row.html" %}{% endfor %}
+        </ul>
+      {% endif %}
+
+      {% if not page.pinned and not page.rows %}
+        <div class="cc-card cc-ann-empty">
+          {% if page.query or page.filter != "all" %}
+            <p><strong>No matches.</strong></p>
+            <p class="cc-muted">Try other words or <a href="{% url 'club_announcements_manage' club.pk %}">show everything</a>.</p>
+          {% else %}
+            <p><strong>No announcements yet.</strong></p>
+            <p class="cc-muted">Post the first one above. Members are told when you do.</p>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {% if page.page.paginator.num_pages > 1 %}
+        <nav class="cc-pager" aria-label="Pages of announcements">
+          {% if page.page.has_previous %}<a class="cc-button cc-button--quiet" rel="prev" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page.page.previous_page_number }}">Previous</a>{% endif %}
+          <span class="cc-muted">Page {{ page.page.number }} of {{ page.page.paginator.num_pages }}</span>
+          {% if page.page.has_next %}<a class="cc-button cc-button--quiet" rel="next" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page.page.next_page_number }}">Next</a>{% endif %}
+        </nav>
+      {% endif %}
+    </div>
+
+    <aside class="cc-ann-side" aria-label="About announcements">
+      <div class="cc-card cc-ann-rules">
+        <h2 class="cc-label">Rules</h2>
+        <ul>
+          <li>Who can post, edit, pin or delete is controlled by the role flag "post announcements".</li>
+          <li>At most {{ max_pinned }} pinned. Pinning another asks which to unpin.</li>
+          <li>Every post shows its author and "edited" if changed.</li>
+          <li>Search matches the title and the text. It runs on the server, so it works with JavaScript off.</li>
+          <li>Members can report a post. Reported posts stay visible until an admin removes them.</li>
+        </ul>
+      </div>
+      <div class="cc-card cc-ann-rules">
+        <h2 class="cc-label">Reaching people who aren't members?</h2>
+        <p class="cc-muted">Announcements are for members only. For everyone else, post an <a href="{% url 'event_create_pick' %}?club={{ club.pk }}">event</a> that is open to all, or use the "Accepting new members" note on the Manage tab. It shows on the club page and on its card in Clubs.</p>
+      </div>
+    </aside>
+  </div>
+</section>
+{% endblock %}

@@ -329,8 +329,8 @@ def test_can_post_announcements_flag(client):
     club, people = make_club()
     member = people["member"]
     assert "manage-announcements" not in shown(page(client, club, member))
-    url = reverse("club_post_announcement", args=[club.pk])
-    data = {"title": "Hello", "body": "", "audience": "public"}
+    url = reverse("club_announcements_manage", args=[club.pk])
+    data = {"title": "Hello", "body": ""}
     _forbidden(client, [("post", url, data)])
 
     turn_on(club, "can_post_announcements")
@@ -504,7 +504,7 @@ def test_signed_out_manage_posts_still_go_to_login(client):
         reverse("club_remove_member", args=[club.pk, people["member"].pk]),
         reverse("club_approve_member", args=[club.pk, target]),
         reverse("club_decline_member", args=[club.pk, target]),
-        reverse("club_post_announcement", args=[club.pk]),
+        reverse("club_announcements_manage", args=[club.pk]),
         reverse("club_transfer_submit", args=[club.pk]),
     ]
     before = snapshot()
@@ -539,11 +539,6 @@ def test_manage_actions_redirect_to_their_section(client):
             "manage-members",
         ),
         (reverse("club_remove_member", args=[club.pk, people["other"].pk]), {}, "manage-members"),
-        (
-            reverse("club_post_announcement", args=[club.pk]),
-            {"title": "Hi", "audience": "public"},
-            "manage-announcements",
-        ),
     ]
     for url, data, section in cases:
         response = client.post(url, data)
@@ -553,6 +548,10 @@ def test_manage_actions_redirect_to_their_section(client):
         ClubMembership.objects.get(user=people["other"], club=club).status
         == ClubMembership.Status.REMOVED
     )
+    # Posting an announcement happens on its own Manage announcements page and returns there.
+    posted = client.post(reverse("club_announcements_manage", args=[club.pk]), {"title": "Hi"})
+    assert posted.status_code == 302
+    assert posted["Location"] == reverse("club_announcements_manage", args=[club.pk])
 
 
 # --- the role note and the hidden note ---------------------------------------------------

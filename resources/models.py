@@ -90,6 +90,27 @@ def contact_email_problem(value: str) -> str | None:
     return None
 
 
+# Longest recruiting note on a club, and the one scheme a club website may use. A "javascript:" or
+# "data:" link in an href would run on the club page, so only https is accepted (checked in
+# Club.clean and in the Manage form, which share this function).
+RECRUITING_NOTE_MAX = 120
+CLUB_WEBSITE_NOT_HTTPS = "Start the website with https:// (for example https://example.org)."
+
+
+def club_website_problem(value: str) -> str | None:
+    """Why ``value`` may not be a club website link, or None when fine. Blank is fine."""
+    if not value:
+        return None
+    from urllib.parse import urlsplit
+
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        return CLUB_WEBSITE_NOT_HTTPS
+    parts = urlsplit(value)
+    if parts.scheme != "https" or not parts.hostname:
+        return CLUB_WEBSITE_NOT_HTTPS
+    return None
+
+
 # Longest facility_hours_note, checked in Building.clean (a TextField has no length limit).
 FACILITY_HOURS_NOTE_MAX = 500
 
@@ -447,6 +468,9 @@ class Club(models.Model):
     description = models.TextField(blank=True)
     contact_email = models.EmailField(blank=True)
     meeting_info = models.CharField(max_length=200, blank=True)
+    website = models.URLField(max_length=200, blank=True)
+    recruiting = models.BooleanField(default=False)
+    recruiting_note = models.CharField(max_length=RECRUITING_NOTE_MAX, blank=True)
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -497,6 +521,9 @@ class Club(models.Model):
         problem = contact_email_problem(self.contact_email)
         if problem:
             raise ValidationError({"contact_email": problem})
+        problem = club_website_problem(self.website)
+        if problem:
+            raise ValidationError({"website": problem})
         if self._state.adding and self.submitted_by_id:
             from resources.rate_limit import assert_can_submit
 
@@ -601,6 +628,8 @@ class ClubAnnouncement(models.Model):
     pinned = models.BooleanField(default=False)
     audience = models.CharField(max_length=20, choices=Audience.choices, default=Audience.MEMBERS)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Set when an officer changes the title or text after posting; shown as "edited".
+    edited_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-pinned", "-created_at"]

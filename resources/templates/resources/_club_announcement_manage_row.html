@@ -1,0 +1,87 @@
+{% load club_extras %}
+{% comment %}
+  One announcement on the Manage announcements page. Expects ``item``, ``club``, ``page`` (for the
+  report counts) and the page's edit/delete/pin state from club_announcement_views. Each button is
+  a form that posts to club_announcement_action; the hidden fields bring the search, filter and page
+  back so the officer lands where they were.
+{% endcomment %}
+<li class="cc-card cc-ann-item{% if item.pinned %} cc-ann-item--pinned{% endif %}" id="announcement-{{ item.pk }}">
+  {% if edit_target and edit_target.pk == item.pk %}
+    <form method="post" action="{% url 'club_announcement_action' club.pk item.pk 'edit' %}" class="cc-form cc-ann-edit">
+      {% csrf_token %}
+      {% include "resources/_club_announcement_return.html" %}
+      <p class="cc-label">Editing</p>
+      {{ edit_form.non_field_errors }}
+      <p>
+        <label for="{{ edit_form.title.id_for_label }}">Title</label>
+        {{ edit_form.title }}
+        {{ edit_form.title.errors }}
+      </p>
+      <p>
+        <label for="{{ edit_form.body.id_for_label }}">Message</label>
+        {{ edit_form.body }}
+        {{ edit_form.body.errors }}
+      </p>
+      <p class="cc-muted">Shows "edited" after saving. Nobody is notified again.</p>
+      <div class="cc-ann-buttons">
+        <button type="submit" class="cc-button">Save changes</button>
+        <a class="cc-button cc-button--quiet" href="{% url 'club_announcements_manage' club.pk %}{% if base_query or return_page > 1 %}?{{ base_query }}{% if return_page > 1 %}{% if base_query %}&amp;{% endif %}page={{ return_page }}{% endif %}{% endif %}#announcement-{{ item.pk }}">Cancel</a>
+      </div>
+    </form>
+  {% else %}
+    <p class="cc-ann-by">
+      {% if item.pinned %}<span class="cc-pill cc-pill--warn">Pinned</span>{% endif %}
+      <span>{{ item.author|short_name }}</span>
+      <span class="cc-muted">· {{ item.created_at|date:"M j" }}{% if item.edited_at %} · edited {{ item.edited_at|date:"M j" }}{% endif %}</span>
+      {% with reports=page.report_counts|dict_get:item.pk %}
+        {% if reports %}<span class="cc-pill cc-pill--warn">{{ reports }} report{{ reports|pluralize }}, sent to an admin</span>{% endif %}
+      {% endwith %}
+    </p>
+    <h3 class="cc-ann-title">{{ item.title }}</h3>
+    {% if item.body %}<p class="cc-ann-body">{{ item.body|linebreaksbr }}</p>{% endif %}
+
+    {% if delete_target and delete_target.pk == item.pk %}
+      <div class="cc-ann-confirm" role="alertdialog" aria-labelledby="del-{{ item.pk }}">
+        <p id="del-{{ item.pk }}"><strong>Delete this announcement?</strong></p>
+        <p class="cc-muted">It disappears for everyone. People already notified keep their notification, but it will no longer open anything.</p>
+        <form method="post" action="{% url 'club_announcement_action' club.pk item.pk 'delete' %}" class="cc-ann-buttons">
+          {% csrf_token %}
+          {% include "resources/_club_announcement_return.html" %}
+          <button type="submit" class="cc-button cc-button--danger">Delete</button>
+          <a class="cc-button cc-button--quiet" href="{% url 'club_announcements_manage' club.pk %}{% if base_query or return_page > 1 %}?{{ base_query }}{% if return_page > 1 %}{% if base_query %}&amp;{% endif %}page={{ return_page }}{% endif %}{% endif %}#announcement-{{ item.pk }}">Keep it</a>
+        </form>
+      </div>
+    {% elif pin_target and pin_target.pk == item.pk %}
+      <form method="post" action="{% url 'club_announcement_action' club.pk item.pk 'pin' %}" class="cc-form cc-ann-confirm">
+        {% csrf_token %}
+        {% include "resources/_club_announcement_return.html" %}
+        <fieldset>
+          <legend><strong>{{ max_pinned }} are already pinned.</strong> Choose one to unpin:</legend>
+          {% for other in pinned_choices %}
+            <label class="cc-check"><input type="radio" name="unpin" value="{{ other.pk }}" required> {{ other.title }}</label>
+          {% endfor %}
+        </fieldset>
+        <div class="cc-ann-buttons">
+          <button type="submit" class="cc-button">Pin this one</button>
+          <a class="cc-button cc-button--quiet" href="{% url 'club_announcements_manage' club.pk %}{% if base_query or return_page > 1 %}?{{ base_query }}{% if return_page > 1 %}{% if base_query %}&amp;{% endif %}page={{ return_page }}{% endif %}{% endif %}#announcement-{{ item.pk }}">Cancel</a>
+        </div>
+      </form>
+    {% else %}
+      <div class="cc-ann-actions">
+        {% if item.pinned %}
+          <form method="post" action="{% url 'club_announcement_action' club.pk item.pk 'unpin' %}">
+            {% csrf_token %}{% include "resources/_club_announcement_return.html" %}
+            <button type="submit" class="cc-button cc-button--quiet cc-button--small">Unpin<span class="cc-visually-hidden"> {{ item.title }}</span></button>
+          </form>
+        {% else %}
+          <form method="post" action="{% url 'club_announcement_action' club.pk item.pk 'pin' %}">
+            {% csrf_token %}{% include "resources/_club_announcement_return.html" %}
+            <button type="submit" class="cc-button cc-button--quiet cc-button--small">Pin<span class="cc-visually-hidden"> {{ item.title }}</span></button>
+          </form>
+        {% endif %}
+        <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'club_announcements_manage' club.pk %}?{% if base_query %}{{ base_query }}&amp;{% endif %}{% if return_page > 1 %}page={{ return_page }}&amp;{% endif %}edit={{ item.pk }}#announcement-{{ item.pk }}">Edit<span class="cc-visually-hidden"> {{ item.title }}</span></a>
+        <a class="cc-button cc-button--quiet cc-button--small cc-button--danger" href="{% url 'club_announcements_manage' club.pk %}?{% if base_query %}{{ base_query }}&amp;{% endif %}{% if return_page > 1 %}page={{ return_page }}&amp;{% endif %}delete={{ item.pk }}#announcement-{{ item.pk }}">Delete<span class="cc-visually-hidden"> {{ item.title }}</span></a>
+      </div>
+    {% endif %}
+  {% endif %}
+</li>
