@@ -11,6 +11,7 @@
 <helmet><style>body{margin:0}
 .erow{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.erow:first-of-type{border-top:none}
 .dtile{text-align:center;min-width:54px;border:1px solid var(--line-strong);border-radius:11px;padding:5px 0;background:var(--surface)}
+.ctab{display:flex;flex-direction:row;align-items:center;gap:6px;padding:14px 14px;font-size:14px;font-weight:650;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px}.ctab.on{color:var(--accent);border-bottom-color:var(--accent)}.ctab .i{width:16px;height:16px}
 </style></helmet>
 <div data-theme="{{theme}}" style="width: 1280px; height: 1000px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
   <div class="top">
@@ -27,7 +28,7 @@
       <a class="btn" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v3l12 5V6z"/><path d="M15 9a4 4 0 0 1 0 7M6 15l1 5h3l-1-4"/></svg>Announcements</a><a class="btn pri" href="#">Join club</a></div>
     <div style="display:flex;gap:24px;align-items:flex-start">
       <section class="card" style="flex:1;min-width:0">
-        <div class="tabs row" style="padding:0 10px;border-bottom:1px solid var(--line);gap:4px"><a class="tab on" href="#">About</a><a class="tab" href="#">Events <span class="pill mute">3</span></a><a class="tab" href="#">Announcements <span class="pill acc">1</span></a><a class="tab" href="#">Members</a><a class="tab" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg>Manage</a></div>
+        <div class="tabs row" style="padding:0 10px;border-bottom:1px solid var(--line);gap:4px"><a class="ctab on" href="#">About</a><a class="ctab" href="#">Events <span class="pill mute">3</span></a><a class="ctab" href="#">Announcements <span class="pill acc">1</span></a><a class="ctab" href="#">Members</a><a class="ctab" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg>Manage</a></div>
         <div class="pad" style="display:flex;flex-direction:column;gap:14px">
           <p>We build and compete with small autonomous robots. Beginners are welcome. No experience needed, just curiosity and a free Friday evening.</p>
           <div class="sep"></div>

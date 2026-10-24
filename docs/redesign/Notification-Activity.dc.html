@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Event activity page</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-weight:650;font-size:13px}.field .input{color:var(--ink)}
+.sw{width:42px;height:24px;border-radius:14px;background:var(--accent);position:relative;flex:none}.sw i{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--accent-ink)}
+.sw.off{background:var(--line-strong)}.sw.off i{right:auto;left:3px;background:var(--surface)}
+.erow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.erow:first-of-type{border-top:none}
+.dtile{text-align:center;min-width:54px;border:1px solid var(--line-strong);border-radius:11px;padding:5px 0;background:var(--surface)}
+.nrow{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-top:1px solid var(--line);position:relative}
+.nrow:first-of-type{border-top:none}.nrow.unread{background:var(--accent-bg)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;margin-top:8px}
+.rail a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-weight:600;color:var(--ink-2)}
+.rail a.on{background:var(--accent-bg);color:var(--accent)}
+.rail a em{margin-left:auto;font-style:normal;font-size:12px;background:var(--surface-2);color:var(--ink-2);padding:1px 8px;border-radius:10px}
+.rail a.on em{background:var(--accent);color:var(--accent-ink)}
+.ctab{display:flex;flex-direction:row;align-items:center;gap:6px;padding:14px 14px;font-size:14px;font-weight:650;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px}.ctab.on{color:var(--accent);border-bottom-color:var(--accent)}.ctab .i{width:16px;height:16px}
+.seg a{white-space:nowrap}
+.fade{position:relative}.fade:after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
+.ibtn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line-strong);display:flex;align-items:center;justify-content:center;color:var(--ink-2);background:var(--surface);flex:none}
+.note{padding:12px 14px;border:1px dashed var(--line-strong);border-radius:11px;color:var(--ink-2)}
+.mail{border:1px solid var(--line-strong);border-radius:12px;background:#fff;color:#1b1f1d;overflow:hidden}
+.mail .mh{background:#0b6b3a;color:#fff;padding:14px 20px;font-weight:700;display:flex;gap:10px;align-items:center}
+.mail .mb{padding:20px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.5}
+.mail .mb a.b{display:inline-block;background:#0b6b3a;color:#fff;padding:11px 20px;border-radius:9px;font-weight:700;align-self:flex-start}
+.mail .mf{padding:12px 20px;background:#f3f5f4;color:#5b6560;font-size:12px;border-top:1px solid #e1e6e3}
+.mail .sub{padding:10px 16px;background:var(--surface-2);color:var(--ink-2);font-size:12px;border-bottom:1px solid var(--line)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 940px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 20px 40px 0; display:flex; flex-direction:column; gap:16px; flex:1; min-height:0">
+    <p class="fine"><a href="#" style="color:var(--accent);font-weight:600">Notifications</a>  /  Robotics build night</p>
+    <div class="row" style="align-items:flex-start;gap:18px"><div class="dtile" style="min-width:64px;padding:8px 0"><p class="fine" style="font-weight:700">FRI</p><p style="font-weight:750;font-size:26px;line-height:1.1">30</p><p class="fine">OCT</p></div>
+      <div style="flex:1"><div class="row" style="gap:8px;margin-bottom:4px"><span class="pill acc">Club event</span><span class="pill warn">Members only</span></div><h1 class="h1">Robotics build night</h1><p class="mut" style="margin-top:2px">6:00 PM  ·  Woodward Hall 130  ·  hosted by Charlotte Robotics Club</p></div>
+      <a class="btn" href="#">View event</a><a class="btn pri" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/></svg>Manage attendees</a></div>
+    <div style="display:flex;gap:24px;align-items:flex-start">
+      <section class="card" style="flex:1;min-width:0;overflow:hidden">
+        <div class="row" style="padding:14px 18px;border-bottom:1px solid var(--line)"><h2 class="h2" style="flex:1">Activity</h2><span class="fine">Opening this page marks it as seen</span></div>
+        <p class="lbl" style="padding:12px 18px 4px">New since you last looked  ·  6</p>
+        <div class="erow" style="padding:12px 16px;background:var(--accent-bg);"><span class="ico acc" style="width:34px;height:34px;border-radius:50%;font-weight:700;font-size:12px;flex:none">AL</span><div style="flex:1"><p><b>Alex Li</b> joined</p><p class="fine">4 minutes ago</p></div><span class="pill rest">Joined</span><span class="dot" style="margin:0"></span></div>
+        <div class="erow" style="padding:12px 16px;background:var(--accent-bg);"><span class="ico quiet" style="width:34px;height:34px;border-radius:50%;font-weight:700;font-size:12px;flex:none">PW</span><div style="flex:1"><p><b>Priya Walsh</b> joined the waitlist (position 2)</p><p class="fine">38 minutes ago</p></div><span class="pill food">Waitlist</span><span class="dot" style="margin:0"></span></div>
+        <div class="erow" style="padding:12px 16px;background:var(--accent-bg);"><span class="ico warn" style="width:34px;height:34px;border-radius:50%;font-weight:700;font-size:12px;flex:none">SO</span><div style="flex:1"><p><b>Sam Ortiz</b> left</p><p class="fine">1 hour ago</p></div><span class="pill warn">Left</span><span class="dot" style="margin:0"></span></div>
+        <div class="erow" style="padding:12px 16px;background:var(--accent-bg);"><span class="ico food" style="width:34px;height:34px;border-radius:50%;font-weight:700;font-size:12px;flex:none">JL</span><div style="flex:1"><p><b>Jordan Lee</b> moved up from the waitlist</p><p class="fine">2 hours ago</p></div><span class="pill quiet">Moved up</span><span class="dot" style="margin:0"></span></div>
+        <div class="erow" style="padding:12px 16px;background:var(--accent-bg);"><span class="ico mute" style="width:34px;height:34px;border-radius:50%;font-weight:700;font-size:12px;flex:none">KP</span><div style="flex:1"><p><b>Kai Patel</b> joined</p><p class="fine">3 hours ago</p></div><span class="pill rest">Joined</span><span class="dot" style="margin:0"></span></div>
+        <div class="erow" style="padding:12px 16px;background:var(--accent-bg);"><span class="ico rest" style="width:34px;height:34px;border-radius:50%;font-weight:700;font-size:12px;flex:none">DN</span><div style="flex:1"><p><b>Duyen Nguyen</b> joined the waitlist (position 1)</p><p class="fine">3 hours ago</p></div><span class="pill food">Waitlist</span><span class="dot" style="margin:0"></span></div>
+        <p class="lbl" style="padding:14px 18px 4px">Earlier</p>
+        <div class="erow" style="padding:12px 16px;"><span class="ico rest" style="width:34px;height:34px;border-radius:50%;font-weight:700;font-size:12px;flex:none">SR</span><div style="flex:1"><p><b>Smriti Rao</b> joined</p><p class="fine">Yesterday, 4:12 PM</p></div><span class="pill rest">Joined</span><span style="width:9px;flex:none"></span></div>
+        <div class="erow" style="padding:12px 16px;"><span class="ico acc" style="width:34px;height:34px;border-radius:50%;font-weight:700;font-size:12px;flex:none">MC</span><div style="flex:1"><p><b>Marcus Cole</b> joined</p><p class="fine">Oct 18</p></div><span class="pill rest">Joined</span><span style="width:9px;flex:none"></span></div>
+        <div class="row" style="padding:12px 18px;border-top:1px solid var(--line)"><a href="#" style="color:var(--accent);font-weight:650">Show older activity</a></div>
+      </section>
+      <aside style="width:340px;display:flex;flex-direction:column;gap:16px">
+        <section class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="lbl">Right now</p><div class="row"><p style="font-weight:750;font-size:22px">14 of 30</p><span class="mut">going</span></div><div style="height:8px;border-radius:6px;background:var(--surface-2);overflow:hidden"><i style="display:block;height:100%;width:47%;background:var(--accent)"></i></div>
+          <div class="row"><span class="mut" style="flex:1">On the waitlist</span><b>2</b></div><div class="row"><span class="mut" style="flex:1">Joined this week</span><b>9</b></div><div class="row"><span class="mut" style="flex:1">Left this week</span><b>3</b></div></section>
+        <section class="card pad note"><p class="lbl">Who sees this</p><p class="mut" style="margin-top:4px">The study session host, or officers who can manage this club's events. Names are only shown here, never in a public list.</p></section>
+        <section class="card pad note"><p class="lbl">Rows are kept</p><p class="mut" style="margin-top:4px">Activity is kept for 30 days, then removed. People who leave and rejoin show as two lines.</p></section>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

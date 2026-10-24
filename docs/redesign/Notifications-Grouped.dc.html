@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notifications with grouped event activity</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-weight:650;font-size:13px}.field .input{color:var(--ink)}
+.sw{width:42px;height:24px;border-radius:14px;background:var(--accent);position:relative;flex:none}.sw i{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--accent-ink)}
+.sw.off{background:var(--line-strong)}.sw.off i{right:auto;left:3px;background:var(--surface)}
+.erow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.erow:first-of-type{border-top:none}
+.dtile{text-align:center;min-width:54px;border:1px solid var(--line-strong);border-radius:11px;padding:5px 0;background:var(--surface)}
+.nrow{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-top:1px solid var(--line);position:relative}
+.nrow:first-of-type{border-top:none}.nrow.unread{background:var(--accent-bg)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;margin-top:8px}
+.rail a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-weight:600;color:var(--ink-2)}
+.rail a.on{background:var(--accent-bg);color:var(--accent)}
+.rail a em{margin-left:auto;font-style:normal;font-size:12px;background:var(--surface-2);color:var(--ink-2);padding:1px 8px;border-radius:10px}
+.rail a.on em{background:var(--accent);color:var(--accent-ink)}
+.ctab{display:flex;flex-direction:row;align-items:center;gap:6px;padding:14px 14px;font-size:14px;font-weight:650;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px}.ctab.on{color:var(--accent);border-bottom-color:var(--accent)}.ctab .i{width:16px;height:16px}
+.seg a{white-space:nowrap}
+.fade{position:relative}.fade:after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
+.ibtn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line-strong);display:flex;align-items:center;justify-content:center;color:var(--ink-2);background:var(--surface);flex:none}
+.note{padding:12px 14px;border:1px dashed var(--line-strong);border-radius:11px;color:var(--ink-2)}
+.mail{border:1px solid var(--line-strong);border-radius:12px;background:#fff;color:#1b1f1d;overflow:hidden}
+.mail .mh{background:#0b6b3a;color:#fff;padding:14px 20px;font-weight:700;display:flex;gap:10px;align-items:center}
+.mail .mb{padding:20px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.5}
+.mail .mb a.b{display:inline-block;background:#0b6b3a;color:#fff;padding:11px 20px;border-radius:9px;font-weight:700;align-self:flex-start}
+.mail .mf{padding:12px 20px;background:#f3f5f4;color:#5b6560;font-size:12px;border-top:1px solid #e1e6e3}
+.mail .sub{padding:10px 16px;background:var(--surface-2);color:var(--ink-2);font-size:12px;border-bottom:1px solid var(--line)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 860px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 24px 40px 0; display:flex; gap:28px; align-items:flex-start">
+    <aside class="rail" style="width:220px;display:flex;flex-direction:column;gap:4px;flex:none">
+      <h1 class="h1" style="margin-bottom:10px">Notifications</h1>
+      <a class="on" href="#">All<em>4 new</em></a><a href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events<em>3</em></a><a href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs<em>1</em></a><a href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups<em>0</em></a><a href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Tips<em>3</em></a>
+      <div class="sep" style="margin:10px 0"></div><a class="btn" href="#" style="justify-content:flex-start"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Mark all as read</a>
+    </aside>
+    <section style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">
+      <div class="input" style="margin-bottom:4px"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span style="color:var(--ink-3)">Search notifications by event, club or person</span></div>
+      <div class="input" style="margin-bottom:4px"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span style="color:var(--ink-3)">Search notifications by event, club or person</span></div>
+      <p class="lbl" style="padding-left:4px">Activity on events you host</p>
+      <div class="card" style="overflow:hidden">
+        <div class="nrow unread"><span class="ico acc"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/></svg></span><div style="flex:1"><p><b>Robotics build night</b>: 3 joined, 1 left, 2 on the waitlist</p><p class="fine">Latest: Alex Li joined  ·  4 minutes ago  ·  12 of 30 going</p></div><span class="pill acc">6 new</span><span style="color:var(--ink-3)"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span class="dot"></span></div>
+        <div class="nrow"><span class="ico quiet"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg></span><div style="flex:1"><p><b>ITSC 2214 midterm group</b>: 1 joined</p><p class="fine">Latest: Kai Patel joined  ·  yesterday  ·  5 of 8 going</p></div><span style="color:var(--ink-3)"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span style="width:9px;flex:none"></span></div>
+        <div class="nrow"><span class="ico food"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><div style="flex:1"><p><b>Competition prep</b>: 2 left</p><p class="fine">Latest: Sam Ortiz left  ·  Oct 18  ·  8 of 25 going</p></div><span style="color:var(--ink-3)"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span><span style="width:9px;flex:none"></span></div>
+      </div>
+      <p class="fine" style="padding-left:4px">One row per event. New joins and leaves update the row and show its dot, so the page never fills with one line per person. Tap a row to see who and when.</p>
+      <p class="lbl" style="padding:10px 0 0 4px">Updates</p>
+      <div class="card" style="overflow:hidden">
+        <div class="nrow unread"><span class="ico rest"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></span><div style="flex:1"><p>A seat opened up. You moved off the waitlist for <b>CS club lunch and learn</b>.</p><p class="fine">10 minutes ago</p></div><a class="btn sm" href="#">View event</a><span class="dot"></span></div>
+        <div class="nrow unread"><span class="ico warn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M9 12h10"/></svg></span><div style="flex:1"><p><b>Tre Jackson</b> left the officers of <b>Charlotte Robotics Club</b>.</p><p class="fine">2 hours ago  ·  Notice only, nothing to do</p></div><span class="dot"></span></div>
+        <div class="nrow"><span class="ico acc"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 4 4 5-7 5 7 4-4-2 11H5z"/></svg></span><div style="flex:1"><p>You were named president of <b>Niner Chess Collective</b>.</p><p class="fine">Yesterday</p></div></div>
+        <div class="nrow"><span class="ico mute"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></span><div style="flex:1"><p>Your report on <b>Atkins, lobby seating</b> was reviewed.</p><p class="fine">Oct 17</p></div></div>
+      </div>
+    </section>
+    <aside style="width:300px;display:flex;flex-direction:column;gap:16px">
+      <section class="card pad note"><p class="lbl">How grouping works</p><ul style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px" class="mut"><li>Grouped for hosts and officers: one row per event.</li><li>New activity sets the dot again and moves the row to the top.</li><li>The count says what is new since you last opened it.</li><li>No pop-up toast for every join, one per group at most.</li><li>Waitlist, cancellations and approvals stay as their own rows.</li></ul></section>
+      <section class="card pad note"><p class="lbl">Option</p><p class="mut" style="margin-top:4px">If you'd rather rows keep their place and only show the dot, drop "moves to the top".</p></section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":780}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>
