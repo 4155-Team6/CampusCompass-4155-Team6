@@ -527,10 +527,14 @@ def test_the_whole_page_works_without_signing_in(client):
 # --- cost ------------------------------------------------------------------------------------------
 
 
-def count_queries(client, **params):
+def captured_sql(client, **params):
     with CaptureQueriesContext(connection) as captured:
         assert client.get(URL, params).status_code == 200
-    return len(captured)
+    return [query["sql"] for query in captured.captured_queries]
+
+
+def count_queries(client, **params):
+    return len(captured_sql(client, **params))
 
 
 def make_place():
@@ -547,16 +551,22 @@ def make_place():
     return building, room
 
 
-def test_the_query_count_does_not_grow_with_the_number_of_clubs_or_events(client):
+def test_the_query_count_does_not_grow_with_the_number_of_clubs_or_events(client, monkeypatch):
+    # The clock is pinned and one request is thrown away first: the count under test is the page's
+    # own, not whatever one-time work the first request in a process or connection does, and no
+    # event can cross the edge of the 7-day window between the two measurements.
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 10, 20, 16, 0, tzinfo=UTC))
     # Events at resources and buildings, so a missing select_related would show up as one extra
     # query per card.
     building, room = make_place()
     event(club("One", category="arts"), timedelta(hours=1), capacity=5, resource=room)
-    small = count_queries(client)
+    captured_sql(client)  # warm-up, not measured
+    small = captured_sql(client)
     for i in range(30):
         c = club(category=["arts", "sports", "faith"][i % 3], description="About us")
         event(c, timedelta(hours=i + 2), capacity=5, resource=room, building=building)
-    assert count_queries(client) == small
+    grown = captured_sql(client)
+    assert len(grown) == len(small), "\n".join(["small:", *small, "grown:", *grown])
 
 
 @pytest.mark.parametrize("signed_in", [False, True])
