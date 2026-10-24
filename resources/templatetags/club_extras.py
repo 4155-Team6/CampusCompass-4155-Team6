@@ -88,3 +88,39 @@ def roster(club):
         .select_related("user", "role")
         .order_by(*_MEMBER_ORDER)
     )
+
+
+@register.filter
+def short_name(user):
+    """ "Marcus C." for a user with a name, the username when they have none, and "A former
+    member" when the account is gone (announcements keep a post whose author left)."""
+    if user is None:
+        return "A former member"
+    first, last = (user.first_name or "").strip(), (user.last_name or "").strip()
+    if first and last:
+        return f"{first} {last[0]}."
+    return first or user.get_username()
+
+
+@register.filter
+def dict_get(mapping, key):
+    """``mapping[key]`` or None, for a template that looks up an id (``counts|dict_get:item.pk``)."""
+    return (mapping or {}).get(key)
+
+
+@register.filter
+def safe_website(value):
+    """A club website as a link target: the address itself when it is a plain https URL, else the
+    empty string, so a row saved without validation (a shell, an import) can never put a
+    ``javascript:`` or ``data:`` address in an ``href``."""
+    from resources.models import club_website_problem
+
+    value = (value or "").strip()
+    return "" if club_website_problem(value) else value
+
+
+@register.filter
+def initials(user):
+    """Up to two capital letters from a person's name (or the first two of the username)."""
+    words = (user.get_full_name() or user.get_username()).replace("-", " ").split()
+    return "".join(word[0] for word in words[:2]).upper() or "?"

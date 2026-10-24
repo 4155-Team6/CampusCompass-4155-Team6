@@ -241,12 +241,13 @@ def test_the_tab_counts(client):
     bar = tabs(page(client, club))  # signed out: the members-only event is not visible
     assert 'Events <span class="cc-pill cc-pill--mute">2</span>' in bar
     assert 'Members <span class="cc-pill cc-pill--mute">5</span>' in bar
-    assert (
-        '<span class="cc-count cc-count--warn">1<span class="cc-visually-hidden"> new</span>' in bar
-    )
+    assert "cc-count--warn" not in bar  # announcements are for members: no badge for a visitor
 
     bar = tabs(page(client, club, people["member"]))
     assert 'Events <span class="cc-pill cc-pill--mute">3</span>' in bar
+    assert (
+        '<span class="cc-count cc-count--warn">1<span class="cc-visually-hidden"> new</span>' in bar
+    )
 
 
 def test_no_badges_when_there_is_nothing_to_count(client):
@@ -279,7 +280,8 @@ def test_overview_shows_the_pinned_announcement(client):
     post_announcement(
         actor=people["president"], club=club, title="Build week", pinned=True, audience="public"
     )
-    overview = panel(page(client, club), "overview")
+    assert "Pinned announcement" not in panel(page(client, club), "overview")  # members only
+    overview = panel(page(client, club, people["member"]), "overview")
     assert "Pinned announcement" in overview
     assert "Build week" in overview
 
@@ -287,7 +289,7 @@ def test_overview_shows_the_pinned_announcement(client):
 def test_overview_without_pins_or_events(client):
     club, people = make_club()
     post_announcement(actor=people["president"], club=club, title="Plain", audience="public")
-    overview = panel(page(client, club), "overview")
+    overview = panel(page(client, club, people["member"]), "overview")
     assert "Pinned announcement" not in overview
     assert "No upcoming events" in overview
     assert "No description yet." in overview
@@ -418,8 +420,8 @@ def test_remove_buttons_appear_only_inside_manage(client):
     club, people = make_club()
     content = main(page(client, club, people["president"]))
     manage = panel(content, "manage")
-    assert content.count(">Remove</button>") == manage.count(">Remove</button>") > 0
-    assert ">Remove</button>" not in panel(content, "members")
+    assert content.count(">Remove<span") == manage.count(">Remove<span") > 0
+    assert ">Remove<span" not in panel(content, "members")
 
 
 def test_the_clubs_nav_item_is_current_on_a_club_page(client):

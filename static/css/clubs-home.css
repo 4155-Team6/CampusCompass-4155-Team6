@@ -201,6 +201,15 @@
   flex: none;
 }
 
+.cc-ctile-recruit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 .cc-ctile-event {
   display: flex;
   align-items: center;

@@ -1,0 +1,2 @@
+{% comment %}The search, filter and page the officer was on, so a button brings them back to it.{% endcomment %}
+{% if base_params.q %}<input type="hidden" name="q" value="{{ base_params.q }}">{% endif %}{% if base_params.f %}<input type="hidden" name="f" value="{{ base_params.f }}">{% endif %}{% if return_page > 1 %}<input type="hidden" name="page" value="{{ return_page }}">{% endif %}

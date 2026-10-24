@@ -76,38 +76,24 @@ def test_a_member_without_the_flag_cannot_post():
 
 
 @pytest.mark.django_db
-def test_members_only_announcement_is_hidden_from_non_members():
+def test_announcements_are_for_members_only_even_a_row_saved_as_public():
     club, president = _approved_club()
     member = _member(club)
     stranger = get_user_model().objects.create_user(username="stranger")
-    members_only = post_announcement(
-        actor=president,
-        club=club,
-        title="Members",
-        body="Inside baseball",
-        audience=ClubAnnouncement.Audience.MEMBERS,
-    )
-    public = post_announcement(
-        actor=president,
-        club=club,
-        title="Public",
-        body="Everyone",
-        audience=ClubAnnouncement.Audience.PUBLIC,
+    pending = get_user_model().objects.create_user(username="pending")
+    ClubMembership.objects.create(user=pending, club=club, status=ClubMembership.Status.REQUESTED)
+    post_announcement(actor=president, club=club, title="Members", body="Inside baseball")
+    ClubAnnouncement.objects.create(
+        club=club, author=president, title="Old public", audience=ClubAnnouncement.Audience.PUBLIC
     )
 
-    member_titles = [a.title for a in visible_announcements_for(club, member)]
-    stranger_titles = [a.title for a in visible_announcements_for(club, stranger)]
-    anon_titles = [a.title for a in visible_announcements_for(club, None)]
-
-    assert members_only in visible_announcements_for(club, member)
-    assert members_only in visible_announcements_for(club, president)
-    assert "Members" in member_titles
-    assert "Public" in member_titles
-    assert "Members" not in stranger_titles
-    assert "Public" in stranger_titles
-    assert "Members" not in anon_titles
-    assert "Public" in anon_titles
-    assert public in visible_announcements_for(club, stranger)
+    assert {a.title for a in visible_announcements_for(club, member)} == {"Members", "Old public"}
+    assert {a.title for a in visible_announcements_for(club, president)} == {
+        "Members",
+        "Old public",
+    }
+    for outsider in (stranger, pending, None):
+        assert list(visible_announcements_for(club, outsider)) == []
 
 
 @pytest.mark.django_db
@@ -180,46 +166,44 @@ def test_an_announcement_can_be_filed_in_the_report_queue():
 
 
 @pytest.mark.django_db
-def test_club_page_lists_visible_announcements_and_hides_the_post_form_from_members(client):
+def test_club_page_lists_announcements_to_members_and_asks_others_to_join(client):
     club, president = _approved_club()
     member = _member(club)
-    post_announcement(
-        actor=president,
-        club=club,
-        title="Members only note",
-        body="Secret",
-        audience=ClubAnnouncement.Audience.MEMBERS,
-    )
+    post_announcement(actor=president, club=club, title="Members only note", body="Secret")
 
     client.force_login(member)
     html = client.get(reverse("club_detail", args=[club.pk])).content.decode()
     assert "Members only note" in html
-    assert 'name="title"' not in html
+    assert 'name="title"' not in html  # a plain member gets no post form
+    assert "Join the club to read announcements" not in html
 
     client.force_login(president)
     html = client.get(reverse("club_detail", args=[club.pk])).content.decode()
-    assert 'name="title"' in html
+    assert "Members only note" in html
+    assert reverse("club_announcements_manage", args=[club.pk]) in html  # the Manage link
 
     stranger = get_user_model().objects.create_user(username="stranger")
-    client.force_login(stranger)
-    html = client.get(reverse("club_detail", args=[club.pk])).content.decode()
-    assert "Members only note" not in html
+    for viewer in (stranger, None):
+        if viewer is None:
+            client.logout()
+        else:
+            client.force_login(viewer)
+        html = client.get(reverse("club_detail", args=[club.pk])).content.decode()
+        assert "Members only note" not in html
+        assert "Join the club to read announcements" in html
 
 
 @pytest.mark.django_db
-def test_club_page_post_creates_an_announcement_for_an_officer(client):
+def test_the_manage_page_post_creates_an_announcement_for_an_officer(client):
     club, president = _approved_club()
     client.force_login(president)
     response = client.post(
-        reverse("club_post_announcement", args=[club.pk]),
-        {
-            "title": "Meeting moved",
-            "body": "Same room, new time.",
-            "audience": ClubAnnouncement.Audience.PUBLIC,
-        },
+        reverse("club_announcements_manage", args=[club.pk]),
+        {"title": "Meeting moved", "body": "Same room, new time."},
     )
     assert response.status_code == 302
+    assert response["Location"] == reverse("club_announcements_manage", args=[club.pk])
     row = ClubAnnouncement.objects.get()
     assert row.title == "Meeting moved"
     assert row.author_id == president.pk
-    assert row.audience == ClubAnnouncement.Audience.PUBLIC
+    assert row.audience == ClubAnnouncement.Audience.MEMBERS

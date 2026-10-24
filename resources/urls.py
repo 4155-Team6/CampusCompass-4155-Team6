@@ -2,6 +2,7 @@ from django.urls import path
 
 from resources import (
     calendar_views,
+    club_announcement_views,
     club_pages,
     event_views,
     feed_views,
@@ -82,10 +83,22 @@ urlpatterns = [
     # Group D's club page and membership actions. Group B's club_detail.html
     # renders the page, with a Manage section that posts to these routes.
     path("clubs/<int:club_id>/", views.club_detail, name="club_detail"),
+    # Announcements: the officers' Manage page (also where a new one is posted), the actions on one
+    # post, and a member's report of one (club_announcement_views.py).
     path(
         "clubs/<int:club_id>/announcements/",
-        views.club_post_announcement,
-        name="club_post_announcement",
+        club_announcement_views.club_announcements_manage,
+        name="club_announcements_manage",
+    ),
+    path(
+        "clubs/<int:club_id>/announcements/<int:pk>/report/",
+        club_announcement_views.club_announcement_report,
+        name="club_announcement_report",
+    ),
+    path(
+        "clubs/<int:club_id>/announcements/<int:pk>/<str:action>/",
+        club_announcement_views.club_announcement_action,
+        name="club_announcement_action",
     ),
     path("clubs/<int:club_id>/info/", views.club_edit_info, name="club_edit_info"),
     path("clubs/<int:club_id>/join/", views.club_join, name="club_join"),

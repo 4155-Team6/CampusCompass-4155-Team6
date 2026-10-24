@@ -21,6 +21,9 @@
       <a class="cc-button cc-ctile-btn" href="{% url 'login' %}?next={% url 'club_detail' club.pk %}" aria-label="Sign in to join {{ club.name }}">Join</a>
     {% endif %}
   </div>
+  {% if club.recruiting %}
+    <p class="cc-ctile-recruit"><span class="cc-pill cc-pill--acc">Accepting members</span>{% if club.recruiting_note %} <span class="cc-muted">{{ club.recruiting_note }}</span>{% endif %}</p>
+  {% endif %}
   <p class="cc-ctile-event">
     <svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
     {% if event %}<span>{{ event.title }}, {{ event.start_time|date:"D g:i A" }}</span>{% else %}<span class="cc-muted">No upcoming events</span>{% endif %}
