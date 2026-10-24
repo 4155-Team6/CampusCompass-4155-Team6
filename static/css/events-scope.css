@@ -130,3 +130,50 @@
   color: var(--accent);
   font-weight: 650;
 }
+
+/* The banner sits on the month's navigation row (Events-For-You.dc.html), not in a card of its own. */
+.cc-toolbar .cc-scope-banner {
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.cc-rules-note {
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 11px;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.cc-rules-note p {
+  margin: 0;
+}
+
+.cc-rules-note ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.cc-seg-opt .cc-ico-s {
+  flex: none;
+}
+
+/* The rules note is for the desktop rail; a phone keeps the filters short. */
+@media (max-width: 759px) {
+  .cc-rules-note {
+    display: none;
+  }
+}
+
+.cc-events-actions {
+  flex-wrap: wrap;
+}
+
+.cc-events-actions .cc-post {
+  white-space: nowrap;
+}

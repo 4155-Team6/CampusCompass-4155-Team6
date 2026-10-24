@@ -47,11 +47,9 @@
 
 .cc-clubs h2.cc-clubs-label {
   margin: 0;
-  color: var(--ink-3);
-  font-size: 0.7rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 700;
 }
 
 .cc-featured-row,
@@ -196,6 +194,7 @@
 }
 
 .cc-ctile-top .cc-inline-form,
+.cc-ctile-foot .cc-inline-form,
 .cc-ctile-btn {
   position: relative;
   z-index: 1;
@@ -209,6 +208,39 @@
   gap: 0.35rem 0.5rem;
   margin: 0;
   font-size: 0.85rem;
+}
+
+/* Two lines of the description, then the rest is cut; the empty ones keep the cards level. */
+.cc-ctile-about {
+  display: -webkit-box;
+  min-height: 2.75rem;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cc-ctile-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.cc-ctile-foot .cc-ctile-event {
+  flex: 1;
+  min-width: 0;
+}
+
+.cc-ctile-foot .cc-pill.cc-ctile-btn {
+  padding-inline: 0.9rem;
+  text-decoration: none;
+}
+
+.cc-ctile-recruit .cc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 
 .cc-ctile-event {
@@ -391,6 +423,7 @@
 
 .cc-fev-clubname {
   flex: 1;
+  text-decoration: none;
   min-width: 0;
   overflow: hidden;
   color: var(--ink-2);

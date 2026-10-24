@@ -9,7 +9,7 @@
 <div class="cc-rail-sec cc-scope">
   <p class="cc-rail-label" id="events-scope-label">Clubs</p>
   <div class="cc-seg" role="group" aria-labelledby="events-scope-label">
-    <a class="cc-seg-opt" href="{{ scope.mine_url }}"{% if scope.mode == "mine" %} aria-current="true"{% endif %}>My clubs{% if user.is_authenticated %} <span class="cc-seg-n">{{ scope.mine_count }}</span>{% endif %}</a>
+    <a class="cc-seg-opt" href="{{ scope.mine_url }}"{% if scope.mode == "mine" %} aria-current="true"{% endif %}><svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>My clubs{% if user.is_authenticated %} <span class="cc-seg-n">{{ scope.mine_count }}</span>{% endif %}</a>
     <a class="cc-seg-opt" href="{{ scope.all_url }}"{% if scope.mode == "all" %} aria-current="true"{% endif %}>All clubs <span class="cc-seg-n">{{ scope.all_count }}</span></a>
   </div>
   {% if scope.mode == "mine" %}

@@ -128,7 +128,7 @@ def test_a_signed_in_member_opens_on_my_clubs(client, world):
     assert response.context["scope"]["mode"] == "mine"
     assert listed(client) == {"Robotics night"}
     html = all_text(response)
-    assert 'aria-current="true">My clubs' in html
+    assert re.search(r'aria-current="true"><svg.*?</svg>My clubs', html, re.S)
     assert "Showing your clubs and sessions you joined." in html
 
 
@@ -379,3 +379,60 @@ def test_the_query_count_does_not_grow_with_events_or_clubs(client, world, clubs
         for day in range(3):
             make_event(club, f"Extra {number}-{day}", day=day + 1)
     assert count_queries(client, clubs=clubs) == small
+
+
+# --- the board's rail and header (Events-For-You.dc.html) -------------------------------------------
+
+
+def test_the_rail_runs_search_type_clubs_then_the_rules_note(client, world):
+    client.force_login(world["me"])
+    html = all_text(get(client, view="month"))
+    rail_html = html[html.index('id="events-filters"') :]
+    order = [
+        rail_html.index(marker)
+        for marker in ("events-q", 'id="events-type-label"', "events-scope-label", "cc-rules-note")
+    ]
+    assert order == sorted(order)
+    note = rail_html[rail_html.index("cc-rules-note") :]
+    for rule in (
+        "Signed-in students open on My clubs.",
+        "No clubs and nothing registered? It opens on All clubs with a hint.",
+        (
+            "Visitors who aren&#x27;t signed in see All clubs."
+            if "&#x27;" in note
+            else "Visitors who aren't signed in see All clubs."
+        ),
+        "?clubs=all",
+    ):
+        assert rule in note
+
+
+def test_the_view_switch_sits_in_the_header_and_the_banner_on_the_month_row(client, world):
+    client.force_login(world["me"])
+    html = all_text(get(client, view="month"))
+    header = html[html.index('<header class="cc-events-head">') : html.index("</header>")]
+    assert "cc-view-switch" in header and "Post event" in header and "Browse clubs" not in header
+    toolbar = html[html.index('<div class="cc-toolbar">') :]
+    toolbar = toolbar[: toolbar.index("cc-weekstrip") if "cc-weekstrip" in toolbar else 4000]
+    assert toolbar.index("cc-toolbar-nav--month") < toolbar.index("cc-scope-banner")
+    assert "cc-view-switch" not in toolbar
+
+
+def test_the_month_nav_is_previous_month_name_next_then_today(client, world):
+    client.force_login(world["me"])
+    html = all_text(get(client, view="month"))
+    nav = html[html.index("cc-toolbar-nav--month") :][:2500]
+    positions = [nav.index(marker) for marker in ("Previous month", "<h2>", "Next month", "Today")]
+    assert positions == sorted(positions)
+
+
+def test_my_clubs_carries_the_star_and_the_board_month_cell_is_136px():
+    scope = (
+        Path(settings.BASE_DIR) / "resources/templates/resources/_events_scope.html"
+    ).read_text()
+    assert (
+        "m12 4 2.5 5.2 5.5.8" in scope[: scope.index("cc-seg-opt", scope.index("cc-seg-opt") + 1)]
+    )
+    site = (CSS / "site.css").read_text()
+    cell = site[site.index(".cc-cal td {") :][:200]
+    assert "height: 8.5rem" in cell

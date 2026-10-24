@@ -1573,7 +1573,7 @@ a.cc-chip {
 }
 
 .cc-cal td {
-  height: 7.4rem;
+  height: 8.5rem; /* 136px, the board's cell */
   padding: 0.4rem;
   border: 1px solid var(--line);
   vertical-align: top;
@@ -1594,9 +1594,9 @@ a.cc-chip {
   min-width: 1.65rem;
   height: 1.65rem;
   border-radius: 999px;
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: 0.8rem;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .cc-cal-today .cc-cal-date {
@@ -1611,11 +1611,12 @@ a.cc-chip {
   margin-top: 0.25rem;
   padding: 3px 7px;
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--accent-bg);
   color: var(--ink);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 650;
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;

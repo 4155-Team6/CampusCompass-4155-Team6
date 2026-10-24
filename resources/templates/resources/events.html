@@ -41,7 +41,11 @@
       <p class="cc-sub">{% if month %}{{ month.start|date:"F Y" }} · {% endif %}{{ event_total }} event{{ event_total|pluralize }}{% if query or selected_club_ids or selected_type or show_past %} matching your filters{% endif %}</p>
     </div>
     <div class="cc-events-actions">
-      <a class="cc-button cc-button--quiet cc-browse-wide" href="{% url 'club_list' %}">{% include "resources/_events_icon.html" with name="clubs" %}Browse clubs</a>
+      <nav class="cc-chips cc-view-switch{% if not view %} cc-view-switch--auto{% endif %}" aria-label="Events view">
+        <a class="cc-chip cc-view-chip--list" href="?view=list{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "list" %} aria-current="true"{% endif %}>{% include "resources/_events_icon.html" with name="list" %}List</a>
+        <a class="cc-chip" href="?view=week&amp;week={{ week_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "week" %} aria-current="true"{% endif %}>Week</a>
+        <a class="cc-chip cc-view-chip--month" href="?view=month&amp;month={{ month_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "month" %} aria-current="true"{% endif %}>Month</a>
+      </nav>
       {% if user.is_authenticated %}
         <a class="cc-button cc-post" href="{% url 'event_create_pick' %}">{% include "resources/_events_icon.html" with name="plus" %}Post event</a>
       {% endif %}
@@ -63,7 +67,18 @@
         </div>
       </div>
 
+        <div class="cc-rail-sec">
+          <p class="cc-rail-label" id="events-type-label">Type</p>
+          <div class="cc-chips" role="group" aria-label="Filter by event type">
+            <button type="submit" name="type" value="" class="cc-chip" aria-pressed="{% if not selected_type %}true{% else %}false{% endif %}">All</button>
+            {% for value, label in event_type_choices %}
+              <button type="submit" name="type" value="{{ value }}" class="cc-chip" aria-pressed="{% if selected_type == value %}true{% else %}false{% endif %}">{{ label }}</button>
+            {% endfor %}
+          </div>
+        </div>
+
       {% include "resources/_events_scope.html" %}
+      {% if scope.mode == "all" %}{% include "resources/_events_club_filter.html" %}{% endif %}
 
       <details class="cc-filters" open>
         <summary>{% include "resources/_events_icon.html" with name="filter" %}Filters</summary>
@@ -86,36 +101,21 @@
             </div>
           </div>
 
-          <div class="cc-rail-sec">
-            <p class="cc-rail-label" id="events-type-label">Type</p>
-            <div class="cc-chips" role="group" aria-label="Filter by event type">
-              <button type="submit" name="type" value="" class="cc-chip" aria-pressed="{% if not selected_type %}true{% else %}false{% endif %}">All</button>
-              {% for value, label in event_type_choices %}
-                <button type="submit" name="type" value="{{ value }}" class="cc-chip" aria-pressed="{% if selected_type == value %}true{% else %}false{% endif %}">{{ label }}</button>
-              {% endfor %}
-            </div>
-          </div>
-
-          {% if scope.mode == "all" %}{% include "resources/_events_club_filter.html" %}{% endif %}
-
           <button type="submit" class="cc-button cc-apply">Apply</button>
         </div>
       </details>
+      <div class="cc-rules-note" role="note">
+        <p class="cc-rail-label">Rules</p>
+        <ul>
+          <li>Signed-in students open on My clubs.</li>
+          <li>No clubs and nothing registered? It opens on All clubs with a hint.</li>
+          <li>Visitors who aren't signed in see All clubs.</li>
+          <li>Shareable: <code>?clubs=all</code> or <code>?club=3&amp;club=7</code>.</li>
+        </ul>
+      </div>
     </form>
 
     <div class="cc-events-main">
-      <p class="cc-scope-banner" role="status">
-        {% if scope.mode == "mine" %}
-          Showing your clubs and sessions you joined. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
-          <a href="{{ scope.all_url }}">Browse all clubs</a>
-        {% elif club_filter.chips %}
-          All clubs: showing {{ club_filter.picked_text }} only. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
-          {% if user.is_authenticated %}<a href="{{ scope.mine_url }}">Back to My clubs</a>{% endif %}
-        {% else %}
-          All clubs: showing every event you can see. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
-          {% if user.is_authenticated %}<a href="{{ scope.mine_url }}">Back to My clubs</a>{% endif %}
-        {% endif %}
-      </p>
       {% if scope.hint %}
         <p class="cc-scope-hint">You are not in a club and have not registered for anything yet, so this shows every club. <a href="{% url 'club_list' %}">Find a club to join</a>.</p>
       {% endif %}
@@ -129,17 +129,24 @@
           </div>
         {% elif month %}
           <div class="cc-toolbar-nav cc-toolbar-nav--month{% if not view %} cc-toolbar-nav--auto{% endif %}">
-            <a class="cc-navbtn" href="?view=month&amp;month={{ month.previous }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">{% include "resources/_events_icon.html" with name="prev" %}Previous month</a>
-            <a class="cc-navbtn cc-navbtn--today" href="?view=month&amp;month={{ today_month_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Today</a>
-            <a class="cc-navbtn" href="?view=month&amp;month={{ month.next }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Next month{% include "resources/_events_icon.html" with name="next" %}</a>
+            <a class="cc-icon-btn" href="?view=month&amp;month={{ month.previous }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">{% include "resources/_events_icon.html" with name="prev" %}<span class="cc-visually-hidden">Previous month</span></a>
             <h2>{{ month.start|date:"F Y" }}</h2>
+            <a class="cc-icon-btn" href="?view=month&amp;month={{ month.next }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}"><span class="cc-visually-hidden">Next month</span>{% include "resources/_events_icon.html" with name="next" %}</a>
+            <a class="cc-navbtn cc-navbtn--today" href="?view=month&amp;month={{ today_month_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Today</a>
           </div>
         {% endif %}
-        <nav class="cc-chips cc-view-switch{% if not view %} cc-view-switch--auto{% endif %}" aria-label="Events view">
-          <a class="cc-chip cc-view-chip--list" href="?view=list{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "list" %} aria-current="true"{% endif %}>{% include "resources/_events_icon.html" with name="list" %}List</a>
-          <a class="cc-chip" href="?view=week&amp;week={{ week_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "week" %} aria-current="true"{% endif %}>Week</a>
-          <a class="cc-chip cc-view-chip--month" href="?view=month&amp;month={{ month_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}"{% if view == "month" %} aria-current="true"{% endif %}>Month</a>
-        </nav>
+        <p class="cc-scope-banner" role="status">
+          {% if scope.mode == "mine" %}
+            Showing your clubs and sessions you joined. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
+            <a href="{{ scope.all_url }}">Browse all clubs</a>
+          {% elif club_filter.chips %}
+            All clubs: showing {{ club_filter.picked_text }} only. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
+            {% if user.is_authenticated %}<a href="{{ scope.mine_url }}">Back to My clubs</a>{% endif %}
+          {% else %}
+            All clubs: showing every event you can see. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
+            {% if user.is_authenticated %}<a href="{{ scope.mine_url }}">Back to My clubs</a>{% endif %}
+          {% endif %}
+      </p>
       </div>
 
       {% if week and view != "month" %}

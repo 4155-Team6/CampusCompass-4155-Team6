@@ -83,7 +83,7 @@ def card_names(html):
 
 def test_the_home_has_the_title_a_get_search_with_a_label_and_the_register_link(client):
     html = page(client)
-    assert "<h1>Clubs</h1>" in html and "Find a club, see what it is doing this week" in html
+    assert "<h1>Clubs</h1>" in html and "0 clubs · find one and ask to join" in html
     form = html[html.index('<form method="get"') : html.index("</form>")]
     assert 'role="search"' in form and 'name="q"' in form
     assert 'for="club-search"' in form and 'id="club-search"' in form  # a real label
@@ -114,13 +114,15 @@ def test_a_card_shows_initials_name_category_members_and_the_next_event(client):
     card = tile(page(client), "Debate")
     assert ">DD<" in card and "Debate &amp; Discourse Society" in card
     assert "Academic · 0 members" in card
-    assert re.search(r"Practice, \w{3} \d{1,2}:\d{2} [AP]M", card)
+    assert re.search(r"Next: \w{3} \d{1,2}( |:\d{2} )[AP]M", card)
+    assert 'title="Practice"' in card  # the event's name stays one hover away
 
 
-def test_a_card_with_no_event_says_so_and_shows_no_description(client):
-    club("Bare Club", description="A long description that the board's cards do not show")
+def test_a_card_shows_the_description_and_says_so_when_it_has_no_event(client):
+    club("Bare Club", description="Casual and ladder play for every level.")
     card = tile(page(client), "Bare Club")
-    assert "No upcoming events" in card and "A long description" not in card
+    assert "No upcoming events" in card and "Casual and ladder play for every level." in card
+    assert "cc-ctile-about" in card
 
 
 def test_the_next_event_is_public_active_and_not_over(client):
@@ -641,3 +643,52 @@ def test_hidden_means_hidden_even_for_components_that_set_display():
 
 def test_the_clubs_page_can_shrink_to_the_viewport_inside_main():
     assert "min-width: 0;" in rule(".cc-page.cc-clubs")
+
+
+# --- the board's card and header (Clubs-Home-Announcements.dc.html) ---------------------------------
+
+
+def test_the_next_event_is_the_weekday_and_hour_with_minutes_only_when_there_are_some():
+    from resources.club_pages import short_when
+
+    assert short_when(datetime(2026, 10, 22, 23, 0, tzinfo=UTC)) == "Thu 7 PM"  # 7 PM Eastern
+    assert short_when(datetime(2026, 10, 22, 23, 30, tzinfo=UTC)) == "Thu 7:30 PM"
+
+
+def test_joined_and_requested_are_pills_in_the_card_footer_beside_the_next_event(client):
+    from resources.models import ClubMembership
+
+    me = User.objects.create_user(username="me")
+    ClubMembership.objects.create(user=me, club=club("Member"), status="active")
+    ClubMembership.objects.create(user=me, club=club("Pending"), status="requested")
+    client.force_login(me)
+    html = page(client)
+    assert re.search(r"cc-ctile-foot.*cc-pill--rest[^>]*>Joined</a>", tile(html, "Member"), re.S)
+    assert re.search(
+        r"cc-ctile-foot.*cc-pill--warn[^>]*>Requested</a>", tile(html, "Pending"), re.S
+    )
+
+
+def test_the_accepting_members_pill_keeps_the_clubs_note_on_the_card(client):
+    club("Open Door", recruiting=True, recruiting_note="Apply Friday")
+    club("Closed Door")
+    html = page(client)
+    assert "Accepting members" in tile(html, "Open Door") and "Apply Friday" in tile(
+        html, "Open Door"
+    )
+    assert "Accepting members" not in tile(html, "Closed Door")
+
+
+def test_register_a_club_comes_before_my_clubs_and_has_the_plus(client):
+    client.force_login(User.objects.create_user(username="me"))
+    head = section(page(client), "cc-clubs-head")
+    assert head.index("Register a club") < head.index("My clubs")
+    assert 'd="M12 5v14M5 12h14"' in head[: head.index("Register a club")]
+
+
+def test_the_all_clubs_heading_has_no_count_badge_and_the_subtitle_carries_the_count(client):
+    for number in range(3):
+        club(f"Counted {number}")
+    html = page(client)
+    assert "3 clubs · find one and ask to join" in html
+    assert "cc-pill--mute" not in section(html, 'id="all-clubs"')

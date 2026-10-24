@@ -1,10 +1,10 @@
 {% comment %}
   "Register a club" link (Phase 5A, BUG-4). Registration needs a signed-in
   user, so an anonymous visitor goes to sign-in first and comes back to the
-  form afterwards. Pass link_class for the button style.
+  form afterwards. Pass link_class for the button style, and with_icon to add the plus.
 {% endcomment %}
 {% if user.is_authenticated %}
-<a class="{{ link_class }}" href="{% url 'club_register' %}">Register a club</a>
+<a class="{{ link_class }}" href="{% url 'club_register' %}">{% if with_icon %}<svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>{% endif %}Register a club</a>
 {% else %}
-<a class="{{ link_class }}" href="{% url 'login' %}?next={% url 'club_register' %}">Register a club</a>
+<a class="{{ link_class }}" href="{% url 'login' %}?next={% url 'club_register' %}">{% if with_icon %}<svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>{% endif %}Register a club</a>
 {% endif %}

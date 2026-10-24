@@ -123,6 +123,12 @@ def _next_public_events(club_ids, now):
     return found
 
 
+def short_when(start):
+    """The weekday and time as the Clubs home cards print them: Thu 7 PM, or Thu 7:30 PM."""
+    local = timezone.localtime(start)
+    return f"{dateformat.format(local, 'D')} {dateformat.time_format(local, 'g A' if local.minute == 0 else 'g:i A')}"
+
+
 def club_cards(user, clubs, now, *, events=None):
     """The Clubs home cards for ``clubs`` (each with ``active_member_count``): the club, its
     initials and tone, its member count, the viewer's membership status (``active`` and ``requested`` change the button; anything else, or
@@ -145,6 +151,7 @@ def club_cards(user, clubs, now, *, events=None):
             "members": club.active_member_count,
             "state": states.get(club.pk, "none"),
             "event": events.get(club.pk),
+            "when": short_when(events[club.pk].start_time) if club.pk in events else "",
         }
         for club in clubs
     ]

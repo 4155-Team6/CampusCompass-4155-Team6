@@ -24,11 +24,11 @@
   <header class="cc-clubs-head">
     <div>
       <h1>Clubs</h1>
-      <p class="cc-sub">Find a club, see what it is doing this week, and join.</p>
+      <p class="cc-sub">{{ club_total }} club{{ club_total|pluralize }}{% if not is_home %} shown{% endif %} · find one and ask to join</p>
     </div>
     <div class="cc-clubs-actions">
+      {% include "resources/_register_club_link.html" with link_class="cc-button cc-button--quiet" with_icon=True %}
       {% if user.is_authenticated %}<a class="cc-button cc-button--quiet" href="{% url 'my_clubs' %}">My clubs</a>{% endif %}
-      {% include "resources/_register_club_link.html" with link_class="cc-button" %}
     </div>
   </header>
 
@@ -80,7 +80,6 @@
   <section id="all-clubs" class="cc-clubs-all" aria-labelledby="all-clubs-heading">
     <div class="cc-clubs-allhead">
       <h2 id="all-clubs-heading" class="cc-clubs-label">{% if category %}{{ category_label }} clubs{% elif query %}Search results{% else %}All clubs{% endif %}</h2>
-      <span class="cc-pill cc-pill--mute">{{ club_total }}</span>
       <span class="cc-clubs-sorted cc-muted">Sorted by next event</span>
     </div>
 
