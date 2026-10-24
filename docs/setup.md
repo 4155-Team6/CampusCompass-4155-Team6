@@ -236,22 +236,17 @@ Students choose which optional emails they get at **Profile → Notifications an
 The deployment is defined by:
 
 - `render.yaml` — blueprint defining one free web service, one free managed
-  Postgres database, and one **paid** Cron Job (`campus-compass-step-parking-
-  occupancy`, Phase 8 Task 2). Source of truth for the build and start
-  commands (`buildCommand: ./build.sh`, `startCommand: gunicorn
-  campus_compass.wsgi:application`).
+  Postgres database, and one **paid** Cron Job (`campus-compass-scheduled-jobs`).
+  Source of truth for the build and start commands (`buildCommand: ./build.sh`,
+  `startCommand: gunicorn campus_compass.wsgi:application`).
 - `build.sh` — installs dependencies, runs `collectstatic`, runs `migrate`.
   Migrations run at build time because Render's free tier has no
   `preDeployCommand`.
 - WhiteNoise serves static files from the app process, so no separate static
   host is needed.
 - Render has no free tier for Cron Jobs (unlike the web service and
-  database, which do), so the parking-occupancy job on the `starter` plan is
-  the one part of this blueprint that costs money. If that's not wanted,
-  remove that service from `render.yaml` before deploying the blueprint —
-  the app works without it, just with static (not time-varying) simulated
-  parking numbers until something else steps them (`python manage.py
-  step_parking_occupancy`, run by hand or any other scheduler).
+  database, which do), so the scheduled-jobs service on the `starter` plan is
+  the one part of this blueprint that costs money. See "Scheduled jobs" below.
 
 Render redeploys automatically on every push to `main`. Watch the Deploys tab
 after pushing anything that touches dependencies or settings.
@@ -268,6 +263,32 @@ after pushing anything that touches dependencies or settings.
 5. After the first deploy, set `ALLOWED_HOSTS` to the assigned hostname
    (no scheme) and `CSRF_TRUSTED_ORIGINS` to the full URL (with `https://`),
    then redeploy.
+
+## Scheduled jobs
+
+One Render cron service, `campus-compass-scheduled-jobs`, runs
+`python manage.py run_scheduled_jobs` every 10 minutes (`schedule: "*/10 * * * *"`). It runs, in this
+order:
+
+1. `step_parking_occupancy` moves the simulated parking numbers one step. Without it they stay frozen.
+2. `send_session_reminders` notifies people before a study session starts. Nothing else sends these.
+3. `complete_past_events` turns registrations for ended events into completed ones. (My events also
+   does this when someone opens it.)
+
+Each job is wrapped on its own: if one fails its traceback is printed, the next still runs, and at
+the end the command exits non-zero naming what failed, so Render shows the run as failed. The output
+of each job is in the run's log. To run them all by hand:
+
+```bash
+python manage.py run_scheduled_jobs
+```
+
+This service replaced `campus-compass-step-parking-occupancy`, which only stepped parking. Render
+treats a renamed service as a new one, so after the first sync delete the old cron job in the
+dashboard, or it keeps running (it does no harm besides cost).
+If the paid cron is not wanted, remove it from `render.yaml`; the app works without it, with static
+parking numbers and no study session reminders. Adding a job means adding its name to `JOBS` in
+`resources/management/commands/run_scheduled_jobs.py`.
 
 ## Uploaded media
 
