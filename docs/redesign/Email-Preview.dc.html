@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Email layouts</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-weight:650;font-size:13px}.field .input{color:var(--ink)}
+.sw{width:42px;height:24px;border-radius:14px;background:var(--accent);position:relative;flex:none}.sw i{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--accent-ink)}
+.sw.off{background:var(--line-strong)}.sw.off i{right:auto;left:3px;background:var(--surface)}
+.erow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.erow:first-of-type{border-top:none}
+.dtile{text-align:center;min-width:54px;border:1px solid var(--line-strong);border-radius:11px;padding:5px 0;background:var(--surface)}
+.nrow{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-top:1px solid var(--line);position:relative}
+.nrow:first-of-type{border-top:none}.nrow.unread{background:var(--accent-bg)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;margin-top:8px}
+.rail a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-weight:600;color:var(--ink-2)}
+.rail a.on{background:var(--accent-bg);color:var(--accent)}
+.rail a em{margin-left:auto;font-style:normal;font-size:12px;background:var(--surface-2);color:var(--ink-2);padding:1px 8px;border-radius:10px}
+.rail a.on em{background:var(--accent);color:var(--accent-ink)}
+.ctab{display:flex;flex-direction:row;align-items:center;gap:6px;padding:14px 14px;font-size:14px;font-weight:650;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px}.ctab.on{color:var(--accent);border-bottom-color:var(--accent)}.ctab .i{width:16px;height:16px}
+.seg a{white-space:nowrap}
+.fade{position:relative}.fade:after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
+.ibtn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line-strong);display:flex;align-items:center;justify-content:center;color:var(--ink-2);background:var(--surface);flex:none}
+.note{padding:12px 14px;border:1px dashed var(--line-strong);border-radius:11px;color:var(--ink-2)}
+.mail{border:1px solid var(--line-strong);border-radius:12px;background:#fff;color:#1b1f1d;overflow:hidden}
+.mail .mh{background:#0b6b3a;color:#fff;padding:14px 20px;font-weight:700;display:flex;gap:10px;align-items:center}
+.mail .mb{padding:20px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.5}
+.mail .mb a.b{display:inline-block;background:#0b6b3a;color:#fff;padding:11px 20px;border-radius:9px;font-weight:700;align-self:flex-start}
+.mail .mf{padding:12px 20px;background:#f3f5f4;color:#5b6560;font-size:12px;border-top:1px solid #e1e6e3}
+.mail .sub{padding:10px 16px;background:var(--surface-2);color:var(--ink-2);font-size:12px;border-bottom:1px solid var(--line)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 1190px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 24px 40px 0; display:flex; flex-direction:column; gap:18px">
+    <div><h1 class="h1">Emails</h1><p class="mut" style="margin-top:2px">One plain layout for every email. Short, one button, no images, and a link to settings in the footer. Sent from a verified campus-friendly domain.</p></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+      <div class="mail"><div class="sub">Subject: You're in: ColorStack study night</div><div class="mh"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg> Campus Compass</div><div class="mb"><p style="font-size:18px;font-weight:700">You're off the waitlist</p><p>A seat opened up for <b>ColorStack study night</b>.</p><p>Thu, Oct 22, 6:00 to 8:30 PM<br>Woodward Hall, 2nd floor lounge</p><a class="b" href="#">View event</a></div><div class="mf"><a href="#" style="color:#0b6b3a">Email settings</a> to choose which emails you get.</div></div>
+      <div class="mail"><div class="sub">Subject: Starting in 1 hour: Robotics build night</div><div class="mh"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg> Campus Compass</div><div class="mb"><p style="font-size:18px;font-weight:700">Starting in 1 hour</p><p><b>Robotics build night</b> starts at 6:00 PM.</p><p>Woodward Hall 130. About a 4 minute walk from the Student Union.</p><a class="b" href="#">Directions</a></div><div class="mf"><a href="#" style="color:#0b6b3a">Email settings</a> to choose which emails you get. Turn off reminders there.</div></div>
+      <div class="mail"><div class="sub">Subject: You're registered: Weekly debate night</div><div class="mh"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg> Campus Compass</div><div class="mb"><p style="font-size:18px;font-weight:700">You're registered</p><p>You're signed up for <b>Weekly debate night</b>.</p><p>Wed, Oct 28, 5:00 PM<br>Cone 210</p><a class="b" href="#">Add to calendar</a></div><div class="mf"><a href="#" style="color:#0b6b3a">Email settings</a> to choose which emails you get.</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+      <div class="mail"><div class="sub">Subject: Cancelled: Résumé workshop</div><div class="mh"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg> Campus Compass</div><div class="mb"><p style="font-size:18px;font-weight:700">Event cancelled</p><p><b>Résumé workshop</b> on Fri, Oct 23 was cancelled by the organizers.</p><p>Your registration was removed. No action needed.</p><a class="b" href="#">Find another event</a></div><div class="mf"><a href="#" style="color:#0b6b3a">Email settings</a> to choose which emails you get.</div></div>
+      <div class="mail"><div class="sub">Subject: Confirm your email</div><div class="mh"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg> Campus Compass</div><div class="mb"><p style="font-size:18px;font-weight:700">Confirm your email</p><p>Welcome to Campus Compass. Confirm this address to post tips, register for events and join clubs.</p><p>This link works for 24 hours.</p><a class="b" href="#">Confirm email</a></div><div class="mf">If you didn't sign up, ignore this email. This email can't be turned off.</div></div>
+      <div class="mail"><div class="sub">Subject: Reset your password</div><div class="mh"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg> Campus Compass</div><div class="mb"><p style="font-size:18px;font-weight:700">Reset your password</p><p>We got a request to reset the password for this account.</p><p>This link works for 1 hour and can be used once.</p><a class="b" href="#">Choose a new password</a></div><div class="mf">If you didn't ask for this, ignore it. Your password stays the same. This email can't be turned off.</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+      <section class="card pad note"><p class="lbl">Sent when</p><ul style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px" class="mut"><li>You register, or join a waitlist (confirmation)</li><li>Moved off the waitlist</li><li>1 hour before an event, and the day before if you opt in</li><li>An event you joined is cancelled or changed, or you're removed</li><li>A club request is approved or declined; a presidency nomination arrives</li></ul></section>
+      <section class="card pad note"><p class="lbl">Never emailed</p><ul style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px" class="mut"><li>Votes, tips and reports</li><li>Friend requests</li><li>Someone joining or leaving your event (grouped in Notifications)</li><li>Club announcements, unless you opt in</li></ul></section>
+      <section class="card pad note"><p class="lbl">Sending rules</p><ul style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px" class="mut"><li>Each reminder is sent once, never repeated by a retry.</li><li>A daily cap per sender keeps us inside the free email plan.</li><li>Accounts that haven't confirmed their email get no event emails.</li></ul></section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":1190}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manage announcements</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./cc.css">
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0}
+.field{display:flex;flex-direction:column;gap:6px}.field label{font-weight:650;font-size:13px}.field .input{color:var(--ink)}
+.sw{width:42px;height:24px;border-radius:14px;background:var(--accent);position:relative;flex:none}.sw i{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--accent-ink)}
+.sw.off{background:var(--line-strong)}.sw.off i{right:auto;left:3px;background:var(--surface)}
+.erow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.erow:first-of-type{border-top:none}
+.dtile{text-align:center;min-width:54px;border:1px solid var(--line-strong);border-radius:11px;padding:5px 0;background:var(--surface)}
+.nrow{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-top:1px solid var(--line);position:relative}
+.nrow:first-of-type{border-top:none}.nrow.unread{background:var(--accent-bg)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;margin-top:8px}
+.rail a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-weight:600;color:var(--ink-2)}
+.rail a.on{background:var(--accent-bg);color:var(--accent)}
+.rail a em{margin-left:auto;font-style:normal;font-size:12px;background:var(--surface-2);color:var(--ink-2);padding:1px 8px;border-radius:10px}
+.rail a.on em{background:var(--accent);color:var(--accent-ink)}
+.ctab{display:flex;flex-direction:row;align-items:center;gap:6px;padding:14px 14px;font-size:14px;font-weight:650;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px}.ctab.on{color:var(--accent);border-bottom-color:var(--accent)}.ctab .i{width:16px;height:16px}
+.seg a{white-space:nowrap}
+.fade{position:relative}.fade:after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
+.ibtn{width:30px;height:30px;border-radius:8px;border:1px solid var(--line-strong);display:flex;align-items:center;justify-content:center;color:var(--ink-2);background:var(--surface);flex:none}
+.note{padding:12px 14px;border:1px dashed var(--line-strong);border-radius:11px;color:var(--ink-2)}
+.mail{border:1px solid var(--line-strong);border-radius:12px;background:#fff;color:#1b1f1d;overflow:hidden}
+.mail .mh{background:#0b6b3a;color:#fff;padding:14px 20px;font-weight:700;display:flex;gap:10px;align-items:center}
+.mail .mb{padding:20px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.5}
+.mail .mb a.b{display:inline-block;background:#0b6b3a;color:#fff;padding:11px 20px;border-radius:9px;font-weight:700;align-self:flex-start}
+.mail .mf{padding:12px 20px;background:#f3f5f4;color:#5b6560;font-size:12px;border-top:1px solid #e1e6e3}
+.mail .sub{padding:10px 16px;background:var(--surface-2);color:var(--ink-2);font-size:12px;border-bottom:1px solid var(--line)}
+</style></helmet>
+<div data-theme="{{theme}}" style="width: 1280px; height: 1760px; background: var(--bg); display: flex; flex-direction: column; overflow: hidden">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></span>Campus Compass</a>
+    <nav class="nav" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Resources</a><a class="on" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5"/></svg>Clubs</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></svg>Study groups</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.5 5.2 5.5.8-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.8z"/></svg>Saved</a><a href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</a></nav>
+    <span class="sp"></span>
+    <a class="bell" href="#" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10.5 20a2 2 0 0 0 3 0"/></svg></a>
+  </div>
+
+  <div style="padding: 20px 40px 0; display:flex; flex-direction:column; gap:16px; flex:1; min-height:0">
+    <p class="fine"><a href="#" style="color:var(--accent);font-weight:600">Clubs</a>  /  <a href="#" style="color:var(--accent);font-weight:600">Charlotte Robotics Club</a>  /  Manage announcements</p>
+    <div class="row"><div style="flex:1"><h1 class="h1">Announcements</h1><p class="mut" style="margin-top:2px">Post, edit, pin and remove announcements for Charlotte Robotics Club. Only members and officers see them.</p></div></div>
+    <div style="display:flex;gap:28px;align-items:flex-start">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:16px">
+        <section class="card pad" style="display:flex;flex-direction:column;gap:12px"><p class="lbl">New announcement</p>
+          <div class="field"><label>Title</label><div class="input">Build night moves to Duke 220</div></div>
+          <div class="field"><label>Message</label><div class="input" style="min-height:84px;align-items:flex-start">Woodward 130 is closed for repairs this Friday. We meet in Duke 220 at the same time.</div></div>
+          <div class="row" style="gap:18px"><div class="row" style="gap:8px"><span class="sw off"><i></i></span><span style="font-weight:600">Pin to top</span></div><span class="fine">Posting notifies members. Editing later doesn't notify anyone again, it just shows "edited".</span><span class="sp"></span><a class="btn pri" href="#">Post announcement</a></div></section>
+        <div class="row" style="gap:12px"><div class="input" style="flex:1"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span style="color:var(--ink-3)">Search announcements by title or text</span></div><div class="seg"><a class="on" href="#">All 12</a><a href="#">Pinned 2</a><a href="#">Reported 1</a></div></div>
+        <p class="lbl" style="padding-left:4px">Pinned (2 of 3)</p>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="row" style="gap:8px"><span class="pill acc"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/></svg> Pinned</span><span class="sp"></span><span class="fine">Marcus C.  ·  Aug 28  ·  edited Sep 2</span></div>
+      <p style="font-weight:700;font-size:16px">Welcome back! Fall schedule</p><p class="mut">Build nights are Fridays 6 PM. Beginners welcome, no experience needed.</p>
+      <div class="row" style="gap:8px"><a class="btn sm" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/></svg>Unpin</a><a class="btn sm" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit</a><a class="btn sm" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>Delete</a></div></section>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="row" style="gap:8px"><span class="pill acc"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/></svg> Pinned</span><span class="sp"></span><span class="fine">Tre J.  ·  Oct 14</span></div>
+      <p style="font-weight:700;font-size:16px">Competition travel forms due Oct 31</p><p class="mut">Everyone going to the regional qualifier must submit the form by Friday.</p>
+      <div class="row" style="gap:8px"><a class="btn sm" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/></svg>Unpin</a><a class="btn sm" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit</a><a class="btn sm" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>Delete</a></div></section>
+        <p class="lbl" style="padding-left:4px">Editing</p>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:10px;border:2px solid var(--accent)">
+          <div class="field"><label>Title</label><div class="input">Soldering workshop: bring safety glasses</div></div>
+          <div class="field"><label>Message</label><div class="input" style="min-height:72px;align-items:flex-start">Duke 220, Friday 6 PM. We have 10 pairs of glasses, bring yours if you have them.</div></div>
+          <div class="row" style="gap:14px"><span class="fine">Shows "edited" after saving.</span><span class="sp"></span><a class="btn pri" href="#">Save changes</a><a class="btn ghost" href="#">Cancel</a></div></section>
+        <p class="lbl" style="padding-left:4px">Recent</p>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="row" style="gap:8px"><span class="pill warn"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg> 2 reports, admin reviewing</span><span class="sp"></span><span class="fine">Marcus C.  ·  Oct 13</span></div>
+      <p style="font-weight:700;font-size:16px">Photos from the Oct 12 demo day</p><p class="mut">Thanks to everyone who came. Photos are in the shared drive.</p>
+      <div class="row" style="gap:8px"><a class="btn sm" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/></svg>Pin</a><a class="btn sm" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Edit</a><a class="btn sm" href="#"><svg class="i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>Delete</a></div></section>
+        <section class="card pad" style="display:flex;flex-direction:column;gap:10px;border:2px solid var(--warn)">
+          <div class="row" style="gap:8px"><span class="sp"></span><span class="fine">Tre J.  ·  Oct 9</span></div>
+          <p style="font-weight:700;font-size:16px">Old parts sale</p>
+          <div class="row" style="gap:12px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><p style="flex:1"><b>Delete this announcement?</b> It disappears for everyone. People already notified keep their notification, but it will no longer open anything.</p><a class="btn danger" href="#">Delete</a><a class="btn" href="#">Keep it</a></div></section>
+        <div class="row" style="justify-content:center;gap:14px"><a class="btn sm" href="#">Previous</a><span class="mut">Page 1 of 2</span><a class="btn sm" href="#">Next</a></div>
+      </div>
+      <aside style="width:360px;display:flex;flex-direction:column;gap:18px">
+        <section class="card pad" style="display:flex;flex-direction:column;gap:8px"><p class="lbl">Rules</p>
+          <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px" class="mut">
+            <li>Who can post, edit, pin or delete is controlled by the role flag "post announcements".</li>
+            <li>At most 3 pinned. Pinning a fourth asks which to unpin.</li>
+            <li>Every post shows its author and "edited" if changed.</li>
+            <li>Search matches the title and the text. It runs on the server, so it works with JavaScript off.</li>
+            <li>Members can report a post. Reported posts stay visible until an admin removes them.</li></ul></section>
+        <section class="card pad note"><p class="lbl">Reaching people who aren't members?</p><p class="mut" style="margin-top:4px">Announcements are for members only. For everyone else, post an <b>event</b> that is open to all, or use the <b>Accepting new members</b> note on the Manage tab. It shows on the club page and on its card in Clubs.</p></section>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1280,"height":1760}}'>
+class Component extends DCLogic {
+  renderVals() { return { theme: this.props.theme ?? 'light' }; }
+}
+</script>
+</body>
+</html>
