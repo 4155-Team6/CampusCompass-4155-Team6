@@ -538,12 +538,6 @@
   gap: 0.4rem;
 }
 
-.cc-form-error {
-  margin: 0.75rem 0 0;
-  color: var(--warn);
-  font-weight: 600;
-}
-
 .cc-step-card .cc-form {
   margin: 0;
 }
@@ -1517,13 +1511,6 @@
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.2;
-}
-
-.cc-club-role {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
 }
 
 /* ---- Sign-up, log in and the rate-limit page (Phase 19h) ---- */

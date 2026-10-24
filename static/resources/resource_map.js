@@ -2,7 +2,7 @@
  * The small map on the resource page's side column (Phase 19c, Group B).
  *
  * One non-interactive Leaflet map with a pin, using the same tile layer as the
- * Explore page. The container starts hidden: it is shown only once the map is
+ * Resources page. The container starts hidden: it is shown only once the map is
  * really there, so without JavaScript, or if Leaflet or the tiles cannot load,
  * the card simply has no map box and keeps its text and Directions links.
  */

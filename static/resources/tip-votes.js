@@ -2,7 +2,7 @@
  * Compact tip votes on the resource and building pages (Phase 20e).
  *
  * Each arrow is a real submit button in a real form (resources/_tip_votes.html), so voting works
- * without this file. With it, a vote is sent with the same fetch the Explore panel uses
+ * without this file. With it, a vote is sent with the same fetch the Resources map panel uses
  * (Accept: application/json) and the control updates in place: counts, your own filled arrow, the
  * resolved count beside the down arrow, and the row goes away when the tip is now resolved. A
  * refused vote (already resolved, expired) shows its message under the arrows. If the request

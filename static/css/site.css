@@ -552,11 +552,6 @@ main {
   font-size: 0.85rem;
 }
 
-.cc-coming-soon {
-  margin: 0 0 1rem;
-  font-size: 0.9rem;
-}
-
 .cc-row-end {
   display: inline-flex;
   align-items: center;
@@ -616,14 +611,6 @@ main {
   white-space: nowrap;
 }
 
-.cc-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-}
-
 .cc-star-wrap {
   display: inline-flex;
   align-items: center;
@@ -656,8 +643,7 @@ main {
 }
 
 .cc-star svg,
-.cc-bell svg,
-.cc-notify-head svg {
+.cc-bell svg {
   width: 1.1rem;
   height: 1.1rem;
   flex-shrink: 0;
@@ -666,10 +652,6 @@ main {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.cc-star-note {
-  font-size: 0.8rem;
 }
 
 /* The bell is a sibling of the navs, not one of their links. Wide screens: it
@@ -741,23 +723,6 @@ main {
   border: 1px solid var(--line-strong);
   border-radius: 0.75rem;
   overflow: hidden;
-}
-
-.cc-notify-head {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.75rem 1rem;
-  font-weight: 620;
-}
-
-.cc-notify-row {
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--line);
-}
-
-.cc-notify-row p {
-  margin: 0.25rem 0;
 }
 
 .cc-notify-foot {
@@ -953,14 +918,6 @@ a.cc-chip {
   margin-top: 0.75rem;
 }
 
-.cc-tip-body {
-  flex: 1 1 16rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.5rem;
-}
-
 /* ---- Events page (Phase 11 task 2, restyled in Phase 19d to docs/redesign/Events-*.dc.html) ----
    Tokens only, so dark mode follows. Wide screens: a filter rail beside the calendar. Phones:
    search, a collapsible "Filters" <details>, a week strip and event cards. 760px matches the nav. */
@@ -1007,52 +964,6 @@ a.cc-chip {
   gap: 0.45rem;
   min-height: 2.75rem;
   border-radius: 10px;
-}
-
-.cc-post-menu {
-  position: relative;
-}
-
-.cc-post-menu summary {
-  list-style: none;
-}
-
-.cc-post-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.cc-post-menu ul {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  right: 0;
-  z-index: 5;
-  min-width: 14rem;
-  margin: 0;
-  padding: 0.35rem;
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  box-shadow: 0 6px 18px var(--shadow);
-}
-
-.cc-post-menu li a {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  border-radius: 8px;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.cc-post-menu li a:hover {
-  background: var(--surface-2);
-}
-
-.cc-post-menu li a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 .cc-rail-searchrow .cc-browse-narrow {
@@ -1132,8 +1043,7 @@ a.cc-chip {
   display: none;
 }
 
-.cc-filters > summary:focus-visible,
-.cc-more-clubs > summary:focus-visible {
+.cc-filters > summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -1198,16 +1108,6 @@ a.cc-chip {
 
 .cc-check--link {
   color: var(--accent);
-}
-
-.cc-more-clubs > summary {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 0.55rem;
-  color: var(--accent);
-  font-weight: 650;
-  cursor: pointer;
 }
 
 .cc-apply {
@@ -1692,8 +1592,7 @@ a.cc-chip {
     min-height: 2.25rem;
   }
 
-  .cc-rail .cc-chip,
-  .cc-more-clubs > summary {
+  .cc-rail .cc-chip {
     min-height: 2.25rem;
   }
 
@@ -1958,38 +1857,6 @@ a.cc-chip {
   margin: 0.75rem 0 0;
   padding: 0;
   list-style: none;
-}
-
-.cc-interest {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.15rem;
-  min-height: 4.25rem;
-  padding: 0.8rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.cc-interest:hover,
-.cc-interest--all {
-  border-color: var(--accent);
-}
-
-.cc-interest--all .cc-interest-name {
-  color: var(--accent);
-}
-
-.cc-interest:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.cc-interest-name {
-  font-weight: 650;
 }
 
 .cc-signin-strip {
@@ -2493,7 +2360,7 @@ a.cc-chip {
   text-transform: uppercase;
 }
 
-/* The small map: the same OSM tiles as Explore, drawn from the tokens. */
+/* The small map: the same OSM tiles as the Resources map, drawn from the tokens. */
 .cc-mini-map {
   height: 10.5rem;
   background: var(--surface-2);
@@ -3512,10 +3379,10 @@ a.cc-chip {
   gap: 0.4rem;
 }
 
-/* Vote pill on a tip (Phase 20e; first built for the Explore panel in 20c; a compact horizontal pill
+/* Vote pill on a tip (Phase 20e; first built for the Resources map panel in 20c; a compact horizontal pill
    since Phase 20g): an up arrow (Still true), the confirmed count, a down arrow (No longer true)
    with the resolved count beside it only above zero. The resource and building pages and the
-   Explore panel use these same class names. About 30px high with a mouse, 44px targets on touch
+   Resources map panel use these same class names. About 30px high with a mouse, 44px targets on touch
    (pointer: coarse); your own vote is a filled arrow on the accent tint. */
 .cc-votes {
   display: flex;
