@@ -204,33 +204,117 @@ def manage_flags(user, club):
     return flags
 
 
-def manage_events(club, now):
-    """The Manage tab's "Events you can manage" rows: the club's active events
-    that have not ended, soonest first, at most ``MANAGE_EVENTS_SHOWN``.
+MANAGE_LIST_SHOWN = 200  # a cap on the two scrolling lists; searching narrows them
+MEMBER_FILTERS = ("all", "officers", "members")
+EVENT_TABS = ("upcoming", "past", "cancelled")
 
-    Each row is ``{"event", "line"}``, where ``line`` reads
-    "Oct 15 · 6:00 PM · 16 registered", or "Oct 22 · 5:30 PM · Full, 3 on the
-    waitlist" once the event is full. Two queries (the events, then one grouped
-    registration count). Callers only ask for this when the viewer may post
-    events for the club.
+
+def _clean_query(value):
+    return " ".join((value or "").split())[:100]
+
+
+def manage_members(roster, *, query="", filter="all"):
+    """The Manage tab's member list: ``roster`` (``members_preview()["all"]``, already ordered by
+    role then username) narrowed by a name or username search and the All / Officers / Members
+    filter. Officers hold a title (rank 1 to 4).
+
+    Returns ``{"rows", "counts", "filter", "query", "shown_all"}``; ``counts`` ignore the search.
+    The search runs on the server, so it works without JavaScript.
     """
-    events = list(
-        Event.objects.filter(club=club, status=Event.Status.ACTIVE, end_time__gt=now).order_by(
-            "start_time", "id"
-        )[:MANAGE_EVENTS_SHOWN]
-    )
-    counts = _registration_counts([event.pk for event in events])
+    if filter not in MEMBER_FILTERS:
+        filter = "all"
+    query = _clean_query(query)
+
+    def is_officer(member):
+        return member.role_id is not None and member.role.rank < 5
+
+    counts = {
+        "all": len(roster),
+        "officers": sum(1 for member in roster if is_officer(member)),
+    }
+    counts["members"] = counts["all"] - counts["officers"]
+    rows = [
+        member
+        for member in roster
+        if filter == "all" or is_officer(member) == (filter == "officers")
+    ]
+    if query:
+        needle = query.casefold()
+        rows = [
+            member
+            for member in rows
+            if needle in member.user.get_full_name().casefold()
+            or needle in member.user.username.casefold()
+        ]
+    return {
+        "rows": rows[:MANAGE_LIST_SHOWN],
+        "counts": counts,
+        "filter": filter,
+        "query": query,
+    }
+
+
+def _event_status(event, registered, waitlisted):
+    """ "Members only", "Full, 2 waiting" or "Open": the pill on a managed event."""
+    if event.capacity is not None and registered >= event.capacity:
+        return "full", f"Full, {waitlisted} waiting"
+    if event.members_only:
+        return "members", "Members only"
+    return "open", "Open"
+
+
+def manage_events(club, now, *, query="", tab="upcoming"):
+    """The Manage tab's "Events you can manage": the club's events in one of three tabs.
+
+    Upcoming is every active event that has not ended, soonest first; Past is active events that
+    have ended, newest first; Cancelled is cancelled events, newest first. Archived events are not
+    listed. A title search narrows the tab. Returns ``{"rows", "counts", "tab", "query"}`` where
+    ``counts`` (for the tab labels) ignore the search, and each row is ``{"event", "weekday",
+    "day", "line", "status", "tone"}`` with ``line`` like "6:00 PM · Woodward 130 · 12 of 30".
+    Three queries (the counts, the events, one grouped registration count).
+    """
+    if tab not in EVENT_TABS:
+        tab = "upcoming"
+    query = _clean_query(query)
+    mine = Event.objects.filter(club=club).exclude(status=Event.Status.ARCHIVED)
+    active = mine.filter(status=Event.Status.ACTIVE)
+    groups = {
+        "upcoming": active.filter(end_time__gt=now),
+        "past": active.filter(end_time__lte=now),
+        "cancelled": mine.filter(status=Event.Status.CANCELLED),
+    }
+    counts = {name: queryset.count() for name, queryset in groups.items()}
+    chosen = groups[tab].select_related("building", "resource")
+    if query:
+        chosen = chosen.filter(title__icontains=query)
+    order = ("start_time", "id") if tab == "upcoming" else ("-start_time", "-id")
+    events = list(chosen.order_by(*order)[:MANAGE_LIST_SHOWN])
+    counted = _registration_counts([event.pk for event in events])
     rows = []
     for event in events:
-        registered = counts.get(event.pk, {}).get(_REGISTERED, 0)
-        waitlisted = counts.get(event.pk, {}).get(_WAITLISTED, 0)
-        when = dateformat.format(timezone.localtime(event.start_time), "M j · g:i A")
-        if event.capacity is not None and registered >= event.capacity:
-            status = f"Full, {waitlisted} on the waitlist"
-        else:
-            status = f"{registered} registered"
-        rows.append({"event": event, "line": f"{when} · {status}"})
-    return rows
+        registered = counted.get(event.pk, {}).get(_REGISTERED, 0)
+        waitlisted = counted.get(event.pk, {}).get(_WAITLISTED, 0)
+        local = timezone.localtime(event.start_time)
+        place = _event_place(event)
+        taken = (
+            f"{registered} of {event.capacity}"
+            if event.capacity is not None
+            else f"{registered} registered"
+        )
+        tone, status = _event_status(event, registered, waitlisted)
+        rows.append(
+            {
+                "event": event,
+                "weekday": dateformat.format(local, "D").upper(),
+                "day": dateformat.format(local, "d"),
+                "line": " · ".join(
+                    part for part in (dateformat.format(local, "g:i A"), place, taken) if part
+                ),
+                "status": status,
+                "tone": tone,
+            }
+        )
+    return {"rows": rows, "counts": counts, "tab": tab, "query": query}
 
 
 def manage_sections(flags):
@@ -290,14 +374,18 @@ def hidden_note(flags):
     return note[0].upper() + note[1:]
 
 
-def build_club_page(club, viewer, *, announcements, member_count, now=None):
+def build_club_page(club, viewer, *, announcements, member_count, params=None, now=None):
     """Everything the Phase 18 club page adds, in one dict for the template.
 
     ``announcements`` is what the viewer may see (``visible_announcements_for``,
     already a list) and ``member_count`` the number of active members; both are
-    computed once by the view and reused here.
+    computed once by the view and reused here. ``params`` is the request's query string: the Manage
+    tab's member and event lists read ``mq`` / ``mf`` (search and filter members) and ``eq`` / ``et``
+    (search and tab of events) from it.
     """
     now = now or timezone.now()
+    params = params or {}
+    preview = members_preview(club, viewer)
     events = club_events(viewer, club, now)
     flags = manage_flags(viewer, club)
     return {
@@ -308,11 +396,22 @@ def build_club_page(club, viewer, *, announcements, member_count, now=None):
         "overview_events": events["upcoming"][:OVERVIEW_EVENTS_SHOWN],
         "pinned_announcement": pinned_announcement(announcements),
         "new_announcement_count": new_announcement_count(announcements, now),
-        "members_preview": members_preview(club, viewer),
+        "members_preview": preview,
         "manage": flags,
         "manage_sections": manage_sections(flags),
         "manage_events": (
-            manage_events(club, now) if flags["any"] and flags["can_post_events"] else None
+            manage_events(club, now, query=params.get("eq", ""), tab=params.get("et", ""))
+            if flags["any"] and flags["can_post_events"]
+            else None
+        ),
+        "manage_members": (
+            manage_members(
+                preview["all"] if preview else [],
+                query=params.get("mq", ""),
+                filter=params.get("mf", ""),
+            )
+            if flags["any"] and flags["can_manage_members"]
+            else None
         ),
         "role_note": role_note(flags) if flags["any"] else "",
         "hidden_note": hidden_note(flags) if flags["any"] else None,

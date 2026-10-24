@@ -37,6 +37,7 @@
 {% block title %}{{ club.name }} — Campus Compass{% endblock %}
 
 {% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/event-pick.css' %}">
   <link rel="stylesheet" href="{% static 'css/club-announcements.css' %}">
   <script src="{% static 'resources/club_page.js' %}" defer></script>
 {% endblock %}
@@ -68,6 +69,7 @@
       <p class="cc-club-pills">
         <span class="cc-pill cc-pill--acc">{{ club.get_category_display }}</span>
         <span class="cc-pill {% if is_pending %}cc-pill--warn{% else %}cc-pill--rest{% endif %}">{% if is_pending %}Waiting for approval{% else %}{{ club.get_status_display }}{% endif %}</span>
+        {% if club.recruiting and not is_pending %}<span class="cc-pill cc-pill--acc">Accepting members</span>{% endif %}
       </p>
       <h1>{{ club.name }}</h1>
       <p class="cc-club-meta">{{ header_meta }}</p>
@@ -101,6 +103,12 @@
     {% endif %}
   </header>
 
+  {% if club.recruiting and not is_pending %}
+    <p class="cc-club-recruiting" role="note">
+      <strong>Accepting new members.</strong>{% if club.recruiting_note %} {{ club.recruiting_note }}{% endif %}
+    </p>
+  {% endif %}
+
   <nav class="cc-subtabs cc-subtabs--line cc-club-tabs" aria-label="Club sections">
     <a href="#overview" id="overview-tab"{% if initial_tab != "manage" %} aria-current="page"{% endif %}>About</a>
     <a href="#events" id="events-tab">Events{% if club_events.upcoming_count %} <span class="cc-pill cc-pill--mute">{{ club_events.upcoming_count }}</span>{% endif %}</a>
@@ -128,6 +136,9 @@
               <div><dt>Category</dt><dd>{{ club.get_category_display }}</dd></div>
               <div><dt>Meets</dt><dd>{% if club.meeting_info %}{{ club.meeting_info }}{% else %}Not listed{% endif %}</dd></div>
               <div><dt>Contact</dt><dd>{% if club.contact_email %}<a href="mailto:{{ club.contact_email }}">{{ club.contact_email }}</a>{% else %}Not listed{% endif %}</dd></div>
+              {% with site=club.website|safe_website %}
+                {% if site %}<div><dt>Website</dt><dd><a href="{{ site }}" rel="noopener noreferrer" target="_blank">{{ site|cut:"https://" }}</a></dd></div>{% endif %}
+              {% endwith %}
               <div><dt>Members</dt><dd>{{ member_count }}</dd></div>
             </dl>
           </div>
@@ -354,6 +365,23 @@
                   {{ club_info_form.meeting_info }}
                   {{ club_info_form.meeting_info.errors }}
                 </p>
+                <p>
+                  <label for="{{ club_info_form.website.id_for_label }}">{{ club_info_form.website.label }}</label>
+                  {{ club_info_form.website }}
+                  <span class="cc-muted cc-manage-help">{{ club_info_form.website.help_text }}</span>
+                  {{ club_info_form.website.errors }}
+                </p>
+                <fieldset class="cc-manage-recruiting">
+                  <legend class="cc-visually-hidden">Recruiting</legend>
+                  <label class="cc-switchrow" for="{{ club_info_form.recruiting.id_for_label }}">
+                    <span class="cc-switch-text"><span class="cc-switch-title">{{ club_info_form.recruiting.label }}</span><span class="cc-muted">Shows an Accepting members tag on the club page and on its card in Clubs.</span></span>
+                    {{ club_info_form.recruiting }}
+                  </label>
+                  <label for="{{ club_info_form.recruiting_note.id_for_label }}">{{ club_info_form.recruiting_note.label }}</label>
+                  {{ club_info_form.recruiting_note }}
+                  <span class="cc-muted cc-manage-help" id="recruiting-help">{{ club_info_form.recruiting_note.help_text }}</span>
+                  {{ club_info_form.recruiting_note.errors }}
+                </fieldset>
                 <div class="cc-manage-buttons">
                   <button type="reset" class="cc-button cc-button--quiet">Cancel</button>
                   <button type="submit" class="cc-button">Save changes</button>
@@ -364,59 +392,106 @@
 
           {% if manage.can_post_events %}
             <details class="cc-card cc-manage-section" id="manage-events" open>
-              <summary><h3>Events you can manage</h3></summary>
+              <summary><h3>Events you can manage</h3><span class="cc-muted cc-manage-hint">{{ manage_events.counts.upcoming }} upcoming</span></summary>
               <div class="cc-manage-section-head">
                 <p class="cc-muted">Post an event, then edit or cancel it here. Registrations and the waitlist are on each event's page.</p>
                 <a class="cc-button cc-manage-new" href="{% url 'event_create_pick' %}?club={{ club.pk }}">New event</a>
               </div>
-              {% if manage_events %}
-                <ul class="cc-manage-list">
-                  {% for row in manage_events %}
+              <nav class="cc-chips cc-manage-chips" aria-label="Show events">
+                <a class="cc-chip" href="?{% if request.GET.mq %}mq={{ request.GET.mq|urlencode }}&amp;{% endif %}{% if request.GET.mf %}mf={{ request.GET.mf|urlencode }}&amp;{% endif %}et=upcoming#manage-events"{% if manage_events.tab == "upcoming" %} aria-current="true"{% endif %}>Upcoming <span class="cc-ann-count">{{ manage_events.counts.upcoming }}</span></a>
+                <a class="cc-chip" href="?{% if request.GET.mq %}mq={{ request.GET.mq|urlencode }}&amp;{% endif %}{% if request.GET.mf %}mf={{ request.GET.mf|urlencode }}&amp;{% endif %}et=past#manage-events"{% if manage_events.tab == "past" %} aria-current="true"{% endif %}>Past <span class="cc-ann-count">{{ manage_events.counts.past }}</span></a>
+                <a class="cc-chip" href="?{% if request.GET.mq %}mq={{ request.GET.mq|urlencode }}&amp;{% endif %}{% if request.GET.mf %}mf={{ request.GET.mf|urlencode }}&amp;{% endif %}et=cancelled#manage-events"{% if manage_events.tab == "cancelled" %} aria-current="true"{% endif %}>Cancelled <span class="cc-ann-count">{{ manage_events.counts.cancelled }}</span></a>
+              </nav>
+              <form method="get" action="{{ request.path }}#manage-events" class="cc-manage-search" role="search">
+                {% if request.GET.mq %}<input type="hidden" name="mq" value="{{ request.GET.mq }}">{% endif %}{% if request.GET.mf %}<input type="hidden" name="mf" value="{{ request.GET.mf }}">{% endif %}
+                <input type="hidden" name="et" value="{{ manage_events.tab }}">
+                <label class="cc-visually-hidden" for="manage-eq">Search your events by title</label>
+                <input id="manage-eq" type="search" name="eq" value="{{ manage_events.query }}" placeholder="Search your events by title" autocomplete="off">
+                <button type="submit" class="cc-button cc-button--quiet">Search</button>
+              </form>
+              {% if manage_events.rows %}
+                <ul class="cc-manage-list cc-manage-scroll" tabindex="0" aria-label="Events, scrolls inside the card">
+                  {% for row in manage_events.rows %}
                     <li>
+                      <span class="cc-manage-date" aria-hidden="true"><span>{{ row.weekday }}</span><strong>{{ row.day }}</strong></span>
                       <span class="cc-manage-item">
                         <a href="{% url 'event_detail' row.event.pk %}">{{ row.event.title }}</a>
                         <span class="cc-muted">{{ row.line }}</span>
                       </span>
                       <span class="cc-row-end">
-                        <a class="cc-link" href="{% url 'event_edit' row.event.pk %}">Edit<span class="cc-visually-hidden"> {{ row.event.title }}</span></a>
-                        <form method="post" action="{% url 'event_cancel' row.event.pk %}" class="cc-inline-form">
-                          {% csrf_token %}
-                          <button type="submit" class="cc-link-button">Cancel<span class="cc-visually-hidden"> {{ row.event.title }}</span></button>
-                        </form>
+                        <span class="cc-pill {% if row.tone == 'full' %}cc-pill--warn{% elif row.tone == 'members' %}cc-pill--acc{% else %}cc-pill--rest{% endif %}">{{ row.status }}</span>
+                        {% if manage_events.tab == "upcoming" %}
+                          <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'event_edit' row.event.pk %}">Edit<span class="cc-visually-hidden"> {{ row.event.title }}</span></a>
+                          <form method="post" action="{% url 'event_cancel' row.event.pk %}" class="cc-inline-form">
+                            {% csrf_token %}
+                            <button type="submit" class="cc-button cc-button--quiet cc-button--small">Cancel<span class="cc-visually-hidden"> {{ row.event.title }}</span></button>
+                          </form>
+                        {% elif manage_events.tab == "cancelled" %}
+                          <form method="post" action="{% url 'event_reactivate' row.event.pk %}" class="cc-inline-form">
+                            {% csrf_token %}
+                            <button type="submit" class="cc-button cc-button--quiet cc-button--small">Reactivate<span class="cc-visually-hidden"> {{ row.event.title }}</span></button>
+                          </form>
+                        {% endif %}
                       </span>
                     </li>
                   {% endfor %}
                 </ul>
-              {% else %}
+              {% elif manage_events.query %}
+                <p class="cc-empty"><strong>No matches.</strong> Try other words.</p>
+              {% elif manage_events.tab == "upcoming" %}
                 <p class="cc-empty">No upcoming events. Post one with New event.</p>
+              {% elif manage_events.tab == "past" %}
+                <p class="cc-empty">No past events yet.</p>
+              {% else %}
+                <p class="cc-empty">No cancelled events.</p>
               {% endif %}
             </details>
           {% endif %}
 
           {% if manage.can_manage_members %}
             <details class="cc-card cc-manage-section" id="manage-members" open>
-              <summary><h3>Members</h3><span class="cc-muted cc-manage-hint">{{ member_count }} active</span></summary>
-              <ul class="cc-manage-list">
-                {% for member in roster_rows %}
-                  <li>
-                    <span class="cc-manage-item">
-                      <span>{{ member.user.get_full_name|default:member.user.username }} <span class="cc-muted">{{ member.user.username }}</span></span>
-                      <span class="cc-muted">{% if member.role %}{{ member.role.title }}{% else %}Member{% endif %}</span>
-                    </span>
-                    {% if member.role.rank != 1 and member.user_id != user.pk %}
-                      <form method="post" action="{% url 'club_remove_member' club.pk member.user_id %}" class="cc-inline-form">
-                        {% csrf_token %}
-                        <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
-                      </form>
-                    {% endif %}
-                  </li>
-                {% endfor %}
-              </ul>
+              <summary><h3>Members</h3><span class="cc-muted cc-manage-hint">{{ manage_members.counts.all }} active</span></summary>
+              <form method="get" action="{{ request.path }}#manage-members" class="cc-manage-search" role="search">
+                {% if request.GET.eq %}<input type="hidden" name="eq" value="{{ request.GET.eq }}">{% endif %}{% if request.GET.et %}<input type="hidden" name="et" value="{{ request.GET.et }}">{% endif %}
+                {% if manage_members.filter != "all" %}<input type="hidden" name="mf" value="{{ manage_members.filter }}">{% endif %}
+                <label class="cc-visually-hidden" for="manage-mq">Search members by name or username</label>
+                <input id="manage-mq" type="search" name="mq" value="{{ manage_members.query }}" placeholder="Search members by name or username" autocomplete="off">
+                <button type="submit" class="cc-button cc-button--quiet">Search</button>
+              </form>
+              <nav class="cc-chips cc-manage-chips" aria-label="Show members">
+                <a class="cc-chip" href="?{% if manage_members.query %}mq={{ manage_members.query|urlencode }}&amp;{% endif %}{% if request.GET.eq %}eq={{ request.GET.eq|urlencode }}&amp;{% endif %}{% if request.GET.et %}et={{ request.GET.et|urlencode }}&amp;{% endif %}mf=all#manage-members"{% if manage_members.filter == "all" %} aria-current="true"{% endif %}>All <span class="cc-ann-count">{{ manage_members.counts.all }}</span></a>
+                <a class="cc-chip" href="?{% if manage_members.query %}mq={{ manage_members.query|urlencode }}&amp;{% endif %}{% if request.GET.eq %}eq={{ request.GET.eq|urlencode }}&amp;{% endif %}{% if request.GET.et %}et={{ request.GET.et|urlencode }}&amp;{% endif %}mf=officers#manage-members"{% if manage_members.filter == "officers" %} aria-current="true"{% endif %}>Officers <span class="cc-ann-count">{{ manage_members.counts.officers }}</span></a>
+                <a class="cc-chip" href="?{% if manage_members.query %}mq={{ manage_members.query|urlencode }}&amp;{% endif %}{% if request.GET.eq %}eq={{ request.GET.eq|urlencode }}&amp;{% endif %}{% if request.GET.et %}et={{ request.GET.et|urlencode }}&amp;{% endif %}mf=members#manage-members"{% if manage_members.filter == "members" %} aria-current="true"{% endif %}>Members <span class="cc-ann-count">{{ manage_members.counts.members }}</span></a>
+              </nav>
+              {% if manage_members.rows %}
+                <ul class="cc-manage-list cc-manage-scroll" tabindex="0" aria-label="Members, scrolls inside the card">
+                  {% for member in manage_members.rows %}
+                    <li>
+                      <span class="cc-manage-avatar" aria-hidden="true">{{ member.user|initials }}</span>
+                      <span class="cc-manage-item">
+                        <span>{{ member.user.get_full_name|default:member.user.username }}</span>
+                        <span class="cc-muted">@{{ member.user.username }}</span>
+                      </span>
+                      <span class="cc-row-end">
+                        <span class="cc-pill {% if member.role and member.role.rank == 1 %}cc-pill--acc{% elif member.role and member.role.rank < 5 %}cc-pill--quiet{% else %}cc-pill--mute{% endif %}">{% if member.role %}{{ member.role.title }}{% else %}Member{% endif %}</span>
+                        {% if member.role.rank != 1 and member.user_id != user.pk %}
+                          <form method="post" action="{% url 'club_remove_member' club.pk member.user_id %}" class="cc-inline-form">
+                            {% csrf_token %}
+                            <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove<span class="cc-visually-hidden"> {{ member.user.get_full_name|default:member.user.username }}</span></button>
+                          </form>
+                        {% endif %}
+                      </span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="cc-empty"><strong>No members match.</strong> <a href="{{ request.path }}#manage-members">Show everyone</a></p>
+              {% endif %}
               {% if add_form %}
                 <form method="post" action="{% url 'club_add_member' club.pk %}" class="cc-form cc-manage-add">
                   {% csrf_token %}
                   <p>
-                    <label for="{{ add_form.username.id_for_label }}">{{ add_form.username.label }}</label>
+                    <label for="{{ add_form.username.id_for_label }}">Add a member: name, username or Campus Compass ID</label>
                     {{ add_form.username }}
                   </p>
                   <button type="submit" class="cc-button">Add member</button>
@@ -460,6 +535,13 @@
                 <a class="cc-button" href="{% url 'club_announcements_manage' club.pk %}">Manage announcements</a>
               </div>
             </details>
+          {% endif %}
+
+          {% if manage.can_manage_members %}
+            <div class="cc-card cc-manage-note">
+              <h3>Officer left</h3>
+              <p class="cc-muted">When an officer leaves, the president and vice president get a plain notice. Nobody has to replace them.</p>
+            </div>
           {% endif %}
 
           {% if manage.is_president %}

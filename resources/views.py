@@ -649,6 +649,7 @@ def _club_page_context(request, club, **extra):
             request.user,
             announcements=announcements,
             member_count=club.memberships.filter(status=ClubMembership.Status.ACTIVE).count(),
+            params=request.GET,
         )
     )
     club_info_form = extra.pop("club_info_form", None)
@@ -658,6 +659,9 @@ def _club_page_context(request, club, **extra):
     # A search or page of announcements reloads the page: open on that tab, not on About.
     if request.GET.get("aq") or request.GET.get("ap"):
         context["initial_tab"] = "announcements"
+    # Likewise a search or tab inside the Manage lists reloads onto the Manage tab.
+    if any(request.GET.get(name) for name in ("mq", "mf", "eq", "et")):
+        context["initial_tab"] = "manage"
     context.update(extra)
     return context
 

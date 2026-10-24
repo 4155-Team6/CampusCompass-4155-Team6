@@ -230,11 +230,11 @@ def test_the_events_section_lists_events_with_their_registrations(client):
     events = content[content.index('id="manage-events"') :]
     events = events[: events.index("</details>")]
     assert f'href="{reverse("event_create_pick")}?club={club.pk}">New event</a>' in events
-    assert "· 2 registered" in events
-    assert "· Full, 3 on the waitlist" in events
+    assert "· 2 of 30" in events and ">Open</span>" in events
+    assert "· 1 of 1" in events and "Full, 3 waiting" in events
     assert f'href="{reverse("event_edit", args=[open_event.pk])}"' in events
     assert f'action="{reverse("event_cancel", args=[full.pk])}"' in events
-    assert "Called off" not in events
+    assert "Called off" not in events  # cancelled events have their own tab
 
 
 # --- one test per flag ---------------------------------------------------------------

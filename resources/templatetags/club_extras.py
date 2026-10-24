@@ -106,3 +106,21 @@ def short_name(user):
 def dict_get(mapping, key):
     """``mapping[key]`` or None, for a template that looks up an id (``counts|dict_get:item.pk``)."""
     return (mapping or {}).get(key)
+
+
+@register.filter
+def safe_website(value):
+    """A club website as a link target: the address itself when it is a plain https URL, else the
+    empty string, so a row saved without validation (a shell, an import) can never put a
+    ``javascript:`` or ``data:`` address in an ``href``."""
+    from resources.models import club_website_problem
+
+    value = (value or "").strip()
+    return "" if club_website_problem(value) else value
+
+
+@register.filter
+def initials(user):
+    """Up to two capital letters from a person's name (or the first two of the username)."""
+    words = (user.get_full_name() or user.get_username()).replace("-", " ").split()
+    return "".join(word[0] for word in words[:2]).upper() or "?"

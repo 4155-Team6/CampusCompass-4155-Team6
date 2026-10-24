@@ -2435,7 +2435,7 @@ def test_vice_president_removes_a_member_but_never_the_president_or_themselves(c
     assert f'action="{remove("member")}"' in content
     assert f'action="{remove("president")}"' not in content
     assert f'action="{remove("vice")}"' not in content
-    assert content.count(">Remove</button>") == 1
+    assert content.count(">Remove<span") == 1
 
     response = client.post(remove("member"))
     assert response.status_code == 302
@@ -2461,7 +2461,7 @@ def test_add_member_uses_group_ds_form_and_shows_its_error(client):
     before = ClubMembership.objects.count()
     followed = client.post(add_url, {"username": "nobody-here"}, follow=True)
     assert ClubMembership.objects.count() == before
-    assert "No student with that username." in followed.content.decode()
+    assert "No student with that name, username or ID." in followed.content.decode()
 
 
 @pytest.mark.django_db

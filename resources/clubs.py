@@ -15,8 +15,9 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models.signals import pre_delete
 from django.dispatch import receiver
+from django.urls import reverse
 
-from resources.models import Club, ClubMembership, ClubRole
+from resources.models import RECRUITING_NOTE_MAX, Club, ClubMembership, ClubRole
 from resources.notifications import notify
 from resources.rate_limit import assert_can_submit
 
@@ -263,12 +264,23 @@ def user_is_club_president(user, club: Club) -> bool:
 
 
 def update_club_info(
-    *, actor, club: Club, description: str, category: str, contact_email: str, meeting_info: str
+    *,
+    actor,
+    club: Club,
+    description: str,
+    category: str,
+    contact_email: str,
+    meeting_info: str,
+    website: str | None = None,
+    recruiting: bool | None = None,
+    recruiting_note: str | None = None,
 ) -> Club:
-    """Save the four fields a club leader may edit (Phase 18 task 9).
+    """Save the fields a club leader may edit (Phase 18 task 9, plus the website and the
+    recruiting switch and note).
 
     Refused with ``CANNOT_EDIT_CLUB_INFO`` unless ``user_can_edit_club_info``.
-    Text fields are stripped and ``Club.clean()`` checks the contact email.
+    Text fields are stripped and ``Club.clean()`` checks the contact email and that the website is
+    https. ``website``, ``recruiting`` and ``recruiting_note`` stay as they are when left as None.
     Name, status and roles are never touched, and no notification is sent.
     Editing is not a new submission, so it does not count toward the cap.
     """
@@ -278,8 +290,18 @@ def update_club_info(
     club.category = category
     club.contact_email = (contact_email or "").strip()
     club.meeting_info = (meeting_info or "").strip()
+    fields = ["description", "category", "contact_email", "meeting_info"]
+    if website is not None:
+        club.website = website.strip()
+        fields.append("website")
+    if recruiting is not None:
+        club.recruiting = bool(recruiting)
+        fields.append("recruiting")
+    if recruiting_note is not None:
+        club.recruiting_note = " ".join(recruiting_note.split())[:RECRUITING_NOTE_MAX]
+        fields.append("recruiting_note")
     club.clean()
-    club.save(update_fields=["description", "category", "contact_email", "meeting_info"])
+    club.save(update_fields=fields)
     return club
 
 
@@ -421,6 +443,7 @@ def leave_club(*, user, club: Club) -> ClubMembership:
         if membership is None:
             raise ValidationError(NOT_A_MEMBER)
         was_active = membership.status == ClubMembership.Status.ACTIVE
+        left_role = membership.role  # read before the membership's role is cleared below
         if membership.role_id and membership.role.rank == 1:
             _begin_succession(club, excluding=user)
         elif club.awaiting_president_confirmation and club.nominated_president_id == user.id:
@@ -439,7 +462,35 @@ def leave_club(*, user, club: Club) -> ClubMembership:
 
             cancel_members_only_registrations_on_departure(user, club)
             archive_events_created_by(user, club)
+            _notify_officer_left(club, user, left_role)
         return membership
+
+
+def _notify_officer_left(club: Club, user, role: ClubRole | None) -> None:
+    """Tell the president and the vice president, in plain words, that an officer left.
+
+    An officer is a Vice President, Officer or Treasurer (ranks 2 to 4); a president leaving has
+    its own succession flow and a plain member leaving tells nobody. Nobody is asked to replace the
+    officer. The person who left is never told about themselves.
+    """
+    if role is None or role.rank not in (2, 3, 4):
+        return
+    leaders = (
+        ClubMembership.objects.filter(
+            club=club, status=ClubMembership.Status.ACTIVE, role__rank__in=(1, 2)
+        )
+        .exclude(user=user)
+        .select_related("user")
+    )
+    name = user.get_full_name().strip() or user.get_username()
+    link = reverse("club_detail", args=[club.pk]) + "#manage-members"
+    for leader in leaders:
+        notify(
+            user=leader.user,
+            type="club",
+            message=f"{name} left {club.name} ({role.title}). Nobody has to replace them.",
+            link_url=link,
+        )
 
 
 def remove_member(*, actor, club: Club, user) -> ClubMembership:

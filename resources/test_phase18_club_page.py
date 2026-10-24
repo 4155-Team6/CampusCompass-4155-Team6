@@ -420,8 +420,8 @@ def test_remove_buttons_appear_only_inside_manage(client):
     club, people = make_club()
     content = main(page(client, club, people["president"]))
     manage = panel(content, "manage")
-    assert content.count(">Remove</button>") == manage.count(">Remove</button>") > 0
-    assert ">Remove</button>" not in panel(content, "members")
+    assert content.count(">Remove<span") == manage.count(">Remove<span") > 0
+    assert ">Remove<span" not in panel(content, "members")
 
 
 def test_the_clubs_nav_item_is_current_on_a_club_page(client):
