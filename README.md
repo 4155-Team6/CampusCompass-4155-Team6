@@ -1,75 +1,70 @@
 # Campus Compass
 
-ITSC 4155 Group Project — UNC Charlotte
+ITSC 4155 Group Project — UNC Charlotte (Team 6)
 
 Live: https://campus-compass-hz5d.onrender.com
 
-## Project overview
+## What it is
 
-Campus Compass helps UNC Charlotte students find places on campus worth going to
-right now — somewhere to sit out of the weather, food, a quiet spot to study,
-parking, a vending machine, or a club event. Campus buildings and the resources
-inside them both appear as icons on a map; tapping a building opens a panel
-listing everything it contains.
+Campus Compass helps UNC Charlotte students find a place on campus worth going to
+right now: somewhere to sit out of the weather, food, a quiet spot to study,
+parking, a vending machine, a club event or a study group. Buildings, resources,
+parking and events appear on one map; tapping a pin opens a panel with what is
+there, whether it is open, and how busy it is.
 
-Its distinguishing feature is **Near Me**, a weighted ranking function that
-scores nearby resources against category priority, walking distance, and
-availability reported by other students. That ranking, not the map, is the
-project's computational component.
+Its computational component is **Near Me**, a weighted ranking that scores nearby
+resources by category priority, walking distance, whether the building is open
+and the availability other students have reported. Every weight sits in one block
+in `resources/ranking.py`.
 
-Registered clubs can post events tied to a location, with registration,
-capacity limits and waitlists.
+## The problem
 
-## Problem statement
-
-Students often need a place to go with only a few minutes to find it — between
-classes, before a shift, waiting out weather. That information is scattered
-across university pages that are organised by department rather than by "where
-can I go right now", and none of it reflects whether a place is actually
-available at this moment.
-
-Campus Compass puts it in one place, ranks it by what a student in a hurry
-actually wants, and lets students keep it accurate for each other.
+Students often have a few minutes to find somewhere to go: between classes,
+before a shift, waiting out weather. That information is spread across university
+pages organised by department rather than by "where can I go right now", and none
+of it says whether a place is free at this moment. Campus Compass puts it in one
+place, ranks it by what a student in a hurry wants, and lets students keep it
+accurate for each other.
 
 ## Features
 
-Implemented:
+**Map and places**
+- Leaflet map of buildings, resources, parking facilities and the coming week's
+  events, with category chips, search grouped under buildings and a page of its
+  own for every building and resource
+- **Near Me**: ranked recommendations from your location, or from a building you
+  pick when GPS is unavailable; Google/Apple Maps directions hand-off
+- Building access: open-now status from door-access windows and the academic
+  calendar (breaks, holidays, "changes soon")
+- Simulated parking occupancy that moves over the day, always labelled "simulated"
+- Showtimes for the Student Union Theater
+- Works without JavaScript (a plain place list replaces the map) and installs as a
+  PWA with an offline page
 
-- Campus resources with categories, coordinates and photos, editable in the
-  Django admin
-- Buildings and parking facilities, with click-on-a-map coordinate entry in
-  admin
-- Hand-curated campus seed data (buildings, parking, resources, test accounts)
-- Student reports of incorrect information, queued in Django admin, submitted
-  from `/reports/new/` or from "Report incorrect information" on the map
-- Student sign-in at `/accounts/login/` (seeded demo accounts after `seed_demo`)
-- Campus map with building, resource, and parking-facility pins
+**Tips and reports**
+- Students post tips on a place; the availability tip (Quiet, Moderate or Busy)
+  feeds Near Me, a crowd dot on pins and pages, and the "Not full" filter
+- Tips expire (three hours, extended by confirmations) and can be marked resolved
+  by votes
+- Reports of incorrect information go to a filterable admin queue with a stale flag
 
-Planned, in roughly build order:
+**Clubs and events**
+- Club registration with admin approval, ranked roles with permissions, join
+  requests, member management, voluntary ownership transfer and automatic
+  succession when a president leaves
+- Events posted by clubs, tied to a building or resource, with capacity, waitlists,
+  invitations, friends-only visibility, cancel/reactivate and a calendar file
+  (`.ics`) download
+- Study groups hosted by students, with course tags, seats, a waitlist and
+  reminders
+- Friends, a Saved page (favourite buildings, resources and parking), a profile and
+  an in-app notification bell with live toasts
 
-- **Map, search and category filtering** — buildings, resources, and parking
-  facility pins, with search grouped under buildings
-- **Near Me ranked recommendations** — weighted by category tier, distance and
-  recent availability reports, with a manual building selector when GPS is
-  unavailable
-- **Tips and availability reports** — students report whether a spot is empty,
-  moderate or full, which feeds the ranking
-- **Favourites** — save resources, buildings and parking facilities
-- **Club registration and approval** — unique club names, admin review before a
-  club becomes visible
-- **Club roles and membership** — ranked roles with four permissions; officers
-  can add members and students can request to join
-- **Ownership transfer and succession** — presidents hand off voluntarily, and
-  departures nominate the next-ranked member automatically
-- **Events** — posted by approved clubs, tied to a location, with capacity,
-  waitlists and members-only visibility
-- **Notifications** — in-app bell for waitlist promotions, cancellations and
-  club changes
-- **Simulated parking occupancy** — availability that changes over the day,
-  clearly labelled as simulated
+**For admins**: all models in the Django admin, a click-on-a-map coordinate picker,
+and analytics.
 
-Later, if time allows: walking ETA from a routing service, offline caching,
-installable PWA, Center City campus.
+Everything above is in the app now. What was left out is under
+[Known limitations](#known-limitations).
 
 ## Technology stack
 
@@ -77,47 +72,105 @@ installable PWA, Center City campus.
 | --- | --- |
 | Language | Python 3.12+ |
 | Backend | Django 5.2 |
-| Database | PostgreSQL 15+ |
-| Frontend | Django templates + Leaflet.js |
-| Map tiles | OpenStreetMap via Leaflet |
-| Off-campus search | Google Places API |
-| Hosting | Render, single deployment |
+| Database | PostgreSQL 15+ (CI runs 18); SQLite for a zero-config local start |
+| Frontend | Django templates, plain JavaScript, Leaflet.js |
+| Map tiles | OpenStreetMap via Leaflet (no API key) |
+| Hosting | Render: one web service, one Postgres database |
 | Code quality | Black, Ruff, pre-commit, GitHub Actions |
 | Testing | pytest, pytest-django |
 
-Python and Django because the whole team already knows Python, and Django's
-admin and auth cover the approval queues and accounts without custom work.
-PostgreSQL because it pairs natively with Django and is what Render provides.
-Leaflet rather than Google Maps for the base map because it needs no API key or
-billing account, which keeps the one external key we do use narrow in scope.
+Python and Django because the whole team already knows Python, and Django's admin
+and auth cover the approval queues and accounts without custom work. PostgreSQL
+because it pairs natively with Django and is what Render provides. Leaflet with
+OpenStreetMap because it needs no API key or billing account, so the project has
+no external key to leak or run out mid-demo.
 
-## Local development
+## Run it locally
 
-Requires **Python 3.12 or newer** — Django 5.2 will not install on older
-versions.
+Requires **Python 3.12 or newer**; Django 5.2 will not install on older versions.
 
 ```bash
 python3.12 -m venv venv
-source venv/bin/activate
+source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements-dev.txt
-pre-commit install
-cp .env.example .env          # SECRET_KEY and DEBUG=True are already set for local
+pre-commit install                # optional: format and lint on every commit
+cp .env.example .env              # a bare copy works: DEBUG=True and SQLite
 python manage.py migrate
-pytest                        # all tests should pass
+python manage.py seed_demo --full # demo data; omit --full for a small seed
 python manage.py runserver
 ```
 
-Leaving `DATABASE_URL` commented out in `.env` gives a zero-config SQLite start.
-Local PostgreSQL is recommended for backend work and needs two easily-missed
-grants — see [`docs/setup.md`](docs/setup.md), which also covers every
-environment variable, the development tooling and deployment.
+Open http://127.0.0.1:8000/ and http://127.0.0.1:8000/map/.
+
+**Sign in** at `/accounts/login/` as `test-0001` to `test-0010` with the password
+`CampusCompass9!`. These are fictional accounts created by the seed. For
+`/admin/`, create your own account:
+
+```bash
+python manage.py createsuperuser
+```
+
+**Run the checks** (what CI runs):
+
+```bash
+pytest                                  # the whole suite; takes several minutes
+black --check . && ruff check .
+python manage.py check
+python manage.py makemigrations --check
+```
+
+Local PostgreSQL is recommended for backend work and needs two easily missed
+grants. [`docs/setup.md`](docs/setup.md) covers that, every environment variable,
+the demo-date commands and deployment.
+
+## Useful commands
+
+```bash
+python manage.py seed_demo --full           # idempotent; build.sh runs it on every deploy
+python manage.py check_seed_drift           # fails if the database no longer matches the seed
+python manage.py roll_demo_dates --dry-run  # show which seed events would move forward
+python manage.py rank_nearby Atkins --category Food --limit 5   # Near Me scores and inputs
+python manage.py step_parking_occupancy     # move simulated parking numbers one step
+python manage.py send_session_reminders     # notify people before a study session
+python manage.py complete_past_events       # mark ended registrations as completed
+```
+
+## Known limitations
+
+- **Parking numbers are simulated.** Every figure says so. They only move while
+  `step_parking_occupancy` runs on a schedule (see `docs/setup.md`).
+- **No email.** The app collects an address at sign-up but sends nothing, so there
+  is no password reset or email verification. Sign-up checks the text of the
+  address (`charlotte.edu` or `uncc.edu`) and does not verify it.
+- **The demo password is shown on the login page**, on purpose, so anyone can try
+  the app. Do not reuse it anywhere.
+- **Uploaded photos do not survive a redeploy.** Render's disk is ephemeral;
+  commit seed photos to the repo instead.
+- **Sign-in and sign-up rate limits are per process.** They reset on every deploy
+  and whenever the free service sleeps. The weekly limit on tips and reports counts
+  database rows and is exact.
+- **Free hosting.** The Render web service sleeps when idle, so the first request
+  after a quiet spell is slow, and a free database can expire after a fixed period.
+- **Not built:** bookable study rooms and walk-in presence, in-app walking routes
+  or walking time, offline map caching, push notifications, resource edit history
+  and the Center City campus. Directions open Google or Apple Maps instead.
+- **Browser testing is manual.** The map script is checked by string-contract
+  tests and hand-run browser passes; CI runs no browser.
 
 ## Design reference
 
 [`docs/pipeline/shared/mockups/design-reference.html`](docs/pipeline/shared/mockups/design-reference.html)
-— open it in a browser. It shows every agreed screen with the reasoning behind
-each decision, and works offline. Read it before building anything with a user
-interface.
+shows the agreed screens with the reasoning behind each decision, and works
+offline. The newer page designs are in [`docs/redesign/`](docs/redesign/).
+
+## Documentation
+
+| File | Contents |
+| --- | --- |
+| [`docs/setup.md`](docs/setup.md) | Local setup, databases, environment variables, deployment, demo dates |
+| [`docs/demo-data-expansion.md`](docs/demo-data-expansion.md) | What `seed_demo --full` creates |
+| [`docs/FEATURE_SWEEP.md`](docs/FEATURE_SWEEP.md) | Page-by-page inventory of what is built, by who can use it |
+| [`docs/pipeline/shared/01-plan.md`](docs/pipeline/shared/01-plan.md) | The master build plan |
 
 ## Scrum team
 
@@ -133,46 +186,17 @@ interface.
 ## How we work
 
 Work is organised into sprints with planning, stand-ups, reviews and
-retrospectives. Product Backlog Items are tracked as GitHub Issues.
+retrospectives. Product Backlog Items are tracked as GitHub Issues on a five-lane
+board: **To Do → In Progress → Review → Test → Done**. An issue changes hands at
+each step between In Progress, Review and Test, so review is never
+self-approval.
 
-The project board runs five lanes: **To Do → In Progress → Review → Test →
-Done**. An issue is reassigned to a different developer at each handoff between
-In Progress, Review and Test, so review is real rather than self-approval.
+Feature branches come off `main` and are merged by pull request. Pre-commit hooks
+format and lint before every commit, and the same checks run in CI on every pull
+request.
 
-### Task groups
-
-| Group | Owns |
-| --- | --- |
-| **A** | Models, business logic, ranking algorithm, event backend, occupancy simulation |
-| **B** | Leaflet map, all UI templates, Events tab, notification bell |
-| **C** | Seed data, import scripts, admin data-entry tooling, distance calculation |
-| **D** | Club registration, membership, roles, reports, rate limiting |
-| **E** | Lint, CI, tests, agent pipeline, deployment, releases, onboarding docs |
-
-Event *backend* logic sits with Group A; the Events *tab and UI* sit with Group
-B. Group D owns clubs and membership only.
-
-### Branching
-
-Feature branches off `main`, named `group-<letter>/phase<n>`, merged by pull
-request. Pre-commit hooks format and lint before every commit; the same checks
-run in CI on every pull request.
-
-### AI-assisted development
-
-A four-stage agent pipeline (architect → coder → tester → manager) in Claude
-Code structures AI-assisted work, defined in `.claude/agents/`. Each task group
-works from its own folder under `docs/pipeline/<group>/`, against the shared
-build plan at [`docs/pipeline/shared/01-plan.md`](docs/pipeline/shared/01-plan.md).
-
-Every team member is expected to understand any code produced on their behalf,
-per the course's academic integrity policy.
-
-## Project status
-
-**Phase 1 complete.** The Django project is deployed on Render with PostgreSQL,
-the `Category` and `Resource` models are in place, and lint, tests and CI are
-running. Phase 2 — buildings, parking and real seed data — is next.
-
-The full phase breakdown is in
-[`docs/pipeline/shared/01-plan.md`](docs/pipeline/shared/01-plan.md).
+A four-stage agent pipeline (architect → coder → tester → manager) in Claude Code
+structures AI-assisted work; the agents are defined in `.claude/agents/` and each
+task group works from its folder under `docs/pipeline/<group>/`. Every team member
+is expected to understand any code produced on their behalf, per the course's
+academic integrity policy.

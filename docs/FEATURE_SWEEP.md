@@ -48,7 +48,7 @@ Counts come from 63 requirement rows in section 5. "Pages" counts routes that re
 ## 3. Cut or park
 
 - **Phase 16: bookable study rooms and walk-in presence.** Not started. First in the plan's own cut order after Phase 17 (which is done), and walk-in is blocked on five unanswered questions.
-- **Google Places off-campus search.** In the stack table and README; no code and no task. Remove it from the docs.
+- **Off-campus search.** Was in the stack table and README with no code and no task; removed from the docs.
 - **Phase 9 stretch:** offline caching, Web Push, in-app routes, walking ETA, edit history, Center City. None started; the plan says not to start them.
 - **Board-only features never built:** Club website link (needs a `Club` field), "Add all to calendar", the live Preview and "Good to know" cards on Post event, the "Name is free" check on Club register, "Member since" on My clubs, the "Show 12 more" button, the Rust avatar color (the model has Gray).
 - **Password reset and email verification.** Not in the plan (no email). Park, but say so on the poster: sign-up trusts any `@charlotte.edu` address.
@@ -198,7 +198,7 @@ D = done, P = partly done, M = missing. Phase references are to `01-plan.md`.
 | Resources and map | Ph 13 | Building access and open-now (windows, breaks, holidays, changes-soon, ranking penalty only when restricted) | Partly | Built and tested (`access.py`, 135 windows, 10 periods). Gaps: `FACILITY_ID_HOURS` (Atkins ID-only hours) is defined but never read; `CALENDAR_SOURCE_URL` still names the 2025-26 page (TODO in `access_schedule_data.py`) |
 | Resources and map | Ph 7/11 | Event pins limited to the coming week, past events behind a toggle, building and resource pages list their events | Done | `map_payload` (7-day window); `Event.building`, `Event.resource` |
 | Resources and map | Ph 18 | Showtimes on the Student Union Theater | Done | `Screening` (126 seeded), rolled by `roll_demo_dates` |
-| Resources and map | Plan §2 | Off-campus search with the Google Places API | Missing | In the stack table and README, but no code and no phase task builds it. Decide: cut it from the docs |
+| Resources and map | Plan §2 | Off-campus search | Cut | Had no code and no phase task; removed from the README and the plan's stack table |
 | Resources and map | Ph 9 | In-app walking routes / walking ETA from a routing API | Missing | Stretch, not started (Directions hand-off exists) |
 | Resources and map | Ph 9 | Edit history on resources; Center City campus | Missing | Stretch / out of scope, not started |
 | Parking | Ph 2 | ParkingFacility model, seeded decks and lots, admin with map widget | Done | 29 lots seeded, all tracked; admin registered |
@@ -262,7 +262,7 @@ D = done, P = partly done, M = missing. Phase references are to `01-plan.md`.
 - **Notification scroll.** Plan Phase 5 says older notifications load on scroll; the build uses a "Load older" link on purpose (works without JavaScript).
 - **Demo generator.** Plan Phase 15 asks for a `--refresh` option; it was replaced by `roll_demo_dates`, which does not cover tips.
 - **Parking in production.** Plan Phase 8 says the simulation runs against the live site; `render.yaml` needs a paid cron service for that.
-- **Google Places.** Listed as the project's one external key (plan section 2, README); nothing uses it.
+- **Off-campus search.** The plan's stack table listed an external key for it; nothing used it, and the row is now removed.
 - **Stack.** README says PostgreSQL 15+, the plan says 18.
 - **Where the plan was updated.** Explore to Resources (note in Phase 11), tip confirm extension 30 minutes (Phase 10).
 
