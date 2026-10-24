@@ -26,15 +26,32 @@
         return reduced.matches ? "auto" : "smooth";
       }
 
+      function cards() {
+        return Array.prototype.slice.call(track.children);
+      }
+
+      // How far one card is from the next (card width plus the gap), and how many fit on a screen.
+      function step() {
+        var all = cards();
+        if (all.length < 2) return track.clientWidth;
+        return all[1].offsetLeft - all[0].offsetLeft;
+      }
+
+      function perScreen() {
+        var first = cards()[0];
+        var gap = first ? step() - first.offsetWidth : 0;
+        return Math.max(1, Math.floor((track.clientWidth + gap) / step() + 0.01));
+      }
+
       function pages() {
-        return Math.max(1, Math.ceil((track.scrollWidth - 2) / track.clientWidth));
+        return Math.max(1, Math.ceil(cards().length / perScreen()));
       }
 
       function currentPage() {
         var maxScroll = track.scrollWidth - track.clientWidth;
         if (maxScroll <= 0) return 0;
         if (track.scrollLeft >= maxScroll - 1) return pages() - 1;
-        return Math.round(track.scrollLeft / track.clientWidth);
+        return Math.min(Math.round(track.scrollLeft / step() / perScreen()), pages() - 1);
       }
 
       function buildDots() {
@@ -55,7 +72,8 @@
       }
 
       function goTo(page) {
-        track.scrollTo({ left: page * track.clientWidth, behavior: behavior() });
+        var target = cards()[Math.min(page * perScreen(), cards().length - 1)];
+        track.scrollTo({ left: target.offsetLeft - cards()[0].offsetLeft, behavior: behavior() });
       }
 
       function refresh() {

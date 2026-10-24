@@ -427,6 +427,7 @@
 
 .cc-fcar-dots {
   display: flex;
+  flex-wrap: wrap; /* a phone shows one card a screen: twelve dots wrap instead of spilling out */
   justify-content: center;
   gap: 0.15rem;
 }

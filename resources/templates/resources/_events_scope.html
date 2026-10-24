@@ -1,0 +1,37 @@
+{% comment %}
+  The Events rail's "My clubs | All clubs" switch (docs/redesign/Events-For-You.dc.html). Rendered
+  inside the rail form by events.html with ``scope`` (event_views.events_scope) and ``club_filter``.
+  Both halves are plain links, so it works without JavaScript and an address can be shared: ?clubs=all,
+  ?clubs=mine, or ?club=3&club=7 for particular clubs. My clubs lists the student's own clubs with
+  this month's event count (each a link that narrows to that club); All clubs is the checkbox list in
+  _events_club_filter.html. A visitor sees All clubs, and My clubs sends them to sign in.
+{% endcomment %}
+<div class="cc-rail-sec cc-scope">
+  <p class="cc-rail-label" id="events-scope-label">Clubs</p>
+  <div class="cc-seg" role="group" aria-labelledby="events-scope-label">
+    <a class="cc-seg-opt" href="{{ scope.mine_url }}"{% if scope.mode == "mine" %} aria-current="true"{% endif %}>My clubs{% if user.is_authenticated %} <span class="cc-seg-n">{{ scope.mine_count }}</span>{% endif %}</a>
+    <a class="cc-seg-opt" href="{{ scope.all_url }}"{% if scope.mode == "all" %} aria-current="true"{% endif %}>All clubs <span class="cc-seg-n">{{ scope.all_count }}</span></a>
+  </div>
+  {% if scope.mode == "mine" %}
+    <p class="cc-muted cc-scope-note">Events from your clubs, plus events you registered for and study sessions you joined or host.</p>
+    {% if club_filter.mine %}
+      <ul class="cc-myclubs-rows" aria-label="Your clubs">
+        {% for row in club_filter.mine %}
+          <li>
+            <a class="cc-myclubs-row" href="{{ row.pick_url }}">
+              <span class="cc-ctile-logo cc-ctile-logo--{{ row.tone }} cc-myclubs-logo" aria-hidden="true">{{ row.initials }}</span>
+              <span class="cc-myclubs-name">{{ row.club.name }}</span>
+              <span class="cc-clubrow-count" title="Events this month">{{ row.count }}<span class="cc-visually-hidden"> event{{ row.count|pluralize }} this month</span></span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="cc-muted">You are not in a club yet. <a href="{{ scope.all_url }}">Show all clubs</a> or <a href="{% url 'club_list' %}">find one to join</a>.</p>
+    {% endif %}
+  {% elif scope.signed_in and scope.hint %}
+    <p class="cc-muted cc-scope-note">Join a club or register for an event and My clubs fills up.</p>
+  {% elif not scope.signed_in %}
+    <p class="cc-muted cc-scope-note"><a href="{{ scope.mine_url }}">Sign in</a> to see just your clubs.</p>
+  {% endif %}
+</div>

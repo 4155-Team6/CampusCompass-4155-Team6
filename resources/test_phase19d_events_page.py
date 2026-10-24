@@ -215,13 +215,16 @@ def test_a_day_with_more_than_three_events_shows_two_and_plus_n_more(client):
     assert 'id="day-2031-03-12"' in week and all(f"Crowded {n}" in week for n in range(5))
 
 
-def test_three_events_on_a_day_all_fit_without_plus_n_more(client):
+def test_two_events_on_a_day_fit_and_a_third_shows_plus_one_more(client):
     club, president = _approved_club()
-    for number in range(3):
+    for number in range(2):
         on_day(club, president, 12, f"Fits {number}", hour=9 + number)
     content = page(client, view="month", month=MONTH)
-    assert content.count("Fits ") == 3
+    assert content.count("Fits ") == 2
     assert "cc-cal-more" not in content
+    on_day(club, president, 12, "Fits 2", hour=12)
+    content = page(client, view="month", month=MONTH)
+    assert content.count("Fits ") == 2 and "+1 more" in content
 
 
 def test_plus_n_more_keeps_the_filters(client):

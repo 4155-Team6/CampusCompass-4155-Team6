@@ -22,6 +22,8 @@
 {% block body_class %}cc-content{% endblock %}
 
 {% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/clubs-home.css' %}">
+  <link rel="stylesheet" href="{% static 'css/events-scope.css' %}">
   <script src="{% static 'resources/events.js' %}" defer></script>
   <script src="{% static 'resources/events-club-filter.js' %}" defer></script>
 {% endblock %}
@@ -51,14 +53,17 @@
       {% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
       {% if view == "week" %}<input type="hidden" name="week" value="{{ week_param }}">{% endif %}
       {% if view == "month" %}<input type="hidden" name="month" value="{{ month_param }}">{% endif %}
+      {% if scope.asked %}<input type="hidden" name="clubs" value="{{ scope.asked }}">{% endif %}
 
       <div class="cc-rail-search">
         <label class="cc-rail-label" for="events-q">Search</label>
         <div class="cc-rail-searchrow">
-          <input id="events-q" type="search" name="q" value="{{ query }}" placeholder="Event or club name">
+          <input id="events-q" type="search" name="q" value="{{ query }}" placeholder="Search title, club or place">
           <a class="cc-icon-btn cc-browse-narrow" href="{% url 'club_list' %}" aria-label="Browse clubs">{% include "resources/_events_icon.html" with name="clubs" %}</a>
         </div>
       </div>
+
+      {% include "resources/_events_scope.html" %}
 
       <details class="cc-filters" open>
         <summary>{% include "resources/_events_icon.html" with name="filter" %}Filters</summary>
@@ -74,7 +79,7 @@
           <div class="cc-rail-sec">
             <p class="cc-rail-label" id="events-show-label">Show</p>
             <div class="cc-checks" role="group" aria-labelledby="events-show-label">
-              <label class="cc-check"><input type="checkbox" name="past" value="1" {% if show_past %}checked{% endif %}> Include past events</label>
+              <label class="cc-check"><input type="checkbox" name="past" value="1" {% if show_past %}checked{% endif %}> Show past events</label>
               {% if user.is_authenticated %}
                 <a class="cc-check cc-check--link" href="{% url 'my_events' %}">My events</a>
               {% endif %}
@@ -91,7 +96,7 @@
             </div>
           </div>
 
-          {% include "resources/_events_club_filter.html" %}
+          {% if scope.mode == "all" %}{% include "resources/_events_club_filter.html" %}{% endif %}
 
           <button type="submit" class="cc-button cc-apply">Apply</button>
         </div>
@@ -99,6 +104,21 @@
     </form>
 
     <div class="cc-events-main">
+      <p class="cc-scope-banner" role="status">
+        {% if scope.mode == "mine" %}
+          Showing your clubs and sessions you joined. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
+          <a href="{{ scope.all_url }}">Browse all clubs</a>
+        {% elif club_filter.chips %}
+          All clubs: showing {{ club_filter.picked_text }} only. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
+          {% if user.is_authenticated %}<a href="{{ scope.mine_url }}">Back to My clubs</a>{% endif %}
+        {% else %}
+          All clubs: showing every event you can see. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
+          {% if user.is_authenticated %}<a href="{{ scope.mine_url }}">Back to My clubs</a>{% endif %}
+        {% endif %}
+      </p>
+      {% if scope.hint %}
+        <p class="cc-scope-hint">You are not in a club and have not registered for anything yet, so this shows every club. <a href="{% url 'club_list' %}">Find a club to join</a>.</p>
+      {% endif %}
       <div class="cc-toolbar">
         {% if view == "week" %}
           <div class="cc-toolbar-nav cc-toolbar-nav--week">
@@ -177,11 +197,11 @@
                       <td class="{% if not day.in_month %}cc-cal-out{% endif %}{% if day.is_today %} cc-cal-today{% endif %}">
                         <span class="cc-cal-date"{% if day.is_today %} aria-current="date"{% endif %}>{{ day.date.day }}</span>
                         {% for event in day.events %}
-                          {% if total <= 3 or forloop.counter <= 2 %}
+                          {% if total <= 2 or forloop.counter <= 2 %}
                             <a class="cc-cal-event cc-cal-event--{{ event.event_type }}{% if event.status == 'cancelled' %} cc-cal-event--cancelled{% endif %}{% if event.end_time < now %} cc-cal-event--past{% endif %}" href="{% url 'event_detail' event.pk %}"><span>{{ event.start_time|date:"g:i" }}{{ event.start_time|date:"a"|slice:":1" }}</span> <span class="cc-cal-title">{{ event.title }}</span></a>
                           {% endif %}
                         {% endfor %}
-                        {% if total > 3 %}
+                        {% if total > 2 %}
                           <a class="cc-cal-more" href="?view=week&amp;week={{ week_row.0.date|date:'Y-m-d' }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}#day-{{ day.date|date:'Y-m-d' }}">+{{ total|add:"-2" }} more<span class="cc-visually-hidden"> on {{ day.date|date:"F j" }}</span></a>
                         {% endif %}
                       </td>
