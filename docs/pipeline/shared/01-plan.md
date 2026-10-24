@@ -33,7 +33,6 @@ Django application on Render.
 | Database | PostgreSQL 18 | Native Django support; Render's free tier is Postgres | MariaDB |
 | Frontend | Django templates + Leaflet.js | Team's JS comfort is mixed; no build step, no npm | React SPA |
 | Map tiles | Leaflet + OpenStreetMap | No API key, no billing account, nothing to rate-limit mid-demo | Google Maps JS API |
-| Off-campus search | Google Places API | Only external key in the project; narrow blast radius | — |
 | Hosting | Render, single service | No DevOps specialist on the team | AWS |
 | Time zone | `USE_TZ = True`, `TIME_ZONE = "America/New_York"` | Stored UTC, displayed Charlotte time, DST handled | Naive datetimes |
 | Quality | Black, Ruff, pre-commit, GitHub Actions | Six people on six machines | Unenforced style guide |

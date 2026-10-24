@@ -49,8 +49,8 @@ Open http://127.0.0.1:8000/ for the landing page,
 http://127.0.0.1:8000/map/ for the campus map, and
 http://127.0.0.1:8000/accounts/login/ to sign in.
 
-After `python manage.py seed_demo`, the fictional demo accounts are
-`test-0001`, `test-0002`, and `test-0003`. They share the password
+After `python manage.py seed_demo` the fictional demo accounts are `test-0001`, `test-0002` and
+`test-0003`; with `--full` they are `test-0001` to `test-0010`. They share the password
 `CampusCompass9!` (also printed at the end of the seed command). Create a
 separate admin account with `python manage.py createsuperuser` for `/admin/`.
 
