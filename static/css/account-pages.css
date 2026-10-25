@@ -1843,3 +1843,37 @@
 .cc-emailset-actions .cc-button {
   min-height: 2.75rem;
 }
+
+/* Email confirmation and password reset pages (task 11). */
+.cc-verify {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.cc-verify h1,
+.cc-verify p,
+.cc-verify-note {
+  margin: 0;
+}
+
+.cc-verify-note {
+  padding: 0.8rem 1rem;
+}
+
+.cc-verify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+
+.cc-verify .cc-button,
+.cc-verify-actions .cc-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  align-self: flex-start;
+}

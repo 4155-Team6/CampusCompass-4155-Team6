@@ -15,6 +15,7 @@ caller carries on.
 import json
 import logging
 import re
+import threading
 import urllib.error
 import urllib.request
 import uuid
@@ -24,11 +25,13 @@ from html import unescape
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.mail import EmailMultiAlternatives
+from django.db import close_old_connections
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
 
+from .accounts import email_is_confirmed
 from .email_kinds import kind_for
 from .models import EmailLog, EmailPreference
 
@@ -190,6 +193,25 @@ def _record(**fields):
         return None
 
 
+def run_in_background(function, *args):
+    """Run ``function(*args)`` after the response is on its way, so a page that sometimes sends an
+    email and sometimes does not (the password reset form) takes the same time either way. With
+    ``settings.EMAIL_IN_BACKGROUND`` off (tests) it simply runs now. An exception is logged."""
+    if not settings.EMAIL_IN_BACKGROUND:
+        function(*args)
+        return
+
+    def work():
+        try:
+            function(*args)
+        except Exception:
+            logger.exception("A background email job failed.")
+        finally:
+            close_old_connections()  # a thread opens its own database connection; let go of it
+
+    threading.Thread(target=work, daemon=True).start()
+
+
 def send_app_email(kind, to, subject, template, context=None, *, user=None):
     """Email ``to`` (an address) a message built from ``template`` and ``context``; returns the
     ``EmailLog`` row, or None when it could not even be recorded.
@@ -224,6 +246,11 @@ def send_app_email(kind, to, subject, template, context=None, *, user=None):
         )
 
     if kind_info.can_turn_off:
+        if user is not None and not email_is_confirmed(user):
+            return _record(
+                **base, body=text, status=EmailLog.Status.SKIPPED,
+                error="The student has not confirmed their email address.",
+            )  # fmt: skip
         if not _preference(user, kind_info):
             return _record(
                 **base, body=text, status=EmailLog.Status.SKIPPED,

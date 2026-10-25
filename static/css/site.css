@@ -3946,3 +3946,27 @@ a.cc-chip {
   margin-left: 0;
   padding-left: 0;
 }
+
+/* "Confirm your email" banner under the top bar (task 11, docs/redesign/Verify-Reset.dc.html). */
+.cc-email-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--food-line);
+  border-radius: 11px;
+  background: var(--food-bg);
+  color: var(--ink);
+}
+
+.cc-email-banner p,
+.cc-email-banner form {
+  margin: 0;
+}
+
+.cc-email-banner .cc-button {
+  min-height: 2.75rem;
+}

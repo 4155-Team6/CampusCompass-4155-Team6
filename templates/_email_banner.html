@@ -1,0 +1,13 @@
+{% comment %}
+  The "Confirm your email" banner under the top bar, for a signed-in student whose address is not
+  confirmed yet (docs/redesign/Verify-Reset.dc.html, step 1). base.html includes it with ``address``.
+  Resend posts to email_confirm_resend and comes back to the page the student was on.
+{% endcomment %}
+<div class="cc-email-banner" role="status">
+  <p><strong>Confirm your email</strong> to post tips, register for events and join clubs. We sent a link to {{ address }}.</p>
+  <form method="post" action="{% url 'email_confirm_resend' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button type="submit" class="cc-button cc-button--quiet cc-button--small">Resend email</button>
+  </form>
+</div>

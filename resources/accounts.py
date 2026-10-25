@@ -10,8 +10,8 @@ The Campus Compass ID is a number this app hands out from 100001 upwards. It is 
 counter row locked with ``select_for_update``, so simultaneous sign-ups take turns and never read
 the same value; the unique constraint on ``campus_id`` is the final guard.
 
-No email is sent by anything here (master plan section 7). New sign-ups are stored with
-``email_verified=False`` and nothing reads it.
+New sign-ups are stored with ``email_verified=False``; ``resources/email_confirmation.py`` sends the
+link that sets it, and the pages that post, register or join check ``email_is_confirmed``.
 """
 
 from django.conf import settings
@@ -101,3 +101,52 @@ def create_student(*, first_name, last_name, middle_name, username, email, passw
         if "username" in message:
             raise ValidationError(USERNAME_TAKEN) from error
         raise ValidationError(SIGNUP_BUSY) from error
+
+
+def email_is_confirmed(user) -> bool:
+    """Whether ``user``'s email address is confirmed. Read-only (it runs on every page for a
+    signed-in student). An account with no ``ProfileDetails`` row yet (made by the seed, the admin
+    or ``createsuperuser`` before the hook existed) counts as confirmed, like the rest of those."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    flags = ProfileDetails.objects.filter(user=user).values_list("email_verified", flat=True)
+    return all(flags)
+
+
+def mark_email_confirmed(user, *, email=None) -> None:
+    """Record that ``user`` has confirmed their address, first changing it to ``email`` (lowercased)
+    when a new one is given."""
+    with transaction.atomic():
+        if email is not None and user.email.lower() != email.lower():
+            user.email = email.lower()
+            user.save(update_fields=["email"])
+        details = profile_for(user)
+        if not details.email_verified:
+            details.email_verified = True
+            details.save(update_fields=["email_verified"])
+
+
+# The banner under the top bar reads this session flag, so it costs no query on a page. It is set when
+# someone signs in (account_signals) and corrected whenever this session learns the real answer; a
+# session that is stale (confirmed in another browser) shows the banner until its "Resend" says "already
+# confirmed" or it signs in again. The checks that block posting, registering and joining never use it.
+BANNER_SESSION_KEY = "email_unconfirmed"
+
+
+def remember_email_state(request, user=None) -> bool:
+    """Store in ``request``'s session whether ``user`` (default: the signed-in user) still has to
+    confirm their email, and return that."""
+    user = user or request.user
+    unconfirmed = not email_is_confirmed(user)
+    request.session[BANNER_SESSION_KEY] = unconfirmed
+    return unconfirmed
+
+
+def banner_address(request) -> str:
+    """The address to ask a signed-in student to confirm, or "" (confirmed, or not signed in)."""
+    if not request.user.is_authenticated:
+        return ""
+    unconfirmed = request.session.get(BANNER_SESSION_KEY)
+    if unconfirmed is None:
+        unconfirmed = remember_email_state(request)
+    return (request.user.email or "your address") if unconfirmed else ""

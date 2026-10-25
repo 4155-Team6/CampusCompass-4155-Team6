@@ -93,6 +93,12 @@
   {% endif %}
   {% endwith %}
   <main>
+    {% unconfirmed_email as unconfirmed %}
+    {% with page=request.resolver_match.url_name %}
+      {% if unconfirmed and page != "email_confirm_sent" and page != "email_change" and page != "email_confirm" %}
+        {% include "_email_banner.html" with address=unconfirmed %}
+      {% endif %}
+    {% endwith %}
     {% comment %}
       Django messages (Phase 20h). The list is real markup, so without JavaScript every message
       still shows inline, in order, with its text unchanged. toasts.js (below) moves each one into

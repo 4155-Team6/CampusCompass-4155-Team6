@@ -56,6 +56,7 @@ from .clubs import (
 )
 from .crowd import crowd_info, is_full
 from .directions import directions_url
+from .email_gate import unconfirmed_redirect
 from .events import PAST_EVENT_MAP_WINDOW_DAYS, past_events_for, visible_events_for
 from .favorites import favorite_ids as get_favorite_ids
 from .forms import (
@@ -711,6 +712,8 @@ def club_join(request, club_id):
         return bounced
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
     if request.method == "POST":
+        if (unconfirmed := unconfirmed_redirect(request)) is not None:
+            return unconfirmed
         try:
             request_to_join(user=request.user, club=club)
             messages.success(request, "Join request sent.")

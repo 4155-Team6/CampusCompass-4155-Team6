@@ -199,6 +199,11 @@ SITE_URL = os.environ.get("SITE_URL") or (
     if os.environ.get("RENDER_EXTERNAL_HOSTNAME")
     else "http://localhost:8000"
 )
+# Send in a background thread where a page must not reveal, by how long it takes, whether an address
+# has an account (the password reset form). Off in tests so they can see the result at once.
+EMAIL_IN_BACKGROUND = _env_bool("EMAIL_IN_BACKGROUND", default="True")
+# How long a password reset link works (Django's setting; the Verify-Reset board says one hour).
+PASSWORD_RESET_TIMEOUT = 60 * 60
 # Only the "console" provider uses Django's own backend.
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
