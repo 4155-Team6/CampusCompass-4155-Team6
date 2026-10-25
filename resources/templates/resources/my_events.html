@@ -41,11 +41,18 @@
   <div class="cc-me-layout">
     <section class="cc-card cc-me-main" aria-label="Your events">
       <nav class="cc-me-tabs" aria-label="My events">
-        <a href="?tab=upcoming"{% if tab == "upcoming" %} aria-current="page"{% endif %}>Upcoming{% if counts.upcoming %} <span class="cc-pill cc-pill--acc">{{ counts.upcoming }}</span>{% endif %}</a>
-        <a href="?tab=hosting"{% if tab == "hosting" %} aria-current="page"{% endif %}>Hosting{% if counts.hosting %} <span class="cc-pill cc-pill--mute">{{ counts.hosting }}</span>{% endif %}</a>
-        <a href="?tab=past"{% if tab == "past" %} aria-current="page"{% endif %}>Past</a>
-        <a href="?tab=waitlist"{% if tab == "waitlist" %} aria-current="page"{% endif %}>Waitlist{% if counts.waitlist %} <span class="cc-pill cc-pill--mute">{{ counts.waitlist }}</span>{% endif %}</a>
+        <a href="?tab=upcoming{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if tab == "upcoming" %} aria-current="page"{% endif %}>Upcoming{% if counts.upcoming %} <span class="cc-pill cc-pill--acc">{{ counts.upcoming }}</span>{% endif %}</a>
+        <a href="?tab=hosting{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if tab == "hosting" %} aria-current="page"{% endif %}>Hosting{% if counts.hosting %} <span class="cc-pill cc-pill--mute">{{ counts.hosting }}</span>{% endif %}</a>
+        <a href="?tab=past{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if tab == "past" %} aria-current="page"{% endif %}>Past</a>
+        <a href="?tab=waitlist{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if tab == "waitlist" %} aria-current="page"{% endif %}>Waitlist{% if counts.waitlist %} <span class="cc-pill cc-pill--mute">{{ counts.waitlist }}</span>{% endif %}</a>
       </nav>
+
+      <form method="get" action="{% url 'my_events' %}" class="cc-search-form cc-me-search" role="search">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <label class="cc-visually-hidden" for="me-q">Search my events by title, club or place</label>
+        <input id="me-q" type="search" name="q" value="{{ query }}" placeholder="Search my events by title, club or place" autocomplete="off">
+        <button type="submit" class="cc-button">Search</button>
+      </form>
 
       <div class="cc-me-list">
         {% if tab == "past" %}
@@ -59,14 +66,15 @@
 
         {% if not shown and not is_new %}
           <p class="cc-muted cc-me-empty">
-            {% if tab == "upcoming" %}Nothing coming up. <a class="cc-link-strong" href="{% url 'events' %}">Find an event</a>
+            {% if query %}No matches for "{{ query }}" here. <a class="cc-link-strong" href="?tab={{ tab }}">Clear the search</a>
+            {% elif tab == "upcoming" %}Nothing coming up. <a class="cc-link-strong" href="{% url 'events' %}">Find an event</a>
             {% elif tab == "hosting" %}You aren't hosting anything coming up. <a class="cc-link-strong" href="{% url 'event_create_pick' %}">Post an event</a> or <a class="cc-link-strong" href="{% url 'session_create' %}">host a study session</a>.
             {% elif tab == "waitlist" %}You aren't on any waitlists.
             {% else %}No past events yet.{% endif %}
           </p>
         {% endif %}
 
-        {% if tab != "past" %}<a class="cc-link-strong cc-me-past" href="?tab=past">See past events</a>{% endif %}
+        {% if tab != "past" %}<a class="cc-link-strong cc-me-past" href="?tab=past{% if query %}&amp;q={{ query|urlencode }}{% endif %}">See past events</a>{% endif %}
       </div>
     </section>
 

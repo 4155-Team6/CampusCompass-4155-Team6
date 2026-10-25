@@ -30,6 +30,12 @@
   </div>
 
   {% if total %}
+    <form method="get" action="{% url 'my_clubs' %}" class="cc-search-form" role="search">
+      {% if filter %}<input type="hidden" name="filter" value="{{ filter }}">{% endif %}
+      <label class="cc-visually-hidden" for="myclubs-q">Search my clubs by name</label>
+      <input id="myclubs-q" type="search" name="q" value="{{ query }}" placeholder="Search my clubs by name" autocomplete="off">
+      <button type="submit" class="cc-button">Search</button>
+    </form>
     <nav class="cc-chips cc-myclubs-chips" aria-label="Filter my clubs">
       {% for chip in chips %}
         <a class="cc-chip" href="{{ chip.url }}"{% if chip.current %} aria-current="true"{% endif %}>{{ chip.label }} <span class="cc-myclubs-count">{{ chip.count }}</span></a>
@@ -48,6 +54,12 @@
         {% if next_url %}<a class="cc-button cc-button--quiet" href="{{ next_url }}" rel="next">Next</a>{% endif %}
       </nav>
     {% endif %}
+  {% elif total and query %}
+    <div class="cc-empty-card">
+      <p><strong>No matches for "{{ query }}".</strong></p>
+      <p class="cc-muted">Check the spelling, or try a shorter word.</p>
+      <a class="cc-btn cc-btn--primary" href="{% url 'my_clubs' %}{% if filter %}?filter={{ filter }}{% endif %}">Clear the search</a>
+    </div>
   {% elif total %}
     <div class="cc-empty-card">
       <p><strong>None of your clubs are in this group.</strong></p>

@@ -763,7 +763,7 @@ def my_events(request):
     automatically in this project.
     """
     complete_past_events()
-    context = my_events_context(request.user, request.GET.get("tab", ""))
+    context = my_events_context(request.user, request.GET.get("tab", ""), request.GET.get("q", ""))
     # "Clubs I can post for" (Phase 20k): the same clubs the create-event page lists.
     postable = _postable_memberships(request.user)
     context.update({"postable": postable[:2], "postable_total": len(postable)})

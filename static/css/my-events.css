@@ -229,3 +229,12 @@
     padding: 0 0.55rem;
   }
 }
+
+/* The search box sits under the tabs, inside the card. */
+.cc-me-search {
+  margin: 0.75rem 1rem 0;
+}
+
+.cc-me-search .cc-button {
+  min-height: 2.75rem;
+}

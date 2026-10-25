@@ -30,15 +30,29 @@
   </div>
   {% if user.is_authenticated %}
     {% if total %}
+      <form method="get" action="{% url 'saved' %}" class="cc-search-form" role="search">
+        {% if type_filter %}<input type="hidden" name="type" value="{{ type_filter }}">{% endif %}
+        {% if sort != "recent" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+        <label class="cc-visually-hidden" for="saved-q">Search saved places by name, building or tip</label>
+        <input id="saved-q" type="search" name="q" value="{{ query }}" placeholder="Search saved places and tips" autocomplete="off">
+        <button type="submit" class="cc-button">Search</button>
+      </form>
       <nav class="cc-filters-row" aria-label="Saved places">
-        <a class="cc-filter" href="?sort={{ sort }}"{% if not type_filter %} aria-current="true"{% endif %}>All <em>{{ total }}</em></a>
-        <a class="cc-filter" href="?type=buildings&amp;sort={{ sort }}"{% if type_filter == "buildings" %} aria-current="true"{% endif %}>Buildings <em>{{ building_count }}</em></a>
-        <a class="cc-filter" href="?type=resources&amp;sort={{ sort }}"{% if type_filter == "resources" %} aria-current="true"{% endif %}>Places <em>{{ resource_count }}</em></a>
+        <a class="cc-filter" href="?sort={{ sort }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if not type_filter %} aria-current="true"{% endif %}>All <em>{{ found }}</em></a>
+        <a class="cc-filter" href="?type=buildings&amp;sort={{ sort }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if type_filter == "buildings" %} aria-current="true"{% endif %}>Buildings <em>{{ building_count }}</em></a>
+        <a class="cc-filter" href="?type=resources&amp;sort={{ sort }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if type_filter == "resources" %} aria-current="true"{% endif %}>Places <em>{{ resource_count }}</em></a>
         <span class="cc-sortbar">Sort
-          <a class="cc-filter" href="?{% if type_filter %}type={{ type_filter }}&amp;{% endif %}sort=recent"{% if sort == "recent" %} aria-current="true"{% endif %}>Recently saved</a>
-          <a class="cc-filter" href="?{% if type_filter %}type={{ type_filter }}&amp;{% endif %}sort=name"{% if sort == "name" %} aria-current="true"{% endif %}>Name</a>
+          <a class="cc-filter" href="?{% if type_filter %}type={{ type_filter }}&amp;{% endif %}sort=recent{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if sort == "recent" %} aria-current="true"{% endif %}>Recently saved</a>
+          <a class="cc-filter" href="?{% if type_filter %}type={{ type_filter }}&amp;{% endif %}sort=name{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if sort == "name" %} aria-current="true"{% endif %}>Name</a>
         </span>
       </nav>
+      {% if not cards %}
+        <div class="cc-empty-card">
+          <p><strong>No matches{% if query %} for "{{ query }}"{% endif %}.</strong></p>
+          <p class="cc-muted">{% if query %}Check the spelling, or try a shorter word.{% else %}Nothing saved is in this group.{% endif %}</p>
+          <a class="cc-btn cc-btn--primary" href="{% url 'saved' %}">Show all {{ total }}</a>
+        </div>
+      {% endif %}
       <ul class="cc-saved-grid">
         {% for card in cards %}
           <li class="cc-saved-card">

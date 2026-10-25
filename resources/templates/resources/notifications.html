@@ -27,7 +27,7 @@
       <h1>Notifications</h1>
       <nav aria-label="Filter notifications">
         {% for item in rail %}
-          <a class="cc-rail-link" href="{% if item.key == 'all' %}{% url 'notifications' %}{% else %}?filter={{ item.key }}{% endif %}"{% if filter == item.key %} aria-current="page"{% endif %}>
+          <a class="cc-rail-link" href="{% if item.key == 'all' %}{% url 'notifications' %}{% if query %}?q={{ query|urlencode }}{% endif %}{% else %}?filter={{ item.key }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}{% endif %}"{% if filter == item.key %} aria-current="page"{% endif %}>
             {% if item.key == "events" %}{% include "_nav_icon.html" with name="events" %}
             {% elif item.key == "clubs" %}{% include "_nav_icon.html" with name="clubs" %}
             {% elif item.key == "study" %}{% include "_nav_icon.html" with name="study" %}
@@ -48,6 +48,14 @@
     </aside>
 
     <div class="cc-notify-main">
+      {% if filter != "tips" and has_updates %}
+        <form method="get" action="{% url 'notifications' %}" class="cc-search-form" role="search">
+          {% if filter != "all" %}<input type="hidden" name="filter" value="{{ filter }}">{% endif %}
+          <label class="cc-visually-hidden" for="notify-q">Search notifications by event, club or person</label>
+          <input id="notify-q" type="search" name="q" value="{{ query }}" placeholder="Search notifications by event, club or person" autocomplete="off">
+          <button type="submit" class="cc-button">Search</button>
+        </form>
+      {% endif %}
       {% if filter == "tips" %}
         <p class="cc-group-title">Tips on your saved places</p>
         <p class="cc-muted cc-notify-lead">New tips on places you saved. They are separate from updates and do not count toward the bell.</p>
@@ -100,7 +108,7 @@
           {% if forloop.last %}</ul>
             <div class="cc-notify-foot cc-muted">
               {% if has_more %}
-                <a class="cc-load-older" href="?{% if filter != 'all' %}filter={{ filter }}&amp;{% endif %}before={{ next_before }}">Load older</a>
+                <a class="cc-load-older" href="?{% if filter != 'all' %}filter={{ filter }}&amp;{% endif %}{% if query %}q={{ query|urlencode }}&amp;{% endif %}before={{ next_before }}">Load older</a>
               {% else %}
                 That's everything.
               {% endif %}
@@ -109,7 +117,7 @@
         {% endfor %}
       {% else %}
         <div class="cc-notify-card">
-          <div class="cc-nrow"><p class="cc-muted">{% if filter == "all" %}Nothing here yet.{% else %}Nothing in {{ filter_label|default:"this filter" }} yet.{% endif %}</p></div>
+          <div class="cc-nrow"><p class="cc-muted">{% if query %}No matches for "{{ query }}". <a href="{% url 'notifications' %}{% if filter != 'all' %}?filter={{ filter }}{% endif %}">Clear the search</a>{% elif filter == "all" %}Nothing here yet.{% else %}Nothing in {{ filter_label|default:"this filter" }} yet.{% endif %}</p></div>
         </div>
       {% endif %}
     </div>

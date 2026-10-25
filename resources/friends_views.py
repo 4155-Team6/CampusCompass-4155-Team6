@@ -20,6 +20,7 @@ from .friends import (
     remove_friendship,
     request_friendship,
 )
+from .list_search import clean_query, matches
 from .models import Friendship
 
 User = get_user_model()
@@ -64,10 +65,17 @@ def friends_page(request):
         other = row.addressee if row.requester_id == user.pk else row.requester
         friends.append(other)
     friends.sort(key=lambda person: person.username.lower())
+    # ?f= narrows the friends list (Find students keeps its own ?q=): every word in a name or username.
+    friend_query = clean_query(request.GET.get("f"))
+    shown = [
+        person
+        for person in friends
+        if matches(friend_query, person.username, person.first_name, person.last_name)
+    ]
     # "Studying now" first (Phase 20a): each friend with a study session in progress, then the rest.
     studying = friends_studying_now(person.pk for person in friends)
-    studying_now = [{"person": p, "event": studying[p.pk]} for p in friends if p.pk in studying]
-    not_studying = [{"person": p} for p in friends if p.pk not in studying]
+    studying_now = [{"person": p, "event": studying[p.pk]} for p in shown if p.pk in studying]
+    not_studying = [{"person": p} for p in shown if p.pk not in studying]
 
     return render(
         request,
@@ -78,6 +86,8 @@ def friends_page(request):
             "incoming": incoming,
             "outgoing": outgoing,
             "friends": friends,
+            "friend_query": friend_query,
+            "friends_shown": len(shown),
             "studying_now": studying_now,
             "not_studying": not_studying,
         },
