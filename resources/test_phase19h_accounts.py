@@ -55,7 +55,8 @@ def test_signup_creates_the_account_logs_in_and_shows_the_campus_id(client):
     response = client.post(
         reverse("signup"), signup_data(middle_name="Byron", email="Ada@UNCC.edu")
     )
-    assert response.status_code == 302 and response["Location"] == reverse("profile")
+    # Task 11: a new account lands on "Check your email" and is sent its confirmation link.
+    assert response.status_code == 302 and response["Location"] == reverse("email_confirm_sent")
     user = User.objects.get(username="ada_1")
     assert user.email == "ada@uncc.edu"  # stored lowercase
     details = ProfileDetails.objects.get(user=user)
