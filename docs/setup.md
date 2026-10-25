@@ -144,6 +144,7 @@ before it merges.
 | `RESEND_API_KEY` | with `resend` | Resend API key (starts `re_`). Never commit it. |
 | `DEFAULT_FROM_EMAIL` | with `brevo` or `resend` | The From address, e.g. `Campus Compass <noreply@yourdomain.example>`. With Brevo it must be a verified sender, with Resend an address on a verified domain. Defaults to `Campus Compass <no-reply@localhost>`. |
 | `EMAIL_DAILY_CAP` | no (default `300`) | Optional emails stop after this many are sent in a day, to stay inside a free plan (Brevo's is 300 a day). Account emails (confirm email, password reset, account notices) are not held back. |
+| `SUPPORT_EMAIL` | no | Where a suspended student is told to write (the suspended page and the notice email). Empty means those say "contact the Campus Compass team" with no address. |
 | `EMAIL_IN_BACKGROUND` | no (default `True`) | Send the password-reset email after the response, so the form takes the same time whether or not the address has an account. Tests turn it off. |
 | `SITE_URL` | no | The public address used for links inside emails, e.g. `https://campus-compass-hz5d.onrender.com`. Defaults to `https://` plus Render's hostname on Render, and `http://localhost:8000` elsewhere. |
 | `CSRF_TRUSTED_ORIGINS` | no | Comma-separated full origins including scheme (`https://host`). Needed for the Render deploy. |
@@ -189,6 +190,17 @@ worker's memory, like the sign-in limits), and one network may ask for ten reset
 Accounts made by the seed, the admin or `createsuperuser` count as confirmed, so the demo accounts keep
 working. Accounts that signed up before this feature were stored as unconfirmed and are asked on their
 next page view. Unconfirmed accounts get no event or club emails; account emails always go.
+
+### Suspending an account
+
+In the admin, open **Account suspensions → Add**, pick the student and write an optional reason. Saving
+records who and when, signs the student out of every open session and emails them a notice (an account
+email, so it always goes). From then on a correct password shows the "This account has been suspended"
+page instead of signing in; a wrong password still says "incorrect", so nobody can learn who is
+suspended by guessing. To restore the account, select the suspension in the list and run **Lift the
+selected suspensions**; sign-in works again at once and the record stays as history. Staff accounts
+cannot be suspended here (they could still sign in to the admin): remove their staff access first. A
+suspension does not touch the student's tips, votes, events or club roles.
 
 Students choose which optional emails they get at **Profile → Notifications and email**
 (`/profile/email/`). The kinds and their defaults are in `resources/email_kinds.py`.

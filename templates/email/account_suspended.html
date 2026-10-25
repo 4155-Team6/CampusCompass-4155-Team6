@@ -1,0 +1,6 @@
+{% extends "email/base.html" %}
+{% block heading %}Your account was suspended{% endblock %}
+{% block body %}<p style="margin:0 0 8px;">An administrator suspended your account on {{ banned_on }}. You can't sign in until it is restored.</p>
+{% if reason %}<p style="margin:0 0 8px;"><strong>Reason:</strong> {{ reason }}</p>{% endif %}
+<p style="margin:0;">If you think this is a mistake, {% if support_email %}reply to this email or write to <a href="mailto:{{ support_email }}" style="color:#0b6b3a;">{{ support_email }}</a> from your campus address.{% else %}write to the Campus Compass team from your campus address.{% endif %}</p>{% endblock %}
+{% block footer %}You're getting this because it's about your account. It can't be turned off.{% endblock %}

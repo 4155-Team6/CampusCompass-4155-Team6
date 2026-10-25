@@ -1877,3 +1877,32 @@
   min-height: 2.75rem;
   align-self: flex-start;
 }
+
+/* The suspended page (task 12). */
+.cc-banned-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.cc-banned-facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.cc-banned-facts dt {
+  min-width: 4.5rem;
+  color: var(--ink-3);
+  font-weight: 650;
+}
+
+.cc-banned-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-verify p .cc-link-strong {
+  display: inline;
+}
