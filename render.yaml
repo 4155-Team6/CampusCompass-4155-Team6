@@ -31,6 +31,17 @@ services:
       - key: CSRF_TRUSTED_ORIGINS
         # e.g. https://campus-compass.onrender.com
         sync: false
+      # Email (task 10): which service sends it and its secrets. Set in the Render dashboard.
+      - key: EMAIL_PROVIDER
+        # brevo, resend, or leave unset for console (sends nothing)
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        # e.g. Campus Compass <noreply@yourdomain.example>; must be a verified sender
+        sync: false
       - key: PYTHON_VERSION
         value: "3.12.13"
 

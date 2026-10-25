@@ -176,6 +176,33 @@ DEMO_MODE = _env_bool("DEMO_MODE", default="False")
 DEMO_AUTO_ROLL = _env_bool("DEMO_AUTO_ROLL", default="True" if DEMO_MODE else "False")
 
 
+# --- Email (task 10) ---------------------------------------------------------------------------
+
+# Which service sends the app's email: "brevo" or "resend" (their HTTPS APIs; Render blocks SMTP) or
+# "console" (the default: Django's console backend in development, the in-memory outbox in tests, so
+# nothing is ever sent by accident). resources/emailing.py explains the rest; every send is also
+# listed in the admin Outbox.
+EMAIL_PROVIDER = os.environ.get("EMAIL_PROVIDER", "").strip().lower() or "console"
+if EMAIL_PROVIDER not in ("console", "brevo", "resend"):
+    raise ImproperlyConfigured(
+        f"EMAIL_PROVIDER={EMAIL_PROVIDER!r} is not one of console, brevo, resend."
+    )
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+# The From address: with Brevo it must be a verified sender, with Resend an address on a verified domain.
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Campus Compass <no-reply@localhost>")
+# Optional emails stop after this many are sent in a day (Brevo's free plan allows 300).
+EMAIL_DAILY_CAP = int(os.environ.get("EMAIL_DAILY_CAP", "300"))
+# The public address of the site, for the links inside emails.
+SITE_URL = os.environ.get("SITE_URL") or (
+    f"https://{os.environ['RENDER_EXTERNAL_HOSTNAME']}"
+    if os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+    else "http://localhost:8000"
+)
+# Only the "console" provider uses Django's own backend.
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+
 # --- Accounts (Phase 19h) ----------------------------------------------------
 
 # Email domains that may sign up. Exact match on the part after the "@": mail.charlotte.edu or
