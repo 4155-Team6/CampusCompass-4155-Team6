@@ -144,6 +144,7 @@ before it merges.
 | `RESEND_API_KEY` | with `resend` | Resend API key (starts `re_`). Never commit it. |
 | `DEFAULT_FROM_EMAIL` | with `brevo` or `resend` | The From address, e.g. `Campus Compass <noreply@yourdomain.example>`. With Brevo it must be a verified sender, with Resend an address on a verified domain. Defaults to `Campus Compass <no-reply@localhost>`. |
 | `EMAIL_DAILY_CAP` | no (default `300`) | Optional emails stop after this many are sent in a day, to stay inside a free plan (Brevo's is 300 a day). Account emails (confirm email, password reset, account notices) are not held back. |
+| `EMAIL_IN_BACKGROUND` | no (default `True`) | Send the password-reset email after the response, so the form takes the same time whether or not the address has an account. Tests turn it off. |
 | `SITE_URL` | no | The public address used for links inside emails, e.g. `https://campus-compass-hz5d.onrender.com`. Defaults to `https://` plus Render's hostname on Render, and `http://localhost:8000` elsewhere. |
 | `CSRF_TRUSTED_ORIGINS` | no | Comma-separated full origins including scheme (`https://host`). Needed for the Render deploy. |
 | `DATABASE_URL` | yes in deploys | PostgreSQL connection string. |
@@ -174,6 +175,20 @@ visible to administrators; those links expire and work once.
 
 To check a deploy, run `python manage.py send_test_email you@example.com` (on Render, in the service's
 Shell). It prints whether the send worked and exits with an error if not.
+
+### Confirming an email and resetting a password
+
+Sign-up emails a confirmation link (good for 24 hours) and lands on "Check your email". Until it is used
+a student can browse, but cannot post tips, register for events or join clubs, and a banner under the
+top bar offers to resend the link. "Wrong address? Change it" sends a link to the new address first; the
+account keeps the old one until it is used. **Forgot password?** on the sign-in page emails a reset link
+(good for 1 hour, once). The reset form gives the same answer whether or not the address has an
+account. A new email goes to an address at most once a minute and five an hour (counted in each
+worker's memory, like the sign-in limits), and one network may ask for ten resets an hour.
+
+Accounts made by the seed, the admin or `createsuperuser` count as confirmed, so the demo accounts keep
+working. Accounts that signed up before this feature were stored as unconfirmed and are asked on their
+next page view. Unconfirmed accounts get no event or club emails; account emails always go.
 
 Students choose which optional emails they get at **Profile → Notifications and email**
 (`/profile/email/`). The kinds and their defaults are in `resources/email_kinds.py`.
