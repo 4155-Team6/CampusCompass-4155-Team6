@@ -25,6 +25,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
 from . import study_cards
+from .attendee_pages import return_url
 from .calendar_links import add_to_calendar_links
 from .club_pages import TONES, club_initials
 from .clubs import user_can_post_events
@@ -714,6 +715,14 @@ def event_reactivate(request, pk):
     return redirect("event_detail", pk=event.pk)
 
 
+def _after_attendee_action(request, event):
+    """Back to the attendees page (same tab, search and filter) when the form came from it, else
+    to the event."""
+    if request.POST.get("from") == "attendees":
+        return redirect(return_url(event, request.POST))
+    return redirect("event_detail", pk=event.pk)
+
+
 @login_required
 @require_POST
 def event_attendee_remove(request, pk, user_id):
@@ -725,7 +734,7 @@ def event_attendee_remove(request, pk, user_id):
         messages.error(request, _error_message(error))
     else:
         messages.success(request, f"{target.username} removed from the event.")
-    return redirect("event_detail", pk=event.pk)
+    return _after_attendee_action(request, event)
 
 
 @login_required
@@ -739,7 +748,7 @@ def event_attendee_admit(request, pk, user_id):
         messages.error(request, _error_message(error))
     else:
         messages.success(request, f"{target.username} admitted.")
-    return redirect("event_detail", pk=event.pk)
+    return _after_attendee_action(request, event)
 
 
 @login_required

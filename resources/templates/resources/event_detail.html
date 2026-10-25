@@ -128,16 +128,15 @@
       </form>
     {% endif %}
 
+    <p class="cc-actions"><a class="cc-button cc-button--quiet" href="{% url 'event_attendees' event.pk %}">Manage attendees</a></p>
+
     <h3>Registered ({{ attendees|length }})</h3>
     {% if attendees %}
       <ul class="cc-rows">
         {% for row in attendees %}
           <li>
             <span>{{ row.user.get_full_name|default:row.user.username }} <span class="cc-muted">{{ row.user.username }}</span></span>
-            <form method="post" action="{% url 'event_attendee_remove' event.pk row.user_id %}" class="cc-inline-form">
-              {% csrf_token %}
-              <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
-            </form>
+            <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'event_attendee_confirm' event.pk row.user_id 'remove' %}">Remove</a>
           </li>
         {% endfor %}
       </ul>
@@ -152,14 +151,8 @@
           <li>
             <span>#{{ row.waitlist_position }} {{ row.user.get_full_name|default:row.user.username }} <span class="cc-muted">{{ row.user.username }}</span></span>
             <span class="cc-row-end">
-              <form method="post" action="{% url 'event_attendee_admit' event.pk row.user_id %}" class="cc-inline-form">
-                {% csrf_token %}
-                <button type="submit" class="cc-button cc-button--small">Admit</button>
-              </form>
-              <form method="post" action="{% url 'event_attendee_remove' event.pk row.user_id %}" class="cc-inline-form">
-                {% csrf_token %}
-                <button type="submit" class="cc-button cc-button--quiet cc-button--small">Remove</button>
-              </form>
+              <a class="cc-button cc-button--small" href="{% url 'event_attendee_confirm' event.pk row.user_id 'admit' %}">Admit</a>
+              <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'event_attendee_confirm' event.pk row.user_id 'remove' %}">Remove</a>
             </span>
           </li>
         {% endfor %}

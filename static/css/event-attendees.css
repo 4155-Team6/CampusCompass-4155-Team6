@@ -1,0 +1,202 @@
+/* Attendees (docs/redesign/Event-Attendees.dc.html). Tokens only; every control is a 44px target. */
+.cc-page.cc-att {
+  max-width: 68rem;
+}
+
+.cc-att-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cc-att-head h1,
+.cc-att-head p {
+  margin: 0;
+}
+
+.cc-att-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-top: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 860px) {
+  .cc-att-layout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+
+.cc-att-main,
+.cc-att-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.cc-att-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.cc-att-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-2);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cc-att-tabs a[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
+.cc-att-tabs a:focus-visible,
+.cc-att-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-att-count {
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+.cc-att-search {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.cc-att-search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+}
+
+/* Seven people fit, the rest scroll inside the card. */
+.cc-att-list {
+  max-height: 25rem;
+  overflow-y: auto;
+}
+
+.cc-att-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-att-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.8rem;
+  padding: 0.7rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.cc-att-list li:first-child {
+  border-top: 0;
+}
+
+.cc-att-logo {
+  width: 2.4rem;
+  height: 2.4rem;
+  font-size: 0.8rem;
+}
+
+.cc-att-who {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.cc-att-who p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-att-list .cc-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.cc-att-list .cc-empty {
+  margin: 0;
+  padding: 1.2rem 1rem;
+}
+
+.cc-att-note,
+.cc-att-help {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.cc-att-cap,
+.cc-att-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1rem;
+}
+
+.cc-att-cap p,
+.cc-att-rules p {
+  margin: 0;
+}
+
+.cc-att-capline {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.cc-att-rules ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+}
+
+.cc-att-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 34rem;
+  margin: 1.5rem auto;
+  padding: 1.25rem;
+}
+
+.cc-att-confirm h1,
+.cc-att-confirm p {
+  margin: 0;
+}
+
+.cc-att-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cc-att-confirm-actions .cc-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}

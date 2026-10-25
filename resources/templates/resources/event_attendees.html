@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+  Attendees (docs/redesign/Event-Attendees.dc.html), resources.attendee_pages.event_attendees, for
+  officers who may manage the event (or a session's host). Tabs, the search box and the All / Club
+  members / Guests filter are links and a GET form; removing or admitting opens a confirmation page
+  first. No JavaScript is needed anywhere on this page.
+{% endcomment %}
+
+{% block title %}Attendees — {{ event.title }} — Campus Compass{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/clubs-home.css' %}">
+  <link rel="stylesheet" href="{% static 'css/event-attendees.css' %}">
+{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-att">
+  <nav class="cc-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'events' %}">Events</a></li>
+      <li><a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a></li>
+      <li>Attendees</li>
+    </ol>
+  </nav>
+
+  <header class="cc-att-head">
+    <div>
+      <h1>Attendees</h1>
+      <p class="cc-sub">{{ event.title }} · {{ event.start_time|date:"D M j, g:i A" }}{% if event.building %} · {{ event.building.name }}{% endif %}</p>
+    </div>
+    <a class="cc-button cc-button--quiet" href="{% url 'event_detail' event.pk %}">Back to event</a>
+  </header>
+
+  <div class="cc-att-layout">
+    <div class="cc-att-main">
+      <nav class="cc-att-tabs" aria-label="Attendee lists">
+        {% for tab in tabs %}
+          <a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }} <span class="cc-att-count">{{ tab.count }}</span></a>
+        {% endfor %}
+      </nav>
+
+      <form method="get" action="{% url 'event_attendees' event.pk %}" class="cc-search-form cc-att-search" role="search">
+        {% if view.tab != "going" %}<input type="hidden" name="tab" value="{{ view.tab }}">{% endif %}
+        {% if view.who != "all" %}<input type="hidden" name="who" value="{{ view.who }}">{% endif %}
+        <label class="cc-visually-hidden" for="att-q">Search attendees by name or username</label>
+        <input id="att-q" type="search" name="q" value="{{ view.query }}" placeholder="Search attendees by name or username" autocomplete="off">
+        <button type="submit" class="cc-button">Search</button>
+      </form>
+
+      {% if view.show_who %}
+        <nav class="cc-chips" aria-label="Who">
+          {% for who in whos %}
+            <a class="cc-chip" href="{{ who.url }}"{% if who.current %} aria-current="true"{% endif %}>{{ who.label }} {{ who.count }}</a>
+          {% endfor %}
+        </nav>
+      {% endif %}
+
+      <section class="cc-card cc-att-list" aria-label="{{ view.tab|capfirst }}" tabindex="0">
+        {% if view.rows %}
+          <ul>
+            {% for row in view.rows %}
+              <li>
+                <span class="cc-ctile-logo cc-ctile-logo--{{ row.tone }} cc-att-logo" aria-hidden="true">{{ row.initials }}</span>
+                <div class="cc-att-who">
+                  <p><strong>{{ row.name }}</strong> <span class="cc-muted">@{{ row.user.username }}</span></p>
+                  <p class="cc-muted">{{ row.when }}</p>
+                </div>
+                <span class="cc-pill {% if row.role == 'Guest' %}cc-pill--mute{% else %}cc-pill--acc{% endif %}">{{ row.role }}</span>
+                {% if view.tab == "waitlist" %}
+                  <a class="cc-button cc-button--small" href="{% url 'event_attendee_confirm' event.pk row.user.pk 'admit' %}{% if return_query %}?{{ return_query }}{% endif %}" aria-label="Admit {{ row.name }} past capacity">Admit past capacity</a>
+                {% endif %}
+                {% if view.tab != "removed" %}
+                  <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'event_attendee_confirm' event.pk row.user.pk 'remove' %}{% if return_query %}?{{ return_query }}{% endif %}" aria-label="Remove {{ row.name }}">Remove</a>
+                {% else %}
+                  <span class="cc-muted cc-att-note">Can't register again</span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% elif view.query or view.who != "all" %}
+          <p class="cc-empty">No matches{% if view.query %} for "{{ view.query }}"{% endif %}. <a href="{{ clear_url }}">Clear the search</a></p>
+        {% elif view.tab == "going" %}
+          <p class="cc-empty">No one is registered yet.</p>
+        {% elif view.tab == "waitlist" %}
+          <p class="cc-empty">No one is waiting. The waitlist fills only once the event is full.</p>
+        {% else %}
+          <p class="cc-empty">No one has been removed from this event.</p>
+        {% endif %}
+      </section>
+
+      {% if prev_url or next_url %}
+        <nav class="cc-pager" aria-label="Pages of attendees">
+          {% if prev_url %}<a class="cc-button cc-button--quiet" href="{{ prev_url }}" rel="prev">Previous</a>{% endif %}
+          <span class="cc-muted">Page {{ view.page.number }} of {{ view.page.paginator.num_pages }}</span>
+          {% if next_url %}<a class="cc-button cc-button--quiet" href="{{ next_url }}" rel="next">Next</a>{% endif %}
+        </nav>
+      {% endif %}
+      {% if view.tab == "waitlist" and view.rows %}
+        <p class="cc-muted cc-att-help">In order: the first person in line moves up when a seat opens.</p>
+      {% endif %}
+    </div>
+
+    <aside class="cc-att-side">
+      <section class="cc-card cc-att-cap">
+        <p class="cc-label">Capacity</p>
+        <p class="cc-att-capline">{{ capacity.line }}</p>
+        <p class="cc-muted">{{ capacity.detail }}</p>
+        {% if capacity.over %}<p class="cc-pill cc-pill--warn">Over the limit</p>{% endif %}
+      </section>
+      <section class="cc-card cc-att-rules">
+        <p class="cc-label">Rules</p>
+        <ul class="cc-muted">
+          <li>Only officers with the event permission, or the session host, can open this page.</li>
+          <li>Removing someone stops them registering again.</li>
+          <li>Admitting past capacity can take the event over its limit. It says so first.</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</section>
+{% endblock %}
