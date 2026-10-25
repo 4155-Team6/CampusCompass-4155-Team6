@@ -213,6 +213,11 @@ EMAIL_VERIFICATION_REQUIRED = _env_bool("EMAIL_VERIFICATION_REQUIRED", default="
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 
+# Where a suspended student is told to write (the suspended page and the notice email). Empty means
+# those say "contact the Campus Compass team" without an address.
+SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "")
+
+
 # --- Accounts (Phase 19h) ----------------------------------------------------
 
 # Email domains that may sign up. Exact match on the part after the "@": mail.charlotte.edu or

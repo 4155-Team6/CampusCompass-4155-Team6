@@ -1475,3 +1475,57 @@ class EmailPreference(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} {self.kind}: {'on' if self.enabled else 'off'}"
+
+
+class AccountBan(models.Model):
+    """An administrator's suspension of an account (task 12): who, why and when, kept as history.
+
+    A ban is **active** while ``lifted_at`` is empty; lifting it sets ``lifted_at`` and ``lifted_by``
+    and sign-in works again at once. At most one ban per account is active at a time. The account itself
+    is untouched (``is_active`` stays true) so a correct password reaches the "suspended" page rather
+    than Django's generic refusal, which a stranger could not tell from a wrong password.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="bans"
+    )
+    reason = models.TextField(
+        blank=True,
+        help_text="Shown to the student on the suspended page and in the email. Optional.",
+    )
+    banned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="bans_made",
+    )
+    banned_at = models.DateTimeField(default=timezone.now)
+    lifted_at = models.DateTimeField(null=True, blank=True)
+    lifted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="bans_lifted",
+    )
+
+    class Meta:
+        ordering = ["-banned_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(lifted_at__isnull=True),
+                name="accountban_one_active_per_user",
+            ),
+        ]
+        verbose_name = "account suspension"
+
+    @property
+    def is_active(self) -> bool:
+        return self.lifted_at is None
+
+    def __str__(self) -> str:
+        return f"{self.user} suspended {self.banned_at:%Y-%m-%d}" + (
+            "" if self.is_active else " (lifted)"
+        )

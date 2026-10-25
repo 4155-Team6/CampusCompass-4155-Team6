@@ -21,12 +21,14 @@ from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html
 
+from . import bans
 from .accounts import email_flag_confirmed, mark_email_confirmed
 from .clubs import approve_club, ensure_president, force_transfer_presidency, seed_default_roles
 from .contacts import contact_for_target, contacts_for_reports, report_mailto
 from .favorites import most_favorited
 from .forms import ClubAdminForm
 from .models import (
+    AccountBan,
     Building,
     BuildingAccessWindow,
     CalendarPeriod,
@@ -454,3 +456,81 @@ class CampusUserAdmin(UserAdmin):
         self.message_user(
             request, f"Marked {count} user{'s' if count != 1 else ''} as email-verified."
         )
+
+
+class AccountBanForm(forms.ModelForm):
+    """The "Suspend an account" form: pick the student and write an optional reason."""
+
+    class Meta:
+        model = AccountBan
+        fields = ["user", "reason"]
+
+    def clean_user(self):
+        user = self.cleaned_data["user"]
+        if user.is_superuser or user.is_staff:
+            raise forms.ValidationError(
+                "Staff accounts can't be suspended here: they could still sign in to the admin. "
+                "Remove their staff access first."
+            )
+        if bans.active_ban(user) is not None:
+            raise forms.ValidationError("This account is already suspended.")
+        return user
+
+
+@admin.register(AccountBan)
+class AccountBanAdmin(admin.ModelAdmin):
+    """Suspensions (task 12). Add one to suspend an account: the student is signed out of every open
+    session and emailed a notice. The record (who, when, why) is kept; use the "Lift" action to restore
+    sign-in. Existing rows are read-only history."""
+
+    form = AccountBanForm
+    list_display = (
+        "user",
+        "banned_at",
+        "banned_by",
+        "reason_short",
+        "status",
+        "lifted_at",
+        "lifted_by",
+    )
+    list_filter = ("lifted_at",)
+    search_fields = ("user__username", "user__email", "reason")
+    date_hierarchy = "banned_at"
+    autocomplete_fields = ("user",)
+    actions = ["lift_selected"]
+
+    @admin.display(description="Reason")
+    def reason_short(self, ban):
+        return (ban.reason[:60] + "…") if len(ban.reason) > 60 else ban.reason
+
+    @admin.display(description="Status")
+    def status(self, ban):
+        return "Suspended" if ban.is_active else "Lifted"
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj is None:
+            return ()
+        return ("user", "reason", "banned_by", "banned_at", "lifted_at", "lifted_by")
+
+    def get_fields(self, request, obj=None):
+        if obj is None:
+            return ("user", "reason")
+        return ("user", "reason", "banned_by", "banned_at", "lifted_at", "lifted_by")
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            return  # history is read-only; lifting is the action below
+        obj.banned_by = request.user
+        super().save_model(request, obj, form, change)
+        bans.after_ban(obj)
+
+    def has_change_permission(self, request, obj=None):
+        return obj is None and super().has_change_permission(request, obj)
+
+    @admin.action(description="Lift the selected suspensions (restore sign-in)")
+    def lift_selected(self, request, queryset):
+        lifted = 0
+        for ban in queryset.filter(lifted_at__isnull=True).select_related("user"):
+            bans.lift_ban(ban, by=request.user)
+            lifted += 1
+        self.message_user(request, f"Lifted {lifted} suspension{'s' if lifted != 1 else ''}.")

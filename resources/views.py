@@ -16,6 +16,7 @@ import math
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -37,6 +38,7 @@ from .announcements import (
     user_can_post_announcements,
     visible_announcements_for,
 )
+from .bans import active_ban
 from .club_page import build_club_page
 from .club_pages import club_initials
 from .clubs import (
@@ -379,6 +381,21 @@ class StudentLoginView(LoginView):
         "demo_usernames": "test-0001, test-0002, test-0003",
         "demo_password": TEST_ACCOUNT_PASSWORD,
     }
+
+    def form_valid(self, form):
+        """Runs only after the password was verified (task 12): a suspended account is not signed in
+        and gets the suspended page. A wrong password never reaches here, so it still just says
+        "incorrect" and nobody can learn who is suspended by guessing. The 403 keeps it out of the
+        failed-attempt count, which is for wrong passwords."""
+        ban = active_ban(form.get_user())
+        if ban is not None:
+            return render(
+                self.request,
+                "registration/account_banned.html",
+                {"ban": ban, "support_email": settings.SUPPORT_EMAIL},
+                status=403,
+            )
+        return super().form_valid(form)
 
 
 # The map filters Near Me results by category chips client-side (Phase 11 task 5),
