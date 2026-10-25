@@ -14,12 +14,15 @@ Task 4, Group A) — see the bottom of this file.
 
 from django import forms
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import UserAdmin
 from django.shortcuts import render
 from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html
 
 from . import bans
+from .accounts import email_flag_confirmed, mark_email_confirmed
 from .clubs import approve_club, ensure_president, force_transfer_presidency, seed_default_roles
 from .contacts import contact_for_target, contacts_for_reports, report_mailto
 from .favorites import most_favorited
@@ -428,6 +431,31 @@ class EmailLogAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+admin.site.unregister(get_user_model())
+
+
+@admin.register(get_user_model())
+class CampusUserAdmin(UserAdmin):
+    """The usual user admin plus a safety net for email confirmation (task 11): if mail delivery
+    fails, an administrator can mark students as verified by hand so they are not held back."""
+
+    actions = ["mark_email_verified"]
+
+    @admin.action(
+        description="Mark selected users as email-verified",
+        permissions=["change"],
+    )
+    def mark_email_verified(self, request, queryset):
+        count = 0
+        for user in queryset:
+            if not email_flag_confirmed(user):  # works on the stored flag, not the on/off switch
+                mark_email_confirmed(user)
+                count += 1
+        self.message_user(
+            request, f"Marked {count} user{'s' if count != 1 else ''} as email-verified."
+        )
 
 
 class AccountBanForm(forms.ModelForm):

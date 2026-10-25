@@ -204,6 +204,11 @@ SITE_URL = os.environ.get("SITE_URL") or (
 EMAIL_IN_BACKGROUND = _env_bool("EMAIL_IN_BACKGROUND", default="True")
 # How long a password reset link works (Django's setting; the Verify-Reset board says one hour).
 PASSWORD_RESET_TIMEOUT = 60 * 60
+# The safety net for email confirmation (task 11): set EMAIL_VERIFICATION_REQUIRED=false and nobody is held
+# back from posting tips, registering for events or joining clubs, the "Confirm your email" banner is
+# hidden and event emails go to unconfirmed accounts too. Use it if mail delivery fails. Confirmation
+# links still work and the confirmation email is still sent.
+EMAIL_VERIFICATION_REQUIRED = _env_bool("EMAIL_VERIFICATION_REQUIRED", default="True")
 # Only the "console" provider uses Django's own backend.
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 

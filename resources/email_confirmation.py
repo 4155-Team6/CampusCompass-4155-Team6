@@ -20,7 +20,7 @@ from django.core import signing
 from django.core.cache import cache
 from django.urls import reverse
 
-from .accounts import email_is_confirmed, mark_email_confirmed
+from .accounts import email_flag_confirmed, mark_email_confirmed
 from .emailing import absolute_url, send_app_email
 
 SALT = "campus-compass-confirm-email"
@@ -37,31 +37,42 @@ def make_token(user, *, to=None) -> str:
 
 @dataclass
 class Outcome:
-    """What opening a confirmation link did: ``status`` is ``confirmed``, ``changed`` (a new address
-    was confirmed) or ``unusable`` (expired, already used, tampered with, or the address was taken).
-    """
+    """What a confirmation link does: ``status`` is ``confirmed``, ``changed`` (a new address was
+    confirmed) or ``unusable`` (expired, already used, tampered with, or the address was taken).
+    ``address`` is the address the link confirms."""
 
     status: str
     user: object = None
+    address: str = ""
 
 
-def use_token(token) -> Outcome:
-    """Open a confirmation link: confirm (or change to) the address it names, once."""
+def read_token(token, *, apply=False) -> Outcome:
+    """What the confirmation link ``token`` would do now; with ``apply`` it does it, once.
+
+    Looking (``apply`` false) changes nothing, so a mail scanner or a link preview that opens the
+    link cannot use it up: the page asks for a button press, and only that POST applies it."""
     try:
         data = signing.loads(token, salt=SALT, max_age=CONFIRM_MAX_AGE_SECONDS)
         user = get_user_model().objects.get(pk=data["u"], is_active=True)
         current, origin, target = user.email.lower(), data["from"], data["to"]
     except (signing.BadSignature, KeyError, get_user_model().DoesNotExist):
         return Outcome("unusable")
-    if current == target and origin == target and not email_is_confirmed(user):
-        mark_email_confirmed(user)
-        return Outcome("confirmed", user)
+    if current == target and origin == target and not email_flag_confirmed(user):
+        if apply:
+            mark_email_confirmed(user)
+        return Outcome("confirmed", user, target)
     if current == origin and origin != target:
         if get_user_model().objects.filter(email__iexact=target).exclude(pk=user.pk).exists():
             return Outcome("unusable")  # someone else took it since the link was made
-        mark_email_confirmed(user, email=target)
-        return Outcome("changed", user)
+        if apply:
+            mark_email_confirmed(user, email=target)
+        return Outcome("changed", user, target)
     return Outcome("unusable")
+
+
+def use_token(token) -> Outcome:
+    """Open a confirmation link and act on it: confirm (or change to) the address it names, once."""
+    return read_token(token, apply=True)
 
 
 def send_confirmation(user, *, to=None):
