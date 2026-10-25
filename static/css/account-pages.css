@@ -1771,3 +1771,75 @@
   opacity: 0.75;
   font-size: 0.72rem;
 }
+
+/* Notifications and email (docs/redesign/Email-Settings-Calendar.dc.html). */
+.cc-page.cc-emailset {
+  max-width: 48rem;
+}
+
+.cc-emailset-address {
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+}
+
+.cc-emailset-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.1rem;
+}
+
+.cc-emailset-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cc-emailset-group ul {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-form .cc-emailset-row {
+  display: flex;
+  margin: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.cc-form .cc-emailset-group li:first-child .cc-emailset-row {
+  border-top: 0;
+}
+
+.cc-emailset-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cc-emailset-row input[type="checkbox"] {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--accent);
+}
+
+.cc-emailset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.cc-emailset-actions p {
+  margin: 0;
+}
+
+.cc-emailset-actions .cc-button {
+  min-height: 2.75rem;
+}
