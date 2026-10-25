@@ -143,7 +143,6 @@ def events_list(request):
         "now": timezone.now(),
         "today_month_param": today.replace(day=1).strftime("%Y-%m"),
         "today_week_param": _sunday_of(today).isoformat(),
-        "postable_clubs": _clubs_user_can_post_for(request.user),
     }
     if view in ("", "month"):
         context["month"] = _month_grid(visible, month_start, today)
@@ -208,24 +207,6 @@ def club_filter_rows(request, selected_ids):
         "clear_url": url_without(),
         "total": len(rows),
     }
-
-
-def _clubs_user_can_post_for(user):
-    """Approved clubs where ``user`` has an active role that can post events
-    (the same rule as ``clubs.user_can_post_events``, for every club at once),
-    for the "Post event" button. Empty for signed-out users."""
-    if not user.is_authenticated:
-        return []
-    return list(
-        Club.objects.visible()
-        .filter(
-            memberships__user=user,
-            memberships__status=ClubMembership.Status.ACTIVE,
-            memberships__role__can_post_events=True,
-        )
-        .distinct()
-        .order_by("name")
-    )
 
 
 # Paging far outside any real calendar (?month=9999-12, ?week=0001-01-01) overflowed

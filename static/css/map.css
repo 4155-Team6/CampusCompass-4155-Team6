@@ -662,19 +662,6 @@ a.cc-link:hover {
   color: var(--accent);
 }
 
-.cc-popup-link {
-  display: inline-block;
-  padding: 0;
-}
-
-/* "Details" and the favourite star sit on one row in a resource popup. */
-.cc-popup-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.35rem;
-}
-
 /* "Report a problem" (Group D's report form) under a popup or panel. */
 .cc-report-link {
   display: block;

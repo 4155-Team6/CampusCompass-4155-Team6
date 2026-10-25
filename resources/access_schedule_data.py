@@ -28,10 +28,9 @@ READ THIS FIRST
 
 SOURCE_URL = "https://safetyandsecurity.charlotte.edu/building-access-schedules/"
 SOURCE_RETRIEVED = "2026-10-09"
-# TODO: this path names the 2025-2026 year; replace with the Fall 2026 - Summer 2027 page URL.
-CALENDAR_SOURCE_URL = (
-    "https://registrar.charlotte.edu/calendars-schedules/academic-year-fall-2025-spring-2026-2/"
-)
+# The academic calendar periods below come from the Registrar's calendars at
+# https://registrar.charlotte.edu/calendars-schedules/. No page URL is kept here: the one this file
+# used to name was for 2025-2026, and the Fall 2026 - Summer 2027 page could not be confirmed.
 
 WEEKDAYS = [0, 1, 2, 3, 4]
 WEEKEND = [5, 6]
