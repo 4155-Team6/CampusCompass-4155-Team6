@@ -12,6 +12,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from .list_search import clean_query, matches
 from .models import Event, EventRegistration
 
 TABS = ("upcoming", "hosting", "past", "waitlist")
@@ -42,7 +43,7 @@ def _rows(user):
             status__in=[Status.REGISTERED, Status.WAITLISTED, Status.INVITED, Status.COMPLETED],
             event__status__in=LIVE,
         )
-        .select_related("event", "event__club", "event__building")
+        .select_related("event", "event__club", "event__building", "event__resource")
         .order_by("event__start_time")
     )
     rows = {}
@@ -50,13 +51,26 @@ def _rows(user):
         rows[registration.event_id] = Row(registration.event, registration, registration.status)
     hosted = (
         Event.objects.filter(created_by=user, status__in=LIVE)
-        .select_related("club", "building")
+        .select_related("club", "building", "resource")
         .order_by("start_time")
     )
     for event in hosted:
         previous = rows.get(event.pk)
         rows[event.pk] = Row(event, previous.registration if previous else None, "hosting")
     return list(rows.values())
+
+
+def _matches_search(row, query):
+    """Whether the event's title, club or place has every word of ``query``."""
+    event = row.event
+    return matches(
+        query,
+        event.title,
+        event.club.name if event.club_id else "",
+        event.building.name if event.building_id else "",
+        event.resource.name if event.resource_id else "",
+        event.location_detail,
+    )
 
 
 def _group(rows, today):
@@ -98,19 +112,23 @@ def _month_grid(rows, today):
     ]
 
 
-def my_events_context(user, tab, now=None):
+def my_events_context(user, tab, query="", now=None):
     """The context for ``my_events``: the selected ``tab``, the tab counts, that tab's rows (grouped
     by day for Upcoming, Hosting and Waitlist; newest first for Past), the month grid, and
-    ``is_new`` (nothing at all yet, for the first-time empty state)."""
+    ``is_new`` (nothing at all yet, for the first-time empty state). ``query`` narrows every tab (and
+    its count) to events whose title, club or place has all its words; the month grid stays whole.
+    """
     now = now or timezone.now()
     today = timezone.localdate(now)
     tab = tab if tab in TABS else "upcoming"
     rows = _rows(user)
-    upcoming = [row for row in rows if row.event.end_time >= now]
+    query = clean_query(query)
+    found = [row for row in rows if _matches_search(row, query)] if query else rows
+    upcoming = [row for row in found if row.event.end_time >= now]
     # Past is what you attended or hosted: an invite or a waitlist spot that never came through is not.
     past = [
         row
-        for row in rows
+        for row in found
         if row.event.end_time < now and row.kind in ("hosting", "registered", "completed")
     ]
     by_tab = {
@@ -122,6 +140,7 @@ def my_events_context(user, tab, now=None):
     }
     return {
         "tab": tab,
+        "query": query,
         "counts": {name: len(found) for name, found in by_tab.items() if name != "past"},
         "groups": [] if tab == "past" else _group(by_tab[tab], today),
         "past_rows": by_tab["past"] if tab == "past" else [],
