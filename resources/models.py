@@ -1421,3 +1421,57 @@ class Screening(models.Model):
 
     def __str__(self) -> str:
         return f"{self.title} at {self.resource.name}, {self.start_time:%Y-%m-%d %H:%M}"
+
+
+class EmailLog(models.Model):
+    """One email the app tried to send (task 10), kept so the admin Outbox can show it even when the
+    provider is down or not configured. ``status`` is ``sent`` (the provider took it, or the console
+    backend printed it), ``failed`` (``error`` says why) or ``skipped`` (the student turned that kind
+    off, or the daily cap was reached; ``error`` says which). ``body`` is the plain-text version.
+    ``to`` is the address, so a row survives its account being deleted.
+    """
+
+    class Status(models.TextChoices):
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+        SKIPPED = "skipped", "Skipped"
+
+    kind = models.CharField(max_length=40, db_index=True)
+    to = models.CharField(max_length=254, db_index=True)
+    subject = models.CharField(max_length=300)
+    body = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, db_index=True)
+    error = models.TextField(blank=True)
+    provider = models.CharField(max_length=20, blank=True)
+    # Sent as the provider's idempotency key where it has one (Resend); kept so a retry can reuse it.
+    idempotency_key = models.CharField(max_length=64, blank=True)
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        verbose_name = "outbox email"
+        verbose_name_plural = "outbox"
+
+    def __str__(self) -> str:
+        return f"{self.kind} to {self.to} ({self.status})"
+
+
+class EmailPreference(models.Model):
+    """A student's choice for one optional email kind (task 10). Only choices that differ from the
+    kind's default are stored (``email_kinds.KINDS``): no row means "use the default"."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="email_preferences"
+    )
+    kind = models.CharField(max_length=40)
+    enabled = models.BooleanField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "kind"], name="emailpreference_user_kind_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} {self.kind}: {'on' if self.enabled else 'off'}"

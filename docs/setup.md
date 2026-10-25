@@ -139,6 +139,12 @@ before it merges.
 | `DEMO_MODE` | no | `True` on the site that serves the class demo. Turns on the daily roll of the seed's events, showtimes and availability tips (below). Default `False`. |
 | `DEMO_AUTO_ROLL` | no | Overrides the daily roll on its own; defaults to `DEMO_MODE`. |
 | `TRUSTED_PROXY_HOPS` | no | How many reverse proxies sit in front of Django and append to `X-Forwarded-For`. It decides whose IP the sign-in and sign-up limits count. `0` = no proxy: use the connection's address and ignore the header (anyone can send any header). `N` = use the Nth entry from the right, the one your own outermost proxy added; anything to its left is what the client claimed and is never trusted. Defaults to `1` on Render (one proxy in front) and `0` elsewhere. Set it only if your hosting puts a different number of proxies in front. |
+| `EMAIL_PROVIDER` | no | Which service sends the app's email: `brevo` or `resend` (their HTTPS APIs), or unset / `console` (the default: prints the message in development, sends nothing). Anything else is a startup error. See "Email" below. |
+| `BREVO_API_KEY` | with `brevo` | Brevo API key (starts `xkeysib-`). Never commit it. |
+| `RESEND_API_KEY` | with `resend` | Resend API key (starts `re_`). Never commit it. |
+| `DEFAULT_FROM_EMAIL` | with `brevo` or `resend` | The From address, e.g. `Campus Compass <noreply@yourdomain.example>`. With Brevo it must be a verified sender, with Resend an address on a verified domain. Defaults to `Campus Compass <no-reply@localhost>`. |
+| `EMAIL_DAILY_CAP` | no (default `300`) | Optional emails stop after this many are sent in a day, to stay inside a free plan (Brevo's is 300 a day). Account emails (confirm email, password reset, account notices) are not held back. |
+| `SITE_URL` | no | The public address used for links inside emails, e.g. `https://campus-compass-hz5d.onrender.com`. Defaults to `https://` plus Render's hostname on Render, and `http://localhost:8000` elsewhere. |
 | `CSRF_TRUSTED_ORIGINS` | no | Comma-separated full origins including scheme (`https://host`). Needed for the Render deploy. |
 | `DATABASE_URL` | yes in deploys | PostgreSQL connection string. |
 | `PYTHON_VERSION` | Render only | Must be `3.12.13` or newer. |
@@ -146,6 +152,31 @@ before it merges.
 `.env` is gitignored and must never be committed. When a teammate needs a shared
 value such as an API key, send it directly — not in the repo, not in a shared
 channel log.
+
+## Email
+
+The app sends email through one function, `resources.emailing.send_app_email(kind, to, subject,
+template, context, user=...)`. Which service carries it is the `EMAIL_PROVIDER` variable (table
+above):
+
+- **`brevo`** or **`resend`**: an HTTPS call to the provider. Render blocks SMTP ports 25, 465 and 587,
+  so there is no SMTP option. Set the key and `DEFAULT_FROM_EMAIL`. Resend gets an idempotency key with
+  every send; Brevo has no such header, so the key is only recorded.
+- **unset or `console`**: Django's console backend. This is the default for development and tests, so
+  nothing is ever sent by accident.
+
+Every attempt, including a failure or a skip (the student turned that kind off, or the daily cap was
+reached), is saved as an `EmailLog` row and listed in the **Outbox** in the admin
+(`/admin/resources/emaillog/`, searchable by address, subject and text). A failed send never breaks the
+page that asked for it: the row says `failed` with the provider's answer (API keys are removed from it).
+The Outbox keeps the text of each email, including confirm-email and password-reset links, so it is
+visible to administrators; those links expire and work once.
+
+To check a deploy, run `python manage.py send_test_email you@example.com` (on Render, in the service's
+Shell). It prints whether the send worked and exits with an error if not.
+
+Students choose which optional emails they get at **Profile → Notifications and email**
+(`/profile/email/`). The kinds and their defaults are in `resources/email_kinds.py`.
 
 ## Deployment
 
