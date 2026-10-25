@@ -428,6 +428,11 @@ def _promote_next_waitlisted(event: Event) -> None:
         type="waitlist",
         message=f"You're off the waitlist for {event.title} — you're registered.",
     )
+    _close_waitlist_gaps(event)
+
+
+def _close_waitlist_gaps(event: Event) -> None:
+    """Renumbers the waitlist 1, 2, 3 … so "first in line" is always position 1."""
     still_waitlisted = EventRegistration.objects.filter(
         event=event, status=EventRegistration.Status.WAITLISTED
     ).order_by("waitlist_position")
@@ -452,6 +457,8 @@ def unregister_from_event(*, user, event: Event) -> EventRegistration:
         registration.save()
         if was_registered:
             _promote_next_waitlisted(event)
+        else:
+            _close_waitlist_gaps(event)  # a waitlisted person left: the ones behind move up
         return registration
 
 
@@ -478,6 +485,8 @@ def officer_remove_attendee(*, actor, event: Event, user) -> EventRegistration:
         registration.save()
         if was_registered:
             _promote_next_waitlisted(event)
+        else:
+            _close_waitlist_gaps(event)  # a waitlisted person left: the ones behind move up
         notify(
             user=user,
             type="event_removed",
@@ -506,9 +515,12 @@ def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
             raise ValidationError(REMOVED_CANNOT_REREGISTER)
         if registration is None:
             registration = EventRegistration(user=user, event=event)
+        was_waitlisted = registration.status == EventRegistration.Status.WAITLISTED
         registration.status = EventRegistration.Status.REGISTERED
         registration.waitlist_position = None
         registration.save()
+        if was_waitlisted:
+            _close_waitlist_gaps(event)  # the people behind them each move up one place
         notify(
             user=user,
             type="waitlist",
@@ -774,6 +786,8 @@ def cancel_members_only_registrations_on_departure(user, club) -> None:
         registration.save()
         if was_registered:
             _promote_next_waitlisted(event)
+        else:
+            _close_waitlist_gaps(event)  # a waitlisted person left: the ones behind move up
 
 
 def archive_events_created_by(user, club) -> None:

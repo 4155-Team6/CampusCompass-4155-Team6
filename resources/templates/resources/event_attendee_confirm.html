@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+  The confirmation before removing an attendee or admitting someone past capacity
+  (resources.attendee_pages.event_attendee_confirm). The buttons post to the existing remove and admit
+  views, with ``from=attendees`` so they land back on the same tab, search and filter.
+{% endcomment %}
+
+{% block title %}{% if action == "admit" %}Admit {{ name }}{% else %}Remove {{ name }}{% endif %} — {{ event.title }} — Campus Compass{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/event-attendees.css' %}">{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-att">
+  <div class="cc-card cc-att-confirm" role="alertdialog" aria-labelledby="att-confirm-title">
+    {% if action == "remove" %}
+      <h1 id="att-confirm-title">Remove {{ name }}?</h1>
+      <p>They can't register for {{ event.title }} again. They are told they were removed{% if not was_waiting %}, and the first person on the waitlist moves up{% endif %}.</p>
+    {% else %}
+      <h1 id="att-confirm-title">Admit {{ name }} past capacity?</h1>
+      {% if over_limit %}
+        <p><strong>This takes {{ event.title }} over its limit:</strong> {{ going }} of {{ event.capacity }} seats are taken, and this makes {{ going|add:1 }}.</p>
+      {% else %}
+        <p>There are still seats free ({{ going }}{% if event.capacity is not None %} of {{ event.capacity }}{% endif %} taken), so this just gives {{ name }} one now.</p>
+      {% endif %}
+      <p>{{ name }} is told they are registered.</p>
+    {% endif %}
+    <form method="post" action="{% if action == 'remove' %}{% url 'event_attendee_remove' event.pk target.pk %}{% else %}{% url 'event_attendee_admit' event.pk target.pk %}{% endif %}" class="cc-att-confirm-actions">
+      {% csrf_token %}
+      <input type="hidden" name="from" value="attendees">
+      {% for key, value in return_pairs %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <button type="submit" class="cc-button">{% if action == "remove" %}Remove{% else %}Admit{% endif %}</button>
+      <a class="cc-button cc-button--quiet" href="{{ back_url }}">{% if action == "remove" %}Keep{% else %}Cancel{% endif %}</a>
+    </form>
+  </div>
+</section>
+{% endblock %}

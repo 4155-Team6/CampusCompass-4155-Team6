@@ -1,6 +1,7 @@
 from django.urls import path
 
 from resources import (
+    attendee_pages,
     calendar_views,
     club_announcement_views,
     club_pages,
@@ -62,6 +63,12 @@ urlpatterns = [
         "events/<int:pk>/attendees/<int:user_id>/admit/",
         event_views.event_attendee_admit,
         name="event_attendee_admit",
+    ),
+    path("events/<int:pk>/attendees/", attendee_pages.event_attendees, name="event_attendees"),
+    path(
+        "events/<int:pk>/attendees/<int:user_id>/<str:action>/confirm/",
+        attendee_pages.event_attendee_confirm,
+        name="event_attendee_confirm",
     ),
     path("events/new/", event_views.event_create_pick, name="event_create_pick"),
     path("clubs/<int:club_id>/events/new/", event_views.event_create, name="event_create"),
