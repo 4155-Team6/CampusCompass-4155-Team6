@@ -18,6 +18,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from resources.demo_tips import refresh_tips
 from resources.events import register_for_event
 from resources.models import (
     Building,
@@ -84,6 +85,10 @@ class Command(BaseCommand):
         self._seed_notification_state(users)
         if options.get("full"):
             seed_expansion(self, users, buildings)
+        # Last, so the expansion's tips are there too: puts every availability tip the seed means to
+        # be live back to new (the app's own three hours would have them all gone after a deploy).
+        refreshed = refresh_tips(force=True)
+        self.stdout.write(f"  [tips] {len(refreshed)} availability tip(s) refreshed")
 
         self.stdout.write(self.style.SUCCESS("Demo data seeded."))
 

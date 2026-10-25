@@ -44,6 +44,7 @@ from resources.models import (
     ClubMembership,
     Event,
     EventRegistration,
+    Favorite,
     Notification,
     NotificationState,
     ParkingFacility,
@@ -101,6 +102,7 @@ class ExpansionSeeder:
             self._clubs,
             self._club_info,
             self._tips,
+            self._favorites,
             self._reports,
             self._events,
             self._registrations,
@@ -427,6 +429,34 @@ class ExpansionSeeder:
                         user=voter, tip=tip, defaults={"kind": "confirm"}
                     )
         self._say(f"tips: {created_count} created, {skipped} skipped (field not on Tip yet)")
+
+    # ------------------------------------------------------------------ favourites
+    def _favorites(self):
+        """Saved places for the demo accounts, so Saved and the favourites analytics are not empty.
+
+        A person who unsaves one is not given it back until the row is gone: ``get_or_create``
+        recreates a deleted row on the next seed, like any other seed row."""
+        models = {
+            Favorite.TargetType.BUILDING: Building,
+            Favorite.TargetType.RESOURCE: Resource,
+            Favorite.TargetType.PARKING: ParkingFacility,
+        }
+        created_count = 0
+        for username, saved in data.FAVORITES.items():
+            user = self.users.get(username)
+            if user is None:
+                self._warn(f"favourites skipped: user {username!r} not found")
+                continue
+            for target_type, name in saved:
+                target = models[target_type].objects.filter(name=name).first()
+                if target is None:
+                    self._warn(f"favourite skipped: {target_type} {name!r} not found")
+                    continue
+                _row, created = Favorite.objects.get_or_create(
+                    user=user, target_type=target_type, target_id=target.pk
+                )
+                created_count += created
+        self._say(f"favourites: {created_count} created")
 
     # ------------------------------------------------------------------ reports
     def _reports(self):

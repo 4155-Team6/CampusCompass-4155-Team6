@@ -136,8 +136,9 @@ before it merges.
 | `SECRET_KEY` | yes | Django secret key. No default — startup fails without it. Generate a separate one for each environment; never reuse your local key in a deploy. |
 | `DEBUG` | no (default `False`) | `True` enables debug pages and the SQLite fallback. |
 | `ALLOWED_HOSTS` | yes in deploys | Comma-separated hostnames, no scheme. Defaults to `localhost,127.0.0.1` when unset **and** `DEBUG=True`. Unset with `DEBUG=False` is a hard startup error. |
-| `DEMO_MODE` | no | `True` on the site that serves the class demo. Turns on the daily roll of the seed's events and showtimes (below). Default `False`. |
+| `DEMO_MODE` | no | `True` on the site that serves the class demo. Turns on the daily roll of the seed's events, showtimes and availability tips (below). Default `False`. |
 | `DEMO_AUTO_ROLL` | no | Overrides the daily roll on its own; defaults to `DEMO_MODE`. |
+| `TRUSTED_PROXY_HOPS` | no | How many reverse proxies sit in front of Django and append to `X-Forwarded-For`. It decides whose IP the sign-in and sign-up limits count. `0` = no proxy: use the connection's address and ignore the header (anyone can send any header). `N` = use the Nth entry from the right, the one your own outermost proxy added; anything to its left is what the client claimed and is never trusted. Defaults to `1` on Render (one proxy in front) and `0` elsewhere. Set it only if your hosting puts a different number of proxies in front. |
 | `CSRF_TRUSTED_ORIGINS` | no | Comma-separated full origins including scheme (`https://host`). Needed for the Render deploy. |
 | `DATABASE_URL` | yes in deploys | PostgreSQL connection string. |
 | `PYTHON_VERSION` | Render only | Must be `3.12.13` or newer. |
@@ -213,3 +214,18 @@ old forward by whole weeks (same weekday and time of day), never a student's eve
 event the seed made past on purpose; `--dry-run` prints what would move. With `DEMO_MODE=True` (or
 `DEMO_AUTO_ROLL=True`) the first request each day runs it automatically, under a database lock so two
 workers cannot both run it. `build.sh` also runs it after seeding. `check_seed_drift` accepts a roll.
+
+**Crowding.** An availability tip is live for three hours, so tips made by the seed would all be gone
+three hours after a deploy and the crowd dot, the Not full filter and the Near Me availability bonus
+would show nothing. `seed_demo` (and so every deploy) and `roll_demo_dates` therefore re-base the seed's
+own availability tips: `created_at` goes back to the age the seed gives each one and `expires_at` is
+set 48 hours ahead (`resources/demo_tips.py`). `roll_demo_dates` leaves a tip alone while it still has
+more than 30 hours to run, so a second run on the same day moves nothing and `--dry-run` shows what
+would move. With the daily roll on (`DEMO_MODE=True` or `DEMO_AUTO_ROLL=True`) the first request of
+each day does this too, so the tips are live all day whenever anyone opens the site. **With both off,
+tips are refreshed only when a deploy runs `build.sh` or someone runs `roll_demo_dates` by hand, and
+crowding on a site that sits for more than two days will be empty.** A student's own tips, a tip the
+votes resolved and the few tips the seed made old on purpose are never touched.
+
+**Saved places.** `seed_demo --full` saves a few buildings, resources and parking facilities for
+`test-0001` to `test-0008`, so Saved and the admin favourites analytics are not empty in a fresh demo.

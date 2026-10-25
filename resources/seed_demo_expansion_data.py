@@ -1551,6 +1551,35 @@ TIP_LIFETIME_HOURS = {
     "recommendation": None,
 }
 
+# Saved places for the accounts that can sign in: (target type, name) pairs, so the Saved page and the
+# admin favourites analytics have something in a fresh demo. test-0001 to test-0003 get the most.
+FAVORITES = {
+    "test-0001": [
+        ("building", "Atkins"),
+        ("building", "Fretwell"),
+        ("resource", "Halton Reading Room"),
+        ("resource", "Atkins — lobby seating"),
+        ("parking", "Union Deck"),
+    ],
+    "test-0002": [
+        ("building", "Atkins"),
+        ("building", "Colvard"),
+        ("resource", "4th floor study nook"),
+        ("parking", "East Deck 1"),
+    ],
+    "test-0003": [
+        ("building", "Woodward Hall"),
+        ("resource", "Charging bar, main lobby"),
+        ("resource", "3rd floor silent zone"),
+        ("parking", "South Village Deck"),
+    ],
+    "test-0004": [("building", "Belk Gymnasium"), ("resource", "Bench seating outside gym")],
+    "test-0005": [("building", "Atkins"), ("parking", "Snyder Deck (CRI Deck 1)")],
+    "test-0006": [("building", "Cameron Hall"), ("resource", "Halton Reading Room")],
+    "test-0007": [("building", "Smith"), ("parking", "Union Deck")],
+    "test-0008": [("building", "McEniry"), ("resource", "Atkins — lobby seating")],
+}
+
 # state is active or resolved. Expiry comes from age_hours versus TIP_LIFETIME_HOURS.
 EXTRA_TIPS = [
     {
