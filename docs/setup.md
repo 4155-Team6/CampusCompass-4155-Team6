@@ -144,6 +144,7 @@ before it merges.
 | `RESEND_API_KEY` | with `resend` | Resend API key (starts `re_`). Never commit it. |
 | `DEFAULT_FROM_EMAIL` | with `brevo` or `resend` | The From address, e.g. `Campus Compass <noreply@yourdomain.example>`. With Brevo it must be a verified sender, with Resend an address on a verified domain. Defaults to `Campus Compass <no-reply@localhost>`. |
 | `EMAIL_DAILY_CAP` | no (default `300`) | Optional emails stop after this many are sent in a day, to stay inside a free plan (Brevo's is 300 a day). Account emails (confirm email, password reset, account notices) are not held back. |
+| `EMAIL_VERIFICATION_REQUIRED` | no (default `True`) | The safety net for email confirmation. Set to `false` (on Render, in the service's environment) and nobody is held back from posting tips, registering for events or joining clubs, the "Confirm your email" banner is hidden, and event emails go to unconfirmed accounts too. Confirmation emails are still sent and the links still work; the stored "confirmed" flags are not changed. Turn it back on and the gate and banner return with each account's real state. Use it if mail delivery fails. |
 | `EMAIL_IN_BACKGROUND` | no (default `True`) | Send the password-reset email after the response, so the form takes the same time whether or not the address has an account. Tests turn it off. |
 | `SITE_URL` | no | The public address used for links inside emails, e.g. `https://campus-compass-hz5d.onrender.com`. Defaults to `https://` plus Render's hostname on Render, and `http://localhost:8000` elsewhere. |
 | `CSRF_TRUSTED_ORIGINS` | no | Comma-separated full origins including scheme (`https://host`). Needed for the Render deploy. |
@@ -185,6 +186,12 @@ account keeps the old one until it is used. **Forgot password?** on the sign-in 
 (good for 1 hour, once). The reset form gives the same answer whether or not the address has an
 account. A new email goes to an address at most once a minute and five an hour (counted in each
 worker's memory, like the sign-in limits), and one network may ask for ten resets an hour.
+
+The emailed link only opens a page with a **Confirm my email** button; pressing it (a POST) does the
+confirming, so a mail scanner or link preview that opens the link cannot use it up. (The reset link is
+never used up by opening it either: it is spent only when a new password is saved.) If mail delivery
+fails, an administrator can select users in the admin and run **Mark selected users as email-verified**,
+or switch the whole gate off with `EMAIL_VERIFICATION_REQUIRED=false` (table above).
 
 Accounts made by the seed, the admin or `createsuperuser` count as confirmed, so the demo accounts keep
 working. Accounts that signed up before this feature were stored as unconfirmed and are asked on their

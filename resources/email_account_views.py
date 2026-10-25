@@ -17,7 +17,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from . import email_confirmation, password_reset
 from .account_forms import validate_campus_email
-from .accounts import email_is_confirmed, mark_email_confirmed, remember_email_state
+from .accounts import email_flag_confirmed, mark_email_confirmed, remember_email_state
 from .auth_rate_limit import limit_password_reset
 from .emailing import run_in_background
 
@@ -49,7 +49,7 @@ def _back(request, fallback):
 @require_safe
 def email_confirm_sent(request):
     """ "Check your email": where the link went, with Resend and "Wrong address? Change it"."""
-    if email_is_confirmed(request.user):
+    if email_flag_confirmed(request.user):
         remember_email_state(request)
         return redirect("profile")
     return render(request, "registration/email_confirm_sent.html", {"address": request.user.email})
@@ -59,7 +59,7 @@ def email_confirm_sent(request):
 @require_POST
 def email_confirm_resend(request):
     """Send the confirmation link again, at most once a minute (and a few an hour) per address."""
-    if email_is_confirmed(request.user):
+    if email_flag_confirmed(request.user):
         remember_email_state(request)  # this session's banner was stale
         messages.info(request, "Your email is already confirmed.")
         return _back(request, "profile")
@@ -76,22 +76,32 @@ def email_confirm_resend(request):
     return _back(request, "email_confirm_sent")
 
 
-@require_safe
+@require_http_methods(["GET", "POST"])
 def email_confirm(request, token):
-    """The link in the email. Confirms the address (or moves the account to the new one) and says
-    so; an expired, used or altered link says that, and offers a new one."""
-    outcome = email_confirmation.use_token(token)
+    """The link in the email. Opening it (GET) only shows a page with a "Confirm my email" button,
+    so a mail scanner or link preview cannot use the link up; pressing the button (POST) confirms the
+    address, or moves the account to the new one, and says so. An expired, used or altered link says
+    that, and offers a new one."""
+    if request.method == "GET":
+        outcome = email_confirmation.read_token(token)
+        if outcome.status != "unusable":
+            return render(
+                request,
+                "registration/email_confirm_prompt.html",
+                {"changing": outcome.status == "changed", "address": outcome.address},
+            )
+    else:
+        outcome = email_confirmation.use_token(token)
     if request.user.is_authenticated and (
         outcome.user is None or outcome.user.pk == request.user.pk
     ):
         remember_email_state(request)
     if outcome.status == "unusable":
-        already = request.user.is_authenticated and email_is_confirmed(request.user)
+        already = request.user.is_authenticated and email_flag_confirmed(request.user)
         return render(
             request,
             "registration/email_confirm_result.html",
             {"ok": False, "already": already},
-            status=200,
         )
     return render(
         request,

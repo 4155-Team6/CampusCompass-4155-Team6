@@ -103,14 +103,25 @@ def create_student(*, first_name, last_name, middle_name, username, email, passw
         raise ValidationError(SIGNUP_BUSY) from error
 
 
-def email_is_confirmed(user) -> bool:
-    """Whether ``user``'s email address is confirmed. Read-only (it runs on every page for a
-    signed-in student). An account with no ``ProfileDetails`` row yet (made by the seed, the admin
-    or ``createsuperuser`` before the hook existed) counts as confirmed, like the rest of those."""
+def email_flag_confirmed(user) -> bool:
+    """Whether ``user``'s address is confirmed in the database, whatever ``EMAIL_VERIFICATION_REQUIRED``
+    says. Read-only. An account with no ``ProfileDetails`` row yet (made by the seed, the admin or
+    ``createsuperuser`` before the hook existed) counts as confirmed, like the rest of those."""
     if user is None or not getattr(user, "is_authenticated", False):
         return False
     flags = ProfileDetails.objects.filter(user=user).values_list("email_verified", flat=True)
     return all(flags)
+
+
+def email_is_confirmed(user) -> bool:
+    """Whether ``user`` is treated as confirmed: really confirmed, or confirmation is switched off
+    (``EMAIL_VERIFICATION_REQUIRED=false``), when nobody is held back. The gates, the banner and the
+    "no event emails until confirmed" rule use this; the confirmation pages and links use
+    ``email_flag_confirmed`` so they keep working when it is off. Read-only; a signed-in student's
+    pages call it, so a visitor is never confirmed."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    return not settings.EMAIL_VERIFICATION_REQUIRED or email_flag_confirmed(user)
 
 
 def mark_email_confirmed(user, *, email=None) -> None:
@@ -137,14 +148,15 @@ def remember_email_state(request, user=None) -> bool:
     """Store in ``request``'s session whether ``user`` (default: the signed-in user) still has to
     confirm their email, and return that."""
     user = user or request.user
-    unconfirmed = not email_is_confirmed(user)
+    # The real state, not the switch: if confirmation is turned back on, the banner must be right.
+    unconfirmed = not email_flag_confirmed(user)
     request.session[BANNER_SESSION_KEY] = unconfirmed
     return unconfirmed
 
 
 def banner_address(request) -> str:
     """The address to ask a signed-in student to confirm, or "" (confirmed, or not signed in)."""
-    if not request.user.is_authenticated:
+    if not request.user.is_authenticated or not settings.EMAIL_VERIFICATION_REQUIRED:
         return ""
     unconfirmed = request.session.get(BANNER_SESSION_KEY)
     if unconfirmed is None:

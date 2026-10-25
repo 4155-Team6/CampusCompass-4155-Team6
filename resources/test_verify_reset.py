@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail, signing
 from django.core.cache import cache
@@ -66,6 +67,11 @@ def path_of(link):
     return link.replace("https://compass.example", "")
 
 
+def press(client, link):
+    """Open a confirmation link and press its "Confirm my email" button (the POST); returns the page."""
+    return client.post(link).content.decode()
+
+
 def signup(client, n=1, **overrides):
     data = {
         "first_name": "Ada",
@@ -109,7 +115,7 @@ def test_the_account_starts_unconfirmed_and_the_log_says_the_link_was_sent(clien
 def test_the_link_confirms_the_address_once(client):
     signup(client)
     link = path_of(link_in(mail.outbox[0]))
-    page = client.get(link).content.decode()
+    page = press(client, link)
     assert "Your email is confirmed" in page and "Go to Resources" in page
     assert email_is_confirmed(User.objects.get(username="ada_1"))
     again = Client().get(link).content.decode()  # someone not signed in sees the plain answer
@@ -119,8 +125,9 @@ def test_the_link_confirms_the_address_once(client):
 def test_a_used_link_says_already_confirmed_to_the_student_who_is_signed_in(client):
     signup(client)
     link = path_of(link_in(mail.outbox[0]))
-    client.get(link)
+    press(client, link)
     assert "Already confirmed" in client.get(link).content.decode()
+    assert "Already confirmed" in press(client, link)
 
 
 def test_a_link_stops_working_after_24_hours(client, monkeypatch):
@@ -237,7 +244,7 @@ def test_the_banner_costs_no_extra_query(client):
 
 def test_the_banner_goes_once_the_address_is_confirmed(client):
     signup(client)
-    client.get(path_of(link_in(mail.outbox[0])))
+    press(client, path_of(link_in(mail.outbox[0])))
     assert "Confirm your email</strong>" not in client.get(reverse("events")).content.decode()
 
 
@@ -329,7 +336,7 @@ def test_confirming_lifts_the_hold(client):
     event = make_event()
     client.post(reverse("event_register", args=[event.pk]))
     assert not EventRegistration.objects.exists()
-    client.get(path_of(link_in(mail.outbox[0])))
+    press(client, path_of(link_in(mail.outbox[0])))
     client.post(reverse("event_register", args=[event.pk]))
     assert EventRegistration.objects.filter(event=event).exists()
 
@@ -364,7 +371,7 @@ def test_changing_the_address_sends_the_link_to_the_new_one_and_keeps_the_old_un
     assert mail.outbox[0].to == ["new.address@uncc.edu"]
     user.refresh_from_db()
     assert user.email == "ada@charlotte.edu" and not email_is_confirmed(user)
-    page = client.get(path_of(link_in(mail.outbox[0]))).content.decode()
+    page = press(client, path_of(link_in(mail.outbox[0])))
     assert "Email changed and confirmed" in page and "new.address@uncc.edu" in page
     user.refresh_from_db()
     assert user.email == "new.address@uncc.edu" and email_is_confirmed(user)
@@ -375,13 +382,14 @@ def test_a_change_link_works_once_and_an_old_one_cannot_move_the_address_back(cl
     client.force_login(user)
     client.post(reverse("email_change"), {"email": "one@uncc.edu"})
     first = path_of(link_in(mail.outbox[0]))
-    client.get(first)
+    press(client, first)
     cache.clear()
     client.post(reverse("email_change"), {"email": "two@uncc.edu"})
-    client.get(path_of(link_in(mail.outbox[1])))
+    press(client, path_of(link_in(mail.outbox[1])))
     user.refresh_from_db()
     assert user.email == "two@uncc.edu"
     assert "expired or was already used" in Client().get(first).content.decode()
+    assert "expired or was already used" in press(Client(), first)
     user.refresh_from_db()
     assert user.email == "two@uncc.edu"
 
@@ -643,3 +651,162 @@ def test_a_reset_also_confirms_the_address_because_the_link_proves_it(client):
     user = make_student()
     client.post(reset_path(user), {"new_password1": NEW_GOOD, "new_password2": NEW_GOOD})
     assert email_is_confirmed(user)
+
+
+# --- safety nets (a follow-up to task 11) -------------------------------------------------------------
+
+
+def test_opening_the_link_only_asks_for_a_button_press_and_changes_nothing(client):
+    signup(client)
+    link = path_of(link_in(mail.outbox[0]))
+    user = User.objects.get(username="ada_1")
+    for _ in range(3):  # a mail scanner or preview can open it as often as it likes
+        page = Client().get(link).content.decode()
+        assert (
+            "Confirm my email" in page and 'method="post"' in page and "ada1@charlotte.edu" in page
+        )
+        assert "Your email is confirmed" not in page
+    assert not email_is_confirmed(user)
+    assert "Your email is confirmed" in press(client, link)
+    assert email_is_confirmed(user)
+
+
+def test_a_mail_scanner_opening_the_link_does_not_use_it_up(client):
+    signup(client)
+    link = path_of(link_in(mail.outbox[0]))
+    Client().get(link)  # the scanner
+    Client().head(link)
+    assert "Your email is confirmed" in press(client, link)  # the student's own press still works
+
+
+def test_the_prompt_for_a_changed_address_names_the_new_one(client):
+    client.force_login(make_student())
+    client.post(reverse("email_change"), {"email": "new@uncc.edu"})
+    page = Client().get(path_of(link_in(mail.outbox[0]))).content.decode()
+    assert "Use this email address?" in page and "new@uncc.edu" in page
+    assert "Confirm my new email" in page
+
+
+def test_a_dead_link_shows_the_dead_page_not_the_button(client):
+    page = client.get(reverse("email_confirm", args=["garbage"])).content.decode()
+    assert "expired or was already used" in page and "Confirm my email" not in page
+
+
+def test_the_reset_link_is_not_used_up_by_opening_it(client):
+    user = make_student(confirmed=True)
+    path = reset_path(user)
+    for _ in range(3):
+        assert "Save password" in Client().get(path).content.decode()
+    client.post(path, {"new_password1": NEW_GOOD, "new_password2": NEW_GOOD})
+    assert "expired or was already used" in Client().get(path).content.decode()
+
+
+# --- EMAIL_VERIFICATION_REQUIRED ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def switched_off(settings):
+    settings.EMAIL_VERIFICATION_REQUIRED = False
+
+
+def test_switched_off_nobody_is_held_back_from_registering_joining_or_tips(client, switched_off):
+    user = make_student()  # never confirmed
+    client.force_login(user)
+    event = make_event()
+    client.post(reverse("event_register", args=[event.pk]))
+    assert EventRegistration.objects.filter(user=user, event=event).exists()
+    club = Club.objects.create(name="Go", status=Club.Status.APPROVED)
+    client.post(reverse("club_join", args=[club.pk]))
+    assert ClubMembership.objects.filter(user=user, club=club).exists()
+
+
+def test_switched_off_the_banner_is_hidden_even_in_a_session_that_had_it(client, settings):
+    client.force_login(make_student())
+    assert "Confirm your email</strong>" in client.get(reverse("events")).content.decode()
+    settings.EMAIL_VERIFICATION_REQUIRED = False
+    assert "Confirm your email</strong>" not in client.get(reverse("events")).content.decode()
+    settings.EMAIL_VERIFICATION_REQUIRED = True  # and it comes back when switched on again
+    assert "Confirm your email</strong>" in client.get(reverse("events")).content.decode()
+
+
+def test_switched_off_the_banner_never_shows_for_a_session_started_while_off(client, settings):
+    settings.EMAIL_VERIFICATION_REQUIRED = False
+    client.force_login(make_student())
+    assert "Confirm your email</strong>" not in client.get(reverse("events")).content.decode()
+    settings.EMAIL_VERIFICATION_REQUIRED = True  # the real state was remembered, not "confirmed"
+    assert "Confirm your email</strong>" in client.get(reverse("events")).content.decode()
+
+
+def test_switched_off_event_emails_go_to_unconfirmed_accounts_too(switched_off):
+    user = make_student()
+    row = emailing.send_app_email(
+        "registration", user.email, "Hi", "email/test.html", {"provider": "x"}, user=user
+    )
+    assert row.status == "sent"
+
+
+def test_switched_off_the_confirmation_link_still_confirms_for_real(client, switched_off):
+    signup(client)
+    user = User.objects.get(username="ada_1")
+    assert len(mail.outbox) == 1  # the email is still sent
+    press(client, path_of(link_in(mail.outbox[0])))
+    assert ProfileDetails.objects.get(user=user).email_verified
+
+
+def test_switched_off_the_stored_flag_is_untouched(switched_off):
+    user = make_student()
+    assert email_is_confirmed(user) and not ProfileDetails.objects.get(user=user).email_verified
+
+
+def test_switched_on_is_the_default(settings):
+    from django.conf import settings as real
+
+    assert real.EMAIL_VERIFICATION_REQUIRED is True
+
+
+# --- the admin action ---------------------------------------------------------------------------------
+
+
+def test_the_admin_can_mark_selected_users_as_email_verified(client):
+    boss = User.objects.create_superuser("boss", "boss@charlotte.edu", GOOD)
+    one, two, done = make_student("one"), make_student("two"), make_student("done", confirmed=True)
+    client.force_login(boss)
+    response = client.post(
+        reverse("admin:auth_user_changelist"),
+        {"action": "mark_email_verified", "_selected_action": [one.pk, two.pk, done.pk]},
+        follow=True,
+    )
+    assert "Marked 2 users as email-verified." in response.content.decode()
+    assert all(ProfileDetails.objects.get(user=u).email_verified for u in (one, two, done))
+
+
+def test_the_action_marks_even_when_verification_is_switched_off(client, switched_off):
+    boss = User.objects.create_superuser("boss", "boss@charlotte.edu", GOOD)
+    one = make_student("one")
+    client.force_login(boss)
+    client.post(
+        reverse("admin:auth_user_changelist"),
+        {"action": "mark_email_verified", "_selected_action": [one.pk]},
+    )
+    assert ProfileDetails.objects.get(user=one).email_verified
+
+
+def test_the_action_is_only_for_staff_who_may_change_users(client):
+    one = make_student("one")
+    client.force_login(make_student("plain"))
+    client.post(
+        reverse("admin:auth_user_changelist"),
+        {"action": "mark_email_verified", "_selected_action": [one.pk]},
+    )
+    assert not ProfileDetails.objects.get(user=one).email_verified
+    viewer = User.objects.create_user("viewer", "v@charlotte.edu", GOOD, is_staff=True)
+    viewer.user_permissions.add(
+        Permission.objects.get(codename="view_user")
+    )  # may look, not change
+    client.force_login(viewer)
+    assert client.get(reverse("admin:auth_user_changelist")).status_code == 200
+    client.post(
+        reverse("admin:auth_user_changelist"),
+        {"action": "mark_email_verified", "_selected_action": [one.pk]},
+    )
+    assert not ProfileDetails.objects.get(user=one).email_verified
