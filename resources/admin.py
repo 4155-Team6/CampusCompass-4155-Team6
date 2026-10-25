@@ -32,6 +32,7 @@ from .models import (
     ClubAnnouncement,
     ClubMembership,
     ClubRole,
+    EmailLog,
     Event,
     EventRegistration,
     Favorite,
@@ -407,3 +408,21 @@ class ScreeningAdmin(admin.ModelAdmin):
     list_filter = ("resource", "rating")
     search_fields = ("title", "synopsis", "resource__name")
     date_hierarchy = "start_time"
+
+
+@admin.register(EmailLog)
+class EmailLogAdmin(admin.ModelAdmin):
+    """The Outbox (task 10): every email the app tried to send, with what it said and why a send
+    failed or was skipped. Read-only: it is a record, not something to edit."""
+
+    list_display = ("created", "kind", "to", "subject", "status", "provider")
+    list_filter = ("status", "kind", "provider")
+    search_fields = ("to", "subject", "kind", "body", "error")
+    date_hierarchy = "created"
+    readonly_fields = [field.name for field in EmailLog._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
