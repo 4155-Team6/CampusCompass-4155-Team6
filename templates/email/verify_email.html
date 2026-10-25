@@ -1,0 +1,5 @@
+{% extends "email/base.html" %}
+{% block heading %}{% if changing %}Confirm your new email{% else %}Confirm your email{% endif %}{% endblock %}
+{% block body %}<p style="margin:0 0 8px;">{% if changing %}Confirm this address to use it for your Campus Compass account.{% else %}Welcome to Campus Compass. Confirm this address to post tips, register for events and join clubs.{% endif %}</p>
+<p style="margin:0;">This link works for 24 hours.</p>{% endblock %}
+{% block footer %}If you didn't ask for this, ignore this email. This email can't be turned off.{% endblock %}

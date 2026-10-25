@@ -116,3 +116,24 @@ def limit_signup(view):
         return view(request, *args, **kwargs)
 
     return wrapped
+
+
+RESET_REQUESTS_PER_WINDOW = 10
+RESET_WINDOW_SECONDS = 60 * 60
+
+
+def limit_password_reset(view):
+    """Wrap the "forgot password" view: refuse POSTs at the limit (10 an hour per IP), count every
+    POST. This is on top of the per-address limit, which stops one inbox being flooded."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if request.method != "POST":
+            return view(request, *args, **kwargs)
+        key = _key("password-reset", request)
+        if _count(key) >= RESET_REQUESTS_PER_WINDOW:
+            return _too_many(request, RESET_WINDOW_SECONDS)
+        _bump(key, RESET_WINDOW_SECONDS)
+        return view(request, *args, **kwargs)
+
+    return wrapped

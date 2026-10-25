@@ -25,6 +25,21 @@ def _domains_phrase() -> str:
     return ", ".join(domains[:-1]) + " or " + domains[-1]
 
 
+def validate_campus_email(address, *, exclude_user=None) -> str:
+    """``address`` lowercased, if it is on an allowed campus domain (the exact domain, so
+    ``a@mail.charlotte.edu`` and ``a@x.com@charlotte.edu`` tricks both fail) and no other account
+    has it (ignoring case). Raises ``forms.ValidationError`` with the message to show."""
+    email = address.strip().lower()
+    if "@" not in email or email.rpartition("@")[2] not in allowed_email_domains():
+        raise forms.ValidationError(f"Use your {_domains_phrase()} email.")
+    others = get_user_model().objects.filter(email__iexact=email)
+    if exclude_user is not None:
+        others = others.exclude(pk=exclude_user.pk)
+    if others.exists():
+        raise forms.ValidationError(EMAIL_TAKEN)
+    return email
+
+
 class SignupForm(forms.Form):
     first_name = forms.CharField(label="First name", max_length=150)
     last_name = forms.CharField(label="Last name", max_length=150)
@@ -64,13 +79,7 @@ class SignupForm(forms.Form):
         return username
 
     def clean_email(self):
-        email = self.cleaned_data["email"].lower()
-        # Exact domain: "a@mail.charlotte.edu" and "a@x.com@charlotte.edu" tricks both fail here.
-        if email.rpartition("@")[2] not in allowed_email_domains():
-            raise forms.ValidationError(f"Use your {_domains_phrase()} email.")
-        if get_user_model().objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError(EMAIL_TAKEN)
-        return email
+        return validate_campus_email(self.cleaned_data["email"])
 
     def clean(self):
         cleaned = super().clean()
