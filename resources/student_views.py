@@ -54,6 +54,7 @@ from .events import (
 )
 from .favorites import favorite_ids, favorites_for, toggle_favorite
 from .forms import ProfileDetailsForm
+from .list_search import clean_query, matches, words_filter
 from .models import (
     PROFILE_BIO_MAX,
     Building,
@@ -100,15 +101,24 @@ def saved_view(request):
     every_card = saved_cards.build_cards(favorites)
     type_filter = saved_cards.clean_type(request.GET.get("type"))
     sort = saved_cards.clean_sort(request.GET.get("sort"))
-    cards = saved_cards.filter_and_sort(every_card, type_filter=type_filter, sort=sort)
+    # ?q= narrows by place name, the building it is in and its newest tip; the chip counts follow it.
+    query = clean_query(request.GET.get("q"))
+    found = [
+        card
+        for card in every_card
+        if matches(query, card["name"], card["subtitle"], (card["tip"] or {}).get("text"))
+    ]
+    cards = saved_cards.filter_and_sort(found, type_filter=type_filter, sort=sort)
     return render(
         request,
         "resources/saved.html",
         {
             "cards": cards,
             "total": len(every_card),
-            "building_count": sum(1 for c in every_card if c["kind"] == "building"),
-            "resource_count": sum(1 for c in every_card if c["kind"] == "resource"),
+            "found": len(found),
+            "building_count": sum(1 for c in found if c["kind"] == "building"),
+            "resource_count": sum(1 for c in found if c["kind"] == "resource"),
+            "query": query,
             "type_filter": type_filter,
             "sort": sort,
         },
@@ -182,16 +192,17 @@ def my_clubs_page(request):
     cards Browse clubs uses, each with its role line and status pill, 12 to a page (Phase 19i).
     Read-only; one query for the page, one for the count, however many memberships there are."""
     selected = my_clubs.clean_filter(request.GET.get("filter"))
-    counts = my_clubs.filter_counts(request.user)
-    page = Paginator(
-        my_clubs.apply_filter(my_clubs.membership_queryset(request.user), selected),
-        my_clubs.MY_CLUBS_PER_PAGE,
-    )
+    search = clean_query(request.GET.get("q"))
+    counts = my_clubs.filter_counts(request.user, search)
+    # With a search, "total" is still every club they are in, so "no matches" and "no clubs" differ.
+    total = my_clubs.filter_counts(request.user)["all"] if search else counts["all"]
+    found = my_clubs.membership_queryset(request.user).filter(words_filter(search, "club__name"))
+    page = Paginator(my_clubs.apply_filter(found, selected), my_clubs.MY_CLUBS_PER_PAGE)
     page_obj = page.get_page(request.GET.get("page"))
     memberships = my_clubs.decorate(page_obj.object_list)
 
     def url(page_number=None, *, filter_name=selected):
-        params = {"filter": filter_name, "page": page_number}
+        params = {"filter": filter_name, "q": search, "page": page_number}
         query = urlencode({key: value for key, value in params.items() if value})
         return f"?{query}" if query else reverse("my_clubs")
 
@@ -215,7 +226,8 @@ def my_clubs_page(request):
         {
             "cards": my_clubs.my_club_cards(request.user, memberships),
             "page_obj": page_obj,
-            "total": counts["all"],
+            "total": total,
+            "query": search,
             "chips": chips,
             "filter": selected,
             "prev_url": url(page_obj.previous_page_number()) if page_obj.has_previous() else "",
@@ -553,6 +565,7 @@ def notifications_view(request):
             user=request.user, defaults={"notifications_seen_at": timezone.now()}
         )
     active = _notification_filter(request.GET.get("filter"))
+    query = clean_query(request.GET.get("q"))
     counts = update_counts(request.user, seen_before)
     tips_total, tip_rows = tips_on_saved_places(
         request.user, limit=SAVED_TIPS_SHOWN if active == "tips" else 0
@@ -563,6 +576,8 @@ def notifications_view(request):
         notifications = updates_for(request.user).order_by("-created_at", "-id")
         if active != "all":
             notifications = notifications.filter(type__in=raw_types_for(request.user, active))
+        # ?q= keeps messages with every word in them: the event, club or person is named in the text.
+        notifications = notifications.filter(words_filter(query, "message"))
         before = request.GET.get("before")
         if before and before.isdigit():
             # A composite (created_at, id) cursor, matching the -created_at, -id
@@ -611,6 +626,7 @@ def notifications_view(request):
             "tips": tip_rows,
             "tips_total": tips_total,
             "has_updates": counts["all"][0] > 0,
+            "query": query,
         },
     )
 
