@@ -30,6 +30,17 @@
 
   <div class="cc-resource-grid">
     <div class="cc-resource-main">
+      {% if friends %}
+        <form method="get" action="{% url 'friends' %}" class="cc-search-form" role="search">
+          {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+          <label class="cc-visually-hidden" for="friends-f">Search friends by name or username</label>
+          <input id="friends-f" type="search" name="f" value="{{ friend_query }}" placeholder="Search friends by name or username" autocomplete="off">
+          <button type="submit" class="cc-button cc-button--quiet">Search</button>
+        </form>
+      {% endif %}
+      {% if friend_query and not friends_shown %}
+        <p class="cc-card cc-empty">No friends match "{{ friend_query }}". <a href="{% url 'friends' %}{% if query %}?q={{ query|urlencode }}{% endif %}">Clear the search</a></p>
+      {% endif %}
       <section class="cc-card cc-tabcard" aria-labelledby="studying-heading">
         <div class="cc-tabpanel">
           <h2 id="studying-heading">Studying now {% if studying_now %}<span class="cc-pill cc-pill--rest">{{ studying_now|length }}</span>{% endif %}</h2>
@@ -51,7 +62,7 @@
               {% endfor %}
             </ul>
           {% else %}
-            <p class="cc-muted">No friends are studying right now.</p>
+            <p class="cc-muted">{% if friend_query %}None of the friends matching "{{ friend_query }}" are studying right now.{% else %}No friends are studying right now.{% endif %}</p>
           {% endif %}
         </div>
       </section>
@@ -77,6 +88,8 @@
             </ul>
           {% elif not friends %}
             <p class="cc-empty">No friends yet. Search for a classmate by username on the right.</p>
+          {% elif friend_query %}
+            <p class="cc-muted">Everyone matching "{{ friend_query }}" is studying right now.</p>
           {% else %}
             <p class="cc-muted">Everyone is studying right now.</p>
           {% endif %}
@@ -89,6 +102,7 @@
         <p class="cc-label" id="find-heading">Find students</p>
         <form method="get" class="cc-search-form" role="search">
           <label for="friend-search" class="cc-visually-hidden">Search students by username</label>
+          {% if friend_query %}<input type="hidden" name="f" value="{{ friend_query }}">{% endif %}
           <input id="friend-search" type="search" name="q" value="{{ query }}" placeholder="Search by username">
           <button type="submit" class="cc-button cc-button--quiet">Search</button>
         </form>

@@ -15,6 +15,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .club_pages import club_cards
+from .list_search import words_filter
 from .models import Club, ClubMembership
 
 # A role with any of these can manage something about the club: that is what "Officer" means here.
@@ -53,11 +54,12 @@ def apply_filter(memberships, name):
     return memberships.filter(_FILTER_Q[name]) if name else memberships
 
 
-def filter_counts(user) -> dict:
+def filter_counts(user, query="") -> dict:
     """``{"all", "lead", "member", "pending"}``: how many of ``user``'s memberships of approved
-    clubs each chip would show, in one query. "all" is every row the page can list, so a removed
+    clubs (whose name has every word of ``query``, when there is one) each chip would show, in one query. "all" is every row the page can list, so a removed
     membership counts there and under no other chip."""
-    return ClubMembership.objects.filter(user=user, club__status=Club.Status.APPROVED).aggregate(
+    memberships = ClubMembership.objects.filter(user=user, club__status=Club.Status.APPROVED)
+    return memberships.filter(words_filter(query, "club__name")).aggregate(
         all=Count("pk"),
         **{name: Count("pk", filter=q) for name, q in _FILTER_Q.items()},
     )
