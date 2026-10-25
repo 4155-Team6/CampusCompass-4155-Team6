@@ -1,0 +1,35 @@
+{% comment %}
+  One card in the Clubs home carousel (docs/redesign/Clubs-Home-Announcements.dc.html): the date tile,
+  the event's title, time and place, the club and how many are going, and what the viewer can do. ``card``
+  comes from club_pages.featured_events. Register is a POST to event_register (which lands on the event
+  page with its message); a visitor is sent to sign in first. The title is the link to the event page.
+{% endcomment %}
+{% with event=card.event club=card.club %}
+<li class="cc-fev" aria-roledescription="slide">
+  <div class="cc-fev-top">
+    <span class="cc-fev-date" aria-hidden="true"><span>{{ card.weekday }}</span><strong>{{ card.day }}</strong></span>
+    <div class="cc-fev-what">
+      <h3><a class="cc-fev-link" href="{% url 'event_detail' event.pk %}">{{ event.title }}</a></h3>
+      <p class="cc-muted">{{ card.line }}</p>
+    </div>
+  </div>
+  <div class="cc-fev-club">
+    <span class="cc-ctile-logo cc-ctile-logo--{{ card.tone }} cc-fev-logo" aria-hidden="true">{{ card.initials }}</span>
+    <a class="cc-fev-clubname" href="{% url 'club_detail' club.pk %}">{{ club.name }}</a>
+    <span class="cc-muted cc-fev-going">{{ card.going }} going</span>
+  </div>
+  <div class="cc-fev-action">
+    {% if card.action == "registered" %}
+      <span class="cc-pill cc-pill--rest">Registered</span>
+    {% elif card.action == "waitlisted" %}
+      <span class="cc-pill cc-pill--warn">On the waitlist</span>
+    {% elif card.action == "full" %}
+      <span class="cc-pill cc-pill--mute">Full</span>
+    {% elif user.is_authenticated %}
+      <form method="post" action="{% url 'event_register' event.pk %}" class="cc-inline-form">{% csrf_token %}<button type="submit" class="cc-button cc-button--small" aria-label="{% if card.action == 'waitlist' %}Join the waitlist for{% else %}Register for{% endif %} {{ event.title }}">{% if card.action == "waitlist" %}Join waitlist{% else %}Register{% endif %}</button></form>
+    {% else %}
+      <a class="cc-button cc-button--small" href="{% url 'login' %}?next={{ request.path|urlencode }}" aria-label="Sign in to register for {{ event.title }}">Register</a>
+    {% endif %}
+  </div>
+</li>
+{% endwith %}

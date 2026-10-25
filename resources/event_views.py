@@ -17,9 +17,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
@@ -68,14 +69,24 @@ def events_list(request):
 
     query = request.GET.get("q", "").strip()
     if query:
-        visible = visible.filter(Q(title__icontains=query) | Q(club__name__icontains=query))
+        # Title, club or place: the building, the room and the free-text detail.
+        visible = visible.filter(
+            Q(title__icontains=query)
+            | Q(club__name__icontains=query)
+            | Q(building__name__icontains=query)
+            | Q(resource__name__icontains=query)
+            | Q(location_detail__icontains=query)
+        )
 
     # ?club= may repeat (Phase 20k: the rail's club filter is multi-select); a lone ?club=5 from an
     # old link still means that one club. Blank and non-numeric values are ignored.
     selected_club_ids = list(
         dict.fromkeys(int(raw) for raw in request.GET.getlist("club") if raw.isdigit())
     )
-    if selected_club_ids:
+    scope = events_scope(request, selected_club_ids)
+    if scope["mode"] == "mine":
+        visible = visible.filter(scope["filter"])
+    elif selected_club_ids:
         visible = visible.filter(club_id__in=selected_club_ids)
 
     selected_type = request.GET.get("type", "")
@@ -129,6 +140,7 @@ def events_list(request):
         "grouped_events": grouped,
         "query": query,
         "selected_club_ids": selected_club_ids,
+        "scope": scope,
         "club_filter": club_filter_rows(request, selected_club_ids),
         "show_past": show_past,
         "sort": sort,
@@ -149,7 +161,98 @@ def events_list(request):
     # The phone's week strip shows above the list too, so the default view needs it.
     if view in ("", "week"):
         context["week"] = _week_days(visible, week_start, today)
+    scope["scope_events"] = (
+        context["month"]["event_count"] if context.get("month") else context["event_total"]
+    )
     return render(request, "resources/events.html", context)
+
+
+def _scope_url(request, clubs, pick=None):
+    """The Events address for "My clubs" or "All clubs" (``clubs`` = "mine" / "all"), or for one
+    club (``pick`` a club id), keeping every other filter and view and dropping the old club
+    choice. A visitor's "mine" is the sign-in page, which brings them back here."""
+    kept = [
+        (key, value)
+        for key, values in request.GET.lists()
+        for value in values
+        if key not in ("clubs", "club", "page")
+    ]
+    if pick is not None:
+        kept.append(("club", str(pick)))
+    elif clubs:
+        kept.append(("clubs", clubs))
+    here = request.path + ("?" + urlencode(kept) if kept else "")
+    if clubs == "mine" and not request.user.is_authenticated:
+        return reverse("login") + "?" + urlencode({"next": here})
+    return here
+
+
+def events_scope(request, selected_club_ids):
+    """Which events the Events page shows: "My clubs" or "All clubs" (Events-For-You board).
+
+    A signed-in student opens on My clubs (events from their clubs, plus events they registered
+    for and study sessions they joined or host). They open on All clubs, with a hint, when they
+    have no club and nothing registered, and a visitor always sees All clubs. ``?clubs=all`` and
+    ``?clubs=mine`` choose one on purpose, and picking clubs (``?club=3&club=7``) is All clubs
+    narrowed to those, so a link can be shared as it is.
+
+    Returns ``{"mode", "filter", "mine_count", "all_count", "hint", "default"}``: ``filter`` is
+    the Q to apply in My clubs mode (otherwise None), ``mine_count`` how many clubs the student is
+    in, ``all_count`` how many approved clubs exist, ``hint`` whether to say why All clubs opened,
+    and ``default`` whether nothing was asked for in the address.
+    """
+    user = request.user
+    asked = request.GET.get("clubs", "")
+    asked = asked if asked in ("all", "mine") else ""
+    all_count = Club.objects.visible().count()
+    result = {
+        "mode": "all",
+        "asked": asked,
+        "mine_url": _scope_url(request, "mine"),
+        "all_url": _scope_url(request, "all"),
+        "filter": None,
+        "mine_count": 0,
+        "all_count": all_count,
+        "hint": False,
+        "default": not asked and not selected_club_ids,
+        "signed_in": user.is_authenticated,
+    }
+    if not user.is_authenticated:
+        return result
+    my_club_ids = list(
+        ClubMembership.objects.filter(user=user, status=ClubMembership.Status.ACTIVE)
+        .filter(club__status=Club.Status.APPROVED)
+        .values_list("club_id", flat=True)
+    )
+    result["mine_count"] = len(my_club_ids)
+    registered = EventRegistration.objects.filter(
+        event=OuterRef("pk"),
+        user=user,
+        status__in=[EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED],
+    )
+    result["filter"] = (
+        Q(club_id__in=my_club_ids)
+        | Exists(registered)
+        | Q(club__isnull=True, created_by=user)  # a study session you host
+    )
+    if selected_club_ids or asked == "all":
+        return result
+    if asked == "mine":
+        result["mode"] = "mine"
+        return result
+    has_anything = (
+        bool(my_club_ids)
+        or EventRegistration.objects.filter(
+            user=user,
+            status__in=[EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED],
+        ).exists()
+        or Event.objects.filter(club__isnull=True, created_by=user).exists()
+    )
+    if has_anything:
+        result["mode"] = "mine"
+    else:
+        result["hint"] = True
+    return result
 
 
 EVENT_VIEWS = ("list", "week", "month")
@@ -185,7 +288,14 @@ def club_filter_rows(request, selected_ids):
     )
     clubs = list(Club.objects.filter(pk__in=listed_ids).order_by("name"))
     rows = [
-        {"club": club, "count": counts.get(club.pk, 0), "selected": club.pk in selected_ids}
+        {
+            "club": club,
+            "count": counts.get(club.pk, 0),
+            "selected": club.pk in selected_ids,
+            "initials": club_initials(club.name),
+            "tone": TONES[club.pk % len(TONES)],
+            "pick_url": _scope_url(request, None, pick=club.pk),
+        }
         for club in clubs
     ]
     pairs = [(k, v) for k, values in request.GET.lists() for v in values]
@@ -196,7 +306,13 @@ def club_filter_rows(request, selected_ids):
         ]
         return "?" + urlencode(kept) if kept else request.path
 
+    picked_names = [row["club"].name for row in rows if row["selected"]]
     return {
+        "picked_text": (
+            picked_names[0]
+            if len(picked_names) == 1
+            else ", ".join(picked_names[:-1]) + " and " + picked_names[-1] if picked_names else ""
+        ),
         "mine": [row for row in rows if row["club"].pk in mine_ids],
         "others": [row for row in rows if row["club"].pk not in mine_ids],
         "chips": [

@@ -1,6 +1,7 @@
 {% comment %}
-  One card on the Clubs home (Phase 20k, docs/redesign/Clubs-Home.dc.html): initials, name, category
-  and members, Join / Joined / Requested, and the club's next public event. ``card`` comes from
+  One card on the Clubs home (Phase 20k, docs/redesign/Clubs-Home-Announcements.dc.html): initials, name, category
+  and members, a two-line description, the Accepting members pill, the next event's weekday and time, and
+  Join / Joined / Requested. ``card`` comes from
   club_pages.club_cards. The whole name is the link to the club page; the button is its own control.
 {% endcomment %}
 {% with club=card.club event=card.event %}
@@ -11,22 +12,25 @@
       <h3><a class="cc-ctile-link" href="{% url 'club_detail' club.pk %}">{{ club.name }}</a></h3>
       <p class="cc-muted">{{ club.get_category_display }} · {{ card.members }} member{{ card.members|pluralize }}</p>
     </div>
+  </div>
+  <p class="cc-ctile-about cc-muted">{{ club.description }}</p>
+  {% if club.recruiting %}
+    <p class="cc-ctile-recruit"><span class="cc-pill cc-pill--acc"><svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/></svg>Accepting members</span>{% if club.recruiting_note %} <span class="cc-muted">{{ club.recruiting_note }}</span>{% endif %}</p>
+  {% endif %}
+  <div class="cc-ctile-foot">
+    <p class="cc-ctile-event">
+      <svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      {% if event %}<span title="{{ event.title }}">Next: {{ card.when }}</span>{% else %}<span class="cc-muted">No upcoming events</span>{% endif %}
+    </p>
     {% if card.state == "active" %}
-      <a class="cc-button cc-button--quiet cc-ctile-btn" href="{% url 'club_detail' club.pk %}" aria-label="You joined {{ club.name }}">Joined</a>
+      <a class="cc-pill cc-pill--rest cc-ctile-btn" href="{% url 'club_detail' club.pk %}" aria-label="You joined {{ club.name }}">Joined</a>
     {% elif card.state == "requested" %}
-      <a class="cc-button cc-button--quiet cc-ctile-btn" href="{% url 'club_detail' club.pk %}" aria-label="Your request to join {{ club.name }} is pending">Requested</a>
+      <a class="cc-pill cc-pill--warn cc-ctile-btn" href="{% url 'club_detail' club.pk %}" aria-label="Your request to join {{ club.name }} is pending">Requested</a>
     {% elif user.is_authenticated %}
       <form method="post" action="{% url 'club_join' club.pk %}" class="cc-inline-form">{% csrf_token %}<button type="submit" class="cc-button cc-ctile-btn" aria-label="Request to join {{ club.name }}">Join</button></form>
     {% else %}
       <a class="cc-button cc-ctile-btn" href="{% url 'login' %}?next={% url 'club_detail' club.pk %}" aria-label="Sign in to join {{ club.name }}">Join</a>
     {% endif %}
   </div>
-  {% if club.recruiting %}
-    <p class="cc-ctile-recruit"><span class="cc-pill cc-pill--acc">Accepting members</span>{% if club.recruiting_note %} <span class="cc-muted">{{ club.recruiting_note }}</span>{% endif %}</p>
-  {% endif %}
-  <p class="cc-ctile-event">
-    <svg class="cc-ico-s" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-    {% if event %}<span>{{ event.title }}, {{ event.start_time|date:"D g:i A" }}</span>{% else %}<span class="cc-muted">No upcoming events</span>{% endif %}
-  </p>
 </li>
 {% endwith %}

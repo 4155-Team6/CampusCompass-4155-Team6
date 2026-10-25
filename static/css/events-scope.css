@@ -1,0 +1,179 @@
+/* Events: the month fills the page beside a 310px rail, with the My clubs | All clubs switch
+   (docs/redesign/Events-For-You.dc.html, Events-Clubs-Filter.dc.html). Tokens only; every control
+   is a 44px target on a phone. */
+.cc-page.cc-events-page {
+  max-width: 90rem;
+}
+
+@media (min-width: 760px) {
+  .cc-page.cc-events-page .cc-events-layout {
+    grid-template-columns: 19.375rem minmax(0, 1fr);
+  }
+}
+
+.cc-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cc-scope .cc-rail-label {
+  margin: 0;
+}
+
+.cc-scope-note,
+.cc-scope p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.cc-seg {
+  display: flex;
+  padding: 0.2rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.cc-seg-opt {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cc-seg-opt[aria-current="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-seg-opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-seg-n {
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.cc-myclubs-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-myclubs-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.cc-myclubs-row:hover {
+  background: var(--surface-2);
+}
+
+.cc-myclubs-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cc-myclubs-logo {
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.65rem;
+}
+
+.cc-myclubs-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cc-scope-banner,
+.cc-scope-hint {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.cc-scope-hint {
+  border-color: var(--food-line);
+  background: var(--food-bg);
+  color: var(--ink);
+}
+
+.cc-scope-banner a,
+.cc-scope-hint a {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+/* The banner sits on the month's navigation row (Events-For-You.dc.html), not in a card of its own. */
+.cc-toolbar .cc-scope-banner {
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.cc-rules-note {
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 11px;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.cc-rules-note p {
+  margin: 0;
+}
+
+.cc-rules-note ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.cc-seg-opt .cc-ico-s {
+  flex: none;
+}
+
+/* The rules note is for the desktop rail; a phone keeps the filters short. */
+@media (max-width: 759px) {
+  .cc-rules-note {
+    display: none;
+  }
+}
+
+.cc-events-actions {
+  flex-wrap: wrap;
+}
+
+.cc-events-actions .cc-post {
+  white-space: nowrap;
+}

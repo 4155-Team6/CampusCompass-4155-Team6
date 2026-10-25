@@ -167,7 +167,7 @@ def test_my_clubs_come_first_tagged_mine_and_are_not_listed_twice(client):
         club, president = clubs[name]
         add_member(actor=president, club=club, user=me, role=club.roles.get(title="Member"))
     client.force_login(me)
-    html = club_filter(page(client))
+    html = club_filter(page(client, clubs="all"))
     assert [(n, mine) for n, _, mine in rows(html)] == [
         ("Beta", True),
         ("Gamma", True),
@@ -202,7 +202,7 @@ def test_a_member_counts_the_members_only_events_and_sees_a_club_with_none_this_
     add_member(actor=president, club=alpha, user=me, role=alpha.roles.get(title="Member"))
     add_member(actor=quiet_president, club=quiet, user=me, role=quiet.roles.get(title="Member"))
     client.force_login(me)
-    assert rows(club_filter(page(client))) == [("Alpha", 1, True), ("Quiet", 0, True)]
+    assert rows(club_filter(page(client, clubs="all"))) == [("Alpha", 1, True), ("Quiet", 0, True)]
 
 
 def test_a_club_whose_events_the_viewer_cannot_see_is_not_listed(client):

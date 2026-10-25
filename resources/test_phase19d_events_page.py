@@ -153,19 +153,19 @@ def test_month_buttons_keep_the_current_filters(client):
     on_day(club, president, 12, "Keep Me", event_type="study")
     content = page(client, view="month", month=MONTH, q="Keep", club=club.pk, type="study")
     nav = content[content.index("cc-toolbar-nav--month") :][:3000]
-    hrefs = re.findall(r'href="([^"]+)"', nav)[:3]
-    assert [("month=2031-02" in h, "month=2031-04" in h) for h in (hrefs[0], hrefs[2])] == [
+    hrefs = re.findall(r'href="([^"]+)"', nav)[:3]  # previous, next (the board's order), then Today
+    assert [("month=2031-02" in h, "month=2031-04" in h) for h in hrefs[:2]] == [
         (True, False),
         (False, True),
     ]
     today_month = timezone.localdate().replace(day=1).strftime("%Y-%m")
-    assert f"month={today_month}" in hrefs[1]
+    assert f"month={today_month}" in hrefs[2]
     for href in hrefs:
         assert "view=month" in href
         assert "q=Keep" in href and f"club={club.pk}" in href and "type=study" in href
-    assert (
-        "Previous month</a>" in nav and ">Today</a>" in nav and re.search(r"Next month\s*<svg", nav)
-    )
+    # the two arrows are icon buttons whose words are for screen readers
+    assert 'cc-visually-hidden">Previous month</span>' in nav and ">Today</a>" in nav
+    assert 'cc-visually-hidden">Next month</span>' in nav
 
 
 def test_week_buttons_keep_the_current_filters(client):
@@ -215,13 +215,16 @@ def test_a_day_with_more_than_three_events_shows_two_and_plus_n_more(client):
     assert 'id="day-2031-03-12"' in week and all(f"Crowded {n}" in week for n in range(5))
 
 
-def test_three_events_on_a_day_all_fit_without_plus_n_more(client):
+def test_two_events_on_a_day_fit_and_a_third_shows_plus_one_more(client):
     club, president = _approved_club()
-    for number in range(3):
+    for number in range(2):
         on_day(club, president, 12, f"Fits {number}", hour=9 + number)
     content = page(client, view="month", month=MONTH)
-    assert content.count("Fits ") == 3
+    assert content.count("Fits ") == 2
     assert "cc-cal-more" not in content
+    on_day(club, president, 12, "Fits 2", hour=12)
+    content = page(client, view="month", month=MONTH)
+    assert content.count("Fits ") == 2 and "+1 more" in content
 
 
 def test_plus_n_more_keeps_the_filters(client):
@@ -319,7 +322,8 @@ def test_chips_and_today_use_tokens_only():
     css = SITE[SITE.index("Events page (Phase 11 task 2") : SITE.index("Clubs home (Phase 18")]
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css)
     chip = block(css, ".cc-cal-event {")
-    assert "border: 1px solid var(--line-strong)" in chip and "border-radius: 7px" in chip
+    assert "border: 1px solid transparent" in chip and "border-radius: 6px" in chip
+    assert "background: var(--accent-bg)" in chip
     assert "background: var(--accent)" in block(css, ".cc-cal-today .cc-cal-date")
     assert "border-radius: 999px" in block(css, ".cc-cal-date {\n  display")
 
