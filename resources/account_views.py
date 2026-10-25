@@ -1,8 +1,8 @@
 """Self-service sign-up (Phase 19h).
 
 Log in stays ``StudentLoginView`` (wrapped with the per-IP limit in ``campus_compass/urls.py``).
-This module adds only ``/signup/``. No email is sent: verification and password reset are out of
-scope while the master plan lists email of any kind as out of scope (section 7).
+This module adds only ``/signup/``. A new account gets a confirmation link by email (its pages are in
+``email_account_views.py``) and lands on "Check your email".
 """
 
 from django.contrib import messages
@@ -13,13 +13,14 @@ from django.shortcuts import redirect, render
 from .account_forms import SignupForm
 from .accounts import EMAIL_TAKEN, SIGNUP_BUSY, USERNAME_TAKEN, create_student
 from .auth_rate_limit import limit_signup
+from .email_confirmation import allow_send, send_confirmation
 
 
 @limit_signup
 def signup(request):
     """``/signup/``: the "Create your account" form. A valid post creates the account with its
-    Campus Compass ID, signs the student in and sends them to their Profile, where the ID is
-    shown. A signed-in visitor is sent to their Profile instead. A race the form could not see
+    Campus Compass ID, emails the confirmation link, signs the student in and sends them to "Check
+    your email". A signed-in visitor is sent to their Profile instead. A race the form could not see
     (same username or email submitted at the same moment) comes back as a message on the form."""
     if request.user.is_authenticated:
         return redirect("profile")
@@ -45,7 +46,9 @@ def signup(request):
             else:
                 login(request, user, backend="django.contrib.auth.backends.ModelBackend")
                 messages.success(request, "Welcome to Campus Compass.")
-                return redirect("profile")
+                if not allow_send("confirm", user.email):
+                    send_confirmation(user)
+                return redirect("email_confirm_sent")
     else:
         form = SignupForm()
     return render(request, "registration/signup.html", {"form": form})

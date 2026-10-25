@@ -47,6 +47,7 @@ from .accounts import profile_for
 from .building_page import build_building_page
 from .club_pages import can_see_members
 from .directions import directions_for, prefers_apple_maps
+from .email_gate import confirmed_email_required
 from .events import (
     session_counts_for_building,
     studying_friends_at_building,
@@ -406,6 +407,7 @@ def _create_tip_from_form(request, form, **target):
 
 @login_required
 @require_POST
+@confirmed_email_required
 def submit_tip(request, pk):
     """Records a ``Tip`` from the inline form on a resource's page.
 
@@ -423,6 +425,7 @@ def submit_tip(request, pk):
 
 @login_required
 @require_POST
+@confirmed_email_required
 def submit_building_tip(request, pk):
     """Records a ``Tip`` from the building page's form: about the building,
     and optionally one resource inside it as well."""

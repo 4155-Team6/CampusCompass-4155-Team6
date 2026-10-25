@@ -22,3 +22,14 @@ def unread_notification_count(user):
     "never opened it", so every Update counts as unread.
     """
     return unread_updates_count(user)
+
+
+@register.simple_tag(takes_context=True)
+def unconfirmed_email(context):
+    """The address a signed-in student has not confirmed yet ("" when it is confirmed, or for a
+    visitor), for the banner under the top bar. Read from the session (``accounts.banner_address``),
+    so it adds no query to a page."""
+    from resources.accounts import banner_address
+
+    request = context.get("request")
+    return banner_address(request) if request is not None else ""

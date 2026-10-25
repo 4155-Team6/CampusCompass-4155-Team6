@@ -30,6 +30,7 @@ from .calendar_links import add_to_calendar_links
 from .club_pages import TONES, club_initials
 from .clubs import user_can_post_events
 from .directions import directions_for, prefers_apple_maps
+from .email_gate import confirmed_email_required
 from .event_forms import EventForm, StudySessionForm
 from .events import (
     accept_session_invite,
@@ -507,6 +508,7 @@ def _error_message(error: ValidationError) -> str:
 
 @login_required
 @require_POST
+@confirmed_email_required
 def event_register(request, pk):
     event = get_object_or_404(Event, pk=pk)
     conflicts = list(overlapping_registrations(request.user, event))
@@ -900,6 +902,7 @@ def event_invite(request, pk):
 
 @login_required
 @require_POST
+@confirmed_email_required
 def event_invite_accept(request, pk):
     event = get_object_or_404(Event, pk=pk)
     try:

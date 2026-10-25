@@ -40,6 +40,7 @@
     </p>
     <input type="hidden" name="next" value="{{ next }}">
     <button type="submit" class="cc-button">Sign in</button>
+    <p class="cc-auth-alt"><a class="cc-link-strong" href="{% url 'password_reset' %}">Forgot password?</a></p>
   </form>
   <p class="cc-auth-alt">New here? <a class="cc-link-strong" href="{% url 'signup' %}">Create an account</a></p>
 </section>
