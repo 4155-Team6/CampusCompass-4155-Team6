@@ -45,6 +45,7 @@ from django.db.models.functions import Lower, Replace
 from django.urls import reverse
 from django.utils import timezone
 
+from resources import activity
 from resources.clubs import user_can_post_events
 from resources.friends import are_friends, friend_ids_of
 from resources.models import Club, ClubMembership, Event, EventRegistration
@@ -401,10 +402,21 @@ def register_for_event(*, user, event: Event) -> EventRegistration:
             existing.status = status
             existing.waitlist_position = waitlist_position
             existing.save()
-            return existing
-        return EventRegistration.objects.create(
-            user=user, event=event, status=status, waitlist_position=waitlist_position
+            registration = existing
+        else:
+            registration = EventRegistration.objects.create(
+                user=user, event=event, status=status, waitlist_position=waitlist_position
+            )
+        activity.record(
+            event,
+            user,
+            (
+                activity.Kind.JOINED
+                if status == EventRegistration.Status.REGISTERED
+                else activity.Kind.WAITLISTED
+            ),
         )
+        return registration
 
 
 def _promote_next_waitlisted(event: Event) -> None:
@@ -423,6 +435,7 @@ def _promote_next_waitlisted(event: Event) -> None:
     next_up.status = EventRegistration.Status.REGISTERED
     next_up.waitlist_position = None
     next_up.save()
+    activity.record(event, next_up.user, activity.Kind.JOINED)
     notify(
         user=next_up.user,
         type="waitlist",
@@ -455,6 +468,7 @@ def unregister_from_event(*, user, event: Event) -> EventRegistration:
         registration.status = EventRegistration.Status.CANCELLED
         registration.waitlist_position = None
         registration.save()
+        activity.record(event, user, activity.Kind.LEFT)
         if was_registered:
             _promote_next_waitlisted(event)
         else:
@@ -519,6 +533,7 @@ def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
         registration.status = EventRegistration.Status.REGISTERED
         registration.waitlist_position = None
         registration.save()
+        activity.record(event, user, activity.Kind.JOINED)
         if was_waitlisted:
             _close_waitlist_gaps(event)  # the people behind them each move up one place
         notify(
@@ -784,6 +799,7 @@ def cancel_members_only_registrations_on_departure(user, club) -> None:
         registration.status = EventRegistration.Status.CANCELLED
         registration.waitlist_position = None
         registration.save()
+        activity.record(event, user, activity.Kind.LEFT)
         if was_registered:
             _promote_next_waitlisted(event)
         else:
