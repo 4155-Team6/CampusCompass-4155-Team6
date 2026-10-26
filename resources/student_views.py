@@ -42,7 +42,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
-from . import my_clubs, saved_cards
+from . import activity, my_clubs, saved_cards
 from .accounts import profile_for
 from .building_page import build_building_page
 from .club_pages import can_see_members
@@ -574,6 +574,14 @@ def notifications_view(request):
         request.user, limit=SAVED_TIPS_SHOWN if active == "tips" else 0
     )
 
+    # One row per event the viewer hosts or officiates (task 13), on All, Events and Study groups.
+    groups = []
+    if active in ("all", "events", "study"):
+        groups = activity.groups_for(request.user, query=query, scope=active)
+    has_groups = bool(groups) or (
+        bool(query) and bool(activity.groups_for(request.user, scope=active))
+    )
+
     rows, has_more, next_before = [], False, None
     if active != "tips":
         notifications = updates_for(request.user).order_by("-created_at", "-id")
@@ -628,7 +636,8 @@ def notifications_view(request):
             "rail": rail,
             "tips": tip_rows,
             "tips_total": tips_total,
-            "has_updates": counts["all"][0] > 0,
+            "has_updates": counts["all"][0] > 0 or has_groups,
+            "groups": groups,
             "query": query,
         },
     )
@@ -642,6 +651,7 @@ def notifications_mark_read(request):
     NotificationState.objects.update_or_create(
         user=request.user, defaults={"notifications_seen_at": timezone.now()}
     )
+    activity.mark_all_read(request.user)  # and every activity group, each with its own read time
     active = _notification_filter(request.POST.get("filter"))
     target = reverse("notifications")
     return redirect(f"{target}?filter={active}" if active != "all" else target)

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+  One event's activity (task 13): the joins, leaves and waitlist sign-ups behind a row on the
+  notifications page, newest first, with the ones that were new when the viewer arrived highlighted.
+  resources.activity_views.activity_group; opening it marks the group read.
+{% endcomment %}
+
+{% block title %}Activity — {{ event.title }} — Campus Compass{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/account-pages.css' %}">{% endblock %}
+
+{% block body_class %}cc-content{% endblock %}
+
+{% block content %}
+<section class="cc-page cc-acct cc-activity">
+  <nav class="cc-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'notifications' %}">Notifications</a></li>
+      <li>Activity</li>
+    </ol>
+  </nav>
+  <header class="cc-acct-head">
+    <div>
+      <h1>{{ event.title }}</h1>
+      <p class="cc-sub">Joins, leaves and waitlist sign-ups in the last {{ window_days }} days · {{ event.start_time|date:"D M j, g:i A" }}</p>
+    </div>
+    <div class="cc-head-actions">
+      <a class="cc-btn" href="{% url 'event_detail' event.pk %}">View event</a>
+      <a class="cc-btn" href="{% url 'event_attendees' event.pk %}">Manage attendees</a>
+    </div>
+  </header>
+
+  {% if rows %}
+    <div class="cc-notify-card">
+      <ul class="cc-notify-rows">
+        {% for item in rows %}
+          <li class="cc-nrow{% if item.is_new %} cc-nrow--new{% endif %}">
+            <div class="cc-nbody">
+              <p class="cc-notify-message"><strong>{{ item.name }}</strong> <span class="cc-muted">@{{ item.row.user.username }}</span>
+                {% if item.row.kind == "joined" %}joined{% elif item.row.kind == "left" %}left{% else %}joined the waitlist{% endif %}</p>
+              <p class="cc-muted cc-ntime">{{ item.row.created_at|date:"M j, g:i A" }} · {{ item.row.created_at|timesince }} ago</p>
+            </div>
+            {% if item.is_new %}<span class="cc-dot" aria-hidden="true"></span><span class="cc-visually-hidden">New</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% if page.has_other_pages %}
+      <nav class="cc-pager" aria-label="Pages of activity">
+        {% if page.has_previous %}<a class="cc-button cc-button--quiet" href="?page={{ page.previous_page_number }}" rel="prev">Previous</a>{% endif %}
+        <span class="cc-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="cc-button cc-button--quiet" href="?page={{ page.next_page_number }}" rel="next">Next</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="cc-empty-card">
+      <p><strong>No activity in the last {{ window_days }} days.</strong></p>
+      <p class="cc-muted">When someone joins, leaves or joins the waitlist, it shows up here.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

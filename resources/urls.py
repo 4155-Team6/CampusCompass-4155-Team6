@@ -1,6 +1,7 @@
 from django.urls import path
 
 from resources import (
+    activity_views,
     attendee_pages,
     calendar_views,
     club_announcement_views,
@@ -159,6 +160,11 @@ urlpatterns = [
     # Phase 5 shell (Group B): the bell's page, a placeholder until Group A's
     # Notification model exists.
     path("notifications/", student_views.notifications_view, name="notifications"),
+    path(
+        "notifications/activity/<int:event_id>/",
+        activity_views.activity_group,
+        name="activity_group",
+    ),
     path(
         "notifications/read/",
         student_views.notifications_mark_read,
