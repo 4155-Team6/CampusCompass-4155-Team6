@@ -8,7 +8,8 @@ through the real URL and judged by what changed in the database, not by a helper
 """
 
 import itertools
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from unittest import mock
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -108,8 +109,12 @@ def attempt(client, action, club, public, members_only, target):
         )
         return ClubAnnouncement.objects.filter(club=club, title="News").exists()
     if action == "create event":
-        start = (timezone.now() + timedelta(days=5)).strftime("%Y-%m-%dT%H:%M")
-        end = (timezone.now() + timedelta(days=5, hours=1)).strftime("%Y-%m-%dT%H:%M")
+        # Noon local time, five days out. The form reads these as local time, and a time between
+        # 1:00 and 2:00 on the night the clocks go back is ambiguous, so it is rejected; formatting
+        # the UTC clock here landed in that hour on some days and made this case fail.
+        day = timezone.localtime().replace(hour=12, minute=0) + timedelta(days=5)
+        start = day.strftime("%Y-%m-%dT%H:%M")
+        end = (day + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
         client.post(
             reverse("event_create", args=[club.pk]),
             {
@@ -142,3 +147,13 @@ def test_role_matrix(client, viewer, action):
         client.force_login(people[viewer])
     took_effect = attempt(client, action, club, public, members_only, target)
     assert took_effect == EXPECTED[action][VIEWERS.index(viewer)], f"{viewer} / {action}"
+
+
+@pytest.mark.parametrize("hour", [0, 1, 2, 3, 6, 12, 23])
+def test_create_event_does_not_depend_on_the_time_of_day(client, hour):
+    """The clock-change night (1 November 2026) must not make the create-event case flaky."""
+    club, people, public, members_only, target = build_club()
+    client.force_login(people["President"])
+    fake = datetime(2026, 10, 27, hour, 30, tzinfo=UTC)
+    with mock.patch.object(timezone, "now", return_value=fake):
+        assert attempt(client, "create event", club, public, members_only, target)
