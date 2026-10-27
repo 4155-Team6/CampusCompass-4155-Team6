@@ -4,7 +4,9 @@
 
 databases:
   - name: campus-compass-db
-    plan: free
+    # Paid, because Render's free Postgres expires after a fixed period. The live database was
+    # upgraded to this size, and Render refuses to move a database back down to free.
+    plan: basic-256mb
     databaseName: campus_compass
     user: campus_compass
 
