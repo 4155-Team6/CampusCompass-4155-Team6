@@ -16,6 +16,7 @@ Usage:
 
 from django.core.management.base import BaseCommand
 
+from resources.event_emails import send_reminder_emails
 from resources.events import send_session_reminders
 
 
@@ -25,3 +26,5 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         count = send_session_reminders()
         self.stdout.write(self.style.SUCCESS(f"Sent {count} session reminder(s)."))
+        emailed = send_reminder_emails()
+        self.stdout.write(self.style.SUCCESS(f"Handled {emailed} reminder email(s)."))

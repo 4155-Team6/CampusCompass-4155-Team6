@@ -22,6 +22,7 @@ from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils import timezone
 
+from resources import event_emails
 from resources.clubs import user_has_club_permission
 from resources.models import Club, ClubAnnouncement, ClubMembership, Report
 from resources.notifications import notify
@@ -114,6 +115,8 @@ def post_announcement(
             audience=audience or ClubAnnouncement.Audience.MEMBERS,
         )
     _notify_members(announcement)
+    if announcement.pinned:
+        event_emails.notify_pinned(announcement)
     return announcement
 
 
@@ -153,6 +156,7 @@ def set_pinned(*, actor, announcement: ClubAnnouncement, pinned: bool, replace=N
     ``ValidationError(PIN_LIMIT)`` unless ``replace`` names one of the pinned posts, which is
     unpinned in the same step."""
     _require_can_manage(actor, announcement)
+    was_pinned = ClubAnnouncement.objects.filter(pk=announcement.pk, pinned=True).exists()
     with transaction.atomic():
         # Lock the club's pinned rows so two officers cannot both take the last slot.
         pinned_now = list(
@@ -172,7 +176,9 @@ def set_pinned(*, actor, announcement: ClubAnnouncement, pinned: bool, replace=N
             ClubAnnouncement.objects.filter(pk=replace.pk).update(pinned=False)
         ClubAnnouncement.objects.filter(pk=announcement.pk).update(pinned=True)
         announcement.pinned = True
-        return announcement
+    if not was_pinned:
+        event_emails.notify_pinned(announcement)
+    return announcement
 
 
 def live_report_counts(announcement_ids) -> dict[int, int]:

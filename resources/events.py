@@ -45,7 +45,7 @@ from django.db.models.functions import Lower, Replace
 from django.urls import reverse
 from django.utils import timezone
 
-from resources import activity
+from resources import activity, event_emails
 from resources.clubs import user_can_post_events
 from resources.friends import are_friends, friend_ids_of
 from resources.models import Club, ClubMembership, Event, EventRegistration
@@ -441,6 +441,7 @@ def _promote_next_waitlisted(event: Event) -> None:
         type="waitlist",
         message=f"You're off the waitlist for {event.title} — you're registered.",
     )
+    event_emails.notify_off_waitlist(event, next_up.user)
     _close_waitlist_gaps(event)
 
 
@@ -506,6 +507,7 @@ def officer_remove_attendee(*, actor, event: Event, user) -> EventRegistration:
             type="event_removed",
             message=f"You were removed from {event.title}.",
         )
+        event_emails.notify_removed(event, user)
         return registration
 
 
@@ -541,6 +543,8 @@ def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
             type="waitlist",
             message=f"You were registered for {event.title} by an organizer.",
         )
+        if was_waitlisted:
+            event_emails.notify_off_waitlist(event, user, by_organizer=True)
         return registration
 
 
@@ -562,6 +566,7 @@ def cancel_event(*, actor, event: Event) -> Event:
                 type="event_cancelled",
                 message=f"{event.title} ({place}) was cancelled.",
             )
+        event_emails.notify_event_cancelled(event, [r.user_id for r in registrants])
         return event
 
 

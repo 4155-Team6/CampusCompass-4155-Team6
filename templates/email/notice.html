@@ -1,0 +1,10 @@
+{% extends "email/base.html" %}
+{% comment %}
+  The one body shared by the event and club emails (docs/redesign/Email-Preview.dc.html): a heading, a
+  line of text, optionally a few detail lines (when, where, what changed) and a closing line. The
+  button comes from ``cta_url`` and ``cta_label``, which base.html draws.
+{% endcomment %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block body %}<p style="margin:0 0 8px;">{{ intro }}</p>
+{% for line in details %}<p style="margin:0 0 4px;color:#3a423e;">{{ line }}</p>
+{% endfor %}{% if note %}<p style="margin:8px 0 0;">{{ note }}</p>{% endif %}{% endblock %}

@@ -1242,6 +1242,11 @@ class EventRegistration(models.Model):
     # registration row rather than a second model keeps "have we reminded
     # this person yet" a single boolean lookup, not a join.
     reminder_sent = models.BooleanField(default=False)
+    # Task 14: when the "starts in an hour" and "tomorrow" reminder emails were handled for this
+    # registration. Set before the email goes out (resources/event_emails.py), so a retry or a second
+    # run of the job never sends one twice, even if the person had that reminder turned off.
+    hour_reminder_emailed_at = models.DateTimeField(null=True, blank=True)
+    day_reminder_emailed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

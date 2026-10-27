@@ -17,6 +17,7 @@ from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 from django.urls import reverse
 
+from resources import event_emails
 from resources.models import RECRUITING_NOTE_MAX, Club, ClubMembership, ClubRole
 from resources.notifications import notify
 from resources.rate_limit import assert_can_submit
@@ -145,6 +146,7 @@ def approve_club(club: Club, *, approved_by) -> Club:
     club.rejection_reason = ""
     club.save()
     ensure_president(club)
+    event_emails.notify_club_decision(club, approved=True)
     return club
 
 
@@ -156,6 +158,7 @@ def reject_club(club: Club, *, reason: str) -> Club:
     club.status = Club.Status.REJECTED
     club.rejection_reason = reason
     club.save()
+    event_emails.notify_club_decision(club, approved=False)
     return club
 
 
@@ -391,6 +394,7 @@ def approve_join_request(*, actor, club: Club, user) -> ClubMembership:
     existing.status = ClubMembership.Status.ACTIVE
     existing.role = existing.role or _plain_member_role(club)
     existing.save()
+    event_emails.notify_join_answer(club, user, approved=True)
     return existing
 
 
@@ -405,6 +409,7 @@ def decline_join_request(*, actor, club: Club, user) -> ClubMembership:
         raise ValidationError(NO_PENDING_REQUEST)
     existing.status = ClubMembership.Status.REMOVED
     existing.save()
+    event_emails.notify_join_answer(club, user, approved=False)
     return existing
 
 
@@ -576,6 +581,7 @@ def _notify_nomination(club: Club, user) -> None:
         type="club",
         message=(f"You've been nominated as president of {club.name}. Confirm or pass it on."),
     )
+    event_emails.notify_nomination(club, user)
 
 
 def _begin_succession(club: Club, *, excluding) -> None:

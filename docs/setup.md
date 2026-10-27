@@ -209,6 +209,23 @@ selected suspensions**; sign-in works again at once and the record stays as hist
 cannot be suspended here (they could still sign in to the admin): remove their staff access first. A
 suspension does not touch the student's tips, votes, events or club roles.
 
+### Event and club emails
+
+Cancelled or changed events (a new time or place; a typo fix in the description stays quiet), being
+removed from an event, a seat opening on a waitlist, reminders, club join answers, club approval and
+presidency nominations are emailed through the same function, after the change is saved and after the
+response, so a page never waits for them. Joining or leaving an event, the registration itself, votes,
+tips and friend requests are never emailed. Pinned club announcements are emailed only to members who
+turned that kind on (it is off by default).
+
+Reminders come from `python manage.py send_session_reminders`, which now also sends the emails: an hour
+before an event starts (on by default, registered people only, for club events and study sessions) and,
+for those who opted in, the day before. Run it every 10 to 15 minutes. Each reminder is recorded on the
+registration (`hour_reminder_emailed_at`, `day_reminder_emailed_at`) before it is sent, so running the
+job twice, or two copies at once, never sends one twice. A reminder the student had turned off is
+recorded too and is not sent later if they turn it back on. A registration made less than an hour
+before the start still gets the one-hour reminder, worded with the real number of minutes.
+
 Students choose which optional emails they get at **Profile → Notifications and email**
 (`/profile/email/`). The kinds and their defaults are in `resources/email_kinds.py`.
 
