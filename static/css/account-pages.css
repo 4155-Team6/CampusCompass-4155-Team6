@@ -3,7 +3,7 @@
    mode follows; every control is at least 44px (2.75rem) tall. */
 
 .cc-page.cc-acct {
-  max-width: 72rem;
+  max-width: var(--page-max);
   min-width: 0; /* a flex item of main: do not grow to a wide child */
 }
 
@@ -905,8 +905,9 @@
   margin: 0;
 }
 
-/* Edit intro */
-.cc-page--narrow-form {
+/* Edit intro: the board's form is 640px. The extra classes beat ".cc-page.cc-acct" (the wide page
+   width), which otherwise wins on specificity and made this form as wide as the page. */
+.cc-page.cc-acct.cc-page--narrow-form {
   max-width: 40rem;
 }
 

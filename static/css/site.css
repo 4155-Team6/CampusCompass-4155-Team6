@@ -381,6 +381,24 @@ main {
   justify-content: flex-start;
 }
 
+/* Pages that have a board use the board's width: up to 90rem (1440px) with 40px at each side, and
+   a 16px gutter on a phone. Single-column forms (sign in, sign up, errors, "narrow") keep their own
+   narrow max-width. Set the width with var(--page-max) so it is changed in one place. */
+:root {
+  --page-max: 90rem;
+  --page-pad: 2.5rem;
+}
+
+.cc-content main {
+  padding-inline: 1rem;
+}
+
+@media (min-width: 760px) {
+  .cc-content main {
+    padding-inline: var(--page-pad);
+  }
+}
+
 .cc-page {
   width: 100%;
   max-width: 40rem;
@@ -923,7 +941,7 @@ a.cc-chip {
    search, a collapsible "Filters" <details>, a week strip and event cards. 760px matches the nav. */
 
 .cc-page.cc-events-page {
-  max-width: 80rem;
+  max-width: var(--page-max);
   min-width: 0; /* a flex item of main: do not grow to the calendar's width */
 }
 
@@ -1677,7 +1695,7 @@ a.cc-chip {
    tap targets are at least 44px (2.75rem). */
 
 .cc-page.cc-clubs {
-  max-width: 68rem;
+  max-width: var(--page-max);
   min-width: 0; /* a flex item of main: do not grow to the carousel's width */
 }
 
@@ -1889,7 +1907,7 @@ a.cc-chip {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  max-width: 72rem;
+  max-width: var(--page-max);
   min-width: 0; /* a flex item of main: do not grow wider than the viewport */
 }
 

@@ -216,7 +216,7 @@
 
 /* The page is two columns on wide screens, so it gets the Events page's width, not the 40rem default. */
 .cc-page.cc-me {
-  max-width: 72rem;
+  max-width: var(--page-max);
   min-width: 0;
 }
 

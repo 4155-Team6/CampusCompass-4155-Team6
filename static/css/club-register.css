@@ -1,7 +1,7 @@
 /* Club register (Phase 20l, docs/redesign/Club-Register.dc.html). Tokens only; every control is a 44px
    target; the side column drops under the form on phones. */
 .cc-page.cc-reg {
-  max-width: 64rem;
+  max-width: var(--page-max);
   min-width: 0;
 }
 

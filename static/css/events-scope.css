@@ -2,7 +2,7 @@
    (docs/redesign/Events-For-You.dc.html, Events-Clubs-Filter.dc.html). Tokens only; every control
    is a 44px target on a phone. */
 .cc-page.cc-events-page {
-  max-width: 90rem;
+  max-width: var(--page-max);
 }
 
 @media (min-width: 760px) {

@@ -1,7 +1,7 @@
 /* Manage announcements and Report an announcement (docs/redesign/Announcements-Manage.dc.html and
    Club-Public-View.dc.html). Tokens only; every control is a 44px target. */
 .cc-page.cc-ann {
-  max-width: 68rem;
+  max-width: var(--page-max);
 }
 
 .cc-ann-head h1 {
