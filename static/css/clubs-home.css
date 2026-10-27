@@ -91,7 +91,7 @@
 
 /* The page uses the full width of the screen up to 90rem (the board is 4 cards wide). */
 .cc-page.cc-clubs {
-  max-width: 90rem;
+  max-width: var(--page-max);
 }
 
 .cc-ctile {

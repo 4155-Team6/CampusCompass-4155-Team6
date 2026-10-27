@@ -1,6 +1,6 @@
 /* Attendees (docs/redesign/Event-Attendees.dc.html). Tokens only; every control is a 44px target. */
 .cc-page.cc-att {
-  max-width: 68rem;
+  max-width: var(--page-max);
 }
 
 .cc-att-head {

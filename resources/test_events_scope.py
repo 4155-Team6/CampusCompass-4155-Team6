@@ -352,7 +352,7 @@ def test_the_banner_counts_this_months_events_in_the_month_view(client, world):
 def test_the_rail_is_310px_and_the_page_is_wide():
     css = (CSS / "events-scope.css").read_text("utf-8")
     assert "19.375rem minmax(0, 1fr)" in css  # 310px
-    assert "max-width: 90rem" in css
+    assert "max-width: var(--page-max)" in css  # 90rem, set once in site.css
 
 
 def test_the_events_page_loads_its_own_styles(client, world):

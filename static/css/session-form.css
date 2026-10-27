@@ -231,5 +231,5 @@
 
 /* Wide enough for the form card and the Preview beside it (the default page width is 40rem). */
 .cc-page.cc-sform {
-  max-width: 72rem;
+  max-width: var(--page-max);
 }
