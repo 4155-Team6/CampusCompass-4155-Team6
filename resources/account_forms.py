@@ -12,13 +12,15 @@ from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.core.validators import RegexValidator
 
-from .accounts import EMAIL_TAKEN, USERNAME_TAKEN, allowed_email_domains
+from .accounts import EMAIL_TAKEN, USERNAME_TAKEN, allowed_email_domains, email_domain_allowed
 
 USERNAME_RULE = "Use 3 to 30 letters, numbers or underscores."
 PASSWORDS_DIFFER = "The two passwords don't match."
 
 
 def _domains_phrase() -> str:
+    if "*" in allowed_email_domains():
+        return "valid"  # any domain is allowed (testing only), so there is none to name
     domains = [f"@{domain}" for domain in allowed_email_domains()]
     if len(domains) == 1:
         return domains[0]
@@ -30,7 +32,7 @@ def validate_campus_email(address, *, exclude_user=None) -> str:
     ``a@mail.charlotte.edu`` and ``a@x.com@charlotte.edu`` tricks both fail) and no other account
     has it (ignoring case). Raises ``forms.ValidationError`` with the message to show."""
     email = address.strip().lower()
-    if "@" not in email or email.rpartition("@")[2] not in allowed_email_domains():
+    if "@" not in email or not email_domain_allowed(email.rpartition("@")[2]):
         raise forms.ValidationError(f"Use your {_domains_phrase()} email.")
     others = get_user_model().objects.filter(email__iexact=email)
     if exclude_user is not None:

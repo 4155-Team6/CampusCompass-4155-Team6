@@ -222,7 +222,23 @@ SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "")
 
 # Email domains that may sign up. Exact match on the part after the "@": mail.charlotte.edu or
 # evil-charlotte.edu is refused. Lowercase, no "@".
+#
+# TESTING ONLY: SIGNUP_EMAIL_ALLOWED_DOMAINS (comma-separated, case-insensitive) replaces this list,
+# e.g. "uncc.edu,charlotte.edu,gmail.com", and "*" allows any domain. Unset or blank keeps the
+# campus list. It is read here once at start-up and applies to sign-up and "change email" alike.
 ALLOWED_EMAIL_DOMAINS = ("charlotte.edu", "uncc.edu")
+_signup_domains_raw = os.environ.get("SIGNUP_EMAIL_ALLOWED_DOMAINS", "").strip()
+if _signup_domains_raw:
+    ALLOWED_EMAIL_DOMAINS = tuple(
+        domain.strip().lower().lstrip("@")
+        for domain in _signup_domains_raw.split(",")
+        if domain.strip().lstrip("@")
+    )
+    if not ALLOWED_EMAIL_DOMAINS:
+        # e.g. "," : fail at start-up rather than silently refusing every sign-up
+        raise ImproperlyConfigured(
+            "SIGNUP_EMAIL_ALLOWED_DOMAINS has no domains in it. Unset it for the campus list."
+        )
 
 # How many reverse proxies in front of Django append to X-Forwarded-For, which decides whose IP the
 # log-in and sign-up limits count. 0 = no proxy: use REMOTE_ADDR and ignore the header (anyone can
