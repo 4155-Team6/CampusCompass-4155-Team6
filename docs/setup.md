@@ -235,8 +235,8 @@ Students choose which optional emails they get at **Profile → Notifications an
 
 The deployment is defined by:
 
-- `render.yaml` — blueprint defining one free web service, one free managed
-  Postgres database, and one **paid** Cron Job (`campus-compass-scheduled-jobs`).
+- `render.yaml` — blueprint defining one free web service, one **paid** managed
+  Postgres database (`basic-256mb`), and one **paid** Cron Job (`campus-compass-scheduled-jobs`).
   Source of truth for the build and start commands (`buildCommand: ./build.sh`,
   `startCommand: gunicorn campus_compass.wsgi:application`).
 - `build.sh` — installs dependencies, runs `collectstatic`, runs `migrate`.
@@ -244,9 +244,12 @@ The deployment is defined by:
   `preDeployCommand`.
 - WhiteNoise serves static files from the app process, so no separate static
   host is needed.
-- Render has no free tier for Cron Jobs (unlike the web service and
-  database, which do), so the scheduled-jobs service on the `starter` plan is
-  the one part of this blueprint that costs money. See "Scheduled jobs" below.
+- Render has no free tier for Cron Jobs (unlike the web service), so the
+  scheduled-jobs service on the `starter` plan costs money. See "Scheduled jobs" below.
+- The database is on the paid `basic-256mb` plan because Render's free Postgres
+  **expires** after a fixed period, and the live database was upgraded for that
+  reason. Render refuses to move a database back down to free ("cannot downgrade
+  database from 0.1c-256mb to Free"), so `render.yaml` must keep a paid plan.
 
 Render redeploys automatically on every push to `main`. Watch the Deploys tab
 after pushing anything that touches dependencies or settings.
