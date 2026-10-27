@@ -84,7 +84,30 @@
             <a class="cc-btn" href="{% url 'saved' %}">See saved places</a>
           </div>
         {% endif %}
-      {% elif rows %}
+      {% elif rows or groups %}
+        {% if groups %}
+          <section class="cc-agroups" aria-labelledby="agroups-title">
+            <p class="cc-group-title" id="agroups-title">Activity on events you host</p>
+            <div class="cc-notify-card">
+              <ul class="cc-notify-rows">
+                {% for group in groups %}
+                  <li class="cc-nrow{% if group.new %} cc-nrow--new{% endif %}">
+                    <span class="cc-pi-tile cc-pi-tile--{% if group.event.club_id %}rest{% else %}quiet{% endif %}">
+                      {% if group.event.club_id %}{% include "_nav_icon.html" with name="events" %}{% else %}{% include "_nav_icon.html" with name="study" %}{% endif %}
+                    </span>
+                    <div class="cc-nbody">
+                      <p class="cc-notify-message"><a class="cc-agroup-link" href="{% url 'activity_group' group.event.pk %}"><strong>{{ group.event.title }}</strong></a>: {{ group.summary }}</p>
+                      <p class="cc-muted cc-ntime">Latest: {{ group.latest }} · {{ group.latest_at|timesince }} ago · {{ group.going }}{% if group.capacity %} of {{ group.capacity }}{% endif %} going</p>
+                    </div>
+                    {% if group.new %}<span class="cc-pill cc-pill--acc">{{ group.new }} new</span><span class="cc-dot" aria-hidden="true"></span>{% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+              <div class="cc-notify-foot cc-muted">One row per event. New joins and leaves update the row and show its dot, so this page never fills with one line per person. Open a row to see who and when.</div>
+            </div>
+          </section>
+        {% endif %}
+        {% if rows %}<p class="cc-group-title">Updates</p>{% endif %}
         {% for row in rows %}
           {% ifchanged row.group %}
             {% if not forloop.first %}</ul></div>{% endif %}

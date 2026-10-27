@@ -1906,3 +1906,28 @@
 .cc-verify p .cc-link-strong {
   display: inline;
 }
+
+/* Grouped activity on the notifications page and an event's activity page (task 13). */
+.cc-agroups {
+  margin-bottom: 1.25rem;
+}
+
+.cc-agroup-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cc-agroup-link:hover,
+.cc-agroup-link:focus-visible {
+  text-decoration: underline;
+}
+
+.cc-agroups .cc-pill {
+  flex: none;
+}
+
+.cc-page.cc-activity .cc-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

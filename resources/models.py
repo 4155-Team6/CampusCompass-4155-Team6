@@ -1529,3 +1529,49 @@ class AccountBan(models.Model):
         return f"{self.user} suspended {self.banned_at:%Y-%m-%d}" + (
             "" if self.is_active else " (lifted)"
         )
+
+
+class EventActivity(models.Model):
+    """One join, leave or waitlist sign-up on an event, kept so hosts and officers see it grouped
+    per event instead of as a notification per person (task 13). Written by ``resources.activity.record``
+    next to the registration change itself. It is a log, not a state: who is registered now is
+    ``EventRegistration``."""
+
+    class Kind(models.TextChoices):
+        JOINED = "joined", "Joined"
+        LEFT = "left", "Left"
+        WAITLISTED = "waitlisted", "Joined the waitlist"
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="activity")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="event_activity"
+    )
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["event", "-created_at"], name="eventactivity_event_time")]
+
+    def __str__(self) -> str:
+        return f"{self.user} {self.kind} {self.event}"
+
+
+class ActivityGroupState(models.Model):
+    """When a host or officer last opened one event's activity group (task 13): what is newer than
+    ``last_read_at`` is "new" for them. One row per (person, event), so each group has its own read
+    state and opening one never marks another."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="activity_group_states"
+    )
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="activity_group_states")
+    last_read_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "event"], name="activitygroupstate_user_event"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} read {self.event} at {self.last_read_at:%Y-%m-%d %H:%M}"
