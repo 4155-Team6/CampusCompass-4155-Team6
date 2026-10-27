@@ -72,6 +72,11 @@ def _fold(line: str) -> str:
     return "\r\n ".join(pieces)
 
 
+def fold_lines(lines) -> str:
+    """The content lines folded and joined with CRLF, as a finished ``.ics`` body."""
+    return "".join(_fold(line) + "\r\n" for line in lines)
+
+
 def _has_valid_end(event: Event) -> bool:
     """False when the end is missing or not after the start. The model does
     not forbid that (a follow-up for the owner), and a DTEND before DTSTART
@@ -89,6 +94,31 @@ def _host_line(event: Event) -> str:
     return f"Hosted by {event.club.name}" if event.club_id else "Study session"
 
 
+def vevent_lines(event: Event, *, event_url: str, now, moment_line=None, sequence=None) -> list:
+    """The unfolded lines of one VEVENT. ``moment_line(name, moment)`` writes DTSTART/DTEND (default:
+    UTC ``...Z``); ``sequence`` adds a SEQUENCE line. Shared by the one-event download and the
+    subscription feed so the two describe an event, and its UID, identically."""
+    moment_line = moment_line or (lambda name, moment: f"{name}:{_utc_stamp(moment)}")
+    description_parts = [event.description, _host_line(event)]
+    if event.external_link:
+        description_parts.append(event.external_link)
+    status = "CANCELLED" if event.status == Event.Status.CANCELLED else "CONFIRMED"
+    return [
+        "BEGIN:VEVENT",
+        f"UID:event-{event.pk}@campus-compass",
+        f"DTSTAMP:{_utc_stamp(now)}",
+        moment_line("DTSTART", event.start_time),
+        *([moment_line("DTEND", event.end_time)] if _has_valid_end(event) else []),
+        f"SUMMARY:{_escape_text(event.title)}",
+        f"LOCATION:{_escape_text(_location(event))}",
+        f"DESCRIPTION:{_escape_text(chr(10).join(p for p in description_parts if p))}",
+        f"URL:{event_url}",
+        f"STATUS:{status}",
+        *([f"SEQUENCE:{sequence}"] if sequence is not None else []),
+        "END:VEVENT",
+    ]
+
+
 def event_ics(event: Event, *, event_url: str, now=None) -> str:
     """The event as a complete ``.ics`` file (CRLF line endings).
 
@@ -98,30 +128,15 @@ def event_ics(event: Event, *, event_url: str, now=None) -> str:
     calendar entry instead of duplicating it. A club-less study session is
     fine: the host line becomes "Study session".
     """
-    now = now or timezone.now()
-    description_parts = [event.description, _host_line(event)]
-    if event.external_link:
-        description_parts.append(event.external_link)
-    status = "CANCELLED" if event.status == Event.Status.CANCELLED else "CONFIRMED"
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
         f"PRODID:{PRODID}",
         "CALSCALE:GREGORIAN",
-        "BEGIN:VEVENT",
-        f"UID:event-{event.pk}@campus-compass",
-        f"DTSTAMP:{_utc_stamp(now)}",
-        f"DTSTART:{_utc_stamp(event.start_time)}",
-        *([f"DTEND:{_utc_stamp(event.end_time)}"] if _has_valid_end(event) else []),
-        f"SUMMARY:{_escape_text(event.title)}",
-        f"LOCATION:{_escape_text(_location(event))}",
-        f"DESCRIPTION:{_escape_text(chr(10).join(p for p in description_parts if p))}",
-        f"URL:{event_url}",
-        f"STATUS:{status}",
-        "END:VEVENT",
+        *vevent_lines(event, event_url=event_url, now=now or timezone.now()),
         "END:VCALENDAR",
     ]
-    return "".join(_fold(line) + "\r\n" for line in lines)
+    return fold_lines(lines)
 
 
 def google_calendar_url(event: Event, *, event_url: str) -> str:

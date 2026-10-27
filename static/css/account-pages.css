@@ -1931,3 +1931,48 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.cc-emailset-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin: 0 0 1rem;
+  padding: 1.1rem;
+}
+
+.cc-emailset-linkrow {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cc-emailset-linkrow input {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-emailset-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cc-emailset-private {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line-strong);
+}
+
+.cc-emailset-private .cc-button--danger {
+  border-color: var(--warn);
+  background: transparent;
+  color: var(--warn);
+}
+
+.cc-emailset-private .cc-button--danger:hover {
+  background: var(--warn-bg);
+}

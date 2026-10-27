@@ -4,8 +4,9 @@
 {% comment %}
   Notifications and email (docs/redesign/Email-Settings-Calendar.dc.html), resources.email_settings.
   A plain form: each optional kind is a checkbox named "kinds"; account emails are listed as always on.
-  The board's verified-address, calendar-link and "make a new link" parts arrive with the email
-  verification and calendar feed tasks.
+  The calendar card holds the subscription link (resources.calendar_feed) and "Make a new link". The
+  board's two scope switches ("Every event from my clubs") are not built: the feed is the events the
+  student registered for or hosts.
 {% endcomment %}
 
 {% block title %}Notifications and email — Campus Compass{% endblock %}
@@ -33,6 +34,26 @@
   <p class="cc-card cc-emailset-address">
     {% if user.email %}Emails go to <strong>{{ user.email }}</strong>.{% else %}There is no email address on your account, so no emails can be sent to you.{% endif %}
   </p>
+
+  <section class="cc-card cc-emailset-calendar" aria-labelledby="calendar-link-title">
+    <h2 id="calendar-link-title">Calendar link</h2>
+    <p class="cc-muted">Subscribe once and the events you registered for or host appear in Google, Apple or Outlook Calendar and stay up to date.</p>
+    <div class="cc-emailset-linkrow">
+      <input type="text" readonly value="{{ calendar.webcal }}" id="calendar-link" aria-label="Your calendar link" onclick="this.select()">
+      <button type="button" class="cc-button cc-button--quiet" data-copy-url="{{ calendar.webcal }}">Copy</button>
+    </div>
+    <p class="cc-emailset-apps">
+      <a class="cc-button cc-button--quiet" href="{{ calendar.google }}" target="_blank" rel="noopener noreferrer">Add to Google</a>
+      <a class="cc-button cc-button--quiet" href="{{ calendar.webcal }}">Add to Apple</a>
+      <a class="cc-button cc-button--quiet" href="{{ calendar.outlook }}" target="_blank" rel="noopener noreferrer">Add to Outlook</a>
+    </p>
+    <p class="cc-muted">Calendar apps check for changes on their own schedule, usually every few hours. For something urgent, rely on notifications. Cancelled events are marked cancelled in the calendar.</p>
+    <form method="post" action="{% url 'calendar_link_regenerate' %}" class="cc-emailset-private" data-confirm="Make a new calendar link? The old one stops working, and you will need to subscribe again in each calendar app.">
+      {% csrf_token %}
+      <p><strong>Keep it private.</strong> Anyone with this link can see your event times and places. If you shared it by mistake, make a new one. The old one stops working.</p>
+      <button type="submit" class="cc-button cc-button--danger">Make a new link</button>
+    </form>
+  </section>
 
   <form method="post" action="{% url 'email_settings' %}" class="cc-card cc-form cc-emailset-form">
     {% csrf_token %}
@@ -64,4 +85,29 @@
     </div>
   </form>
 </section>
+{% endblock %}
+
+{% block extra_body %}
+<script>
+  document.querySelectorAll("[data-copy-url]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var url = button.getAttribute("data-copy-url");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          button.textContent = "Copied";
+        }, function () {
+          button.textContent = "Copy failed: select the link and copy it";
+        });
+      } else {
+        document.getElementById("calendar-link").select();
+        button.textContent = "Select and copy";
+      }
+    });
+  });
+  document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+    form.addEventListener("submit", function (event) {
+      if (!window.confirm(form.getAttribute("data-confirm"))) { event.preventDefault(); }
+    });
+  });
+</script>
 {% endblock %}

@@ -6,8 +6,9 @@ stored (``EmailPreference``)."""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
+from . import calendar_feed
 from .email_kinds import KINDS, listed_by_group
 from .models import EmailPreference
 
@@ -46,4 +47,17 @@ def email_settings(request):
         }
         for group, kinds in listed_by_group()
     ]
-    return render(request, "resources/email_settings.html", {"groups": groups})
+    links = calendar_feed.subscription_links(request, calendar_feed.token_for(user))
+    return render(request, "resources/email_settings.html", {"groups": groups, "calendar": links})
+
+
+@login_required
+@require_POST
+def calendar_link_regenerate(request):
+    """ "Make a new link": the calendar address changes and the old one stops working. The page asks
+    first, because every calendar app subscribed to the old address has to be given the new one."""
+    calendar_feed.regenerate_token(request.user)
+    messages.success(
+        request, "Your calendar link was replaced. The old one no longer works; subscribe again."
+    )
+    return redirect("email_settings")
