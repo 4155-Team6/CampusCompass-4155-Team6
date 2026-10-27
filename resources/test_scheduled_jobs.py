@@ -106,6 +106,101 @@ def test_the_real_jobs_do_their_work(db):
     assert EventRegistration.objects.get(event=event, user=user).status == "completed"
 
 
+# --- email setup of the cron service ----------------------------------------------------------------
+
+SECRET_KEY_VALUE = "xkeysib-do-not-print-me"
+
+
+@pytest.fixture
+def mail_settings(settings):
+    """A cron environment that is set up for Brevo; tests then break one thing at a time."""
+    settings.EMAIL_PROVIDER = "brevo"
+    settings.BREVO_API_KEY = SECRET_KEY_VALUE
+    settings.RESEND_API_KEY = ""
+    settings.SITE_URL = "https://campus-compass.example"
+    settings.EMAIL_VERIFICATION_REQUIRED = True
+    return settings
+
+
+def test_each_run_starts_by_saying_which_provider_and_site_it_uses(ran, mail_settings):
+    out, _err, error = run()
+    assert error is None
+    first = out.splitlines()[0]
+    assert first.startswith("Email provider: brevo; links to https://campus-compass.example;")
+    assert "confirmed address required: True" in first
+
+
+def test_the_provider_is_logged_for_the_console_default_too(ran, settings):
+    settings.EMAIL_PROVIDER = "console"
+    out, _err, error = run()
+    assert error is None
+    assert out.splitlines()[0].startswith("Email provider: console;")
+
+
+@pytest.mark.parametrize(
+    "provider, key_name", [("brevo", "BREVO_API_KEY"), ("resend", "RESEND_API_KEY")]
+)
+def test_a_missing_key_fails_the_run_loudly_and_skips_only_the_reminders(
+    ran, mail_settings, provider, key_name
+):
+    mail_settings.EMAIL_PROVIDER = provider
+    setattr(mail_settings, key_name, "")
+    _out, err, error = run()
+    assert error is not None  # a non-zero exit, so Render shows a failed run
+    message = str(error)
+    assert f"{key_name} is empty" in message and "own Environment tab" in message
+    assert "send_session_reminders" in message and "1 of 3" in message
+    assert "[send_session_reminders] SKIPPED" in err
+    assert ran == ["step_parking_occupancy", "complete_past_events"]  # the rest still ran
+
+
+def test_the_key_belonging_to_the_other_provider_does_not_count(ran, mail_settings):
+    mail_settings.EMAIL_PROVIDER = "resend"  # only BREVO_API_KEY is set
+    _out, _err, error = run()
+    assert "RESEND_API_KEY is empty" in str(error)
+
+
+def test_a_cron_without_a_site_address_fails_because_every_link_would_be_localhost(
+    ran, mail_settings
+):
+    mail_settings.SITE_URL = "http://localhost:8000"
+    _out, err, error = run()
+    assert error is not None and "SITE_URL is not set" in str(error)
+    assert "[send_session_reminders] SKIPPED" in err
+    assert "send_session_reminders" not in ran
+
+
+def test_a_complete_setup_runs_every_job_and_passes(ran, mail_settings):
+    _out, err, error = run()
+    assert error is None and "SKIPPED" not in err
+    assert ran == list(run_scheduled_jobs.JOBS)
+
+
+def test_the_console_provider_needs_no_key_and_no_site_address(ran, settings):
+    settings.EMAIL_PROVIDER = "console"
+    settings.BREVO_API_KEY = settings.RESEND_API_KEY = ""
+    settings.SITE_URL = "http://localhost:8000"
+    _out, _err, error = run()
+    assert error is None
+    assert ran == list(run_scheduled_jobs.JOBS)
+
+
+def test_the_key_is_never_printed(ran, mail_settings):
+    out, err, error = run()
+    mail_settings.SITE_URL = "http://localhost:8000"  # and not in a failing run either
+    out2, err2, error2 = run()
+    for text in (out, err, out2, err2, str(error2)):
+        assert SECRET_KEY_VALUE not in text
+
+
+def test_a_failing_job_and_a_missing_key_are_both_reported(ran, mail_settings):
+    mail_settings.BREVO_API_KEY = ""
+    ran.fail.add("complete_past_events")
+    _out, _err, error = run()
+    assert "2 of 3" in str(error)
+    assert "complete_past_events" in str(error) and "send_session_reminders" in str(error)
+
+
 # --- render.yaml ----------------------------------------------------------------------------------
 
 
@@ -135,3 +230,33 @@ def test_setup_md_describes_the_scheduled_jobs_in_order():
     positions = [section.index(f"`{name}`") for name in names]
     assert positions == sorted(positions)
     assert "campus-compass-scheduled-jobs" in section and "run_scheduled_jobs" in section
+
+
+def test_the_cron_declares_the_email_environment_without_a_secret_in_the_file():
+    cron = RENDER_YAML[RENDER_YAML.index("type: cron") :]
+    for key in (
+        "EMAIL_PROVIDER",
+        "BREVO_API_KEY",
+        "RESEND_API_KEY",
+        "DEFAULT_FROM_EMAIL",
+        "SITE_URL",
+        "SUPPORT_EMAIL",
+        "EMAIL_VERIFICATION_REQUIRED",
+    ):
+        block = cron[cron.index(f"key: {key}\n") :].split("- key:")[0]
+        assert "sync: false" in block, f"{key} must be set in the dashboard, not stored here"
+        assert "value:" not in block, key
+    assert "xkeysib-" not in RENDER_YAML
+    background = cron[cron.index("key: EMAIL_IN_BACKGROUND") :].split("- key:")[0]
+    assert 'value: "False"' in background
+
+
+def test_setup_md_lists_the_cron_environment_and_the_old_service_to_delete():
+    setup = (ROOT / "docs" / "setup.md").read_text("utf-8")
+    section = setup[setup.index("## Scheduled jobs") :]
+    assert "its own environment variables" in section
+    for key in ("EMAIL_PROVIDER", "BREVO_API_KEY", "DEFAULT_FROM_EMAIL", "SITE_URL"):
+        assert f"`{key}`" in section
+    assert "Delete the old parking cron by hand" in section
+    assert "`campus-compass-step-parking-occupancy`" in section
+    assert "parking is stepped twice" in section

@@ -271,7 +271,8 @@ One Render cron service, `campus-compass-scheduled-jobs`, runs
 order:
 
 1. `step_parking_occupancy` moves the simulated parking numbers one step. Without it they stay frozen.
-2. `send_session_reminders` notifies people before a study session starts. Nothing else sends these.
+2. `send_session_reminders` notifies people before a study session starts, and emails the event
+   reminders (an hour before, and the day before for those who opted in). Nothing else sends these.
 3. `complete_past_events` turns registrations for ended events into completed ones. (My events also
    does this when someone opens it.)
 
@@ -283,9 +284,40 @@ of each job is in the run's log. To run them all by hand:
 python manage.py run_scheduled_jobs
 ```
 
+### The cron service has its own environment variables
+
+A Render cron service does **not** inherit the web service's environment. Open
+`campus-compass-scheduled-jobs` → **Environment** in the Render dashboard and set these there, with the
+same values as the web service (the blueprint declares them with `sync: false`, so Render asks for them
+and never stores them in the repo):
+
+| Variable | Value |
+|---|---|
+| `EMAIL_PROVIDER` | `brevo` (or `resend`). Left unset it is `console`: nothing is sent. |
+| `BREVO_API_KEY` | The Brevo key (`RESEND_API_KEY` instead, with `resend`). Secret. |
+| `DEFAULT_FROM_EMAIL` | The same verified sender as the web service. |
+| `SITE_URL` | The public address, e.g. `https://campus-compass-hz5d.onrender.com`. A cron job has no hostname to fall back on, so without it every link in a reminder points at `localhost`. |
+| `EMAIL_VERIFICATION_REQUIRED` | `true` or `false`, as on the web service. Never leave it blank (blank counts as false). |
+| `SUPPORT_EMAIL` | As on the web service (may be empty). |
+
+Already in the blueprint with fixed values: `DATABASE_URL` and `SECRET_KEY` (from the web service and
+database), `DEBUG=False`, `ALLOWED_HOSTS=localhost`, `PYTHON_VERSION`, and `EMAIL_IN_BACKGROUND=False`
+(the process must not exit while a mail is still being sent from a thread). `EMAIL_DAILY_CAP` is not
+needed: the cap counts the Outbox in the shared database, so the web service and the cron share it.
+
+Each run starts by printing the email provider, the site address and whether a confirmed address is
+required. If `EMAIL_PROVIDER` is `brevo` or `resend` and its key is empty, or `SITE_URL` is still
+unset, the run prints what to set, **skips the reminders** (parking and completion still run) and fails,
+so Render shows a red run instead of reminders quietly going to the log.
+
+### Delete the old parking cron by hand
+
 This service replaced `campus-compass-step-parking-occupancy`, which only stepped parking. Render
-treats a renamed service as a new one, so after the first sync delete the old cron job in the
-dashboard, or it keeps running (it does no harm besides cost).
+treats a renamed service as a new one and never deletes the old one, so **after this deploys, delete
+`campus-compass-step-parking-occupancy` in the Render dashboard** (Dashboard → that cron job →
+Settings → Delete). Until you do, parking is stepped twice every 10 minutes, so the simulated numbers
+move twice as fast.
+
 If the paid cron is not wanted, remove it from `render.yaml`; the app works without it, with static
 parking numbers and no study session reminders. Adding a job means adding its name to `JOBS` in
 `resources/management/commands/run_scheduled_jobs.py`.

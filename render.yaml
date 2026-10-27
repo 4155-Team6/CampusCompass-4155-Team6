@@ -70,6 +70,32 @@ services:
           envVarKey: SECRET_KEY
       - key: DEBUG
         value: "False"
+      # Email. This service has its OWN environment: nothing here is inherited from the web service,
+      # so each of these must also be set on this service in the Render dashboard (sync: false),
+      # with the same values as the web service. run_scheduled_jobs refuses to send reminders (and
+      # fails the run) if EMAIL_PROVIDER is brevo or resend and its key or SITE_URL is missing.
+      - key: EMAIL_PROVIDER
+        # brevo, resend, or leave unset for console (sends nothing)
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        # the same verified sender as the web service
+        sync: false
+      - key: SITE_URL
+        # e.g. https://campus-compass-hz5d.onrender.com. A cron job has no RENDER_EXTERNAL_HOSTNAME to
+        # fall back on, so without this every link in an email points at localhost.
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: EMAIL_VERIFICATION_REQUIRED
+        # true or false, the same as the web service; never leave it blank
+        sync: false
+      # Nothing may be left running in a background thread when this process ends.
+      - key: EMAIL_IN_BACKGROUND
+        value: "False"
       - key: ALLOWED_HOSTS
         # This job never serves HTTP -- it only runs manage.py commands --
         # so the value doesn't matter, it just has to be non-empty (see
