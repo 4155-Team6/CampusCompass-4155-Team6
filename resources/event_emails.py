@@ -314,7 +314,7 @@ def notify_join_answer(club, user, *, approved):
 
 def _send_club_decision(club_id, approved):
     club = Club.objects.select_related("submitted_by").filter(pk=club_id).first()
-    if club is None or club.submitted_by_id is None:
+    if club is None:
         return
     for user in _users([club.submitted_by_id]):
         if approved:

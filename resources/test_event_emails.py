@@ -18,6 +18,7 @@ from resources.clubs import seed_default_roles
 from resources.models import (
     Building,
     Club,
+    ClubAnnouncement,
     ClubMembership,
     EmailLog,
     EmailPreference,
@@ -234,9 +235,17 @@ def test_an_invalid_edit_sends_nothing(world, client, commits):
 
 def test_a_change_to_a_finished_event_sends_nothing(world, client, commits):
     past = make_event(world["club"], hours_ahead=-48)
-    register(person(), past, Status.COMPLETED)
+    register(person(), past)  # still open: the job that completes registrations has not run
     with commits():
         edit(client, world["officer"], past, location_detail="Cone 210")
+    assert EmailLog.objects.count() == 0
+
+
+def test_a_change_to_an_archived_event_sends_nothing(world, client, commits):
+    register(person(), world["event"])
+    Event.objects.filter(pk=world["event"].pk).update(status=Event.Status.ARCHIVED)
+    with commits():
+        edit(client, world["officer"], world["event"], location_detail="Cone 210")
     assert EmailLog.objects.count() == 0
 
 
@@ -304,6 +313,16 @@ def test_the_waitlist_email_respects_the_students_choice(world, commits):
     assert sent() == []
 
 
+def test_emails_wait_for_the_commit(world, django_capture_on_commit_callbacks):
+    register(person(), world["event"])
+    with django_capture_on_commit_callbacks(execute=False) as callbacks:
+        events.cancel_event(actor=world["officer"], event=world["event"])
+    assert EmailLog.objects.count() == 0
+    for callback in callbacks:
+        callback()
+    assert len(sent("event_changed")) == 1
+
+
 # --- routine joins and leaves send nothing -------------------------------------------------------
 
 
@@ -361,6 +380,22 @@ def test_a_reminder_is_sent_once_however_often_the_job_runs():
     assert event_emails.send_reminder_emails() == 1
     assert event_emails.send_reminder_emails() == 0
     assert len(sent("reminder_hour")) == 1
+
+
+def test_two_runs_overlapping_do_not_email_the_same_registration_twice(monkeypatch):
+    event = due_event(40)
+    register(person(), event)
+    register(person(), event)
+    real, nested = event_emails._send_reminder, []
+
+    def send_and_overlap(registration, kind, now):
+        if not nested:  # while the first run is mid-way, a second run starts and finishes
+            nested.append(event_emails.send_reminder_emails())
+        real(registration, kind, now)
+
+    monkeypatch.setattr(event_emails, "_send_reminder", send_and_overlap)
+    event_emails.send_reminder_emails()
+    assert len(sent("reminder_hour")) == 2
 
 
 def test_a_claimed_reminder_is_not_resent_after_the_student_turns_it_off_and_on():
@@ -504,6 +539,7 @@ def test_a_pinned_post_is_emailed_only_to_members_who_opted_in(world, commits):
     assert [row.to for row in rows] == [on.email]
     assert rows[0].subject == "Pinned in Robotics: Dues are due"
     assert "Pay Friday" in rows[0].body
+    assert EmailLog.objects.count() == 1  # members who did not opt in are not even looked at
 
 
 def test_an_unpinned_post_sends_no_email_even_to_opted_in_members(world, commits):
@@ -524,6 +560,15 @@ def test_pinning_an_existing_post_sends_it_but_pinning_it_again_does_not(world, 
         announcements.set_pinned(actor=world["officer"], announcement=post, pinned=True)
         announcements.set_pinned(actor=world["officer"], announcement=post, pinned=True)
     assert [row.to for row in sent("club_announcements")] == [on.email]
+
+
+def test_a_post_unpinned_before_the_job_runs_is_not_sent(world):
+    members_with_choices(world)
+    post = ClubAnnouncement.objects.create(
+        club=world["club"], author=world["officer"], title="Gone", pinned=False
+    )
+    event_emails._send_pinned(post.pk)
+    assert EmailLog.objects.count() == 0
 
 
 def test_unpinning_sends_nothing(world, commits):
