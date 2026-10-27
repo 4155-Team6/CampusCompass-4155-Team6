@@ -5,12 +5,13 @@ Group B's templates only link to ``event_ics``.
 """
 
 from django.contrib.auth.views import redirect_to_login
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.text import slugify
 from django.views.decorators.http import require_safe
 
+from . import calendar_feed
 from .calendar_links import event_ics
 from .events import visible_events_for
 
@@ -38,4 +39,22 @@ def event_ics_download(request, pk):
         event_ics(event, event_url=event_url), content_type="text/calendar; charset=utf-8"
     )
     response["Content-Disposition"] = f'attachment; filename="{slug}.ics"'
+    return response
+
+
+@require_safe
+def calendar_feed_download(request, token):
+    """The subscription feed. No sign-in: a calendar app cannot do one, so the token in the address
+    is the credential. An unknown or replaced token is a plain 404 that says nothing about which. The
+    address is never passed on in a Referer header or indexed."""
+    user = calendar_feed.user_for_token(token)
+    if user is None:
+        raise Http404("No such calendar.")
+    response = HttpResponse(
+        calendar_feed.feed_ics(user, request=request),
+        content_type="text/calendar; charset=utf-8",
+    )
+    response["Cache-Control"] = "private, max-age=300"
+    response["Referrer-Policy"] = "no-referrer"
+    response["X-Robots-Tag"] = "noindex, nofollow"
     return response

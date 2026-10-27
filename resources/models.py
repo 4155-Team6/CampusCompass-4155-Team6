@@ -750,6 +750,12 @@ class ProfileDetails(models.Model):
     middle_name = models.CharField(max_length=60, blank=True)
     # Kept for a future email-verification phase (master plan section 7). Nothing is gated on it.
     email_verified = models.BooleanField(default=False)
+    # The secret in the student's calendar-subscription address (/cal/<token>.ics). Calendar apps
+    # cannot sign in, so knowing the address is the only credential; it is made on first use and
+    # replaced by "Make a new link", which stops the old address working. Null until first use.
+    calendar_token = models.CharField(
+        max_length=64, unique=True, null=True, blank=True, editable=False
+    )
 
     def __str__(self) -> str:
         return f"{self.user.username} — profile details"

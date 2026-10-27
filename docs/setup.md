@@ -326,6 +326,25 @@ If the paid cron is not wanted, remove it from `render.yaml`; the app works with
 parking numbers and no study session reminders. Adding a job means adding its name to `JOBS` in
 `resources/management/commands/run_scheduled_jobs.py`.
 
+## Calendar subscription
+
+Each student has a private calendar address, `/cal/<token>.ics`, shown (with `webcal://` and
+"Add to Google / Apple / Outlook" links) on **Profile > Notifications and email**. Subscribing once
+keeps the events they registered for or host in their calendar app.
+
+- **The address is the credential.** Calendar apps cannot sign in, so anyone with the address can
+  read that student's event times and places. "Make a new link" replaces the token and the old
+  address returns 404. The token is stored on `ProfileDetails.calendar_token` (migration `0033`).
+- **Feed contents:** registered (or completed) events and events the student created; not waitlisted,
+  cancelled-registration or archived events, and nothing that ended more than 30 days ago. A
+  cancelled event stays in with `STATUS:CANCELLED` and `SEQUENCE:1`.
+- **Times** are written as `America/New_York` with a `VTIMEZONE` block (this must match
+  `TIME_ZONE`; a test checks it). UIDs are `event-<id>@campus-compass`, the same as the one-event
+  download, so the two never duplicate each other.
+- **Logs:** the address is in the request path, so Render's request log contains valid tokens. Treat
+  those logs as sensitive, and use "Make a new link" if one leaks.
+- Calendar apps refresh on their own schedule (often hours); the response allows caching for 5 minutes.
+
 ## Uploaded media
 
 `Resource.photo` uploads land in `MEDIA_ROOT` (`media/`). Render's default disk
