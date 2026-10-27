@@ -4,10 +4,9 @@ simulated time-of-day target (Phase 8 Task 1, Group A).
 
 No real-time parking feed exists for UNC Charlotte — this is simulated data
 by design (see resources/parking.py's module docstring), and every place it's
-displayed must label it as such. Meant to run on a schedule in production
-(render.yaml's campus-compass-step-parking-occupancy cron job runs it every
-10 minutes); nothing here needs to run locally except to see the numbers
-move.
+displayed must label it as such. Meant to run on a schedule in production (render.yaml's campus-compass-scheduled-jobs cron job
+runs it every 10 minutes through ``run_scheduled_jobs``); nothing here needs to run locally except
+to see the numbers move.
 
 Usage:
     python manage.py step_parking_occupancy

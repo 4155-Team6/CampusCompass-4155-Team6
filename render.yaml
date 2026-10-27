@@ -45,19 +45,19 @@ services:
       - key: PYTHON_VERSION
         value: "3.12.13"
 
-  # Phase 8 Task 1-2 (Group A): steps every tracked ParkingFacility's
-  # simulated occupancy on a schedule, so numbers visibly move in
-  # production (resources/parking.py). Render has no free tier for Cron
-  # Jobs -- web services and the database do, cron jobs don't -- so this is
-  # the cheapest paid tier that runs one; see docs/setup.md before
-  # deploying this blueprint if that's a problem.
+  # The one scheduled job (resources/management/commands/run_scheduled_jobs.py). Every 10 minutes
+  # it steps the simulated parking numbers (resources/parking.py), sends study session reminders
+  # and marks ended registrations completed, each wrapped so a failure does not stop the others;
+  # the run fails if any of them did. Render has no free tier for Cron Jobs -- web services and
+  # the database do, cron jobs don't -- so this is the cheapest paid tier that runs one; see
+  # docs/setup.md before deploying this blueprint if that's a problem.
   - type: cron
-    name: campus-compass-step-parking-occupancy
+    name: campus-compass-scheduled-jobs
     runtime: python
     plan: starter
     buildCommand: "./build.sh"
     schedule: "*/10 * * * *"
-    startCommand: "python manage.py step_parking_occupancy"
+    startCommand: "python manage.py run_scheduled_jobs"
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -69,6 +69,32 @@ services:
           name: campus-compass
           envVarKey: SECRET_KEY
       - key: DEBUG
+        value: "False"
+      # Email. This service has its OWN environment: nothing here is inherited from the web service,
+      # so each of these must also be set on this service in the Render dashboard (sync: false),
+      # with the same values as the web service. run_scheduled_jobs refuses to send reminders (and
+      # fails the run) if EMAIL_PROVIDER is brevo or resend and its key or SITE_URL is missing.
+      - key: EMAIL_PROVIDER
+        # brevo, resend, or leave unset for console (sends nothing)
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        # the same verified sender as the web service
+        sync: false
+      - key: SITE_URL
+        # e.g. https://campus-compass-hz5d.onrender.com. A cron job has no RENDER_EXTERNAL_HOSTNAME to
+        # fall back on, so without this every link in an email points at localhost.
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: EMAIL_VERIFICATION_REQUIRED
+        # true or false, the same as the web service; never leave it blank
+        sync: false
+      # Nothing may be left running in a background thread when this process ends.
+      - key: EMAIL_IN_BACKGROUND
         value: "False"
       - key: ALLOWED_HOSTS
         # This job never serves HTTP -- it only runs manage.py commands --
