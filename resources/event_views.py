@@ -24,7 +24,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
-from . import study_cards
+from . import event_emails, study_cards
 from .attendee_pages import return_url
 from .calendar_links import add_to_calendar_links
 from .club_pages import TONES, club_initials
@@ -671,9 +671,11 @@ def event_edit(request, pk):
         raise PermissionDenied
     form_class = StudySessionForm if event.club_id is None else EventForm
     if request.method == "POST":
+        before = event_emails.snapshot(event)  # a valid form changes `event` in place
         form = form_class(request.POST, instance=event)
         if form.is_valid():
             form.save()
+            event_emails.notify_event_changed(event, before)
             messages.success(request, "Event updated.")
             return redirect("event_detail", pk=event.pk)
     else:
