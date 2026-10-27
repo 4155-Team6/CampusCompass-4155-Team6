@@ -32,6 +32,13 @@ def allowed_email_domains() -> tuple:
     return tuple(domain.lower().lstrip("@") for domain in settings.ALLOWED_EMAIL_DOMAINS)
 
 
+def email_domain_allowed(domain: str) -> bool:
+    """Whether ``domain`` (the exact part after the "@") may sign up. A "*" in the allowed list
+    (the testing-only SIGNUP_EMAIL_ALLOWED_DOMAINS setting) allows any domain."""
+    allowed = allowed_email_domains()
+    return "*" in allowed or domain in allowed
+
+
 def next_campus_id() -> int:
     """Hand out the next Campus Compass ID and advance the counter.
 
