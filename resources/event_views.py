@@ -43,6 +43,7 @@ from .events import (
     overlapping_registrations,
     reactivate_event,
     register_for_event,
+    seat_outcome,
     study_course_tags,
     study_sessions_for,
     study_suggestions,
@@ -50,6 +51,7 @@ from .events import (
     user_can_manage_event,
     visible_checked_in_attendees,
     visible_events_for,
+    waitlisted_message,
 )
 from .friends import friend_ids_of
 from .models import Building, Club, ClubMembership, Event, EventRegistration
@@ -490,6 +492,9 @@ def event_detail(request, pk):
             "waitlist_count": waitlist_count,
             # The registration card's meter; None for an event with no cap.
             "spots_left": max(0, capacity - registered_count) if capacity else None,
+            # What pressing Register would do: "registered", "waitlisted" or "full" (decides the
+            # button: Register / Join waitlist / a disabled Full).
+            "seat": seat_outcome(capacity, event.waitlist_cap, registered_count, waitlist_count),
             "fill_percent": (
                 min(100, round(100 * registered_count / capacity)) if capacity else None
             ),
@@ -524,7 +529,7 @@ def event_register(request, pk):
             request, f"Heads up — this overlaps with {names}, which you're also registered for."
         )
     if registration.status == EventRegistration.Status.WAITLISTED:
-        messages.success(request, f"You're #{registration.waitlist_position} on the waitlist.")
+        messages.success(request, waitlisted_message(registration.waitlist_position))
     else:
         messages.success(request, "You're registered.")
     return redirect("event_detail", pk=event.pk)

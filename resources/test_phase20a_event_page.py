@@ -139,7 +139,7 @@ def test_registration_card_shows_counts_meter_spots_and_waitlist(client, club, b
         waitlist_position=1,
     )
     full = page(client, event2, person())
-    assert "Full" in full and "1 on the waitlist" in full and "Join the waitlist" in full
+    assert "Full" in full and "1 on the waitlist" in full and "Join waitlist" in full
 
 
 def test_an_uncapped_event_has_no_meter(client, club, building):
