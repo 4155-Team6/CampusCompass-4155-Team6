@@ -39,11 +39,19 @@ from .announcements import (
     visible_announcements_for,
 )
 from .bans import active_ban
+from .club_invites import (
+    INVITE_DAYS,
+    accept_invite,
+    cancel_invite,
+    decline_invite,
+    invite_member,
+    pending_for_club,
+    pending_for_user,
+)
 from .club_page import build_club_page
 from .club_pages import club_initials
 from .clubs import (
     accept_nomination,
-    add_member,
     approve_join_request,
     decline_join_request,
     leave_club,
@@ -596,6 +604,20 @@ def _manage_url(club, section="manage"):
     return reverse("club_detail", args=[club.pk]) + "#" + section
 
 
+def _pending_invites_context(club, query):
+    """The Manage tab's "Pending invites": ``pending_invites`` (narrowed by the ``iq`` search, at
+    most 200) and ``pending_invite_count`` (all of them). ``query`` None means the viewer cannot
+    manage members, so nothing is read."""
+    if query is None:
+        return {"pending_invites": [], "pending_invite_count": 0, "invite_query": ""}
+    query = " ".join(query.split())[:100]
+    return {
+        "pending_invites": list(pending_for_club(club, query=query)[:200]),
+        "pending_invite_count": pending_for_club(club).count(),
+        "invite_query": query,
+    }
+
+
 def _club_page_context(request, club, **extra):
     """Everything ``club_detail.html`` needs, shared by ``club_detail`` and
     ``club_edit_info`` (which re-renders the page with a bound, invalid form).
@@ -638,6 +660,9 @@ def _club_page_context(request, club, **extra):
         "pending_requests": pending,
         "active_members": active,
         "add_form": AddMemberForm() if can_manage else None,
+        "invite_days": INVITE_DAYS,
+        "my_invite": pending_for_user(request.user, club),
+        **_pending_invites_context(club, request.GET.get("iq", "") if can_manage else None),
         "member_status": ClubMembership.Status,
         "awaiting_president_confirmation": club.awaiting_president_confirmation,
         "is_nominee": bool(
@@ -753,7 +778,9 @@ def club_leave(request, club_id):
     return redirect("club_detail", club_id=club.pk)
 
 
-def club_add_member(request, club_id):
+def club_invite_member(request, club_id):
+    """ "Invite a student": the officer picks someone, who gets an invite to accept or decline. A
+    student who had already asked to join is approved instead, and the officer is told."""
     bounced = _require_signed_in(request)
     if bounced:
         return bounced
@@ -762,14 +789,68 @@ def club_add_member(request, club_id):
     if request.method == "POST":
         form = AddMemberForm(request.POST)
         if form.is_valid():
+            target = form.cleaned_data["username"]
             try:
-                add_member(actor=request.user, club=club, user=form.cleaned_data["username"])
-                messages.success(request, "Member added.")
+                result = invite_member(actor=request.user, club=club, user=target)
             except ValidationError as error:
                 messages.error(request, error.messages[0] if error.messages else str(error))
+            else:
+                name = target.get_full_name() or target.username
+                if result.outcome == "approved_request":
+                    messages.success(
+                        request,
+                        f"{name} had already asked to join, so their request was approved. "
+                        "They are a member now.",
+                    )
+                else:
+                    messages.success(
+                        request,
+                        f"Invite sent to {name}. It works for {INVITE_DAYS} days.",
+                    )
         else:
             messages.error(request, form.errors.as_text())
     return redirect(_manage_url(club, "manage-members"))
+
+
+def _answer_invite(request, club_id, invite_id, action, success):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    if request.method == "POST":
+        try:
+            action(user=request.user, invite_id=invite_id)
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+        else:
+            messages.success(request, success.format(club=club.name))
+    return redirect("club_detail", club_id=club.pk)
+
+
+def club_invite_accept(request, club_id, invite_id):
+    return _answer_invite(request, club_id, invite_id, accept_invite, "You joined {club}.")
+
+
+def club_invite_decline(request, club_id, invite_id):
+    return _answer_invite(
+        request, club_id, invite_id, decline_invite, "You declined the invite to {club}."
+    )
+
+
+def club_invite_cancel(request, club_id, invite_id):
+    bounced = _require_signed_in(request)
+    if bounced:
+        return bounced
+    club = get_object_or_404(Club.objects.visible(), pk=club_id)
+    _forbid_without(request, club, "can_manage_members")
+    if request.method == "POST":
+        try:
+            cancel_invite(actor=request.user, club=club, invite_id=invite_id)
+        except ValidationError as error:
+            messages.error(request, error.messages[0] if error.messages else str(error))
+        else:
+            messages.success(request, "Invite cancelled.")
+    return redirect(_manage_url(club, "manage-invites"))
 
 
 def club_approve_member(request, club_id, user_id):

@@ -119,7 +119,24 @@ urlpatterns = [
     path("clubs/<int:club_id>/info/", views.club_edit_info, name="club_edit_info"),
     path("clubs/<int:club_id>/join/", views.club_join, name="club_join"),
     path("clubs/<int:club_id>/leave/", views.club_leave, name="club_leave"),
-    path("clubs/<int:club_id>/members/add/", views.club_add_member, name="club_add_member"),
+    path(
+        "clubs/<int:club_id>/members/invite/", views.club_invite_member, name="club_invite_member"
+    ),
+    path(
+        "clubs/<int:club_id>/invites/<int:invite_id>/accept/",
+        views.club_invite_accept,
+        name="club_invite_accept",
+    ),
+    path(
+        "clubs/<int:club_id>/invites/<int:invite_id>/decline/",
+        views.club_invite_decline,
+        name="club_invite_decline",
+    ),
+    path(
+        "clubs/<int:club_id>/invites/<int:invite_id>/cancel/",
+        views.club_invite_cancel,
+        name="club_invite_cancel",
+    ),
     path(
         "clubs/<int:club_id>/members/<int:user_id>/approve/",
         views.club_approve_member,

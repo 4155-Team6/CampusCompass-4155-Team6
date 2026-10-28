@@ -2135,7 +2135,7 @@ def test_club_detail_shows_member_count_and_the_viewers_own_status(client):
 # ---------------------------------------------------------------------------
 # Phase 6 club pages on Group D's views (Group B). Group D's club_detail view
 # renders Group B's club_detail.html; its forms post to D's club_join,
-# club_leave, club_approve_member, club_remove_member and club_add_member.
+# club_leave, club_approve_member, club_remove_member and club_invite_member.
 # Group B's own pages around it: the old members URL (a redirect to the
 # Manage section), the transfer shell and the leave confirm page. Membership
 # rules are Group D's and are tested in resources/test_club_membership.py;
@@ -2448,7 +2448,7 @@ def test_add_member_uses_group_ds_form_and_shows_its_error(client):
     club, people = _p6_club()
     client.force_login(people["president"])
     url = reverse("club_detail", args=[club.pk])
-    add_url = reverse("club_add_member", args=[club.pk])
+    add_url = reverse("club_invite_member", args=[club.pk])
 
     manage = _p6_manage(client.get(url).content.decode())
     assert f'<form method="post" action="{add_url}"' in manage
@@ -2456,7 +2456,8 @@ def test_add_member_uses_group_ds_form_and_shows_its_error(client):
 
     response = client.post(add_url, {"username": people["outsider"].username})
     assert response.status_code == 302
-    assert _p6_status(people["outsider"], club) == ClubMembership.Status.ACTIVE
+    # Invited, not added: they have to accept first.
+    assert not ClubMembership.objects.filter(user=people["outsider"], club=club).exists()
 
     before = ClubMembership.objects.count()
     followed = client.post(add_url, {"username": "nobody-here"}, follow=True)
