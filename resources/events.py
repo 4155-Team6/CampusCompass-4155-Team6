@@ -58,7 +58,17 @@ REMOVED_CANNOT_REREGISTER = (
     "You were removed from this event by an organizer and can't register again."
 )
 MEMBERS_ONLY_EVENT = "This event is only open to club members."
-REGISTRATION_FULL = "This event and its waitlist are full."
+REGISTRATION_FULL = "This event and its waitlist are full. There are no spots available right now."
+
+
+def waitlisted_message(position: int) -> str:
+    """What a person is told when registering put them on the waitlist instead of in a seat."""
+    return (
+        f"This event is full, so you've been added to the waitlist at #{position}. "
+        "We'll let you know if a spot opens."
+    )
+
+
 CANNOT_MANAGE_EVENT = "You can't manage this event."
 NOT_REGISTERED = "You're not registered for this event."
 EVENT_NOT_ARCHIVED = "Only an archived event can be reactivated."

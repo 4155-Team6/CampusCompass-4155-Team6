@@ -55,7 +55,11 @@
       {% if can_manage %}<a class="cc-button cc-button--quiet" href="{% url 'event_edit' event.pk %}">Edit</a>{% endif %}
       {% if event.status == "active" and not registration %}
         {% if user.is_authenticated %}
-          <a class="cc-button" href="#registration">Register</a>
+          {% if seat == "full" %}
+            <button type="button" class="cc-button" disabled aria-disabled="true">Full</button>
+          {% else %}
+            <a class="cc-button" href="#registration">{% if seat == "waitlisted" %}Join waitlist{% else %}Register{% endif %}</a>
+          {% endif %}
         {% else %}
           <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to register</a>
         {% endif %}
@@ -224,10 +228,18 @@
             {% elif registration and registration.status == "removed_by_officer" %}
               <p class="cc-state">You were removed from this event by an organizer and can't register again.</p>
             {% else %}
-              <form method="post" action="{% url 'event_register' event.pk %}" class="cc-actions">
-                {% csrf_token %}
-                <button type="submit" class="cc-button">{% if event.capacity and not spots_left %}Join the waitlist{% else %}Register{% endif %}</button>
-              </form>
+              {% if seat == "full" %}
+                <p class="cc-state">This event and its waitlist are full. There are no spots available right now.</p>
+                <div class="cc-actions">
+                  <button type="button" class="cc-button" disabled aria-disabled="true">Full</button>
+                </div>
+              {% else %}
+                {% if seat == "waitlisted" %}<p class="cc-muted">This event is full, but there is room on the waitlist. We'll let you know if a spot opens.</p>{% endif %}
+                <form method="post" action="{% url 'event_register' event.pk %}" class="cc-actions">
+                  {% csrf_token %}
+                  <button type="submit" class="cc-button">{% if seat == "waitlisted" %}Join waitlist{% else %}Register{% endif %}</button>
+                </form>
+              {% endif %}
             {% endif %}
           {% else %}
             <p class="cc-muted">Registration is closed: this event is {{ event.get_status_display|lower }}.</p>
