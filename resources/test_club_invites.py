@@ -488,3 +488,44 @@ def test_the_notification_kinds_show_under_clubs():
     from resources.notifications import category_of
 
     assert category_of("club_invite") == "clubs" and category_of("club_invite_answer") == "clubs"
+
+
+def test_refused_duplicate_attempts_do_not_use_up_the_hourly_limit():
+    club, people = make_club()
+    invite(club, people["president"], people["outsider"])
+    for _ in range(INVITES_PER_HOUR + 5):
+        with pytest.raises(ValidationError):
+            invite(club, people["president"], people["outsider"])
+    assert invite(club, people["president"], User.objects.create_user("fresh")).outcome == "invited"
+
+
+def test_an_invite_cannot_be_cancelled_through_another_club():
+    club, people = make_club()
+    other_club, _ = make_club()
+    ClubMembership.objects.create(
+        user=people["president"],
+        club=other_club,
+        role=other_club.roles.get(rank=1),
+        status=ClubMembership.Status.ACTIVE,
+    )
+    row = make_invite(club, people)
+    with pytest.raises(ValidationError) as error:
+        club_invites.cancel_invite(actor=people["president"], club=other_club, invite_id=row.pk)
+    assert club_invites.INVITE_NOT_FOUND in error.value.messages
+    row.refresh_from_db()
+    assert row.status == "pending"
+
+
+def test_the_cancel_and_invite_urls_are_forbidden_to_an_officer_without_member_rights(client):
+    club, people = make_club()
+    row = make_invite(club, people)
+    client.force_login(people["officer"])
+    assert client.post(reverse("club_invite_cancel", args=[club.pk, row.pk])).status_code == 403
+    assert (
+        client.post(
+            reverse("club_invite_member", args=[club.pk]), {"username": people["member"].username}
+        ).status_code
+        == 403
+    )
+    row.refresh_from_db()
+    assert row.status == "pending"
