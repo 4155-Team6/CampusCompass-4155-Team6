@@ -93,6 +93,16 @@
             {% csrf_token %}
             <button type="submit" class="cc-button cc-button--quiet">Withdraw request</button>
           </form>
+        {% elif my_invite %}
+          <span class="cc-pill">You're invited</span>
+          <form method="post" action="{% url 'club_invite_accept' club.pk my_invite.pk %}" class="cc-inline-form">
+            {% csrf_token %}
+            <button type="submit" class="cc-button">Accept invite</button>
+          </form>
+          <form method="post" action="{% url 'club_invite_decline' club.pk my_invite.pk %}" class="cc-inline-form">
+            {% csrf_token %}
+            <button type="submit" class="cc-button cc-button--quiet">Decline</button>
+          </form>
         {% else %}
           <form method="post" action="{% url 'club_join' club.pk %}" class="cc-inline-form">
             {% csrf_token %}
@@ -488,14 +498,48 @@
                 <p class="cc-empty"><strong>No members match.</strong> <a href="{{ request.path }}#manage-members">Show everyone</a></p>
               {% endif %}
               {% if add_form %}
-                <form method="post" action="{% url 'club_add_member' club.pk %}" class="cc-form cc-manage-add">
+                <form method="post" action="{% url 'club_invite_member' club.pk %}" class="cc-form cc-manage-add">
                   {% csrf_token %}
                   <p>
-                    <label for="{{ add_form.username.id_for_label }}">Add a member: name, username or Campus Compass ID</label>
+                    <label for="{{ add_form.username.id_for_label }}">Invite a student: name, username or Campus Compass ID</label>
                     {{ add_form.username }}
                   </p>
-                  <button type="submit" class="cc-button">Add member</button>
+                  <button type="submit" class="cc-button">Invite</button>
+                  <p class="cc-muted">They get a notification and an email, and join when they accept. Invites work for {{ invite_days }} days.</p>
                 </form>
+              {% endif %}
+            </details>
+
+            <details class="cc-card cc-manage-section" id="manage-invites" open>
+              <summary><h3>Pending invites</h3><span class="cc-muted cc-manage-hint">{{ pending_invite_count }} waiting</span></summary>
+              <form method="get" action="{{ request.path }}#manage-invites" class="cc-manage-search" role="search">
+                {% if request.GET.mq %}<input type="hidden" name="mq" value="{{ request.GET.mq }}">{% endif %}{% if request.GET.mf %}<input type="hidden" name="mf" value="{{ request.GET.mf }}">{% endif %}{% if request.GET.eq %}<input type="hidden" name="eq" value="{{ request.GET.eq }}">{% endif %}{% if request.GET.et %}<input type="hidden" name="et" value="{{ request.GET.et }}">{% endif %}
+                <label class="cc-visually-hidden" for="manage-iq">Search pending invites by name or username</label>
+                <input id="manage-iq" type="search" name="iq" value="{{ invite_query }}" placeholder="Search pending invites by name or username" autocomplete="off">
+                <button type="submit" class="cc-button cc-button--quiet">Search</button>
+              </form>
+              {% if pending_invites %}
+                <ul class="cc-manage-list cc-manage-scroll" tabindex="0" aria-label="Pending invites, scrolls inside the card">
+                  {% for invite in pending_invites %}
+                    <li>
+                      <span class="cc-manage-avatar" aria-hidden="true">{{ invite.invited_user|initials }}</span>
+                      <span class="cc-manage-item">
+                        <span>{{ invite.invited_user.get_full_name|default:invite.invited_user.username }}</span>
+                        <span class="cc-muted">@{{ invite.invited_user.username }} · invited {{ invite.created_at|timesince }} ago{% if invite.invited_by %} by {{ invite.invited_by.username }}{% endif %}</span>
+                      </span>
+                      <span class="cc-row-end">
+                        <form method="post" action="{% url 'club_invite_cancel' club.pk invite.pk %}" class="cc-inline-form">
+                          {% csrf_token %}
+                          <button type="submit" class="cc-button cc-button--quiet cc-button--small">Cancel<span class="cc-visually-hidden"> invite to {{ invite.invited_user.get_full_name|default:invite.invited_user.username }}</span></button>
+                        </form>
+                      </span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% elif invite_query %}
+                <p class="cc-empty"><strong>No invites match.</strong> <a href="{{ request.path }}#manage-invites">Show all</a></p>
+              {% else %}
+                <p class="cc-empty">No pending invites. Invite a student above.</p>
               {% endif %}
             </details>
           {% endif %}

@@ -88,6 +88,12 @@ KINDS = {
             "Join request answered, club approved, presidency nomination",
         ),
         Kind(
+            "club_invite",
+            CLUBS,
+            "Club invitations",
+            "When an officer invites you to join a club",
+        ),
+        Kind(
             "club_announcements",
             CLUBS,
             "Pinned announcements from my clubs",

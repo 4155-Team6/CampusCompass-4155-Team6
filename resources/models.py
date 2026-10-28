@@ -603,6 +603,51 @@ class ClubMembership(models.Model):
         return f"{self.user} @ {self.club} ({self.status})"
 
 
+class ClubInvite(models.Model):
+    """An officer's invitation for one student to join a club (task: club invites).
+
+    Pending until the student answers or an officer cancels it; a pending invite older than
+    ``club_invites.INVITE_DAYS`` counts as expired without any row changing (see
+    ``is_expired``), and is closed as cancelled the next time someone invites that student. At most
+    one pending invite per student per club (the partial unique constraint); answered and cancelled
+    rows stay as history. Accepting makes the membership through ``clubs.add_member``.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+        CANCELLED = "cancelled", "Cancelled"
+
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="invites")
+    invited_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="club_invites"
+    )
+    # SET_NULL: the history survives an officer's account going away.
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="club_invites_sent",
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["club", "invited_user"],
+                condition=models.Q(status="pending"),
+                name="clubinvite_one_pending_per_user_club",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.invited_user} invited to {self.club} ({self.status})"
+
+
 class ClubAnnouncement(models.Model):
     """One-way officer post to a club. Group chat is deferred (Phase 17).
 

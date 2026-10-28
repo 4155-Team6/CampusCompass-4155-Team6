@@ -25,7 +25,7 @@ from resources.clubs import (
     user_can_post_events,
     user_has_club_permission,
 )
-from resources.models import ClubMembership
+from resources.models import ClubInvite, ClubMembership
 
 
 def _approved_club():
@@ -221,15 +221,15 @@ def test_club_detail_join_and_leave_views(client):
 
 
 @pytest.mark.django_db
-def test_club_add_member_view_uses_username(client):
+def test_club_invite_member_view_uses_username(client):
     club, president = _approved_club()
     student = get_user_model().objects.create_user(username="alex")
     client.force_login(president)
-    response = client.post(reverse("club_add_member", args=[club.pk]), {"username": "alex"})
+    response = client.post(reverse("club_invite_member", args=[club.pk]), {"username": "alex"})
     assert response.status_code == 302
-    assert (
-        ClubMembership.objects.get(user=student, club=club).status == ClubMembership.Status.ACTIVE
-    )
+    # Inviting does not add them: they join when they accept.
+    assert not ClubMembership.objects.filter(user=student, club=club).exists()
+    assert ClubInvite.objects.get(invited_user=student, club=club).status == "pending"
 
 
 @pytest.mark.django_db

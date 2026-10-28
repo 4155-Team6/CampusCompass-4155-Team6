@@ -90,7 +90,16 @@ def unread_updates_count(user) -> int:
 # ---------------------------------------------------------------------------
 
 EVENT_TYPES = frozenset({"waitlist", "event_removed", "event_cancelled"})
-CLUB_TYPES = frozenset({"club", "club_removed", "club_approved", "president_nominated"})
+CLUB_TYPES = frozenset(
+    {
+        "club",
+        "club_removed",
+        "club_approved",
+        "president_nominated",
+        "club_invite",
+        "club_invite_answer",
+    }
+)
 STUDY_TYPES = frozenset({"session_reminder", "session_invite", "friend"})
 CATEGORY_TYPES = {"events": EVENT_TYPES, "clubs": CLUB_TYPES, "study": STUDY_TYPES}
 CATEGORIES = ("events", "clubs", "study")

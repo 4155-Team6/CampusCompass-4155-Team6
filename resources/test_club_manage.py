@@ -17,6 +17,7 @@ from resources.forms import AddMemberForm, ClubInfoForm
 from resources.models import (
     RECRUITING_NOTE_MAX,
     Club,
+    ClubInvite,
     ClubMembership,
     Event,
     EventRegistration,
@@ -325,15 +326,17 @@ def test_add_a_member_by_full_name_only_when_one_student_has_it():
     assert "More than one student" in twice.errors["username"][0]
 
 
-def test_the_add_control_adds_by_name_from_the_manage_tab(client):
+def test_the_invite_control_invites_by_name_from_the_manage_tab(client):
     club, people = make_club()
     newcomer = User.objects.create_user("jl", first_name="Jordan", last_name="Lee")
     client.force_login(people["president"])
-    response = client.post(reverse("club_add_member", args=[club.pk]), {"username": "Jordan Lee"})
+    response = client.post(
+        reverse("club_invite_member", args=[club.pk]), {"username": "Jordan Lee"}
+    )
     assert response.status_code == 302
-    assert ClubMembership.objects.get(club=club, user=newcomer).status == "active"
+    assert ClubInvite.objects.get(club=club, invited_user=newcomer).status == "pending"
     html = manage_panel(page(client, club))
-    assert "Add a member: name, username or Campus Compass ID" in html
+    assert "Invite a student: name, username or Campus Compass ID" in html
 
 
 # --- the events list ------------------------------------------------------------------------------

@@ -358,6 +358,36 @@ def _send_nomination(club_id, user_id):
         )
 
 
+def _send_club_invite(invite_id):
+    # Imported here: club_invites imports this module for its own notifier.
+    from .club_invites import INVITE_DAYS
+    from .models import ClubInvite
+
+    invite = (
+        ClubInvite.objects.select_related("club", "invited_by")
+        .filter(pk=invite_id, status=ClubInvite.Status.PENDING)
+        .first()
+    )
+    if invite is None:
+        return  # answered or withdrawn before the email went out
+    by = invite.invited_by.username if invite.invited_by_id else "A club officer"
+    for user in _users([invite.invited_user_id]):
+        _deliver(
+            user,
+            "club_invite",
+            f"You're invited to join {invite.club.name}",
+            "You're invited to join a club",
+            f"{by} invited you to join {invite.club.name}.",
+            note=f"The invite works for {INVITE_DAYS} days. Accept or decline it on the club page.",
+            cta=("See the invite", _club_url(invite.club)),
+        )
+
+
+def notify_club_invite(invite):
+    """Email the invited student, once the invite is committed."""
+    after_commit(_send_club_invite, invite.pk)
+
+
 def notify_nomination(club, user):
     """Tell ``user`` they were nominated to be president of ``club``."""
     after_commit(_send_nomination, club.pk, user.pk)

@@ -19,6 +19,7 @@ from resources.clubs import CANNOT_EDIT_CLUB_INFO, seed_default_roles, update_cl
 from resources.models import (
     Club,
     ClubAnnouncement,
+    ClubInvite,
     ClubMembership,
     Event,
     EventRegistration,
@@ -148,7 +149,7 @@ def test_officer_sees_club_info_and_events_but_nothing_about_members(client):
     for name in ("club_remove_member", "club_approve_member", "club_decline_member"):
         assert reverse(name, args=[club.pk, people["other"].pk]) not in manage, name
     assert f"/clubs/{club.pk}/members/" not in manage
-    assert reverse("club_add_member", args=[club.pk]) not in manage
+    assert reverse("club_invite_member", args=[club.pk]) not in manage
     assert reverse("club_transfer", args=[club.pk]) not in manage
     assert (
         "Members, join requests and the danger zone are hidden because your role does not "
@@ -292,7 +293,7 @@ def test_can_manage_members_flag(client):
     club, people = make_club()
     member = people["member"]
     assert "manage-members" not in shown(page(client, club, member))
-    add = reverse("club_add_member", args=[club.pk])
+    add = reverse("club_invite_member", args=[club.pk])
     remove = reverse("club_remove_member", args=[club.pk, people["other"].pk])
     _forbidden(
         client,
@@ -302,10 +303,9 @@ def test_can_manage_members_flag(client):
     turn_on(club, "can_manage_members")
     assert shown(page(client, club, member)) == {"manage-members"}
     assert client.post(add, {"username": people["outsider"].username}).status_code == 302
-    assert (
-        ClubMembership.objects.get(user=people["outsider"], club=club).status
-        == ClubMembership.Status.ACTIVE
-    )
+    assert ClubInvite.objects.filter(
+        invited_user=people["outsider"], club=club, status="pending"
+    ).exists()
 
 
 def test_can_approve_members_flag(client):
@@ -500,7 +500,7 @@ def test_signed_out_manage_posts_still_go_to_login(client):
         reverse("event_create", args=[club.pk]),
         reverse("event_edit", args=[event.pk]),
         reverse("event_cancel", args=[event.pk]),
-        reverse("club_add_member", args=[club.pk]),
+        reverse("club_invite_member", args=[club.pk]),
         reverse("club_remove_member", args=[club.pk, people["member"].pk]),
         reverse("club_approve_member", args=[club.pk, target]),
         reverse("club_decline_member", args=[club.pk, target]),
@@ -534,7 +534,7 @@ def test_manage_actions_redirect_to_their_section(client):
             "manage-requests",
         ),
         (
-            reverse("club_add_member", args=[club.pk]),
+            reverse("club_invite_member", args=[club.pk]),
             {"username": people["outsider"].username},
             "manage-members",
         ),

@@ -17,7 +17,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from resources.clubs import DEFAULT_CLUB_ROLES, seed_default_roles
-from resources.models import Club, ClubAnnouncement, ClubMembership, Event, EventRegistration
+from resources.models import (
+    Club,
+    ClubAnnouncement,
+    ClubInvite,
+    ClubMembership,
+    Event,
+    EventRegistration,
+)
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
@@ -100,8 +107,8 @@ def attempt(client, action, club, public, members_only, target):
         club.refresh_from_db()
         return club.description == "Edited"
     if action == "manage members":
-        client.post(reverse("club_add_member", args=[club.pk]), {"username": target.username})
-        return ClubMembership.objects.filter(club=club, user=target).exists()
+        client.post(reverse("club_invite_member", args=[club.pk]), {"username": target.username})
+        return ClubInvite.objects.filter(club=club, invited_user=target).exists()
     if action == "post announcement":
         client.post(
             reverse("club_announcements_manage", args=[club.pk]),
