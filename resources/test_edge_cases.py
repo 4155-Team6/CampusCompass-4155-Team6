@@ -529,3 +529,123 @@ class TestReminderRun:
         EventRegistration.objects.filter(pk=row.pk).update(hour_reminder_emailed_at=later)
         event_emails._give_back_claim(row, "hour_reminder_emailed_at", earlier)
         assert self.claimed(row)
+
+
+@pytest.mark.django_db
+class TestRescheduledEventIsRemindedAgain:
+    @pytest.fixture(autouse=True)
+    def quiet(self, settings):
+        cache.clear()
+        settings.EMAIL_IN_BACKGROUND = False
+        settings.SITE_URL = "https://compass.example"
+
+    def reminded(self):
+        user = User.objects.create_user("moved", "moved@charlotte.edu", "pw-long-enough-1")
+        start = timezone.now() + timedelta(minutes=30)
+        event = Event.objects.create(
+            club=None, title="Moves", start_time=start, end_time=start + timedelta(hours=1)
+        )
+        row = EventRegistration.objects.create(user=user, event=event, status="registered")
+        assert event_emails.send_reminder_emails() == 1
+        row.refresh_from_db()
+        assert row.hour_reminder_emailed_at is not None
+        return event, row
+
+    def move(self, event, hours=48):
+        event = Event.objects.get(pk=event.pk)  # a fresh read, as a view or the admin would have
+        event.start_time = timezone.now() + timedelta(hours=hours)
+        event.end_time = event.start_time + timedelta(hours=1)
+        event.save()
+
+    def test_moving_the_start_clears_the_marks_and_it_is_reminded_for_the_new_time(self):
+        event, row = self.reminded()
+        self.move(event, hours=48)
+        row.refresh_from_db()
+        assert row.hour_reminder_emailed_at is None and row.day_reminder_emailed_at is None
+        later = timezone.now() + timedelta(hours=47, minutes=30)
+        assert (
+            event_emails.send_reminder_emails(now=later) == 1
+        )  # the hour reminder, for the new time
+        assert EmailLog.objects.filter(kind="reminder_hour", status="sent").count() == 2
+
+    def test_the_day_before_mark_is_cleared_too(self):
+        event, row = self.reminded()
+        EventRegistration.objects.filter(pk=row.pk).update(day_reminder_emailed_at=timezone.now())
+        self.move(event)
+        row.refresh_from_db()
+        assert row.day_reminder_emailed_at is None
+
+    def test_moving_one_event_leaves_other_events_marks_alone(self):
+        event, row = self.reminded()
+        start = timezone.now() + timedelta(hours=40)
+        other = Event.objects.create(
+            club=None, title="Other", start_time=start, end_time=start + timedelta(hours=1)
+        )
+        other_row = EventRegistration.objects.create(
+            user=row.user, event=other, status="registered", day_reminder_emailed_at=timezone.now()
+        )
+        self.move(event)
+        other_row.refresh_from_db()
+        assert other_row.day_reminder_emailed_at is not None
+
+    def test_other_edits_keep_the_marks(self):
+        event, row = self.reminded()
+        fresh = Event.objects.get(pk=event.pk)
+        fresh.title = "A new title"
+        fresh.save()
+        row.refresh_from_db()
+        assert row.hour_reminder_emailed_at is not None
+
+    def test_saving_twice_after_a_move_clears_only_once(self):
+        event, row = self.reminded()
+        fresh = Event.objects.get(pk=event.pk)
+        fresh.start_time = timezone.now() + timedelta(hours=60)
+        fresh.end_time = fresh.start_time + timedelta(hours=1)
+        fresh.save()
+        EventRegistration.objects.filter(pk=row.pk).update(hour_reminder_emailed_at=timezone.now())
+        fresh.title = "Again"
+        fresh.save()  # the start did not move this time
+        row.refresh_from_db()
+        assert row.hour_reminder_emailed_at is not None
+
+    def test_a_new_event_and_a_deferred_start_do_no_harm(self):
+        event, row = self.reminded()
+        partial = Event.objects.only("title").get(pk=event.pk)
+        partial.title = "Deferred"
+        partial.save(update_fields=["title"])
+        row.refresh_from_db()
+        assert row.hour_reminder_emailed_at is not None
+
+    def test_the_edit_page_does_it_too(self, client):
+        club, people = make_club()
+        start = timezone.now() + timedelta(minutes=30)
+        event = Event.objects.create(
+            club=club,
+            title="Edit me",
+            created_by=people["president"],
+            start_time=start,
+            end_time=start + timedelta(hours=1),
+        )
+        EventRegistration.objects.create(user=people["member"], event=event, status="registered")
+        people["member"].email = "member-x@charlotte.edu"
+        people["member"].save()
+        event_emails.send_reminder_emails()
+        client.force_login(people["president"])
+        new_start = timezone.localtime(timezone.now() + timedelta(days=3)).replace(
+            second=0, microsecond=0
+        )
+        response = client.post(
+            reverse("event_edit", args=[event.pk]),
+            {
+                "title": "Edit me",
+                "description": "",
+                "event_type": "other",
+                "location_detail": "x",
+                "start_time": new_start.strftime("%Y-%m-%dT%H:%M"),
+                "end_time": (new_start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+                "waitlist_cap": 0,
+            },
+        )
+        assert response.status_code == 302
+        row = EventRegistration.objects.get(event=event, user=people["member"])
+        assert row.hour_reminder_emailed_at is None
