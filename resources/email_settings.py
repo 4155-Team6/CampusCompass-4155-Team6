@@ -47,8 +47,19 @@ def email_settings(request):
         }
         for group, kinds in listed_by_group()
     ]
-    links = calendar_feed.subscription_links(request, calendar_feed.token_for(user))
+    token = calendar_feed.existing_token(user)  # a page view never makes one
+    links = calendar_feed.subscription_links(request, token) if token else None
     return render(request, "resources/email_settings.html", {"groups": groups, "calendar": links})
+
+
+@login_required
+@require_POST
+def calendar_link_create(request):
+    """ "Create calendar link": make the student's first calendar address (a second press changes
+    nothing: "Make a new link" is the way to replace it)."""
+    calendar_feed.token_for(request.user)
+    messages.success(request, "Your calendar link is ready. Add it to your calendar app below.")
+    return redirect("email_settings")
 
 
 @login_required

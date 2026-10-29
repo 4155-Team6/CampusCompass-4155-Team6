@@ -331,3 +331,38 @@ class TestFriendsOnlySession:
         assert response.status_code == 302 and response["Location"] == reverse(
             "event_detail", args=[event.pk]
         )
+
+
+# --- the calendar link is made by a POST, never by looking at the page ---------------------------
+from resources.models import ProfileDetails  # noqa: E402
+
+
+@pytest.mark.django_db
+class TestCalendarLinkCreatedByPost:
+    def test_viewing_the_settings_page_writes_nothing(self, client):
+        user = User.objects.create_user("cal-get", password="pw-long-enough-1")
+        client.force_login(user)
+        before = list(ProfileDetails.objects.filter(user=user).values())
+        page = client.get(reverse("email_settings")).content.decode()
+        assert list(ProfileDetails.objects.filter(user=user).values()) == before
+        assert calendar_feed.existing_token(user) is None
+        assert "Create calendar link" in page and "webcal://" not in page
+
+    def test_the_create_button_makes_it_once(self, client):
+        user = User.objects.create_user("cal-post", password="pw-long-enough-1")
+        client.force_login(user)
+        response = client.post(reverse("calendar_link_create"), follow=True)
+        token = calendar_feed.existing_token(user)
+        assert token and "webcal://" in response.content.decode()
+        assert "Create calendar link" not in response.content.decode()
+        client.post(reverse("calendar_link_create"))
+        assert calendar_feed.existing_token(user) == token  # pressing it again changes nothing
+
+    def test_creating_needs_sign_in_and_a_post(self, client):
+        assert client.post(reverse("calendar_link_create"))["Location"].startswith(
+            "/accounts/login/"
+        )
+        user = User.objects.create_user("cal-get2", password="pw-long-enough-1")
+        client.force_login(user)
+        assert client.get(reverse("calendar_link_create")).status_code == 405
+        assert calendar_feed.existing_token(user) is None

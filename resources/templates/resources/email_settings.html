@@ -35,6 +35,16 @@
     {% if user.email %}Emails go to <strong>{{ user.email }}</strong>.{% else %}There is no email address on your account, so no emails can be sent to you.{% endif %}
   </p>
 
+  {% if not calendar %}
+  <section class="cc-card cc-emailset-calendar" aria-labelledby="calendar-link-title">
+    <h2 id="calendar-link-title">Calendar link</h2>
+    <p class="cc-muted">Get a private link that puts the events you registered for or host into Google, Apple or Outlook Calendar and keeps them up to date. You have not made one yet.</p>
+    <form method="post" action="{% url 'calendar_link_create' %}">
+      {% csrf_token %}
+      <button type="submit" class="cc-button">Create calendar link</button>
+    </form>
+  </section>
+  {% else %}
   <section class="cc-card cc-emailset-calendar" aria-labelledby="calendar-link-title">
     <h2 id="calendar-link-title">Calendar link</h2>
     <p class="cc-muted">Subscribe once and the events you registered for or host appear in Google, Apple or Outlook Calendar and stay up to date.</p>
@@ -54,6 +64,7 @@
       <button type="submit" class="cc-button cc-button--danger">Make a new link</button>
     </form>
   </section>
+  {% endif %}
 
   <form method="post" action="{% url 'email_settings' %}" class="cc-card cc-form cc-emailset-form">
     {% csrf_token %}

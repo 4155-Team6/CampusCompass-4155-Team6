@@ -81,6 +81,11 @@ urlpatterns = [
     path("profile/clubs/", student_views.my_clubs_page, name="my_clubs"),
     path("profile/email/", email_settings.email_settings, name="email_settings"),
     path(
+        "profile/email/calendar-link/create/",
+        email_settings.calendar_link_create,
+        name="calendar_link_create",
+    ),
+    path(
         "profile/email/calendar-link/new/",
         email_settings.calendar_link_regenerate,
         name="calendar_link_regenerate",

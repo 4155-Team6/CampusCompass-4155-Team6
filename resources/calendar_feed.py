@@ -58,8 +58,17 @@ VTIMEZONE = (
 _ZONE = ZoneInfo(TIMEZONE_NAME)
 
 
+def existing_token(user):
+    """``user``'s calendar token, or None if they have not made one. Read-only: a page view must not
+    write, so the settings page uses this and the token is made by an explicit POST."""
+    return (
+        ProfileDetails.objects.filter(user=user).values_list("calendar_token", flat=True).first()
+        or None
+    )
+
+
 def token_for(user) -> str:
-    """``user``'s calendar token, made on first use."""
+    """``user``'s calendar token, made now if they do not have one (call it from a POST)."""
     details = profile_for(user)
     if not details.calendar_token:
         details.calendar_token = secrets.token_urlsafe(32)
