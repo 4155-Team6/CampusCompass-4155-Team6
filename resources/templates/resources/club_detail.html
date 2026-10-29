@@ -332,6 +332,13 @@
       {% if manage.any %}
       <section id="manage" class="cc-club-panel cc-manage-panel" aria-labelledby="manage-tab">
         <h2 class="cc-visually-hidden">Manage</h2>
+        {% if suspended_leaders %}
+          <div class="cc-card cc-manage-suspended" role="note">
+            {% for name, title in suspended_leaders %}
+              <p>{{ name }} ({{ title }}) is currently suspended.</p>
+            {% endfor %}
+          </div>
+        {% endif %}
         <div class="cc-manage-side">
           <div class="cc-card cc-club-box">
             <p class="cc-label">Your role</p>

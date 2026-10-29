@@ -210,6 +210,17 @@ selected suspensions**; sign-in works again at once and the record stays as hist
 cannot be suspended here (they could still sign in to the admin): remove their staff access first. A
 suspension does not touch the student's tips, votes, events or club roles.
 
+When the suspended student leads a club (the president, vice president or any other officer title),
+the club's other leaders get an in-app notification and an email (kind `club_leader_suspended`, on by
+default, switchable in Notifications and email): "<Name>'s account has been suspended, so they can't
+act for <Club> right now. A club officer can ask an admin to update the role if needed." A "<Name> is
+back" notice goes to the same people, once, when the suspension is lifted. The notices never carry the
+reason, the date or who suspended them, and a club where the suspended student is the only leader
+tells nobody. Nothing about the role, the club or its events changes: it only notifies. A failure to
+notify is logged and never stops the suspension. While a leader is suspended, the club's Manage tab
+shows "<Name> (President) is currently suspended." to officers; it disappears when the suspension is
+lifted.
+
 Suspension is also checked on every request from a signed-in student (`SignOutSuspendedMiddleware`), so
 a session that somehow survived is signed out on its next request and shown the suspended page; it
 cannot register, join, accept invites or open officer pages. The check reads a set of suspended ids

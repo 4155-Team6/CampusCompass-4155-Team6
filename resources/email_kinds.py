@@ -88,6 +88,12 @@ KINDS = {
             "Join request answered, club approved, presidency nomination",
         ),
         Kind(
+            "club_leader_suspended",
+            CLUBS,
+            "A club leader is suspended",
+            "When another leader of your club is suspended, and when they are back",
+        ),
+        Kind(
             "club_invite",
             CLUBS,
             "Club invitations",

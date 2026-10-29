@@ -18,6 +18,7 @@ from datetime import timedelta
 from django.db.models import Count
 from django.utils import dateformat, timezone
 
+from . import bans, suspension_notices
 from .announcements import user_can_post_announcements
 from .club_pages import _event_place, _spots_text
 from .clubs import (
@@ -412,6 +413,13 @@ def build_club_page(club, viewer, *, announcements, member_count, params=None, n
             )
             if flags["any"] and flags["can_manage_members"]
             else None
+        ),
+        # Leaders of this club who are suspended right now (names and roles only, never why), so
+        # the officers who can still act know to cover. No query unless somebody is suspended.
+        "suspended_leaders": (
+            suspension_notices.suspended_leaders(club, bans.suspended_user_ids())
+            if flags["any"]
+            else []
         ),
         "role_note": role_note(flags) if flags["any"] else "",
         "hidden_note": hidden_note(flags) if flags["any"] else None,

@@ -98,6 +98,8 @@ CLUB_TYPES = frozenset(
         "president_nominated",
         "club_invite",
         "club_invite_answer",
+        "club_leader_suspended",
+        "club_leader_restored",
     }
 )
 STUDY_TYPES = frozenset({"session_reminder", "session_invite", "friend"})

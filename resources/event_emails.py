@@ -424,6 +424,35 @@ def notify_club_invite(invite):
     after_commit(_send_club_invite, invite.pk)
 
 
+def _send_leader_change(club_id, user_id, suspended_id, restored):
+    """The email for a leader of ``club`` about ``suspended`` being suspended (or back). Says who and
+    which club, nothing about why. Never raises: a notice must not break the suspension."""
+    try:
+        from .suspension_notices import display_name, restored_text, suspended_text
+
+        club = Club.objects.filter(pk=club_id).first()
+        suspended = get_user_model().objects.filter(pk=suspended_id).first()
+        if club is None or suspended is None:
+            return
+        name = display_name(suspended)
+        for user in _users([user_id]):
+            _deliver(
+                user,
+                "club_leader_suspended",
+                f"{club.name}: {name} is back" if restored else f"{club.name}: {name} is suspended",
+                f"{name} is back" if restored else f"{name} is suspended",
+                restored_text(name, club) if restored else suspended_text(name, club),
+                cta=("Open the club", _club_url(club)),
+            )
+    except Exception:
+        logger.exception("Could not email the club-leader notice for club %s.", club_id)
+
+
+def notify_club_leader_change(club, user, suspended, *, restored):
+    """Email ``user`` (a leader of ``club``) that ``suspended`` is suspended, or back."""
+    after_commit(_send_leader_change, club.pk, user.pk, suspended.pk, restored)
+
+
 def notify_nomination(club, user):
     """Tell ``user`` they were nominated to be president of ``club``."""
     after_commit(_send_nomination, club.pk, user.pk)
