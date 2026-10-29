@@ -73,3 +73,19 @@ class TestPinRace:
         )
         assert ClubAnnouncement.objects.filter(club=club, pinned=True).count() == 3
         assert sum(isinstance(r, ValidationError) for r in results) == 1
+
+
+@pytest.mark.django_db(transaction=True)
+class TestReportRace:
+    def test_reporting_a_post_from_two_tabs_at_once_makes_one_report(self):
+        from resources.models import Report
+
+        club, people = make_club()
+        post = ann.post_announcement(actor=people["president"], club=club, title="T")
+
+        def report():
+            return ann.report_announcement(user=people["member"], announcement=post, reason="spam")
+
+        results = at_once(report, report)
+        assert Report.objects.filter(target_type="announcement", target_id=post.pk).count() == 1
+        assert sum(isinstance(r, ValidationError) for r in results) == 1

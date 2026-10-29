@@ -229,17 +229,21 @@ def report_announcement(*, user, announcement: ClubAnnouncement, reason: str, no
         raise ValidationError(CANNOT_REPORT_OWN)
     if reason not in REPORT_REASONS:
         raise ValidationError(REPORT_REASON_REQUIRED)
-    if reported_by(user, [announcement.pk]):
-        raise ValidationError(ALREADY_REPORTED)
     note = " ".join((note or "").split())[:500]
     description = f"{REPORT_REASONS[reason]}." + (f" {note}" if note else "")
     try:
-        return Report.objects.create(
-            user=user,
-            target_type=Report.TargetType.ANNOUNCEMENT,
-            target_id=announcement.pk,
-            description=description,
-        )
+        with transaction.atomic():
+            # "Once per post" is checked and then written, and nothing in the database enforces it, so
+            # the post's row is locked: a double tap or two tabs would otherwise both pass the check.
+            ClubAnnouncement.objects.select_for_update().filter(pk=announcement.pk).first()
+            if reported_by(user, [announcement.pk]):
+                raise ValidationError(ALREADY_REPORTED)
+            return Report.objects.create(
+                user=user,
+                target_type=Report.TargetType.ANNOUNCEMENT,
+                target_id=announcement.pk,
+                description=description,
+            )
     except SubmissionLimitExceeded as error:
         raise ValidationError(str(error)) from error
 
