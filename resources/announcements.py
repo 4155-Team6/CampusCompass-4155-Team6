@@ -104,6 +104,8 @@ def post_announcement(
     if not title:
         raise ValidationError(TITLE_REQUIRED)
     with transaction.atomic():
+        if pinned:
+            _lock_club(club)
         if pinned and _pinned_count(club) >= MAX_PINNED:
             raise ValidationError(POST_PIN_LIMIT)
         announcement = ClubAnnouncement.objects.create(
@@ -118,6 +120,13 @@ def post_announcement(
     if announcement.pinned:
         event_emails.notify_pinned(announcement)
     return announcement
+
+
+def _lock_club(club: Club) -> None:
+    """Take the club's row lock for the rest of the transaction. The pinned limit is a rule about the
+    whole club, and locking the pinned posts is not enough: two officers pinning at once both read
+    the same pinned posts, neither sees the other's new pin, and the club ends up with four."""
+    Club.objects.select_for_update().get(pk=club.pk)
 
 
 def _pinned_count(club: Club) -> int:
@@ -158,7 +167,7 @@ def set_pinned(*, actor, announcement: ClubAnnouncement, pinned: bool, replace=N
     _require_can_manage(actor, announcement)
     was_pinned = ClubAnnouncement.objects.filter(pk=announcement.pk, pinned=True).exists()
     with transaction.atomic():
-        # Lock the club's pinned rows so two officers cannot both take the last slot.
+        _lock_club(announcement.club)  # so two officers cannot both take the last slot
         pinned_now = list(
             ClubAnnouncement.objects.select_for_update()
             .filter(club=announcement.club, pinned=True)
