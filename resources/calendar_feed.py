@@ -20,6 +20,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from . import bans
 from .accounts import profile_for
 from .calendar_links import PRODID, fold_lines, vevent_lines
 from .models import Event, EventRegistration, ProfileDetails
@@ -80,7 +81,9 @@ def user_for_token(token):
         .filter(calendar_token=token, user__is_active=True)
         .first()
     )
-    return details.user if details else None
+    if details is None or bans.is_suspended(details.user):
+        return None  # a suspended student's feed is refused like an unknown one
+    return details.user
 
 
 def feed_events(user, *, now=None):

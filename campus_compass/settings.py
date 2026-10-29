@@ -100,6 +100,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "resources.request_guards.SignOutSuspendedMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "resources.demo_middleware.DemoDateRollMiddleware",
 ]

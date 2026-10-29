@@ -12,6 +12,9 @@ are until an administrator acts on them.
 
 from django.conf import settings
 from django.contrib.sessions.models import Session
+from django.core.cache import cache
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.utils import timezone
 
 from .emailing import send_app_email
@@ -25,6 +28,36 @@ def active_ban(user):
     if user is None or user.pk is None:
         return None
     return AccountBan.objects.filter(user=user, lifted_at__isnull=True).first()
+
+
+# Every request from a signed-in student asks "is this account suspended?", so the answer is the set
+# of suspended user ids, kept in this process's cache for a short time. That is no database query per
+# request: one query per process every BANNED_IDS_SECONDS, and none at all for a visitor. Creating,
+# lifting or deleting a ban clears it in the process that did so; another gunicorn worker catches up
+# within the window. (``ban_user`` also ends the student's sessions at once, so the window only
+# matters for a ban made some other way.)
+BANNED_IDS_KEY = "cc-suspended-user-ids"
+BANNED_IDS_SECONDS = 30
+
+
+def suspended_user_ids() -> frozenset:
+    ids = cache.get(BANNED_IDS_KEY)
+    if ids is None:
+        ids = frozenset(
+            AccountBan.objects.filter(lifted_at__isnull=True).values_list("user_id", flat=True)
+        )
+        cache.set(BANNED_IDS_KEY, ids, BANNED_IDS_SECONDS)
+    return ids
+
+
+def is_suspended(user) -> bool:
+    """Whether ``user`` is suspended, from the short-lived cache (see above)."""
+    return user is not None and user.pk in suspended_user_ids()
+
+
+@receiver([post_save, post_delete], sender=AccountBan)
+def _forget_suspended_ids(sender, **kwargs):
+    cache.delete(BANNED_IDS_KEY)
 
 
 def end_sessions(user) -> int:
