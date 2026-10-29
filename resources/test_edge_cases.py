@@ -366,3 +366,77 @@ class TestCalendarLinkCreatedByPost:
         client.force_login(user)
         assert client.get(reverse("calendar_link_create")).status_code == 405
         assert calendar_feed.existing_token(user) is None
+
+
+# --- the clock-change hour -------------------------------------------------------------------------
+from resources.event_forms import CLOCK_CHANGE  # noqa: E402
+
+
+@pytest.mark.django_db
+class TestClockChangeWording:
+    def post_event(self, client, start, end):
+        club, people = make_club()
+        client.force_login(people["president"])
+        return client.post(
+            reverse("event_create", args=[club.pk]),
+            {
+                "title": "DST",
+                "description": "",
+                "event_type": Event.EventType.OTHER,
+                "location_detail": "Somewhere",
+                "start_time": start,
+                "end_time": end,
+                "waitlist_cap": 0,
+            },
+        )
+
+    @pytest.mark.parametrize(
+        "start,end",
+        [
+            ("2026-11-01T01:30", "2026-11-01T03:00"),  # clocks go back: 1:30 happens twice
+            ("2027-03-14T02:30", "2027-03-14T04:00"),  # clocks go forward: 2:30 does not exist
+        ],
+    )
+    def test_a_start_in_the_clock_change_hour_gets_plain_words(self, client, start, end):
+        response = self.post_event(client, start, end)
+        html = response.content.decode().replace("&#x27;", "'")
+        assert response.status_code == 200
+        assert CLOCK_CHANGE in html
+        assert "couldn" not in html and "ambiguous" not in html
+        assert not Event.objects.filter(title="DST").exists()
+
+    def test_the_wording_is_exactly_this(self):
+        assert CLOCK_CHANGE == (
+            "That time doesn't exist or happens twice because the clocks change that night. "
+            "Pick a different time."
+        )
+
+    def test_an_end_in_the_clock_change_hour_gets_it_too(self, client):
+        response = self.post_event(client, "2026-11-01T00:30", "2026-11-01T01:30")
+        assert CLOCK_CHANGE in response.content.decode().replace("&#x27;", "'")
+
+    def test_the_study_session_form_says_the_same(self, client):
+        user = User.objects.create_user("dst-study", password="pw-long-enough-1")
+        client.force_login(user)
+        response = client.post(
+            reverse("session_create"),
+            {
+                "title": "Study",
+                "start_time": "2026-11-01T01:30",
+                "end_time": "2026-11-01T03:00",
+                "meeting_mode": "in_person",
+                "visibility": "open",
+                "waitlist_cap": 0,
+            },
+        )
+        assert CLOCK_CHANGE in response.content.decode().replace("&#x27;", "'")
+
+    def test_an_ordinary_time_next_to_the_change_is_fine(self, client):
+        # 14 March 2027 is when the clocks go forward; 8 March is an ordinary Monday.
+        response = self.post_event(client, "2027-03-08T02:30", "2027-03-08T04:00")
+        assert response.status_code == 302 and Event.objects.filter(title="DST").exists()
+
+    def test_other_bad_input_keeps_djangos_own_message(self, client):
+        response = self.post_event(client, "not a date", "2026-12-01T10:00")
+        html = response.content.decode()
+        assert CLOCK_CHANGE not in html.replace("&#x27;", "'") and "Enter a valid date" in html
