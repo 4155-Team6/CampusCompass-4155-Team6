@@ -451,3 +451,18 @@ a.cc-news-flag:focus-visible {
 .cc-manage-note p {
   margin: 0;
 }
+
+/* The Manage tab's note that a leader of the club is suspended (names and roles only). */
+.cc-manage-suspended {
+  grid-column: 1 / -1; /* across the whole Manage panel, above the side column and the sections */
+  margin: 0 0 1rem;
+  padding: 0.7rem 1rem;
+  border-color: var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.cc-manage-suspended p {
+  margin: 0;
+  font-weight: 650;
+}

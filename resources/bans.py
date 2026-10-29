@@ -17,6 +17,7 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
+from . import suspension_notices
 from .emailing import send_app_email
 from .models import AccountBan
 
@@ -87,6 +88,8 @@ def after_ban(ban) -> None:
         },
         user=ban.user,
     )
+    # The club's other leaders are told after the suspension is in force; this never raises.
+    suspension_notices.notify_suspended(ban.user)
 
 
 def ban_user(user, *, by, reason="") -> AccountBan:
@@ -98,8 +101,15 @@ def ban_user(user, *, by, reason="") -> AccountBan:
 
 
 def lift_ban(ban, *, by) -> None:
-    """End ``ban``: sign-in works again straight away. Lifting a ban that is already lifted does nothing."""
-    if ban.lifted_at is None:
-        ban.lifted_at = timezone.now()
-        ban.lifted_by = by
-        ban.save(update_fields=["lifted_at", "lifted_by"])
+    """End ``ban``: sign-in works again straight away. Lifting a ban that is already lifted does nothing
+    (so the club leaders are told "back" once, even if two administrators press the button at once).
+    """
+    now = timezone.now()
+    lifted = AccountBan.objects.filter(pk=ban.pk, lifted_at__isnull=True).update(
+        lifted_at=now, lifted_by=by
+    )
+    if not lifted:
+        return
+    ban.lifted_at, ban.lifted_by = now, by
+    cache.delete(BANNED_IDS_KEY)  # update() sends no save signal
+    suspension_notices.notify_restored(ban.user)
