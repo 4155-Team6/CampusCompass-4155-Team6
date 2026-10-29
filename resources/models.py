@@ -1242,9 +1242,26 @@ class Event(models.Model):
         super().clean()
         self._check_invariants()
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        # Remember the start time the row had when it was read, so save() can tell it was moved
+        # without another query. A deferred start_time is left unknown (None): no comparison then.
+        instance = super().from_db(db, field_names, values)
+        instance._start_time_when_loaded = instance.__dict__.get("start_time")
+        return instance
+
     def save(self, *args, **kwargs):
         self._check_invariants()
         super().save(*args, **kwargs)
+        moved = getattr(self, "_start_time_when_loaded", None)
+        if moved is not None and moved != self.start_time:
+            # A rescheduled event is reminded again for its new time: the "already reminded" marks
+            # on its registrations (hour_reminder_emailed_at, day_reminder_emailed_at) belong to
+            # the old time.
+            EventRegistration.objects.filter(event=self).update(
+                hour_reminder_emailed_at=None, day_reminder_emailed_at=None
+            )
+        self._start_time_when_loaded = self.start_time
 
     def _check_invariants(self):
         if self.external_link and not self.external_link.startswith("https://"):

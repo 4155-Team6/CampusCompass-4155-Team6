@@ -10,13 +10,33 @@ from django import forms
 
 from resources.models import Event
 
+CLOCK_CHANGE = (
+    "That time doesn't exist or happens twice because the clocks change that night. "
+    "Pick a different time."
+)
+
+
+class LocalDateTimeField(forms.DateTimeField):
+    """A date and time typed in campus time. Django refuses a time that falls in the hour the clocks
+    skip (spring) or repeat (fall) with "couldn't be interpreted in time zone America/New_York; it
+    may be ambiguous or it may not exist"; this says the same thing in words a student can act on.
+    """
+
+    def to_python(self, value):
+        try:
+            return super().to_python(value)
+        except forms.ValidationError as error:
+            if error.code == "ambiguous_timezone":
+                raise forms.ValidationError(CLOCK_CHANGE, code=error.code) from None
+            raise
+
 
 class EventForm(forms.ModelForm):
-    start_time = forms.DateTimeField(
+    start_time = LocalDateTimeField(
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
         input_formats=["%Y-%m-%dT%H:%M"],
     )
-    end_time = forms.DateTimeField(
+    end_time = LocalDateTimeField(
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
         input_formats=["%Y-%m-%dT%H:%M"],
     )
@@ -62,11 +82,11 @@ class StudySessionForm(forms.ModelForm):
     ``study_group`` with no club.
     """
 
-    start_time = forms.DateTimeField(
+    start_time = LocalDateTimeField(
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
         input_formats=["%Y-%m-%dT%H:%M"],
     )
-    end_time = forms.DateTimeField(
+    end_time = LocalDateTimeField(
         widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
         input_formats=["%Y-%m-%dT%H:%M"],
     )

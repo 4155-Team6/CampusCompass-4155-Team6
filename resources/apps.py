@@ -8,5 +8,6 @@ class ResourcesConfig(AppConfig):
     def ready(self):
         from . import (
             account_signals,  # noqa: F401 — every new user gets a ProfileDetails row
+            bans,  # noqa: F401 — registers the signal that refreshes the suspended-ids cache
             clubs,  # noqa: F401 — registers the succession pre_delete signal
         )

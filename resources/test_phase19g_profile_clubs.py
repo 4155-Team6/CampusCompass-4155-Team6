@@ -8,6 +8,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from resources import bans
 from resources.clubs import add_member, approve_club, register_club, request_to_join
 from resources.models import ClubMembership
 
@@ -133,9 +134,11 @@ def test_the_profile_query_count_is_constant_however_many_clubs(client, me):
 
     join(4, 0)
     client.get(reverse("profile"))
+    bans.suspended_user_ids()  # warm the 30-second cache so a slow test does not count its refill
     with CaptureQueriesContext(connection) as few:
         client.get(reverse("profile"))
     join(26, 4)
+    bans.suspended_user_ids()
     with CaptureQueriesContext(connection) as many:
         client.get(reverse("profile"))
     assert ClubMembership.objects.filter(user=me).count() == 30

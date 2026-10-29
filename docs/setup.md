@@ -210,6 +210,13 @@ selected suspensions**; sign-in works again at once and the record stays as hist
 cannot be suspended here (they could still sign in to the admin): remove their staff access first. A
 suspension does not touch the student's tips, votes, events or club roles.
 
+Suspension is also checked on every request from a signed-in student (`SignOutSuspendedMiddleware`), so
+a session that somehow survived is signed out on its next request and shown the suspended page; it
+cannot register, join, accept invites or open officer pages. The check reads a set of suspended ids
+from the process's cache (refreshed at least every 30 seconds, and at once in the process that
+creates or lifts a suspension), so it adds no database query to a request. Registering for an event,
+accepting a club invite and the calendar feed refuse a suspended student on their own as well.
+
 ### Event and club emails
 
 Cancelled or changed events (a new time or place; a typo fix in the description stays quiet), being
@@ -225,7 +232,12 @@ for those who opted in, the day before. Run it every 10 to 15 minutes. Each remi
 registration (`hour_reminder_emailed_at`, `day_reminder_emailed_at`) before it is sent, so running the
 job twice, or two copies at once, never sends one twice. A reminder the student had turned off is
 recorded too and is not sent later if they turn it back on. A registration made less than an hour
-before the start still gets the one-hour reminder, worded with the real number of minutes.
+before the start still gets the one-hour reminder, worded with the real number of minutes. One reminder
+that fails does not stop the run: an exception or a provider refusal is logged, its record is given
+back and the next run tries again while the window is open (each try is a row in the Outbox). If an
+event's start time is changed, the records on its registrations are cleared, so it is reminded again
+for the new time. Registering less than 24 hours before the start sends the "day before" reminder
+at the next run, for those who opted in.
 
 Students choose which optional emails they get at **Profile → Notifications and email**
 (`/profile/email/`). The kinds and their defaults are in `resources/email_kinds.py`.
@@ -329,8 +341,10 @@ parking numbers and no study session reminders. Adding a job means adding its na
 ## Calendar subscription
 
 Each student has a private calendar address, `/cal/<token>.ics`, shown (with `webcal://` and
-"Add to Google / Apple / Outlook" links) on **Profile > Notifications and email**. Subscribing once
-keeps the events they registered for or host in their calendar app.
+"Add to Google / Apple / Outlook" links) on **Profile > Notifications and email**, after they press
+**Create calendar link** (the page itself never writes). Subscribing once keeps the events they
+registered for or host in their calendar app. A suspended student's address, and one that has been
+replaced, returns 404; so does a friends-only session once the student can no longer see it.
 
 - **The address is the credential.** Calendar apps cannot sign in, so anyone with the address can
   read that student's event times and places. "Make a new link" replaces the token and the old
@@ -344,6 +358,27 @@ keeps the events they registered for or host in their calendar app.
 - **Logs:** the address is in the request path, so Render's request log contains valid tokens. Treat
   those logs as sensitive, and use "Make a new link" if one leaks.
 - Calendar apps refresh on their own schedule (often hours); the response allows caching for 5 minutes.
+
+## Known limitations
+
+These are decisions, not oversights. Change them if the project outgrows them.
+
+- **The Outbox keeps the full text of every email, including live links.** The admin Outbox is the
+  fallback for a demo when no mail provider works, so a password-reset or confirmation email is stored
+  with its working link in `EmailLog.body`. Those links expire (reset after 1 hour, confirmation after
+  24), but anyone who can open the Outbox, or read a database backup, can use a link in that window.
+  Limit who has admin access, and do not keep the Outbox open to a wider group than the people who run
+  the site.
+- **Rate limits and counters live in each process's memory.** The sign-in, sign-up and password-reset
+  limits per address, the per-address email limits, the club invite limit (20 an hour per officer), and
+  the 30-second suspended-accounts cache all assume **one gunicorn worker**, which is what
+  `render.yaml` runs. With more workers each one counts on its own (a limit is multiplied by the number
+  of workers) and a counter resets whenever the service restarts or redeploys. Move them to a shared
+  cache such as Redis before adding workers.
+- **A NUL character in a URL or search box is refused with a 400** (`RefuseNulMiddleware`): PostgreSQL
+  cannot store one, and nobody types one.
+- **Outbox rows for retried reminders.** A reminder the provider refuses is retried on every run while
+  the hour is open, so a long provider outage leaves up to six failed rows per registration.
 
 ## Uploaded media
 

@@ -163,8 +163,9 @@ def test_times_are_new_york_local_with_a_timezone_block(client):
 def test_the_settings_page_shows_the_link_and_makes_a_new_one(client):
     me = make_user()
     client.force_login(me)
+    client.post(reverse("calendar_link_create"))
+    token = calendar_feed.existing_token(me)
     page = client.get(reverse("email_settings")).content.decode()
-    token = calendar_feed.token_for(me)
     assert f"webcal://testserver/cal/{token}.ics" in page
     assert "calendar.google.com" in page and "outlook.live.com" in page
     response = client.post(reverse("calendar_link_regenerate"), follow=True)
@@ -192,7 +193,9 @@ def test_one_students_regenerate_does_not_touch_anothers_link(client):
 
 
 def test_the_page_asks_before_replacing_the_link(client):
-    client.force_login(make_user())
+    me = make_user()
+    client.force_login(me)
+    calendar_feed.token_for(me)
     page = client.get(reverse("email_settings")).content.decode()
     assert 'data-confirm="Make a new calendar link?' in page
 

@@ -8,7 +8,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from resources import my_clubs
+from resources import bans, my_clubs
 from resources.clubs import request_to_join
 from resources.models import ClubMembership
 from resources.test_phase19i_my_clubs import join_as, make_club, make_user
@@ -189,10 +189,12 @@ def test_the_query_count_stays_flat_with_the_filter(client, me):
     for index in range(3):
         join_as(me, f"Club {index}", "Member")
     get(client, filter="member")
+    bans.suspended_user_ids()  # warm the 30-second cache so a slow test does not count its refill
     with CaptureQueriesContext(connection) as few:
         get(client, filter="member")
     for index in range(3, 30):
         join_as(me, f"Club {index}", "Member" if index % 2 else "Officer")
+    bans.suspended_user_ids()
     with CaptureQueriesContext(connection) as many:
         get(client, filter="member")
     assert len(many) == len(few)

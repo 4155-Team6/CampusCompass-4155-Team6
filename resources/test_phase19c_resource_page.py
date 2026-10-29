@@ -305,7 +305,9 @@ def test_each_tab_value_marks_that_tab_current_and_nothing_else(client, tab):
     assert [name for name, is_current in found if is_current] == [tab]
 
 
-@pytest.mark.parametrize("junk", ["nonsense", "", "HOURS", "../x", "hours%00"])
+@pytest.mark.parametrize(
+    "junk", ["nonsense", "", "HOURS", "../x", "hours%20"]
+)  # a NUL is a 400 now (test_edge_cases)
 def test_an_unknown_tab_falls_back_to_overview(client, junk):
     res = resource(description="About the lounge")
     html = page(client, res, tab=junk)

@@ -46,6 +46,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from resources import activity, event_emails
+from resources.bans import active_ban
 from resources.clubs import user_can_post_events
 from resources.friends import are_friends, friend_ids_of
 from resources.models import Club, ClubMembership, Event, EventRegistration
@@ -58,6 +59,7 @@ REMOVED_CANNOT_REREGISTER = (
     "You were removed from this event by an organizer and can't register again."
 )
 MEMBERS_ONLY_EVENT = "This event is only open to club members."
+SUSPENDED_CANNOT_REGISTER = "Your account is suspended, so you cannot register for events."
 REGISTRATION_FULL = "This event and its waitlist are full. There are no spots available right now."
 
 
@@ -361,6 +363,8 @@ def register_for_event(*, user, event: Event) -> EventRegistration:
     session joined by anyone who is not the host or an accepted friend
     of the host.
     """
+    if user is not None and active_ban(user) is not None:
+        raise ValidationError(SUSPENDED_CANNOT_REGISTER)
     with transaction.atomic():
         event = Event.objects.select_for_update().get(pk=event.pk)
         if event.status != Event.Status.ACTIVE:

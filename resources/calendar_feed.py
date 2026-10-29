@@ -20,8 +20,10 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from . import bans
 from .accounts import profile_for
 from .calendar_links import PRODID, fold_lines, vevent_lines
+from .events import visible_events_for
 from .models import Event, EventRegistration, ProfileDetails
 
 TIMEZONE_NAME = "America/New_York"
@@ -56,8 +58,17 @@ VTIMEZONE = (
 _ZONE = ZoneInfo(TIMEZONE_NAME)
 
 
+def existing_token(user):
+    """``user``'s calendar token, or None if they have not made one. Read-only: a page view must not
+    write, so the settings page uses this and the token is made by an explicit POST."""
+    return (
+        ProfileDetails.objects.filter(user=user).values_list("calendar_token", flat=True).first()
+        or None
+    )
+
+
 def token_for(user) -> str:
-    """``user``'s calendar token, made on first use."""
+    """``user``'s calendar token, made now if they do not have one (call it from a POST)."""
     details = profile_for(user)
     if not details.calendar_token:
         details.calendar_token = secrets.token_urlsafe(32)
@@ -80,7 +91,9 @@ def user_for_token(token):
         .filter(calendar_token=token, user__is_active=True)
         .first()
     )
-    return details.user if details else None
+    if details is None or bans.is_suspended(details.user):
+        return None  # a suspended student's feed is refused like an unknown one
+    return details.user
 
 
 def feed_events(user, *, now=None):
@@ -92,6 +105,10 @@ def feed_events(user, *, now=None):
     ).values("event_id")
     return (
         Event.objects.filter(Q(pk__in=registered) | Q(created_by=user))
+        # Only what the student can still see: a friends-only session they registered for before
+        # being unfriended, or a members-only event after leaving the club, is gone from the feed
+        # just as it is a 404 on the site.
+        .filter(pk__in=visible_events_for(user).values("pk"))
         .exclude(status=Event.Status.ARCHIVED)
         .filter(end_time__gte=now - datetime.timedelta(days=KEEP_PAST_DAYS))
         .select_related("club", "building")
