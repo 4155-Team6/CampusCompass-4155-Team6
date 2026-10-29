@@ -91,6 +91,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "resources.request_guards.RefuseNulMiddleware",
     # WhiteNoise serves collected static files in every environment so the
     # single Render service needs no separate static host or CDN.
     "whitenoise.middleware.WhiteNoiseMiddleware",

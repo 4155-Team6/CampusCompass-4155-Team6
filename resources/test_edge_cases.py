@@ -89,3 +89,40 @@ class TestReportRace:
         results = at_once(report, report)
         assert Report.objects.filter(target_type="announcement", target_id=post.pk).count() == 1
         assert sum(isinstance(r, ValidationError) for r in results) == 1
+
+
+@pytest.mark.django_db
+class TestNulCharacter:
+    SEARCH_PAGES = [
+        "/events/?q=a%00b",
+        "/events/mine/?q=%00",
+        "/study/?q=a%00",
+        "/study/suggest/?q=%00",
+        "/friends/?q=%00",
+        "/clubs/?q=%00",
+        "/profile/clubs/?q=%00",
+        "/notifications/?q=%00",
+        "/reports/new/?q=%00",
+    ]
+
+    @pytest.mark.parametrize("url", SEARCH_PAGES)
+    def test_a_nul_in_a_search_box_is_a_400_not_a_500(self, client, url):
+        user = User.objects.create_user("nul-user", password="pw-long-enough-1")
+        client.force_login(user)
+        response = client.get(url)
+        assert response.status_code == 400
+        assert "can't accept" in response.content.decode()
+
+    def test_manage_searches_on_a_club_page_too(self, client):
+        club, people = make_club()
+        client.force_login(people["president"])
+        for param in ("iq", "eq", "mq", "aq"):
+            assert client.get(f"/clubs/{club.pk}/?{param}=%00").status_code == 400
+        assert client.get(f"/clubs/{club.pk}/announcements/?q=%00").status_code == 400
+
+    def test_a_nul_in_a_calendar_address_is_a_400_not_a_500(self, client):
+        assert client.get("/cal/a%00b.ics").status_code == 400
+
+    def test_ordinary_searches_still_work(self, client):
+        assert client.get("/clubs/?q=chess").status_code == 200
+        assert client.get("/events/?q=%25%5F%27%22%5C%F0%9F%98%80").status_code == 200
