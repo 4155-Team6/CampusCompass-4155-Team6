@@ -12,6 +12,7 @@ cancelled event with hundreds of registrants must not slow the page, and a rolle
 never send. They take ids and read the rows again, so what is mailed is what was saved.
 """
 
+import logging
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -24,10 +25,13 @@ from .models import (
     Club,
     ClubAnnouncement,
     ClubMembership,
+    EmailLog,
     EmailPreference,
     Event,
     EventRegistration,
 )
+
+logger = logging.getLogger(__name__)
 
 OPEN_STATUSES = (EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED)
 HOUR_REMINDER_LEAD = timedelta(hours=1)
@@ -82,7 +86,7 @@ def _deliver(user, kind, subject, heading, intro, *, details=(), note="", cta=No
     context = {"heading": heading, "intro": intro, "details": list(details), "note": note}
     if cta:
         context["cta_label"], context["cta_url"] = cta
-    send_app_email(kind, user.email, subject, "email/notice.html", context, user=user)
+    return send_app_email(kind, user.email, subject, "email/notice.html", context, user=user)
 
 
 def _users(ids):
@@ -215,9 +219,10 @@ def _lead_text(start, now) -> str:
 
 
 def _send_reminder(registration, kind, now):
+    """Send one reminder; returns the Outbox row (None when nothing was to be sent)."""
     event, user = registration.event, registration.user
     if not user.is_active or not user.email:
-        return
+        return None
     if kind == "reminder_hour":
         lead = _lead_text(event.start_time, now)
         subject = f"Starting in {lead}: {event.title}"
@@ -227,7 +232,7 @@ def _send_reminder(registration, kind, now):
         subject = f"Tomorrow: {event.title}"
         heading = "Tomorrow"
         intro = f"{event.title} is on {when_text(event)}."
-    _deliver(
+    return _deliver(
         user,
         kind,
         subject,
@@ -236,6 +241,14 @@ def _send_reminder(registration, kind, now):
         details=[where_text(event)],
         note="Turn off reminders in your email settings." if kind == "reminder_hour" else "",
         cta=("View event", _event_url(event)),
+    )
+
+
+def _give_back_claim(registration, field, claimed_at) -> None:
+    """Undo ``send_reminder_emails``'s claim so the reminder is due again (only if it is still the
+    claim this run made)."""
+    EventRegistration.objects.filter(pk=registration.pk, **{field: claimed_at}).update(
+        **{field: None}
     )
 
 
@@ -269,9 +282,32 @@ def send_reminder_emails(*, now=None) -> int:
             claimed = EventRegistration.objects.filter(
                 pk=registration.pk, **{f"{field}__isnull": True}
             ).update(**{field: now})
-            if claimed:
-                _send_reminder(registration, kind, now)
-                handled += 1
+            if not claimed:
+                continue
+            # One bad reminder must not stop the rest of the run. A reminder that could not be sent
+            # (an exception, or the provider refusing it) gives its claim back so the next run
+            # tries again while the window is open; one that was skipped on purpose (the student
+            # turned it off, or has no address) stays claimed.
+            try:
+                row = _send_reminder(registration, kind, now)
+            except Exception:
+                logger.exception(
+                    "The %s reminder for registration %s could not be sent; it will be retried.",
+                    kind,
+                    registration.pk,
+                )
+                _give_back_claim(registration, field, now)
+                continue
+            if row is not None and row.status == EmailLog.Status.FAILED:
+                logger.warning(
+                    "The %s reminder for registration %s failed (%s); it will be retried.",
+                    kind,
+                    registration.pk,
+                    row.error,
+                )
+                _give_back_claim(registration, field, now)
+                continue
+            handled += 1
     return handled
 
 

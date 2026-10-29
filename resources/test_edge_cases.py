@@ -440,3 +440,92 @@ class TestClockChangeWording:
         response = self.post_event(client, "not a date", "2026-12-01T10:00")
         html = response.content.decode()
         assert CLOCK_CHANGE not in html.replace("&#x27;", "'") and "Enter a valid date" in html
+
+
+# --- reminders: one bad send must not stop the run ------------------------------------------------
+import logging  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from resources import emailing, event_emails  # noqa: E402
+from resources.models import EmailLog, EmailPreference  # noqa: E402
+
+
+@pytest.mark.django_db
+class TestReminderRun:
+    @pytest.fixture(autouse=True)
+    def quiet(self, settings):
+        cache.clear()
+        settings.EMAIL_IN_BACKGROUND = False
+        settings.SITE_URL = "https://compass.example"
+
+    def registrations(self, count=3):
+        start = timezone.now() + timedelta(minutes=30)
+        event = Event.objects.create(
+            club=None, title="Soon", start_time=start, end_time=start + timedelta(hours=1)
+        )
+        rows = []
+        for number in range(count):
+            user = User.objects.create_user(
+                f"rem{number}", f"rem{number}@charlotte.edu", "pw-long-enough-1"
+            )
+            rows.append(
+                EventRegistration.objects.create(user=user, event=event, status="registered")
+            )
+        return rows
+
+    def claimed(self, row):
+        return EventRegistration.objects.get(pk=row.pk).hour_reminder_emailed_at is not None
+
+    def sent_to(self):
+        return sorted(
+            EmailLog.objects.filter(kind="reminder_hour", status="sent").values_list(
+                "to", flat=True
+            )
+        )
+
+    def test_one_exception_does_not_stop_the_others_and_that_one_is_retried(self, caplog):
+        rows = self.registrations()
+        real = event_emails._send_reminder
+
+        def flaky(registration, kind, now):
+            if registration.pk == rows[1].pk:
+                raise RuntimeError("template broke")
+            return real(registration, kind, now)
+
+        with mock.patch.object(event_emails, "_send_reminder", flaky):
+            with caplog.at_level(logging.ERROR, logger="resources.event_emails"):
+                handled = event_emails.send_reminder_emails()
+        assert handled == 2
+        assert self.sent_to() == ["rem0@charlotte.edu", "rem2@charlotte.edu"]
+        assert not self.claimed(rows[1]) and self.claimed(rows[0]) and self.claimed(rows[2])
+        assert "template broke" in caplog.text and str(rows[1].pk) in caplog.text
+        # the next run (nothing broken any more) sends only the one that failed
+        assert event_emails.send_reminder_emails() == 1
+        assert self.sent_to() == [f"rem{n}@charlotte.edu" for n in range(3)]
+
+    def test_a_provider_refusal_is_retried_on_the_next_run(self, settings):
+        [row] = self.registrations(1)
+        provider = emailing.configured_provider()
+        with mock.patch.dict(emailing._SENDERS, {provider: mock.Mock(side_effect=OSError("down"))}):
+            assert event_emails.send_reminder_emails() == 0
+        assert not self.claimed(row)
+        assert EmailLog.objects.filter(kind="reminder_hour", status="failed").count() == 1
+        assert event_emails.send_reminder_emails() == 1
+        assert self.claimed(row) and len(self.sent_to()) == 1
+        assert event_emails.send_reminder_emails() == 0  # and not a third time
+
+    def test_a_reminder_the_student_turned_off_is_not_retried(self):
+        [row] = self.registrations(1)
+        EmailPreference.objects.create(user=row.user, kind="reminder_hour", enabled=False)
+        assert event_emails.send_reminder_emails() == 1
+        assert self.claimed(row)
+        assert event_emails.send_reminder_emails() == 0
+        assert EmailLog.objects.filter(kind="reminder_hour").count() == 1
+
+    def test_giving_the_claim_back_does_not_clobber_a_newer_claim(self):
+        [row] = self.registrations(1)
+        earlier = timezone.now() - timedelta(minutes=5)
+        later = timezone.now()
+        EventRegistration.objects.filter(pk=row.pk).update(hour_reminder_emailed_at=later)
+        event_emails._give_back_claim(row, "hour_reminder_emailed_at", earlier)
+        assert self.claimed(row)
