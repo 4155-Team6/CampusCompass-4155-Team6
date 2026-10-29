@@ -18,7 +18,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Exists, OuterRef, Q
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -511,11 +511,25 @@ def _error_message(error: ValidationError) -> str:
     return " ".join(error.messages)
 
 
+def _event_or_404(request, pk):
+    """The event ``pk`` for a view that acts on it (register, leave, invite, manage...).
+
+    A friends-only study session the viewer cannot see is a 404, exactly like a pk that does not
+    exist, so a stranger cannot learn that it exists from what a button says (a redirect and a
+    message for one, a 404 for the other). Club events keep their own messages, for example "this
+    event is only open to club members".
+    """
+    event = get_object_or_404(Event, pk=pk)
+    if event.club_id is None and not visible_events_for(request.user).filter(pk=pk).exists():
+        raise Http404("No such event.")
+    return event
+
+
 @login_required
 @require_POST
 @confirmed_email_required
 def event_register(request, pk):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     conflicts = list(overlapping_registrations(request.user, event))
     try:
         registration = register_for_event(user=request.user, event=event)
@@ -538,7 +552,7 @@ def event_register(request, pk):
 @login_required
 @require_POST
 def event_unregister(request, pk):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     try:
         unregister_from_event(user=request.user, event=event)
     except ValidationError as error:
@@ -671,7 +685,7 @@ def event_create_pick(request):
 
 @login_required
 def event_edit(request, pk):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     if not user_can_manage_event(request.user, event):
         raise PermissionDenied
     form_class = StudySessionForm if event.club_id is None else EventForm
@@ -697,7 +711,7 @@ def event_edit(request, pk):
 @login_required
 @require_POST
 def event_cancel(request, pk):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     # Phase 18 task 9: a club event's Manage action refuses a non-manager with a
     # 403 before any write. A study session keeps the flashed-message refusal.
     if event.club_id is not None and not user_can_manage_event(request.user, event):
@@ -714,7 +728,7 @@ def event_cancel(request, pk):
 @login_required
 @require_POST
 def event_reactivate(request, pk):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     try:
         reactivate_event(actor=request.user, event=event)
     except ValidationError as error:
@@ -735,7 +749,7 @@ def _after_attendee_action(request, event):
 @login_required
 @require_POST
 def event_attendee_remove(request, pk, user_id):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     target = get_object_or_404(User, pk=user_id)
     try:
         officer_remove_attendee(actor=request.user, event=event, user=target)
@@ -749,7 +763,7 @@ def event_attendee_remove(request, pk, user_id):
 @login_required
 @require_POST
 def event_attendee_admit(request, pk, user_id):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     target = get_object_or_404(User, pk=user_id)
     try:
         admit_past_capacity(actor=request.user, event=event, user=target)
@@ -896,7 +910,7 @@ def session_create(request):
 @login_required
 @require_POST
 def event_invite(request, pk):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     target = get_object_or_404(User, pk=request.POST.get("user_id"))
     try:
         invite_to_session(actor=request.user, event=event, user=target)
@@ -911,7 +925,7 @@ def event_invite(request, pk):
 @require_POST
 @confirmed_email_required
 def event_invite_accept(request, pk):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     try:
         accept_session_invite(actor=request.user, event=event)
     except ValidationError as error:
@@ -924,7 +938,7 @@ def event_invite_accept(request, pk):
 @login_required
 @require_POST
 def event_invite_decline(request, pk):
-    event = get_object_or_404(Event, pk=pk)
+    event = _event_or_404(request, pk)
     try:
         decline_session_invite(actor=request.user, event=event)
     except ValidationError as error:

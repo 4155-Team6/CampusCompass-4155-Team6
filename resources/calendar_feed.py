@@ -23,6 +23,7 @@ from django.utils import timezone
 from . import bans
 from .accounts import profile_for
 from .calendar_links import PRODID, fold_lines, vevent_lines
+from .events import visible_events_for
 from .models import Event, EventRegistration, ProfileDetails
 
 TIMEZONE_NAME = "America/New_York"
@@ -95,6 +96,10 @@ def feed_events(user, *, now=None):
     ).values("event_id")
     return (
         Event.objects.filter(Q(pk__in=registered) | Q(created_by=user))
+        # Only what the student can still see: a friends-only session they registered for before
+        # being unfriended, or a members-only event after leaving the club, is gone from the feed
+        # just as it is a 404 on the site.
+        .filter(pk__in=visible_events_for(user).values("pk"))
         .exclude(status=Event.Status.ARCHIVED)
         .filter(end_time__gte=now - datetime.timedelta(days=KEEP_PAST_DAYS))
         .select_related("club", "building")

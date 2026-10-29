@@ -244,3 +244,90 @@ class TestSuspendedUsers:
         with CaptureQueriesContext(db_connection) as signed_in:
             client.get(reverse("club_list"))
         assert len([q for q in signed_in if "resources_accountban" in q["sql"]]) == 1
+
+
+# --- friends-only study sessions ------------------------------------------------------------------
+from resources.models import Friendship  # noqa: E402
+
+
+@pytest.mark.django_db
+class TestFriendsOnlySession:
+    @pytest.fixture
+    def world(self):
+        host = User.objects.create_user("fo-host", "fo-host@charlotte.edu", "pw-long-enough-1")
+        friend = User.objects.create_user(
+            "fo-friend", "fo-friend@charlotte.edu", "pw-long-enough-1"
+        )
+        stranger = User.objects.create_user("fo-stranger", "fo-s@charlotte.edu", "pw-long-enough-1")
+        Friendship.objects.create(requester=host, addressee=friend, status="accepted")
+        start = timezone.now() + timedelta(hours=5)
+        event = Event.objects.create(
+            club=None,
+            title="SecretStudyTitle",
+            created_by=host,
+            visibility=Event.Visibility.FRIENDS_ONLY,
+            start_time=start,
+            end_time=start + timedelta(hours=2),
+        )
+        return host, friend, stranger, event
+
+    def test_a_strangers_register_is_a_404_just_like_a_missing_event(self, client, world):
+        _, _, stranger, event = world
+        client.force_login(stranger)
+        real = client.post(reverse("event_register", args=[event.pk]))
+        missing = client.post(reverse("event_register", args=[event.pk + 1000]))
+        assert real.status_code == missing.status_code == 404
+        assert not EventRegistration.objects.filter(user=stranger).exists()
+
+    def test_every_action_on_it_is_a_404_for_a_stranger(self, client, world):
+        _, _, stranger, event = world
+        client.force_login(stranger)
+        for name in (
+            "event_unregister",
+            "event_invite_accept",
+            "event_invite_decline",
+            "event_cancel",
+        ):
+            assert client.post(reverse(name, args=[event.pk])).status_code == 404, name
+
+    def test_a_friend_can_still_register(self, client, world):
+        _, friend, _, event = world
+        client.force_login(friend)
+        client.post(reverse("event_register", args=[event.pk]))
+        assert EventRegistration.objects.filter(user=friend, event=event).exists()
+
+    def test_after_unfriending_it_leaves_the_calendar_feed(self, client, world):
+        host, friend, _, event = world
+        EventRegistration.objects.create(user=friend, event=event, status="registered")
+        token = calendar_feed.token_for(friend)
+        assert (
+            "SecretStudyTitle"
+            in client.get(reverse("calendar_feed", args=[token])).content.decode()
+        )
+        Friendship.objects.all().delete()
+        body = client.get(reverse("calendar_feed", args=[token])).content.decode()
+        assert "SecretStudyTitle" not in body
+
+    def test_the_host_keeps_it_in_their_feed(self, client, world):
+        host, _, _, _ = world
+        token = calendar_feed.token_for(host)
+        assert (
+            "SecretStudyTitle"
+            in client.get(reverse("calendar_feed", args=[token])).content.decode()
+        )
+
+    def test_club_events_keep_their_own_messages(self, client):
+        club, people = make_club()
+        start = timezone.now() + timedelta(days=2)
+        event = Event.objects.create(
+            club=club,
+            title="Members",
+            members_only=True,
+            start_time=start,
+            end_time=start + timedelta(hours=1),
+        )
+        client.force_login(people["outsider"])
+        response = client.post(reverse("event_register", args=[event.pk]), follow=False)
+        assert response.status_code == 302 and response["Location"] == reverse(
+            "event_detail", args=[event.pk]
+        )
