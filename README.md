@@ -176,7 +176,7 @@ offline. The newer page designs are in [`docs/redesign/`](docs/redesign/).
 
 | Role | Team member |
 | --- | --- |
-| Product Owner | Monkpeh |
+| Product Owner | Monkpeh Karr |
 | Scrum Master | Smriti Bhemireddy |
 | Developer | Aditi Lakshminarayanan |
 | Developer | Duyen Bachu |
