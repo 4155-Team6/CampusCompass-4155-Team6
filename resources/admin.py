@@ -18,7 +18,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from django.core.exceptions import ValidationError
 from django.shortcuts import render
-from django.urls import path
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
@@ -381,6 +381,12 @@ class EventAdmin(admin.ModelAdmin):
     search_fields = ("title", "description", "club__name", "course_tag")
     readonly_fields = ("created_at",)
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if "status" in form.changed_data and obj.status == Event.Status.CANCELLED:
+            # A session held in a study room takes its booking with it: the slot is free at once.
+            rooms.release_bookings_of(obj)
+
 
 @admin.register(EventRegistration)
 class EventRegistrationAdmin(admin.ModelAdmin):
@@ -576,19 +582,44 @@ class StudyRoomAdmin(admin.ModelAdmin):
 
 @admin.register(RoomBlock)
 class RoomBlockAdmin(admin.ModelAdmin):
+    """Saving a block cancels the bookings it covers (and their sessions), telling everyone why."""
+
     list_display = ("room", "start_time", "end_time", "reason")
     list_filter = ("room__building", "room__is_active")
     search_fields = ("room__name", "reason")
     list_select_related = ("room", "room__building")
     date_hierarchy = "start_time"
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        cancelled = rooms.apply_block(obj, request.user)
+        if cancelled:
+            self.message_user(
+                request,
+                f"{cancelled} booking(s) in this range were cancelled, and the students and the "
+                "people in their sessions were told the reason.",
+                level=messages.WARNING,
+            )
+
 
 class RoomBookingCancelForm(forms.ModelForm):
-    """The only thing staff change on a booking: cancel it, with the reason the student is told."""
+    """What staff change on a booking: cancel it with the reason the student is told, or hand the
+    session to another student (``host``). Everything else is read-only."""
+
+    host = forms.ModelChoiceField(
+        queryset=get_user_model().objects.filter(is_active=True),
+        required=False,
+        help_text="Change to hand the room session to someone else. Both people are told.",
+    )
 
     class Meta:
         model = RoomBooking
         fields = ("status", "cancel_reason")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields["host"].initial = self.instance.user_id
 
     def clean(self):
         cleaned = super().clean()
@@ -601,6 +632,12 @@ class RoomBookingCancelForm(forms.ModelForm):
             self.add_error("cancel_reason", rooms.STAFF_CANCEL_NEEDS_REASON)
         if was_confirmed and wants_cancel and self.instance.end_time <= timezone.now():
             raise forms.ValidationError(rooms.BOOKING_ALREADY_ENDED)
+        host = cleaned.get("host")
+        if host and host.pk != self.instance.user_id and not wants_cancel:
+            if not self.instance.event_id:
+                self.add_error("host", "This booking has no study session to hand over.")
+            elif bans.active_ban(host) is not None:
+                self.add_error("host", "That student is suspended and cannot host.")
         return cleaned
 
 
@@ -610,15 +647,26 @@ class RoomBookingAdmin(admin.ModelAdmin):
     one, which tells the student why."""
 
     form = RoomBookingCancelForm
-    list_display = ("room", "user", "start_time", "end_time", "status", "reservation_label")
+    list_display = (
+        "room",
+        "host",
+        "start_time",
+        "end_time",
+        "status",
+        "session_link",
+        "registered",
+        "reservation_label",
+    )
     list_filter = ("room__building", "status", "is_demo")
-    search_fields = ("room__name", "user__username")
-    list_select_related = ("room", "room__building", "user")
+    search_fields = ("room__name", "user__username", "event__title")
+    list_select_related = ("room", "room__building", "user", "event")
     date_hierarchy = "start_time"
     readonly_fields = ("room", "user", "event", "start_time", "end_time", "is_demo", "created_at")
+    # "host" is an editable form field, not a model field, so it is not in readonly_fields.
     fields = (
         "room",
         "user",
+        "host",
         "event",
         "start_time",
         "end_time",
@@ -632,6 +680,25 @@ class RoomBookingAdmin(admin.ModelAdmin):
     def reservation_label(self, booking):
         return DEMO_RESERVATION_LABEL if booking.is_demo else ""
 
+    @admin.display(description="Host", ordering="user__username")
+    def host(self, booking):
+        return booking.user
+
+    @admin.display(description="Session")
+    def session_link(self, booking):
+        if booking.event_id is None:
+            return "No session"
+        url = reverse("admin:resources_event_change", args=[booking.event_id])
+        return format_html('<a href="{}">{}</a>', url, booking.event.title)
+
+    @admin.display(description="Registered")
+    def registered(self, booking):
+        if booking.event_id is None:
+            return "-"
+        return EventRegistration.objects.filter(
+            event_id=booking.event_id, status=EventRegistration.Status.REGISTERED
+        ).count()
+
     def has_add_permission(self, request):
         return False
 
@@ -639,10 +706,15 @@ class RoomBookingAdmin(admin.ModelAdmin):
         return False
 
     def save_model(self, request, obj, form, change):
-        if "status" not in form.changed_data:
-            obj.save()
-            return
         try:
-            rooms.cancel_booking(obj, request.user, obj.cancel_reason)
+            if "status" in form.changed_data:
+                rooms.cancel_booking(obj, request.user, obj.cancel_reason)
+            elif (
+                form.cleaned_data.get("host")
+                and form.cleaned_data["host"].pk != RoomBooking.objects.get(pk=obj.pk).user_id
+            ):
+                rooms.reassign_host(obj, form.cleaned_data["host"], request.user)
+            else:
+                obj.save()
         except ValidationError as error:
             self.message_user(request, " ".join(error.messages), level=messages.ERROR)

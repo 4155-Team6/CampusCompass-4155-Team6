@@ -448,7 +448,8 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
         # registrants the same way a host's own cancel does it.
         session = booking.event
         if session is not None and session.status == Event.Status.ACTIVE:
-            events.cancel_event_as_system(session, " because its study room booking was cancelled")
+            why = " because its study room booking was cancelled"
+            events.cancel_event_as_system(session, why + (f": {reason}" if not by_owner else ""))
         if not by_owner:
             notify(
                 user=booking.user,
@@ -619,6 +620,92 @@ def move_booking(
         if OVERLAP_CONSTRAINT not in str(error):
             raise
         raise ValidationError(MOVE_SLOT_TAKEN) from error
+
+
+def apply_block(block: RoomBlock, actor, *, now: datetime | None = None) -> int:
+    """Cancel every upcoming confirmed booking of ``block``'s room that overlaps the blocked range,
+    with the block's reason: each host is told, and each session is cancelled for the people in it
+    with the same reason. Returns how many bookings were cancelled. Called when staff save a block
+    in the admin; a booking made later cannot overlap the block (``_validate_slot``)."""
+    now = now or timezone.now()
+    overlapping = list(
+        RoomBooking.objects.filter(
+            room=block.room,
+            status=RoomBooking.Status.CONFIRMED,
+            start_time__lt=block.end_time,
+            end_time__gt=max(block.start_time, now),
+        )
+    )
+    cancelled = 0
+    for booking in overlapping:
+        try:
+            cancel_booking(booking, actor, f"Room unavailable: {block.reason}", now=now)
+        except ValidationError:
+            continue  # cancelled or ended since the list was read: nothing left to do for it
+        cancelled += 1
+    return cancelled
+
+
+def reassign_host(booking: RoomBooking, new_host, actor) -> RoomBooking:
+    """Staff hand a room session to ``new_host`` (any active, unsuspended student): the session's
+    host and the booking's owner both change, the new host is registered (taking a seat) and both
+    hosts are told. Under the room lock like every other change."""
+    if not getattr(actor, "is_staff", False):
+        raise ValidationError(CANNOT_CANCEL_BOOKING)
+    with transaction.atomic():
+        StudyRoom.objects.select_for_update().get(pk=booking.room_id)
+        booking = RoomBooking.objects.select_for_update().get(pk=booking.pk)
+        if booking.status != RoomBooking.Status.CONFIRMED or booking.event_id is None:
+            raise ValidationError(BOOKING_NOT_ACTIVE)
+        if not new_host.is_active or active_ban(new_host) is not None:
+            raise ValidationError(
+                "That student cannot host: their account is suspended or inactive."
+            )
+        if booking.user_id == new_host.pk:
+            return booking
+        event = Event.objects.select_for_update().get(pk=booking.event_id)
+        registration = EventRegistration.objects.filter(user=new_host, event=event).first()
+        if registration is None or registration.status != EventRegistration.Status.REGISTERED:
+            taken = EventRegistration.objects.filter(
+                event=event, status=EventRegistration.Status.REGISTERED
+            ).count()
+            if event.capacity is not None and taken >= event.capacity:
+                raise ValidationError("The session is full, so there is no seat for a new host.")
+            if registration is None:
+                EventRegistration.objects.create(
+                    user=new_host, event=event, status=EventRegistration.Status.REGISTERED
+                )
+            else:
+                registration.status = EventRegistration.Status.REGISTERED
+                registration.waitlist_position = None
+                registration.save()
+        former = booking.user
+        event.created_by = new_host
+        event.save(update_fields=["created_by"])
+        booking.user = new_host
+        booking.save(update_fields=["user"])
+        link = reverse("event_detail", args=[event.pk])
+        notify(
+            user=new_host,
+            type="room_host",
+            message=f"You are now the host of {event.title}.",
+            link_url=link,
+        )
+        notify(
+            user=former,
+            type="room_host",
+            message=f"Staff made someone else the host of {event.title}.",
+            link_url=link,
+        )
+        return booking
+
+
+def release_bookings_of(event: Event) -> int:
+    """For staff cancelling a session in the admin: free the slot of any confirmed booking that
+    holds ``event``. Returns how many were freed."""
+    return RoomBooking.objects.filter(event=event, status=RoomBooking.Status.CONFIRMED).update(
+        status=RoomBooking.Status.CANCELLED
+    )
 
 
 PLACEHOLDER_ROOM_COUNT = 6
