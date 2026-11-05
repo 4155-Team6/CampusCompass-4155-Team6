@@ -423,8 +423,12 @@ that overlaps another event follows the existing events rule: the event page war
   official booking)". They are placeholders, not the library's inventory: Campus Compass does not
   connect to the library's reservation system. Running it again moves them to the current date and
   adds nothing.
-- **Calendar apps** refresh a subscribed feed on their own schedule; a moved or cancelled session
-  changes in the feed at once but can take hours to show in the app.
+- **Calendar apps** refresh a subscribed feed on their own schedule, so a change can take hours to
+  show. Each event's SEQUENCE in the feed (and in the one-event download) is `Event.modified_at` as a
+  whole number of seconds, 0 for an event that never changed; `modified_at` is set when its time,
+  place or status changes (title and description edits do not), so a moved or cancelled session is
+  recognised as newer. DTSTAMP and LAST-MODIFIED are `modified_at` (else the creation time), so
+  fetching an unchanged feed twice gives identical entries.
 - **Not built**: walk-in "studying here now" presence (Phase 16 task 9, blocked on unanswered
   design questions). Booked rooms are not added to the "studying now" count, which still counts
   registrations. Room notifications are in the app only: there is no room email kind (the session's
@@ -443,7 +447,7 @@ replaced, returns 404; so does a friends-only session once the student can no lo
   address returns 404. The token is stored on `ProfileDetails.calendar_token` (migration `0033`).
 - **Feed contents:** registered (or completed) events and events the student created; not waitlisted,
   cancelled-registration or archived events, and nothing that ended more than 30 days ago. A
-  cancelled event stays in with `STATUS:CANCELLED` and `SEQUENCE:1`.
+  cancelled event stays in with `STATUS:CANCELLED` and a SEQUENCE above any earlier one (at least 1).
 - **Times** are written as `America/New_York` with a `VTIMEZONE` block (this must match
   `TIME_ZONE`; a test checks it). UIDs are `event-<id>@campus-compass`, the same as the one-event
   download, so the two never duplicate each other.

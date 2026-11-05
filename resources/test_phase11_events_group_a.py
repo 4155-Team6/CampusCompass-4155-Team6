@@ -3,7 +3,7 @@ past events, the map's include_past, and Add to calendar (.ics and Google link).
 Its own file so it does not conflict with test_phase11_group_a.py."""
 
 import itertools
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
@@ -243,14 +243,16 @@ def test_ics_for_online_study_session_without_club_or_building(db):
     assert any(line.startswith("DESCRIPTION:Study session") for line in lines)
 
 
-def test_ics_uid_is_stable_and_dtstamp_follows_now(club):
+def test_ics_uid_is_stable_and_dtstamp_follows_the_event_not_the_download(club):
     event = local_event(club, start=datetime(2026, 10, 20, 14, 0, tzinfo=EASTERN))
     first = event_ics(event, event_url=EVENT_URL, now=datetime(2026, 10, 1, 12, 0, tzinfo=EASTERN))
     second = event_ics(event, event_url=EVENT_URL, now=datetime(2026, 10, 2, 12, 0, tzinfo=EASTERN))
     uid = f"UID:event-{event.pk}@campus-compass\r\n"
     assert uid in first and uid in second
-    assert "DTSTAMP:20261001T160000Z\r\n" in first
-    assert "DTSTAMP:20261002T160000Z\r\n" in second
+    # DTSTAMP is when the event last changed (here: created), so two downloads agree.
+    assert first == second
+    stamp = event.created_at.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    assert f"DTSTAMP:{stamp}\r\n" in first and f"LAST-MODIFIED:{stamp}\r\n" in first
 
 
 def test_ics_status_confirmed_and_cancelled(club):

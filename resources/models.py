@@ -20,6 +20,8 @@ and that is by design, not a gap.
   no expiry — the plan's Phase 5 Task 8 spec).
 """
 
+from datetime import datetime
+
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
@@ -1133,6 +1135,12 @@ EXTERNAL_LINK_MUST_BE_HTTPS = "The link must start with https://."
 MEMBERS_ONLY_REQUIRES_CLUB = "Only a club event can be members-only."
 
 
+def _calendar_value(value):
+    """A calendar field as the calendar sees it: a time to the second (a form widget drops the
+    microseconds, which is not a move), anything else as it is."""
+    return value.replace(microsecond=0) if isinstance(value, datetime) else value
+
+
 class Event(models.Model):
     """A club-hosted event, or a club-less study session, students can find
     and register for.
@@ -1228,6 +1236,21 @@ class Event(models.Model):
     course_tag = models.CharField(max_length=50, blank=True)
     external_link = models.URLField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # When the time, place or status last changed after creation; null means never. Set in
+    # ``save()`` (and by ``Event.modified_bump()`` in the bulk updates that touch those fields), and
+    # used by the calendar feed as the event's SEQUENCE and LAST-MODIFIED so calendar apps notice a
+    # move or a cancel. A title or description edit does not change it.
+    modified_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    # The fields whose change makes a calendar entry out of date.
+    CALENDAR_FIELDS = (
+        "start_time",
+        "end_time",
+        "building_id",
+        "resource_id",
+        "location_detail",
+        "status",
+    )
 
     class Meta:
         ordering = ["start_time"]
@@ -1246,16 +1269,57 @@ class Event(models.Model):
 
     @classmethod
     def from_db(cls, db, field_names, values):
-        # Remember the start time the row had when it was read, so save() can tell it was moved
-        # without another query. A deferred start_time is left unknown (None): no comparison then.
+        # Remember the calendar fields as they were read, so save() can tell what changed without
+        # another query. A deferred field is left out: it is not compared.
         instance = super().from_db(db, field_names, values)
-        instance._start_time_when_loaded = instance.__dict__.get("start_time")
+        instance._calendar_when_loaded = {
+            name: instance.__dict__[name]
+            for name in cls.CALENDAR_FIELDS
+            if name in instance.__dict__
+        }
         return instance
+
+    @classmethod
+    def modified_bump(cls):
+        """The ``modified_at`` value for a queryset ``update()`` that changes a calendar field:
+        now, but always at least a second after the row's previous modified_at (or created_at), so
+        the feed's whole-second SEQUENCE goes up every time."""
+        from datetime import timedelta
+
+        from django.db.models import DateTimeField, F, Value
+        from django.db.models.functions import Coalesce, Greatest
+
+        return Greatest(
+            Value(timezone.now(), output_field=DateTimeField()),
+            Coalesce(F("modified_at"), F("created_at")) + timedelta(seconds=1),
+        )
+
+    def _next_modified_at(self):
+        from datetime import timedelta
+
+        now = timezone.now()
+        previous = self.modified_at or self.created_at
+        return max(now, previous + timedelta(seconds=1)) if previous else now
 
     def save(self, *args, **kwargs):
         self._check_invariants()
+        before = getattr(self, "_calendar_when_loaded", None)
+        if (
+            self.pk is not None
+            and before
+            and any(
+                name in before
+                and _calendar_value(before[name]) != _calendar_value(getattr(self, name))
+                for name in self.CALENDAR_FIELDS
+            )
+        ):
+            # The one place modified_at is set for a normal save: every path that saves an Event
+            # (host edit, room move, cancel, admin edit, handover) goes through here.
+            self.modified_at = self._next_modified_at()
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = {*kwargs["update_fields"], "modified_at"}
         super().save(*args, **kwargs)
-        moved = getattr(self, "_start_time_when_loaded", None)
+        moved = (before or {}).get("start_time")
         if moved is not None and moved != self.start_time:
             # A rescheduled event is reminded again for its new time: the "already reminded" marks
             # on its registrations (reminder_sent for the in-app one, hour_reminder_emailed_at and
@@ -1263,7 +1327,7 @@ class Event(models.Model):
             EventRegistration.objects.filter(event=self).update(
                 reminder_sent=False, hour_reminder_emailed_at=None, day_reminder_emailed_at=None
             )
-        self._start_time_when_loaded = self.start_time
+        self._calendar_when_loaded = {name: getattr(self, name) for name in self.CALENDAR_FIELDS}
 
     def _check_invariants(self):
         if self.external_link and not self.external_link.startswith("https://"):

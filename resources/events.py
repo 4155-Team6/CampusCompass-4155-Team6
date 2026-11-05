@@ -903,7 +903,7 @@ def archive_events_created_by(user, club) -> None:
     depart (task 7) — data intact, reactivable by any current officer.
     """
     Event.objects.filter(club=club, created_by=user, status=Event.Status.ACTIVE).update(
-        status=Event.Status.ARCHIVED
+        status=Event.Status.ARCHIVED, modified_at=Event.modified_bump()
     )
 
 

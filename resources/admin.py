@@ -379,7 +379,7 @@ class EventAdmin(admin.ModelAdmin):
     )
     list_filter = ("event_type", "status", "members_only", "club", "meeting_mode", "visibility")
     search_fields = ("title", "description", "club__name", "course_tag")
-    readonly_fields = ("created_at",)
+    readonly_fields = ("created_at", "modified_at")
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
