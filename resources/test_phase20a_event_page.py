@@ -86,7 +86,8 @@ def test_the_header_has_date_tile_pills_and_actions(client, club, building):
     assert "cc-pill" in head and "Chess Club" in head
     assert 'data-copy-url="' in head and "Copy link" in head
     assert "Add to calendar" in head and reverse("event_ics", args=[event.pk]) in head
-    assert '<a class="cc-button" href="#registration">Register</a>' in head
+    # No second Register here: the Registration card holds the one working control.
+    assert "Register" not in head and "#registration" not in head
 
 
 def test_signed_out_header_offers_sign_in_not_a_register_form(client, club, building):

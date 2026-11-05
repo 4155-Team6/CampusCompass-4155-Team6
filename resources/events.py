@@ -142,9 +142,11 @@ def _can_view_friends_only_session(user) -> Q:
     non-friends get an empty ``Q`` so a friends-only session never leaks.
     """
     if user is not None and getattr(user, "is_authenticated", False):
-        # Someone already registered (or invited, or waitlisted) keeps seeing the session even if
-        # the host is not their friend. That happens when a room session's host leaves and the
-        # next member takes over: only NEW joins are checked against the current host's friends.
+        # A session held in a booked room passes to the next member when its host leaves. Someone
+        # already registered (or invited, or waitlisted) in such a session keeps seeing it even if
+        # the new host is not their friend: only NEW joins are checked against the current host's
+        # friends. This is only for room sessions. For any other friends-only session, unfriending
+        # still takes it away from the person who was in it.
         already_in = EventRegistration.objects.filter(
             user=user,
             status__in=(
@@ -152,6 +154,7 @@ def _can_view_friends_only_session(user) -> Q:
                 EventRegistration.Status.WAITLISTED,
                 EventRegistration.Status.INVITED,
             ),
+            event__room_bookings__status=RoomBooking.Status.CONFIRMED,
         ).values("event_id")
         return Q(created_by=user) | Q(created_by_id__in=friend_ids_of(user)) | Q(pk__in=already_in)
     return Q(pk__in=[])  # anonymous: never the host of anything
