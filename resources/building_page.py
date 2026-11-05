@@ -5,13 +5,18 @@ Door access comes from ``resource_page.building_access``, so the building page, 
 and the map answer from one result. The building's contact is admin-only and is never read here.
 """
 
+from datetime import date
+
+from django.urls import reverse
 from django.utils import timezone
 
+from . import rooms
 from .crowd import place_crowd
 from .events import upcoming_events_for
 from .resource_page import availability_banner, building_access, events_this_week, status_pill
+from .room_rules import DEMO_RESERVATION_LABEL, DEMO_ROOMS_NOTE, ROOM_PLACEHOLDER_LABEL
 
-TABS = ("overview", "inside", "hours", "events", "reports")
+TABS = ("overview", "inside", "hours", "events", "rooms", "reports")
 DEFAULT_TAB = "overview"
 BUILDING_EVENTS_SHOWN = 10
 
@@ -32,7 +37,76 @@ def upcoming_events_at_building(user, building, *, now=None, limit=BUILDING_EVEN
     )
 
 
-def build_building_page(building, *, user, tab, active_tips, tip_cap, now=None):
+def _day_label(day: date, today: date) -> str:
+    if day == today:
+        return "Today"
+    if (day - today).days == 1:
+        return "Tomorrow"
+    return f"{day:%a}, {day:%b} {day.day}"
+
+
+def rooms_tab_context(building, *, user, day_raw, now, form_state=None):
+    """What the Study rooms tab shows: the day picker, each active room as a row of slot chips,
+    and the viewer's own upcoming bookings.
+
+    ``day_raw`` is the ``?day=`` text; anything that is not a bookable day falls back to today.
+    ``form_state`` carries a refused booking back to its room: ``{"errors": {room id: message},
+    "picked": {room id: set of slot values}}``, so the row keeps what was ticked.
+    """
+    form_state = form_state or {}
+    today = rooms.local_today(now)
+    days = rooms.bookable_days(now)
+    try:
+        day = date.fromisoformat(day_raw or "")
+    except ValueError:
+        day = today
+    if day not in days:
+        day = today
+    room_day = rooms.open_rooms(building, day, user=user, now=now)
+    errors, picked = form_state.get("errors", {}), form_state.get("picked", {})
+    rows = []
+    for availability in room_day.rooms:
+        chosen = picked.get(availability.room.pk, set())
+        slots = [
+            {
+                "start": slot.start,
+                "end": slot.end,
+                "state": slot.state,
+                "value": slot.start.isoformat(),
+                "checked": slot.start.isoformat() in chosen,
+                "next_day": slot.start.date() != day,
+            }
+            for slot in availability.slots
+        ]
+        rows.append(
+            {
+                "room": availability.room,
+                "slots": slots,
+                "has_free": any(slot["state"] == rooms.SlotState.FREE for slot in slots),
+                "error": errors.get(availability.room.pk, ""),
+            }
+        )
+    signed_in = getattr(user, "is_authenticated", False)
+    return {
+        "room_days": [(d.isoformat(), _day_label(d, today)) for d in days],
+        "room_day": day,
+        "room_day_label": _day_label(day, today),
+        "room_placeholder": room_day.placeholder,
+        "room_rows": rows,
+        "room_rows_closed": bool(rows) and not any(row["slots"] for row in rows),
+        "room_has_demo": any(row["room"].is_demo for row in rows),
+        "my_room_bookings": list(rooms.upcoming_bookings(user, now=now)) if signed_in else [],
+        "rooms_as_of": now,
+        "rooms_next": f"{reverse('building_detail', args=[building.pk])}?tab=rooms#tabs",
+        "demo_label": DEMO_RESERVATION_LABEL,
+        "demo_note": DEMO_ROOMS_NOTE,
+        "placeholder_label": ROOM_PLACEHOLDER_LABEL,
+    }
+
+
+def build_building_page(
+    building, *, user, tab, active_tips, tip_cap, now=None, day_raw="", room_form_state=None
+):
     """Everything building_detail.html needs besides what the view already passes.
 
     ``active_tips`` is the unfiltered active list (the ``?type=`` filter only narrows the list
@@ -41,8 +115,17 @@ def build_building_page(building, *, user, tab, active_tips, tip_cap, now=None):
     now = now or timezone.now()
     access = building_access(building, now)
     upcoming = upcoming_events_at_building(user, building, now=now)
+    tab = clean_tab(tab)
+    has_rooms = building.study_rooms.filter(is_active=True).exists()
+    extra = {}
+    if tab == "rooms" and has_rooms:
+        extra = rooms_tab_context(
+            building, user=user, day_raw=day_raw, now=now, form_state=room_form_state
+        )
     return {
-        "tab": clean_tab(tab),
+        **extra,
+        "has_rooms": has_rooms,
+        "tab": tab,
         "availability_banner": availability_banner(active_tips),
         "crowd": place_crowd(building=building, now=now),
         "tip_total": len(active_tips),

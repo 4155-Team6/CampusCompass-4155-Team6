@@ -6,7 +6,7 @@
   resource page; resources.student_views.building_detail, extra data from resources.building_page).
 
   Order: header, then the Active tips card (availability banner, count, Add a tip, type filter,
-  tips), then the tabs (?tab=overview|inside|hours|events|reports, real links, so it works without
+  tips), then the tabs (?tab=overview|inside|hours|events|rooms|reports, real links, so it works without
   JavaScript) with the side column beside them on wide screens and after them on phones.
 
   Not shown on purpose: the building's contact (admin-only, for the report queue; the side
@@ -75,6 +75,7 @@
           <a href="?tab=inside#tabs"{% if tab == "inside" %} aria-current="page"{% endif %}>Inside{% if resources %} <span class="cc-muted">({{ resources|length }})</span>{% endif %}</a>
           <a href="?tab=hours#tabs"{% if tab == "hours" %} aria-current="page"{% endif %}><span class="cc-subtab-long">Hours and access</span><span class="cc-subtab-short">Hours</span></a>
           <a href="?tab=events#tabs"{% if tab == "events" %} aria-current="page"{% endif %}><span class="cc-subtab-long">Events here</span><span class="cc-subtab-short">Events</span>{% if upcoming_events %} <span class="cc-muted">({{ upcoming_events|length }})</span>{% endif %}</a>
+          {% if has_rooms %}<a href="?tab=rooms#tabs"{% if tab == "rooms" %} aria-current="page"{% endif %}><span class="cc-subtab-long">Study rooms</span><span class="cc-subtab-short">Rooms</span></a>{% endif %}
           <a href="?tab=reports#tabs"{% if tab == "reports" %} aria-current="page"{% endif %}>Reports</a>
         </nav>
 
@@ -122,6 +123,9 @@
             {% else %}
               <p class="cc-empty">No upcoming events here. <a href="{% url 'events' %}">Browse all events</a></p>
             {% endif %}
+
+          {% elif tab == "rooms" %}
+            {% include "resources/_rooms_tab.html" %}
 
           {% else %}
             <p>See something wrong with {{ building.name }}? Reports go to the people who look after this building.</p>

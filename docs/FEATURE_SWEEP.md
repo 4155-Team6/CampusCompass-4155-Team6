@@ -47,7 +47,7 @@ Counts come from 63 requirement rows in section 5. "Pages" counts routes that re
 
 ## 3. Cut or park
 
-- **Phase 16: bookable study rooms and walk-in presence.** Not started. First in the plan's own cut order after Phase 17 (which is done), and walk-in is blocked on five unanswered questions.
+- **Phase 16: walk-in presence (task 9).** Not started, and not built on purpose: its five design questions in the plan (who can see you, how long it lasts, where it shows, what the row is, the limits) are unanswered. Bookable study rooms (tasks 1 to 8) are done; see the inventory below.
 - **Off-campus search.** Was in the stack table and README with no code and no task; removed from the docs.
 - **Phase 9 stretch:** offline caching, Web Push, in-app routes, walking ETA, edit history, Center City. None started; the plan says not to start them.
 - **Board-only features never built:** Club website link (needs a `Club` field), "Add all to calendar", the live Preview and "Good to know" cards on Post event, the "Name is free" check on Club register, "Member since" on My clubs, the "Show 12 more" button, the Rust avatar color (the model has Gray).
@@ -235,8 +235,8 @@ D = done, P = partly done, M = missing. Phase references are to `01-plan.md`.
 | Study sessions | Ph 14 | Invite a friend; share link; friends-only invisible to others | Done | `event_invite*`, `Copy link`, `visible_events_for`. The three invite views have no view-level test |
 | Study sessions | Ph 14 | 'N studying now, M coming up' on a building; friend check-in rule | Done | `session_counts_for_building`, `visible_checked_in_attendees` |
 | Study sessions | Ph 14 | Near Me friend bonus | Done | `FRIEND_REGISTERED_BONUS` |
-| Study sessions | Ph 16 | Bookable study rooms (StudyRoom, RoomBooking, RoomBlock) | Missing | Not started; first in the plan's cut order after Phase 17 |
-| Study sessions | Ph 16 | Walk-in 'studying here now' presence | Missing | Not started; blocked on five unanswered design questions in the plan |
+| Study sessions | Ph 16 | Bookable study rooms (StudyRoom, RoomBooking, RoomBlock) | Done | Admin-made rooms; 30-minute slots from the building's hours; no-overlap constraint (PostgreSQL); Study rooms tab, My room bookings, session attach, in-app notifications and reminders, labelled demo rooms in the seed. `rooms.py`, `room_rules.py`, `room_views.py`. Atkins' hours come from its structured typical hours (7 AM to 10 PM), not the library's 2 AM close, which is only text (see `docs/setup.md`, Study rooms) |
+| Study sessions | Ph 16 | Walk-in 'studying here now' presence (task 9) | Missing | Not started on purpose: blocked on five unanswered design questions in the plan. Booked rooms are not added to the 'studying now' count either |
 | Friends | Ph 14 | Friend requests, accept, decline, remove, search, friends page, notifications | Done | `friends.py`, `friends_page` |
 | Profile and accounts | Ph 5 | Sign in, sign up, seeded fictional test accounts | Done | `login`, `signup` (charlotte.edu / uncc.edu emails); 11 of 41 seeded users can sign in |
 | Profile and accounts | Ph 5/20 | Profile, edit intro, My clubs and My events previews, theme toggle | Done | `profile`, `profile_edit`, `theme.js` |

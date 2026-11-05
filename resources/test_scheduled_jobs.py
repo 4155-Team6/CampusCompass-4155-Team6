@@ -22,7 +22,7 @@ class Calls(list):
 
 @pytest.fixture
 def ran(monkeypatch):
-    """Replace the three jobs with recorders; ``ran.fail`` names jobs that should raise."""
+    """Replace the jobs with recorders; ``ran.fail`` names jobs that should raise."""
     calls = Calls()
 
     def fake(name, **kwargs):
@@ -43,11 +43,16 @@ def run():
     return out.getvalue(), err.getvalue(), None
 
 
-def test_the_jobs_run_in_the_order_parking_reminders_completion(ran):
+def test_the_jobs_run_in_the_order_parking_reminders_room_reminders_completion(ran):
     out, _err, error = run()
-    assert ran == ["step_parking_occupancy", "send_session_reminders", "complete_past_events"]
+    assert ran == [
+        "step_parking_occupancy",
+        "send_session_reminders",
+        "send_room_reminders",
+        "complete_past_events",
+    ]
     assert error is None
-    assert "All 3 scheduled jobs ran." in out
+    assert "All 4 scheduled jobs ran." in out
 
 
 @pytest.mark.parametrize("broken", run_scheduled_jobs.JOBS)
@@ -56,7 +61,7 @@ def test_a_failing_job_does_not_stop_the_others_and_the_run_fails(ran, broken):
     _out, err, error = run()
     assert ran == list(run_scheduled_jobs.JOBS)  # every job still ran
     assert error is not None  # so the command exits non-zero
-    assert broken in str(error) and "1 of 3" in str(error)
+    assert broken in str(error) and "1 of 4" in str(error)
     assert f"[{broken}] FAILED" in err and f"{broken} exploded" in err  # the traceback is shown
     assert err.count("FAILED") == 1
 
@@ -65,7 +70,7 @@ def test_every_job_failing_is_reported_for_each(ran):
     ran.fail.update(run_scheduled_jobs.JOBS)
     _out, _err, error = run()
     assert ran == list(run_scheduled_jobs.JOBS)
-    assert "3 of 3" in str(error)
+    assert "4 of 4" in str(error)
 
 
 def test_the_real_jobs_run_against_an_empty_database_and_succeed(db):
@@ -149,9 +154,10 @@ def test_a_missing_key_fails_the_run_loudly_and_skips_only_the_reminders(
     assert error is not None  # a non-zero exit, so Render shows a failed run
     message = str(error)
     assert f"{key_name} is empty" in message and "own Environment tab" in message
-    assert "send_session_reminders" in message and "1 of 3" in message
+    assert "send_session_reminders" in message and "1 of 4" in message
     assert "[send_session_reminders] SKIPPED" in err
-    assert ran == ["step_parking_occupancy", "complete_past_events"]  # the rest still ran
+    # The rest still ran, including the in-app room reminders, which need no mail.
+    assert ran == ["step_parking_occupancy", "send_room_reminders", "complete_past_events"]
 
 
 def test_the_key_belonging_to_the_other_provider_does_not_count(ran, mail_settings):
@@ -197,7 +203,7 @@ def test_a_failing_job_and_a_missing_key_are_both_reported(ran, mail_settings):
     mail_settings.BREVO_API_KEY = ""
     ran.fail.add("complete_past_events")
     _out, _err, error = run()
-    assert "2 of 3" in str(error)
+    assert "2 of 4" in str(error)
     assert "complete_past_events" in str(error) and "send_session_reminders" in str(error)
 
 

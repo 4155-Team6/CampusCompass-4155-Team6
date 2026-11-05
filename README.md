@@ -57,6 +57,10 @@ accurate for each other.
   (`.ics`) download
 - Study groups hosted by students, with course tags, seats, a waitlist and
   reminders
+- Bookable study rooms: staff publish rooms in a building, students book one or two
+  30-minute slots from the building's hours (up to 14 days ahead, 3 at a time), and a
+  booking can hold the student's own study session. The seeded rooms are labelled
+  demos, not the library's real inventory
 - Friends, a Saved page (favourite buildings, resources and parking), a profile and
   an in-app notification bell with live toasts
 
@@ -132,10 +136,15 @@ python manage.py roll_demo_dates --dry-run  # show which seed events would move 
 python manage.py rank_nearby Atkins --category Food --limit 5   # Near Me scores and inputs
 python manage.py step_parking_occupancy     # move simulated parking numbers one step
 python manage.py send_session_reminders     # notify people before a study session
+python manage.py send_room_reminders        # notify students before a booked study room starts
 python manage.py complete_past_events       # mark ended registrations as completed
 ```
 
 ## Known limitations
+
+- **Study rooms are not the library's.** Campus Compass does not connect to the
+  library's reservation system; the seeded rooms are labelled "Demo reservation (not
+  an official booking)". Walk-in "studying here now" check-in is not built.
 
 - **Parking numbers are simulated.** Every figure says so. They only move while
   `step_parking_occupancy` runs on a schedule (see `docs/setup.md`).

@@ -1,0 +1,45 @@
+{% comment %}
+  The student's upcoming study room bookings (Phase 16). Used by the building page's Study rooms
+  tab and by "My room bookings". Needs ``bookings`` (RoomBooking, with room, room.building and
+  event loaded), ``demo_label`` and ``next`` (where Cancel returns to). Cancelling asks first, with
+  no JavaScript: Cancel opens the question, and only "Yes, cancel" posts.
+{% endcomment %}
+{% if bookings %}
+  <ul class="cc-booking-rows">
+    {% for booking in bookings %}
+      <li class="cc-booking-row">
+        <div class="cc-booking-main">
+          <p class="cc-booking-when">
+            <strong>{{ booking.start_time|date:"D, M j" }} · {{ booking.start_time|date:"g:i A" }} to {{ booking.end_time|date:"g:i A" }}</strong>
+          </p>
+          <p class="cc-muted">
+            {{ booking.room.name }}{% if booking.room.floor %}, floor {{ booking.room.floor }}{% endif %} ·
+            <a href="{% url 'building_detail' booking.room.building_id %}?tab=rooms">{{ booking.room.building.name }}</a>
+          </p>
+          {% if booking.is_demo or booking.room.is_demo %}
+            <p><span class="cc-pill cc-pill--mute">{{ demo_label }}</span></p>
+          {% endif %}
+          {% if booking.event and booking.event.status == "active" %}
+            <p class="cc-muted">Study session: <a href="{% url 'event_detail' booking.event_id %}">{{ booking.event.title }}</a></p>
+          {% endif %}
+        </div>
+        <div class="cc-booking-actions">
+          {% if not booking.event or booking.event.status != "active" %}
+            <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'session_create' %}?booking={{ booking.pk }}">Start a study session here</a>
+          {% endif %}
+          <details class="cc-confirm">
+            <summary class="cc-button cc-button--quiet cc-button--small">Cancel booking</summary>
+            <form method="post" action="{% url 'room_booking_cancel' booking.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ next }}">
+              <p>Cancel this booking? The slot is free for others straight away.{% if booking.event and booking.event.status == "active" %} Its study session is cancelled too, and the people who joined are told.{% endif %}</p>
+              <button class="cc-button cc-button--small" type="submit">Yes, cancel booking</button>
+            </form>
+          </details>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="cc-empty">You have no upcoming room bookings. Pick a slot in a building's Study rooms tab.</p>
+{% endif %}

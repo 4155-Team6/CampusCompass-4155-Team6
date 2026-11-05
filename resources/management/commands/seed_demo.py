@@ -51,6 +51,7 @@ from resources.seed_demo_data import (
     TEST_USERS,
 )
 from resources.seed_demo_expansion import seed_expansion
+from resources.seed_demo_rooms import seed_study_rooms
 
 User = get_user_model()
 
@@ -81,6 +82,7 @@ class Command(BaseCommand):
         self._seed_study_sessions(buildings, users)
         self._seed_event_registrations(users)
         self._seed_session_registrations(users)
+        seed_study_rooms(self, users)
         self._seed_notifications(users)
         self._seed_notification_state(users)
         if options.get("full"):

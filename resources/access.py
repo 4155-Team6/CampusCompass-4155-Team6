@@ -122,15 +122,17 @@ def _localize(at: datetime | None) -> datetime:
     return at.astimezone(CAMPUS_TIME_ZONE)
 
 
-def access_snapshot(at: datetime | None = None, building_ids=None) -> AccessSnapshot:
+def access_snapshot(
+    at: datetime | None = None, building_ids=None, lookahead_days: int = ACCESS_LOOKAHEAD_DAYS
+) -> AccessSnapshot:
     """Load calendar periods and access windows for ``building_ids`` (all
     buildings when None) in at most two queries.
 
-    The snapshot covers ``at``'s local date plus ACCESS_LOOKAHEAD_DAYS, which
-    is what ``access_now`` needs to find the next change.
+    The snapshot covers ``at``'s local date plus ``lookahead_days``, which by
+    default is what ``access_now`` needs to find the next change.
     """
     first_date = _localize(at).date()
-    last_date = first_date + timedelta(days=ACCESS_LOOKAHEAD_DAYS)
+    last_date = first_date + timedelta(days=lookahead_days)
     wanted = None if building_ids is None else frozenset(building_ids)
     if wanted is not None and not wanted:
         # No buildings to answer for, so nothing needs loading.
@@ -284,6 +286,76 @@ def access_now(building, at: datetime | None = None, *, snapshot=None) -> Access
         note=note,
         today_windows=list(plan.spans),
     )
+
+
+def _open_spans_on(plan: _DayPlan, day: date) -> list[tuple[datetime, datetime]]:
+    """The open or ID-required intervals of ``plan`` that start on ``day``, as aware datetimes.
+
+    A typical-hours close before the open runs past midnight and belongs to the opening day. A
+    door-access span that ends at 23:59:59 stands for midnight, so that it can join the next
+    day's span (see ``open_intervals``).
+    """
+
+    def at(moment: date, clock: time) -> datetime:
+        return datetime.combine(moment, clock, tzinfo=CAMPUS_TIME_ZONE)
+
+    next_day = day + timedelta(days=1)
+    if plan.mode == "typical":
+        if plan.opens == plan.closes:
+            return [(at(day, time.min), at(next_day, time.min))]
+        closing_day = day if plan.opens < plan.closes else next_day
+        return [(at(day, plan.opens), at(closing_day, plan.closes))]
+    if plan.mode != "windows":
+        return []
+    return [
+        (
+            at(day, span.start),
+            at(next_day, time.min) if span.end == _END_OF_DAY else at(day, span.end),
+        )
+        for span in plan.spans
+        if span.level in (OPEN, ID_REQUIRED)
+    ]
+
+
+def open_intervals(
+    building, day: date, snapshot: AccessSnapshot
+) -> list[tuple[datetime, datetime]] | None:
+    """When ``building`` is open on the local date ``day``, as aware (start, end) pairs, ends
+    exclusive; ``None`` when its hours are unknown, ``[]`` when it is closed all day.
+
+    "Open" is door access of either kind, open to all or 49er ID required. Hours past midnight
+    belong to the day they started on: a facility open Monday 7 AM to Tuesday 2 AM has one Monday
+    interval, and Tuesday's own interval starts at Tuesday's open time. ``snapshot`` must cover
+    the day before and the day after ``day``, because a span that ends at midnight continues into
+    the next day's span that starts at midnight.
+    """
+    plan = _plan_for_date(building, day, snapshot)
+    if plan.mode == "unknown":
+        return None
+    intervals = _open_spans_on(plan, day)
+    if plan.mode == "windows":
+        # Door-access windows cannot cross midnight, so an overnight stretch is two rows. Join the
+        # one that starts at midnight to the span before it, on the day the stretch began.
+        midnight = datetime.combine(day, time.min, tzinfo=CAMPUS_TIME_ZONE)
+        before = _plan_for_date(building, day - timedelta(days=1), snapshot)
+        if before.mode == "windows" and any(
+            end == midnight for _, end in _open_spans_on(before, day - timedelta(days=1))
+        ):
+            intervals = [(start, end) for start, end in intervals if start != midnight]
+        after = _plan_for_date(building, day + timedelta(days=1), snapshot)
+        if after.mode == "windows":
+            following = {
+                start: end for start, end in _open_spans_on(after, day + timedelta(days=1))
+            }
+            intervals = [(start, following.get(end, end)) for start, end in intervals]
+    intervals.sort()
+    merged: list[tuple[datetime, datetime]] = []
+    for start, end in intervals:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
 
 
 def access_status_payload(status: AccessStatus) -> dict:

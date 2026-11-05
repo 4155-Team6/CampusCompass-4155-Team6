@@ -566,6 +566,14 @@ def cancel_event(*, actor, event: Event) -> Event:
     """Cancels the event and notifies every open registrant (task 7)."""
     if not user_can_manage_event(actor, event):
         raise ValidationError(CANNOT_MANAGE_EVENT)
+    return cancel_event_as_system(event)
+
+
+def cancel_event_as_system(event: Event, because: str = "") -> Event:
+    """Cancels the event and notifies every open registrant, without checking who asks: for a
+    cancellation that is not a person's choice, such as the study room it was held in being
+    cancelled. ``because`` ends the in-app message, for example "because its room was cancelled".
+    """
     with transaction.atomic():
         event = Event.objects.select_for_update().get(pk=event.pk)
         event.status = Event.Status.CANCELLED
@@ -578,7 +586,7 @@ def cancel_event(*, actor, event: Event) -> Event:
             notify(
                 user=registration.user,
                 type="event_cancelled",
-                message=f"{event.title} ({place}) was cancelled.",
+                message=f"{event.title} ({place}) was cancelled{because}.",
             )
         event_emails.notify_event_cancelled(event, [r.user_id for r in registrants])
         return event

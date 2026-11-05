@@ -301,9 +301,12 @@ def _directions_context(request, place):
     }
 
 
-def _render_building(request, building, tip_form):
+def _render_building(request, building, tip_form, room_form_state=None):
     """The building page. Its "Access" block (Phase 13) comes from ``building_access``, the same
-    function the resource page uses, so the two always agree."""
+    function the resource page uses, so the two always agree.
+
+    ``room_form_state`` is set by ``room_views.room_book`` when a booking was refused: the page is
+    drawn on its Study rooms tab with the refusal beside the room it came from."""
     resources = building.resources.prefetch_related("categories").order_by("name")
     is_favorited = False
     if request.user.is_authenticated:
@@ -331,9 +334,11 @@ def _render_building(request, building, tip_form):
         build_building_page(
             building,
             user=request.user,
-            tab=request.GET.get("tab"),
+            tab="rooms" if room_form_state else request.GET.get("tab"),
             active_tips=active_tips,
             tip_cap=TIPS_SHOWN,
+            day_raw=room_form_state["day"] if room_form_state else request.GET.get("day", ""),
+            room_form_state=room_form_state,
         )
     )
     return render(request, "resources/building_detail.html", context)

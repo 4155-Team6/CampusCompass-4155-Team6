@@ -27,6 +27,10 @@
   <div class="cc-sform-grid">
     <form method="post" class="cc-card cc-sform-card" id="session-form" novalidate>
       {% csrf_token %}
+      {% if booking %}
+        <input type="hidden" name="booking" value="{{ booking.pk }}">
+        <p class="cc-banner" role="note">Held in {{ booking.room.name }}{% if booking.room.floor %}, floor {{ booking.room.floor }}{% endif %}, {{ booking.room.building.name }}, the room you booked. The session has to fit inside {{ booking.start_time|date:"g:i A" }} to {{ booking.end_time|date:"g:i A" }}.</p>
+      {% endif %}
       {% if form.non_field_errors %}
         <ul class="errorlist" role="alert">
           {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
