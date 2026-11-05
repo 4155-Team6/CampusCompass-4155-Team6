@@ -354,19 +354,54 @@ parking numbers and no study session reminders. Adding a job means adding its na
 ## Study rooms
 
 Staff create rooms and block ranges (maintenance, closures) in the Django admin (**Study rooms**,
-**Room blocks**); there is no page where a student creates or edits a room. Students book from a
-building's **Study rooms** tab. Staff can read every booking and cancel one with a reason, which the
-student is told (and the booking's study session, if any, is cancelled for the people who joined).
+**Room blocks**); there is no page where a student creates or edits a room. On a deployment with no
+shell, select a building in **Buildings** and run the action **Add 6 placeholder study rooms** (six
+rooms labelled as demos; running it again adds nothing). Students book from a building's **Study
+rooms** tab; their bookings are listed under **My study rooms** (the tab, the profile and
+`/profile/rooms/`).
+
+**A booked slot is a study session.** Booking creates the session in the same transaction: no
+club, held in the room, as big as the room, open to everyone unless the booker picks friends-only,
+with the booker as host and first member. The title defaults to "<room> study session" and the host
+can rename it (up to 80 characters). Other students see an open session's title and "n of capacity"
+in the slot grid and Join it through the normal registration; a friends-only session is just "Taken"
+to anyone who may not see it, with no title and no host name. The first person to book wins (the
+database decides); the loser is offered "Join that session instead" when it is open to them.
+
+- **The host** has what any student who created a study session has: edit title, description and
+  who can join, invite friends, remove a member (who cannot rejoin), share the link, cancel. The
+  place, time and size of a room session are locked on the edit page: **Move** on the booking
+  changes them together (atomically; if the new slot is taken, the old booking stays), tells
+  everyone in the session, and restarts the reminders.
+- **If the host leaves** (Leave, a suspension or deleting the account) the earliest-registered
+  member who is still registered, active and not suspended becomes host (the session's host and the
+  booking's owner both change, they are told, the slot stays taken). Unsuspending does not give the
+  session back. If nobody is left the booking is cancelled and the slot is free at once. **Cancel
+  session** is separate: everyone is told and the slot is freed. A member who inherits a session is
+  not held to the booking limits below.
+- **Friends-only after a host change:** people already in the session keep access; only new joins
+  are checked against the new host's friends.
+- **Staff** can cancel any booking (with a reason the student is told) or hand a session to another
+  student in the booking admin, and cancelling the session in the Event admin frees the slot. Saving
+  a **Room block** over existing bookings cancels those bookings and their sessions and tells the
+  hosts and members the block's reason.
+- **One reminder per session:** a session's own reminder (30 minutes before, to everyone in it) is
+  the only one. The room reminder, in `run_scheduled_jobs`, fires only for a booking that has no
+  session.
 
 The limits are one block of constants in `resources/room_rules.py`:
 
 | Constant | Value | Meaning |
 |---|---|---|
 | `ROOM_SLOT_MINUTES` | 30 | Length of one slot. Students pick slots; they never type a time |
-| `ROOM_MAX_SLOTS` | 2 | A booking is one slot or two side by side (at most an hour) |
+| `ROOM_MAX_SLOTS` | 2 | At most two slots **in a row**. Bookings that touch end to start count as one stretch, in any room, so two adjacent two-slot bookings are refused |
 | `ROOM_MAX_ADVANCE_DAYS` | 14 | How far ahead a slot can be booked |
-| `ROOM_MAX_ACTIVE_BOOKINGS` | 3 | Confirmed bookings a student can hold that have not ended |
+| `ROOM_MAX_ACTIVE_BOOKINGS` | 3 | Confirmed bookings a student can hold that have not ended. Joining someone's session does not count |
 | `ROOM_REMINDER_LEAD_MINUTES` | 30 | How long before the start the reminder goes out |
+| `ROOM_SESSION_TITLE_MAX` | 80 | Longest title for a room's session |
+
+A student also cannot host two bookings that overlap in time (two rooms at once). Joining a session
+that overlaps another event follows the existing events rule: the event page warns, nothing forbids.
 
 - **Slots come from the building's hours**: its door-access windows, or its typical open and close
   times. A close after midnight belongs to the day it opened on. A closed day or a holiday has no
@@ -379,17 +414,21 @@ The limits are one block of constants in `resources/room_rules.py`:
 - **PostgreSQL enforces no overlap.** Migration `0035_study_rooms` runs `CREATE EXTENSION btree_gist`
   and adds an exclusion constraint on (room, time range) for confirmed bookings. `btree_gist` is a
   trusted extension from PostgreSQL 13, so the database owner can create it without being a
-  superuser. SQLite (quick start only) has no such constraint: there `book_room` checks for an
-  overlap itself, and two truly simultaneous requests could double-book. Use PostgreSQL for anything
-  shared.
-- **The seeded rooms are demos.** `seed_demo` adds about 14 rooms (10 in Atkins) and bookings placed
-  relative to the day it runs, all with `is_demo` set and labelled "Demo reservation (not an official
-  booking)". They are placeholders, not the library's inventory: Campus Compass does not connect to
-  the library's reservation system. Running it again moves them to the current date and adds nothing.
-  (There is no `--refresh` option; re-running `seed_demo` does that.)
+  superuser. Every change to a room session locks the room row first, so a host leaving while
+  someone joins cannot strand a session. SQLite (quick start only) has no exclusion constraint:
+  there `book_room` checks for an overlap itself, and two truly simultaneous requests could
+  double-book. Use PostgreSQL for anything shared.
+- **The seeded rooms are demos.** `seed_demo` adds 14 rooms (10 in Atkins), and a demo booking with
+  a demo session for each, placed relative to the day it runs, all labelled "Demo reservation (not an
+  official booking)". They are placeholders, not the library's inventory: Campus Compass does not
+  connect to the library's reservation system. Running it again moves them to the current date and
+  adds nothing.
+- **Calendar apps** refresh a subscribed feed on their own schedule; a moved or cancelled session
+  changes in the feed at once but can take hours to show in the app.
 - **Not built**: walk-in "studying here now" presence (Phase 16 task 9, blocked on unanswered
   design questions). Booked rooms are not added to the "studying now" count, which still counts
-  registrations. Room notifications are in the app only: there is no room email kind.
+  registrations. Room notifications are in the app only: there is no room email kind (the session's
+  own change and cancel emails still go out).
 
 ## Calendar subscription
 
