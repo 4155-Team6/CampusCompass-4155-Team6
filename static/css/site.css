@@ -3988,23 +3988,26 @@ a.cc-chip {
 .cc-email-banner .cc-button {
   min-height: 2.75rem;
 }
+
+/* Homepage hero with dark campus photo background */
 .landing-hero {
-background:
-linear-gradient(
-rgba(0, 0, 0, 0.45),
-rgba(0, 0, 0, 0.45)
-),
-url("../images/uncc-campus.png") center / cover no-repeat;
+  background:
+    linear-gradient(
+      rgba(10, 16, 14, 0.62),
+      rgba(10, 16, 14, 0.62)
+    ),
+    url("../images/uncc-campus.png") center center / cover no-repeat;
 
-width: 100%;
-max-width: none;
-min-height: 70vh;
-box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-height: 85vh;
+  box-sizing: border-box;
 
-display: flex;
-flex-direction: column;
-justify-content: center;
-align-items: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+
 
 color: white;
 padding: 4rem 2rem;
@@ -4027,4 +4030,44 @@ border-radius: 16px;
 
 .map-page .cc-footer {
   display: none;
+}
+
+/* Main Campus Compass heading */
+.landing-hero h1 {
+  color: #62ca98;
+  font-size: clamp(3.5rem, 6vw, 5.5rem);
+  font-weight: 750;
+  margin-bottom: 1rem;
+}
+
+/* Existing tagline */
+.landing-hero .tagline {
+  color: #ffffff;
+  font-size: clamp(1.5rem, 2.5vw, 2.2rem);
+  font-weight: 500;
+  margin-bottom: 2rem;
+}
+
+/* Existing description */
+.landing-hero .status {
+  color: #e0e5e2;
+  font-size: clamp(1.15rem, 1.8vw, 1.5rem);
+  line-height: 1.6;
+  max-width: 1000px;
+  margin-bottom: 2rem;
+}
+
+/* Homepage buttons */
+.landing-hero .cc-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+}
+
+.landing-hero .cc-button {
+  font-size: 1.15rem;
+  padding: 1rem 1.8rem;
+  border-radius: 999px;
 }
