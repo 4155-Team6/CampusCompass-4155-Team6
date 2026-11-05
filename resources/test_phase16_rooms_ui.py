@@ -448,7 +448,7 @@ def test_my_room_bookings_lists_upcoming_ones_with_cancel_and_start_session(clie
 def test_my_room_bookings_has_an_empty_state_and_needs_sign_in(client):
     assert client.get(reverse("my_room_bookings")).status_code == 302
     client.force_login(make_user())
-    assert "no upcoming room bookings" in client.get(reverse("my_room_bookings")).content.decode()
+    assert "no upcoming study rooms" in client.get(reverse("my_room_bookings")).content.decode()
 
 
 @pytest.mark.django_db

@@ -1,17 +1,23 @@
 {% comment %}
-  The student's upcoming study room bookings (Phase 16). Used by the building page's Study rooms
-  tab and by "My room bookings". Needs ``bookings`` (RoomBooking, with room, room.building and
-  event loaded), ``demo_label`` and ``next`` (where Cancel returns to). Cancelling asks first, with
-  no JavaScript: Cancel opens the question, and only "Yes, cancel" posts.
+  "My study rooms" (Phase 16): the student's upcoming room sessions, the ones they host and the
+  ones they joined. Used by the building page's Study rooms tab, My study rooms and the profile.
+  Needs ``my_study_rooms`` (rooms.MyRoom rows), ``demo_label`` and ``next`` (where actions return
+  to). Cancelling asks first, with no JavaScript: Cancel opens the question and only "Yes" posts.
+  A session you host with others in it can be left (it passes to the next person); cancelling it
+  cancels it for everyone. A booking made before sessions existed has no session and offers
+  "Start a study session here".
 {% endcomment %}
-{% if bookings %}
+{% if my_study_rooms %}
   <ul class="cc-booking-rows">
-    {% for booking in bookings %}
+    {% for row in my_study_rooms %}
+      {% with booking=row.booking event=row.event %}
       <li class="cc-booking-row">
         <div class="cc-booking-main">
           <p class="cc-booking-when">
             <strong>{{ booking.start_time|date:"D, M j" }} · {{ booking.start_time|date:"g:i A" }} to {{ booking.end_time|date:"g:i A" }}</strong>
+            {% if row.hosting %}<span class="cc-pill cc-pill--quiet">You host this</span>{% else %}<span class="cc-pill cc-pill--acc">Joined</span>{% endif %}
           </p>
+          {% if event %}<p><a href="{% url 'event_detail' event.pk %}">{{ event.title }}</a></p>{% endif %}
           <p class="cc-muted">
             {{ booking.room.name }}{% if booking.room.floor %}, floor {{ booking.room.floor }}{% endif %} ·
             <a href="{% url 'building_detail' booking.room.building_id %}?tab=rooms">{{ booking.room.building.name }}</a>
@@ -19,27 +25,33 @@
           {% if booking.is_demo or booking.room.is_demo %}
             <p><span class="cc-pill cc-pill--mute">{{ demo_label }}</span></p>
           {% endif %}
-          {% if booking.event and booking.event.status == "active" %}
-            <p class="cc-muted">Study session: <a href="{% url 'event_detail' booking.event_id %}">{{ booking.event.title }}</a></p>
-          {% endif %}
         </div>
         <div class="cc-booking-actions">
-          {% if not booking.event or booking.event.status != "active" %}
-            <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'session_create' %}?booking={{ booking.pk }}">Start a study session here</a>
+          {% if row.hosting %}
+            {% if not event or event.status != "active" %}
+              <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'session_create' %}?booking={{ booking.pk }}">Start a study session here</a>
+            {% endif %}
+            <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'building_detail' booking.room.building_id %}?tab=rooms&amp;day={{ booking.start_time|date:'Y-m-d' }}&amp;move={{ booking.pk }}#tabs">Move</a>
+            {% if event and row.others %}
+              <form method="post" action="{% url 'event_unregister' event.pk %}">{% csrf_token %}<button class="cc-button cc-button--quiet cc-button--small" type="submit" title="The next person to have joined becomes the host">Leave</button></form>
+            {% endif %}
+            <details class="cc-confirm">
+              <summary class="cc-button cc-button--quiet cc-button--small">Cancel booking</summary>
+              <form method="post" action="{% url 'room_booking_cancel' booking.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ next }}">
+                <p>Cancel this booking? The slot is free for others straight away.{% if event and row.others %} Its study session is cancelled too, and the {{ row.others }} other{{ row.others|pluralize }} who joined {{ row.others|pluralize:"is,are" }} told.{% endif %}</p>
+                <button class="cc-button cc-button--small" type="submit">Yes, cancel booking</button>
+              </form>
+            </details>
+          {% else %}
+            <form method="post" action="{% url 'event_unregister' event.pk %}">{% csrf_token %}<button class="cc-button cc-button--quiet cc-button--small" type="submit">Leave</button></form>
           {% endif %}
-          <details class="cc-confirm">
-            <summary class="cc-button cc-button--quiet cc-button--small">Cancel booking</summary>
-            <form method="post" action="{% url 'room_booking_cancel' booking.pk %}">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ next }}">
-              <p>Cancel this booking? The slot is free for others straight away.{% if booking.event and booking.event.status == "active" %} Its study session is cancelled too, and the people who joined are told.{% endif %}</p>
-              <button class="cc-button cc-button--small" type="submit">Yes, cancel booking</button>
-            </form>
-          </details>
         </div>
       </li>
+      {% endwith %}
     {% endfor %}
   </ul>
 {% else %}
-  <p class="cc-empty">You have no upcoming room bookings. Pick a slot in a building's Study rooms tab.</p>
+  <p class="cc-empty">You have no upcoming study rooms. Pick a slot in a building's Study rooms tab, or join someone's session there.</p>
 {% endif %}

@@ -861,6 +861,47 @@ def session_for_slot(room: StudyRoom, first_start: datetime, n_slots: int, user)
     return booking.event
 
 
+class MyRoom(NamedTuple):
+    """One line of "My study rooms": a booking the student hosts, or a room session they joined."""
+
+    booking: RoomBooking
+    event: Event | None
+    hosting: bool
+    others: int  # people in the session besides the student, for "Leave" on a hosted one
+
+
+def my_study_rooms(user, *, now: datetime | None = None) -> list:
+    """The student's upcoming room sessions, soonest first: bookings they host (with or without a
+    session) and sessions in a booked room that they have joined. A fixed number of queries."""
+    now = now or timezone.now()
+    hosted = list(upcoming_bookings(user, now=now))
+    joined = list(
+        RoomBooking.objects.filter(
+            status=RoomBooking.Status.CONFIRMED,
+            end_time__gt=now,
+            event__registrations__user=user,
+            event__registrations__status__in=(
+                EventRegistration.Status.REGISTERED,
+                EventRegistration.Status.WAITLISTED,
+            ),
+        )
+        .exclude(user=user)
+        .select_related("room", "room__building", "event")
+        .distinct()
+    )
+    event_ids = [b.event_id for b in hosted + joined if b.event_id]
+    counts: dict[int, int] = {}
+    if event_ids:
+        for event_id, member_id in EventRegistration.objects.filter(
+            event_id__in=event_ids, status=EventRegistration.Status.REGISTERED
+        ).values_list("event_id", "user_id"):
+            if member_id != user.pk:
+                counts[event_id] = counts.get(event_id, 0) + 1
+    rows = [MyRoom(b, b.event, True, counts.get(b.event_id, 0)) for b in hosted]
+    rows += [MyRoom(b, b.event, False, counts.get(b.event_id, 0)) for b in joined]
+    return sorted(rows, key=lambda row: row.booking.start_time)
+
+
 def upcoming_bookings(user, *, now: datetime | None = None):
     """``user``'s confirmed bookings that have not ended, soonest first."""
     return (
@@ -876,12 +917,17 @@ def send_room_reminders(*, now: datetime | None = None) -> int:
     """Remind each student whose confirmed booking starts within ROOM_REMINDER_LEAD_MINUTES, once.
     Returns how many reminders were sent.
 
+    Only a booking with no session: a booking that holds a study session is reminded by the
+    session's own reminder (``events.send_session_reminders``, to everyone in it), so the host does
+    not get two. That makes this job matter only for a booking made before bookings had sessions.
+
     The booking is marked before its reminder goes out, with an update that only succeeds for a
     booking not yet marked, so a repeat or overlapping run never sends the same one twice.
     """
     now = now or timezone.now()
     due = RoomBooking.objects.filter(
         status=RoomBooking.Status.CONFIRMED,
+        event__isnull=True,
         reminder_sent_at__isnull=True,
         start_time__gt=now,
         start_time__lte=now + timedelta(minutes=ROOM_REMINDER_LEAD_MINUTES),

@@ -109,6 +109,7 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None, move_id=
         "room_rows_closed": bool(rows) and not any(row["slots"] for row in rows),
         "room_has_demo": any(row["room"].is_demo for row in rows),
         "my_room_bookings": mine if signed_in else [],
+        "my_study_rooms": rooms.my_study_rooms(user, now=now) if signed_in else [],
         "moving": moving,
         "hosted_today": {b.pk: b for b in mine},
         "rooms_as_of": now,

@@ -669,8 +669,9 @@ def test_cancelling_your_own_booking_sends_no_cancellation_notice():
 
 @pytest.mark.django_db
 def test_reminder_goes_out_once_thirty_minutes_before_the_start():
+    # A booking with no session (made before bookings had one); a session is reminded elsewhere.
     owner, room = make_user(), make_room()
-    book(room, owner, at(TUESDAY, 10))
+    legacy_book(room, owner, at(TUESDAY, 10))
     assert rooms.send_room_reminders(now=at(TUESDAY, 9, 20)) == 0  # 40 minutes out
     assert rooms.send_room_reminders(now=at(TUESDAY, 9, 30)) == 1  # exactly 30 minutes out
     assert len(notes(owner, "room_reminder")) == 1
@@ -683,9 +684,9 @@ def test_reminder_goes_out_once_thirty_minutes_before_the_start():
 @pytest.mark.django_db
 def test_reminder_skips_cancelled_and_started_bookings():
     owner, room = make_user(), make_room()
-    cancelled = book(room, owner, at(TUESDAY, 10))
+    cancelled = legacy_book(room, owner, at(TUESDAY, 10))
     rooms.cancel_booking(cancelled, owner, now=NOW)
-    book(room, owner, at(TUESDAY, 11))
+    legacy_book(room, owner, at(TUESDAY, 11))
     assert rooms.send_room_reminders(now=at(TUESDAY, 9, 45)) == 0  # cancelled one only in window
     assert rooms.send_room_reminders(now=at(TUESDAY, 11, 5)) == 0  # already started
     assert notes(owner, "room_reminder") == []

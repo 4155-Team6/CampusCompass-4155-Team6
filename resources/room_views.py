@@ -164,7 +164,7 @@ def my_room_bookings(request):
         request,
         "resources/my_room_bookings.html",
         {
-            "bookings": list(rooms.upcoming_bookings(request.user)),
+            "my_study_rooms": rooms.my_study_rooms(request.user),
             "demo_label": DEMO_RESERVATION_LABEL,
         },
     )

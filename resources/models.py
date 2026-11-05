@@ -1258,10 +1258,10 @@ class Event(models.Model):
         moved = getattr(self, "_start_time_when_loaded", None)
         if moved is not None and moved != self.start_time:
             # A rescheduled event is reminded again for its new time: the "already reminded" marks
-            # on its registrations (hour_reminder_emailed_at, day_reminder_emailed_at) belong to
-            # the old time.
+            # on its registrations (reminder_sent for the in-app one, hour_reminder_emailed_at and
+            # day_reminder_emailed_at for the emails) belong to the old time.
             EventRegistration.objects.filter(event=self).update(
-                hour_reminder_emailed_at=None, day_reminder_emailed_at=None
+                reminder_sent=False, hour_reminder_emailed_at=None, day_reminder_emailed_at=None
             )
         self._start_time_when_loaded = self.start_time
 
