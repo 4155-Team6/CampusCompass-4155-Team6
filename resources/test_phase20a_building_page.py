@@ -12,7 +12,15 @@ from django.urls import reverse
 from django.utils import timezone
 
 from resources.building_page import DEFAULT_TAB, TABS, clean_tab
-from resources.models import Building, Event, EventRegistration, Friendship, Resource, Tip
+from resources.models import (
+    Building,
+    Event,
+    EventRegistration,
+    Friendship,
+    Resource,
+    StudyRoom,
+    Tip,
+)
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
@@ -49,7 +57,7 @@ def get(client, building, tab=None):
 
 
 def test_the_tab_names_and_the_default():
-    assert TABS == ("overview", "inside", "hours", "events", "reports")
+    assert TABS == ("overview", "inside", "hours", "events", "rooms", "reports")
     assert clean_tab("hours") == "hours"
     for junk in (None, "", "nope", "HOURS", "../x"):
         assert clean_tab(junk) == DEFAULT_TAB == "overview"
@@ -62,6 +70,8 @@ def test_the_tips_card_comes_before_the_tabs_and_the_side_column(client, buildin
 
 @pytest.mark.parametrize("tab", TABS)
 def test_every_tab_is_a_real_link_and_marks_the_current_one(client, building, tab):
+    # The Study rooms tab is only offered for a building that has a room to book.
+    StudyRoom.objects.create(building=building, name="Study 1", capacity=4)
     html = get(client, building, tab)
     for name in TABS:
         assert f'href="?tab={name}#tabs"' in html

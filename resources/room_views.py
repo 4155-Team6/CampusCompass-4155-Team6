@@ -1,0 +1,116 @@
+"""Study room pages (Phase 16): booking a slot, cancelling a booking, and "My bookings".
+
+The rooms themselves are listed on the building page's Study rooms tab
+(``building_page.rooms_tab_context``). Students cannot create or edit a room: that is the admin's.
+Signed-out visitors see the rooms but not a Book button.
+"""
+
+from datetime import UTC, datetime
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
+from . import rooms
+from .email_gate import confirmed_email_required
+from .models import RoomBooking, StudyRoom
+from .room_rules import DEMO_RESERVATION_LABEL, ROOM_MAX_SLOTS
+from .student_forms import TipForm
+from .student_views import _render_building
+
+PICK_A_SLOT = "Pick a slot first."
+SLOTS_NOT_ADJACENT = "Pick slots that are right next to each other."
+
+
+def booking_error_message(error: ValidationError) -> str:
+    return " ".join(error.messages)
+
+
+def parse_slot_choice(values: list[str]) -> tuple[datetime, int]:
+    """``(first start, number of slots)`` for the slot chips a student ticked.
+
+    Raises ``ValidationError`` for nothing ticked, a value that is not a time, too many, or two
+    that are not next to each other. Whether the times are real slots is ``book_room``'s to say.
+    """
+    if not values:
+        raise ValidationError(PICK_A_SLOT)
+    try:
+        starts = [datetime.fromisoformat(value) for value in values]
+    except ValueError:
+        raise ValidationError(rooms.NOT_A_SLOT) from None
+    if any(start.tzinfo is None for start in starts) or len(set(starts)) != len(starts):
+        raise ValidationError(rooms.NOT_A_SLOT)
+    if len(starts) > ROOM_MAX_SLOTS:
+        raise ValidationError(rooms.BAD_SLOT_COUNT)
+    starts.sort()
+    if (
+        len(starts) == 2
+        and starts[1].astimezone(UTC) - starts[0].astimezone(UTC) != rooms.SLOT_LENGTH
+    ):
+        raise ValidationError(SLOTS_NOT_ADJACENT)
+    return starts[0], len(starts)
+
+
+def _rooms_tab_url(building_id: int, day: str = "") -> str:
+    suffix = f"&day={day}" if day else ""
+    return f"{reverse('building_detail', args=[building_id])}?tab=rooms{suffix}#tabs"
+
+
+@login_required
+@require_POST
+@confirmed_email_required
+def room_book(request, pk):
+    """Book the slots ticked on one room's form. A refusal shows on that room's row."""
+    room = get_object_or_404(StudyRoom.objects.select_related("building"), pk=pk)
+    day = request.POST.get("day", "")
+    try:
+        first, count = parse_slot_choice(request.POST.getlist("slot"))
+        booking = rooms.book_room(request.user, room, first, count)
+    except ValidationError as error:
+        return _render_building(
+            request,
+            room.building,
+            TipForm(building=room.building),
+            room_form_state={
+                "day": day,
+                "errors": {room.pk: booking_error_message(error)},
+                "picked": {room.pk: set(request.POST.getlist("slot"))},
+            },
+        )
+    messages.success(request, f"Booked: {rooms.describe_booking(booking)}.")
+    return redirect(_rooms_tab_url(room.building_id, day))
+
+
+@login_required
+@require_POST
+def room_booking_cancel(request, pk):
+    booking = get_object_or_404(
+        RoomBooking.objects.select_related("room", "room__building"), pk=pk, user=request.user
+    )
+    try:
+        rooms.cancel_booking(booking, request.user)
+    except ValidationError as error:
+        messages.error(request, booking_error_message(error))
+    else:
+        messages.success(request, f"Cancelled: {rooms.describe_booking(booking)}.")
+    target = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
+        target = reverse("my_room_bookings")
+    return redirect(target)
+
+
+@login_required
+def my_room_bookings(request):
+    """Everything the student has booked that has not ended, across buildings."""
+    return render(
+        request,
+        "resources/my_room_bookings.html",
+        {
+            "bookings": list(rooms.upcoming_bookings(request.user)),
+            "demo_label": DEMO_RESERVATION_LABEL,
+        },
+    )

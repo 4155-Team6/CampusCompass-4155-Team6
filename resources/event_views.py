@@ -56,6 +56,7 @@ from .events import (
 from .friends import friend_ids_of
 from .models import Building, Club, ClubMembership, Event, EventRegistration
 from .my_events_page import my_events_context
+from .rooms import attach_session, room_location, upcoming_bookings
 
 User = get_user_model()
 
@@ -889,9 +890,22 @@ def _session_form_context(form, event, user):
     }
 
 
+def _booking_for_session(request):
+    """The student's own upcoming room booking named by ``?booking=`` (or the hidden ``booking``
+    field on the form), when it can still host a session; otherwise None. Anyone else's booking,
+    a bad id and a finished booking are all None, so a session is then created without a room."""
+    raw = request.POST.get("booking") or request.GET.get("booking") or ""
+    if not raw.isdigit():
+        return None
+    return upcoming_bookings(request.user).filter(pk=int(raw)).first()
+
+
 @login_required
 def session_create(request):
-    """Any signed-in student may host a club-less study session."""
+    """Any signed-in student may host a club-less study session. ``?booking=<id>`` starts it in a
+    room the student booked: the place and times are filled in, and the session is put in that
+    room once it is saved."""
+    booking = _booking_for_session(request)
     if request.method == "POST":
         form = StudySessionForm(request.POST)
         if form.is_valid():
@@ -900,11 +914,30 @@ def session_create(request):
             event.created_by = request.user
             event.event_type = Event.EventType.STUDY_GROUP
             event.save()
+            if booking is not None:
+                try:
+                    attach_session(request.user, booking, event)
+                except ValidationError as error:
+                    messages.warning(
+                        request,
+                        f"Session created, but not in the room: {_error_message(error)}",
+                    )
+                    return redirect("event_detail", pk=event.pk)
             messages.success(request, "Session created.")
             return redirect("event_detail", pk=event.pk)
     else:
-        form = StudySessionForm()
-    return render(request, SESSION_FORM_TEMPLATE, _session_form_context(form, None, request.user))
+        initial = {}
+        if booking is not None:
+            initial = {
+                "building": booking.room.building_id,
+                "location_detail": room_location(booking.room),
+                "start_time": booking.start_time,
+                "end_time": booking.end_time,
+            }
+        form = StudySessionForm(initial=initial)
+    context = _session_form_context(form, None, request.user)
+    context["booking"] = booking
+    return render(request, SESSION_FORM_TEMPLATE, context)
 
 
 @login_required

@@ -16,6 +16,7 @@ message, so two requests arriving together cannot both succeed.
 from datetime import UTC, date, datetime, time, timedelta
 from typing import NamedTuple
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.urls import reverse
@@ -244,7 +245,7 @@ def book_room(
             StudyRoom.objects.select_for_update().get(pk=room.pk)
             # Then the student, so two requests of theirs cannot both pass the limit. Always in
             # this order (room, then student) so two bookings cannot wait on each other.
-            type(user).objects.select_for_update().get(pk=user.pk)
+            get_user_model().objects.select_for_update().get(pk=user.pk)
             active = RoomBooking.objects.filter(
                 user=user, status=RoomBooking.Status.CONFIRMED, end_time__gt=now
             ).count()

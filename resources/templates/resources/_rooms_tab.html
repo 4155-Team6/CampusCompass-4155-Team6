@@ -1,0 +1,91 @@
+{% comment %}
+  The building page's Study rooms tab (Phase 16). Server-rendered forms, so it works without
+  JavaScript: pick a day, tick one slot or two slots side by side on a room's row, press Book.
+  Slots are fixed 30-minute steps from the building's hours; students never type a time.
+  Chips say what they are in words (Taken, Blocked, Past, Yours), never colour alone.
+  Needs the context from building_page.rooms_tab_context.
+{% endcomment %}
+{% if not has_rooms %}
+  <p class="cc-empty">No study rooms are listed in this building yet.</p>
+{% else %}
+  <div class="cc-rooms">
+    <form method="get" action="#tabs" class="cc-rooms-day">
+      <input type="hidden" name="tab" value="rooms">
+      <label for="room-day">Day</label>
+      <select id="room-day" name="day">
+        {% for value, label in room_days %}<option value="{{ value }}"{% if value == room_day.isoformat %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button class="cc-button cc-button--quiet" type="submit">Show rooms</button>
+    </form>
+    <p class="cc-muted cc-rooms-fresh">Showing {{ room_day_label|lower }}, as of {{ rooms_as_of|date:"g:i A" }}. Reload to see new bookings.</p>
+
+    {% if room_placeholder %}
+      <p class="cc-banner cc-banner--warn" role="note"><span class="cc-pill cc-pill--warn">{{ placeholder_label }}</span> We could not find this building's hours, so these slots use stand-in hours and may not match when it is really open.</p>
+    {% endif %}
+    {% if room_has_demo %}
+      <p class="cc-muted">{{ demo_note }}</p>
+    {% endif %}
+    {% if not user.is_authenticated %}
+      <p class="cc-banner" role="note"><a class="cc-link-strong" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Sign in</a> to book a room. You can look at the slots without an account.</p>
+    {% endif %}
+
+    {% if room_rows_closed %}
+      <p class="cc-empty">This building is closed on {{ room_day_label|lower }}, so there are no slots to book. Pick another day.</p>
+    {% endif %}
+
+    {% for row in room_rows %}
+      <section class="cc-room" id="room-{{ row.room.pk }}" aria-labelledby="room-name-{{ row.room.pk }}">
+        <header class="cc-room-head">
+          <h3 id="room-name-{{ row.room.pk }}">{{ row.room.name }}</h3>
+          <p class="cc-muted">{% if row.room.floor %}Floor {{ row.room.floor }} · {% endif %}Seats {{ row.room.capacity }}{% if row.room.amenities %} · {{ row.room.amenities }}{% endif %}</p>
+          {% if row.room.is_demo %}<p><span class="cc-pill cc-pill--mute">{{ demo_label }}</span></p>{% endif %}
+        </header>
+        {% if row.error %}<p class="errorlist cc-room-error" role="alert" id="room-error-{{ row.room.pk }}">{{ row.error }}</p>{% endif %}
+
+        {% if row.slots %}
+          <form method="post" action="{% url 'room_book' row.room.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="day" value="{{ room_day.isoformat }}">
+            <fieldset class="cc-slots-set"{% if row.error %} aria-describedby="room-error-{{ row.room.pk }}"{% endif %}>
+              <legend class="cc-visually-hidden">Slots for {{ row.room.name }}. Pick one, or two next to each other.</legend>
+              <ul class="cc-slots">
+                {% for slot in row.slots %}
+                  <li>
+                    {% if slot.state == "free" and user.is_authenticated %}
+                      <label class="cc-slot cc-slot--free">
+                        <input type="checkbox" name="slot" value="{{ slot.value }}"{% if slot.checked %} checked{% endif %}>
+                        <span class="cc-slot-text">{{ slot.start|time:"g:i A" }}{% if slot.next_day %} <span class="cc-slot-note">next day</span>{% endif %}<span class="cc-visually-hidden"> free</span></span>
+                      </label>
+                    {% else %}
+                      <span class="cc-slot cc-slot--{{ slot.state }}">
+                        <span class="cc-slot-text">{{ slot.start|time:"g:i A" }}{% if slot.next_day %} <span class="cc-slot-note">next day</span>{% endif %}
+                          <span class="cc-slot-note">{% if slot.state == "free" %}Free{% elif slot.state == "taken" %}Taken{% elif slot.state == "blocked" %}Blocked{% elif slot.state == "mine" %}Yours{% else %}Past{% endif %}</span>
+                        </span>
+                      </span>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </fieldset>
+            {% if user.is_authenticated %}
+              {% if row.has_free %}
+                <p class="cc-room-actions"><button class="cc-button" type="submit">Book</button> <span class="cc-muted">One slot, or two side by side (up to 1 hour).</span></p>
+              {% else %}
+                <p class="cc-muted">No free slots left on this day.</p>
+              {% endif %}
+            {% endif %}
+          </form>
+        {% endif %}
+      </section>
+    {% empty %}
+      <p class="cc-empty">No study rooms are open for booking in this building right now.</p>
+    {% endfor %}
+
+    {% if user.is_authenticated %}
+      <section class="cc-rooms-mine" aria-labelledby="my-bookings">
+        <h3 id="my-bookings">My bookings</h3>
+        {% include "resources/_room_bookings.html" with bookings=my_room_bookings next=rooms_next %}
+      </section>
+    {% endif %}
+  </div>
+{% endif %}

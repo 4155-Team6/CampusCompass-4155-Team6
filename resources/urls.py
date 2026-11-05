@@ -12,6 +12,7 @@ from resources import (
     friends_views,
     notification_api,
     pwa,
+    room_views,
     student_views,
     views,
 )
@@ -91,6 +92,15 @@ urlpatterns = [
         name="calendar_link_regenerate",
     ),
     path("buildings/<int:pk>/", student_views.building_detail, name="building_detail"),
+    # Phase 16: booking a study room. Rooms are made in the admin only; there is no create or
+    # edit page for students.
+    path("rooms/<int:pk>/book/", room_views.room_book, name="room_book"),
+    path(
+        "rooms/bookings/<int:pk>/cancel/",
+        room_views.room_booking_cancel,
+        name="room_booking_cancel",
+    ),
+    path("profile/rooms/", room_views.my_room_bookings, name="my_room_bookings"),
     path("resources/<int:pk>/", student_views.resource_detail, name="resource_detail"),
     path("resources/<int:pk>/tip/", student_views.submit_tip, name="submit_tip"),
     # Phase 10 task 7 (Group B): buildings take tips too, and every tip
