@@ -265,3 +265,10 @@ def test_public_pages_still_return_200():
     client = Client()
     for path in ("/", "/map/", "/clubs/", "/accounts/login/", "/signup/", "/about/"):
         assert client.get(path).status_code == 200, path
+
+
+@pytest.mark.django_db
+def test_the_homepage_links_to_the_about_page_from_its_footer_and_the_built_with_strip():
+    body = Client().get("/").content.decode()
+    assert body.count(f'href="{reverse("about")}"') >= 2
+    assert "Meet the team and read how we worked" in body
