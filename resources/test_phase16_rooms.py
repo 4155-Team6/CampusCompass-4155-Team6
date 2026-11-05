@@ -4,11 +4,13 @@ import itertools
 import threading
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from io import StringIO
 from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -18,6 +20,7 @@ from resources.models import (
     Building,
     BuildingAccessWindow,
     CalendarPeriod,
+    Notification,
     RoomBlock,
     RoomBooking,
     StudyRoom,
@@ -605,3 +608,79 @@ def test_a_cancelled_booking_cannot_be_confirmed_again_in_the_admin(client):
     client.post(url, {"status": "confirmed", "cancel_reason": ""})
     booking.refresh_from_db()
     assert booking.status == "cancelled"
+
+
+# --- notifications and reminders -------------------------------------------------
+
+
+def notes(user, kind):
+    return list(Notification.objects.filter(user=user, type=kind))
+
+
+@pytest.mark.django_db
+def test_a_confirmed_booking_notifies_the_student_once():
+    user, room = make_user(), make_room()
+    book(room, user, at(TUESDAY, 10))
+    [note] = notes(user, "room_booked")
+    assert room.name in note.message and room.building.name in note.message
+    assert "10:00 AM to 10:30 AM" in note.message
+    assert note.link_url == f"/buildings/{room.building_id}/"
+    assert Notification.objects.filter(user=user).count() == 1
+
+
+@pytest.mark.django_db
+def test_a_rejected_booking_sends_no_notification():
+    user, room = make_user(), make_room(is_active=False)
+    with pytest.raises(ValidationError):
+        book(room, user, at(TUESDAY, 10))
+    assert not Notification.objects.exists()
+
+
+@pytest.mark.django_db
+def test_staff_cancelling_notifies_the_student_with_the_reason():
+    owner = make_user()
+    booking = book(make_room(), owner, at(TUESDAY, 10))
+    rooms.cancel_booking(booking, make_user(is_staff=True), "Water leak", now=NOW)
+    [note] = notes(owner, "room_cancelled")
+    assert "Water leak" in note.message and "cancelled" in note.message
+
+
+@pytest.mark.django_db
+def test_cancelling_your_own_booking_sends_no_cancellation_notice():
+    owner = make_user()
+    booking = book(make_room(), owner, at(TUESDAY, 10))
+    rooms.cancel_booking(booking, owner, now=NOW)
+    assert notes(owner, "room_cancelled") == []
+
+
+@pytest.mark.django_db
+def test_reminder_goes_out_once_thirty_minutes_before_the_start():
+    owner, room = make_user(), make_room()
+    book(room, owner, at(TUESDAY, 10))
+    assert rooms.send_room_reminders(now=at(TUESDAY, 9, 20)) == 0  # 40 minutes out
+    assert rooms.send_room_reminders(now=at(TUESDAY, 9, 30)) == 1  # exactly 30 minutes out
+    assert len(notes(owner, "room_reminder")) == 1
+    # A second run, and a later one still inside the window, send nothing more.
+    assert rooms.send_room_reminders(now=at(TUESDAY, 9, 30)) == 0
+    assert rooms.send_room_reminders(now=at(TUESDAY, 9, 45)) == 0
+    assert len(notes(owner, "room_reminder")) == 1
+
+
+@pytest.mark.django_db
+def test_reminder_skips_cancelled_and_started_bookings():
+    owner, room = make_user(), make_room()
+    cancelled = book(room, owner, at(TUESDAY, 10))
+    rooms.cancel_booking(cancelled, owner, now=NOW)
+    book(room, owner, at(TUESDAY, 11))
+    assert rooms.send_room_reminders(now=at(TUESDAY, 9, 45)) == 0  # cancelled one only in window
+    assert rooms.send_room_reminders(now=at(TUESDAY, 11, 5)) == 0  # already started
+    assert notes(owner, "room_reminder") == []
+
+
+@pytest.mark.django_db
+def test_the_reminder_command_runs_through_the_scheduled_jobs_list():
+    from resources.management.commands import run_scheduled_jobs
+
+    assert "send_room_reminders" in run_scheduled_jobs.JOBS
+    assert "send_room_reminders" not in run_scheduled_jobs.EMAIL_JOBS
+    call_command("send_room_reminders", stdout=StringIO())

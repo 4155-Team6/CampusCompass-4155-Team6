@@ -2,7 +2,8 @@
 Run every job that has to repeat on a schedule, in one go (one Render cron service runs this).
 
 In order: ``step_parking_occupancy`` (simulated parking numbers), ``send_session_reminders``
-(study session reminders) and ``complete_past_events`` (ended registrations become completed).
+(study session reminders), ``send_room_reminders`` (study room bookings starting soon, in-app only)
+and ``complete_past_events`` (ended registrations become completed).
 Each job runs on its own: one that fails is reported and does not stop the ones after it. The
 command then exits non-zero and names what failed, so Render marks the run failed and shows it,
 instead of a broken job passing quietly.
@@ -23,7 +24,12 @@ from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 
-JOBS = ("step_parking_occupancy", "send_session_reminders", "complete_past_events")
+JOBS = (
+    "step_parking_occupancy",
+    "send_session_reminders",
+    "send_room_reminders",
+    "complete_past_events",
+)
 EMAIL_JOBS = ("send_session_reminders",)
 KEY_SETTINGS = {"brevo": "BREVO_API_KEY", "resend": "RESEND_API_KEY"}
 LOCAL_SITE_URL = "http://localhost:8000"

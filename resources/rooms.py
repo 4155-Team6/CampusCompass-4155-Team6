@@ -18,17 +18,20 @@ from typing import NamedTuple
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from resources.access import CAMPUS_TIME_ZONE, access_snapshot, open_intervals
 from resources.bans import active_ban
 from resources.models import Building, RoomBlock, RoomBooking, StudyRoom
+from resources.notifications import notify
 from resources.room_rules import (
     ROOM_MAX_ACTIVE_BOOKINGS,
     ROOM_MAX_ADVANCE_DAYS,
     ROOM_MAX_SLOTS,
     ROOM_PLACEHOLDER_CLOSE,
     ROOM_PLACEHOLDER_OPEN,
+    ROOM_REMINDER_LEAD_MINUTES,
     ROOM_SLOT_MINUTES,
 )
 
@@ -96,6 +99,24 @@ class RoomDay(NamedTuple):
     day: date
     placeholder: bool
     rooms: list
+
+
+def _clock(moment: datetime) -> str:
+    return f"{moment.hour % 12 or 12}:{moment:%M %p}"
+
+
+def describe_booking(booking: RoomBooking) -> str:
+    """ "Study 4, Atkins, Tue Jan 12, 10:00 AM to 10:30 AM" in campus time, for notifications."""
+    start = booking.start_time.astimezone(CAMPUS_TIME_ZONE)
+    end = booking.end_time.astimezone(CAMPUS_TIME_ZONE)
+    return (
+        f"{booking.room.name}, {booking.room.building.name}, "
+        f"{start:%a %b} {start.day}, {_clock(start)} to {_clock(end)}"
+    )
+
+
+def _booking_link(booking: RoomBooking) -> str:
+    return reverse("building_detail", args=[booking.room.building_id])
 
 
 def local_today(now: datetime | None = None) -> date:
@@ -221,9 +242,16 @@ def book_room(
             ).count()
             if active >= ROOM_MAX_ACTIVE_BOOKINGS:
                 raise ValidationError(TOO_MANY_BOOKINGS)
-            return RoomBooking.objects.create(
+            booking = RoomBooking.objects.create(
                 room=room, user=user, start_time=start, end_time=end, is_demo=room.is_demo
             )
+            notify(
+                user=user,
+                type="room_booked",
+                message=f"Room booked: {describe_booking(booking)}.",
+                link_url=_booking_link(booking),
+            )
+            return booking
     except IntegrityError as error:
         if OVERLAP_CONSTRAINT not in str(error):
             raise
@@ -251,6 +279,14 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
         booking.status = RoomBooking.Status.CANCELLED
         booking.cancel_reason = "" if by_owner else reason
         booking.save(update_fields=["status", "cancel_reason"])
+        if not by_owner:
+            notify(
+                user=booking.user,
+                type="room_cancelled",
+                message=f"Staff cancelled your room booking, {describe_booking(booking)}. "
+                f"Reason: {reason}",
+                link_url=_booking_link(booking),
+            )
         return booking
 
 
@@ -319,3 +355,34 @@ def upcoming_bookings(user, *, now: datetime | None = None):
         .select_related("room", "room__building", "event")
         .order_by("start_time")
     )
+
+
+def send_room_reminders(*, now: datetime | None = None) -> int:
+    """Remind each student whose confirmed booking starts within ROOM_REMINDER_LEAD_MINUTES, once.
+    Returns how many reminders were sent.
+
+    The booking is marked before its reminder goes out, with an update that only succeeds for a
+    booking not yet marked, so a repeat or overlapping run never sends the same one twice.
+    """
+    now = now or timezone.now()
+    due = RoomBooking.objects.filter(
+        status=RoomBooking.Status.CONFIRMED,
+        reminder_sent_at__isnull=True,
+        start_time__gt=now,
+        start_time__lte=now + timedelta(minutes=ROOM_REMINDER_LEAD_MINUTES),
+    ).select_related("room", "room__building")
+    sent = 0
+    for booking in due:
+        marked = RoomBooking.objects.filter(pk=booking.pk, reminder_sent_at__isnull=True).update(
+            reminder_sent_at=now
+        )
+        if not marked:
+            continue
+        notify(
+            user=booking.user,
+            type="room_reminder",
+            message=f"Your room booking starts soon: {describe_booking(booking)}.",
+            link_url=_booking_link(booking),
+        )
+        sent += 1
+    return sent
