@@ -72,6 +72,14 @@ SESSION_HAS_ROOM = "This session already has a room."
 SESSION_NOT_ACTIVE = "Only an active study session can be put in a room."
 SESSION_OUTSIDE_BOOKING = "The session has to fit inside the time you booked the room for."
 TITLE_TOO_LONG = f"Keep the session title to {ROOM_SESSION_TITLE_MAX} characters or fewer."
+TOO_LONG_A_RUN = (
+    f"You can hold at most {ROOM_MAX_SLOTS} slots in a row ({ROOM_MAX_SLOTS * ROOM_SLOT_MINUTES} "
+    "minutes). That booking would join your other booking and make a longer stretch. "
+    "Pick a time with a gap."
+)
+ALREADY_HOSTING_THEN = (
+    "You are already hosting a room at that time. Cancel it first or pick another time."
+)
 STAFF_CANCEL_NEEDS_REASON = "Say why you are cancelling, so the student can be told."
 
 OVERLAP_CONSTRAINT = "roombooking_no_overlap"
@@ -227,6 +235,35 @@ def _find_run(building: Building, first_start: datetime, count: int):
     return None
 
 
+def _run_slots(user, start: datetime, end: datetime, now: datetime) -> int:
+    """How many slots in a row ``user`` would hold if they booked [start, end): the new span plus
+    every booking of theirs, in any room, that touches it end to start, and those touching those.
+    Two bookings that merely touch are one stretch of sitting, whatever room each is in."""
+    mine = [
+        (s.astimezone(UTC), e.astimezone(UTC))
+        for s, e in RoomBooking.objects.filter(
+            user=user, status=RoomBooking.Status.CONFIRMED, end_time__gt=now
+        ).values_list("start_time", "end_time")
+    ]
+    first, last = start.astimezone(UTC), end.astimezone(UTC)
+    grew = True
+    while grew:
+        grew = False
+        for s, e in list(mine):
+            if e == first or s == last:
+                first, last = min(first, s), max(last, e)
+                mine.remove((s, e))
+                grew = True
+    return round((last - first) / SLOT_LENGTH)
+
+
+def _hosts_overlapping(user, start: datetime, end: datetime) -> bool:
+    """Whether ``user`` already hosts a confirmed booking, in any room, that overlaps [start, end)."""
+    return RoomBooking.objects.filter(
+        user=user, status=RoomBooking.Status.CONFIRMED, start_time__lt=end, end_time__gt=start
+    ).exists()
+
+
 def _slot_is_taken(room: StudyRoom, start: datetime, end: datetime) -> bool:
     """Whether a confirmed booking of ``room`` overlaps [start, end). On PostgreSQL the exclusion
     constraint is the real guard and this is a friendlier first answer; SQLite (quick start only)
@@ -319,6 +356,10 @@ def book_room(
                 raise ValidationError(TOO_MANY_BOOKINGS)
             if _slot_is_taken(room, start, end):
                 raise ValidationError(SLOT_TAKEN)
+            if _hosts_overlapping(user, start, end):
+                raise ValidationError(ALREADY_HOSTING_THEN)
+            if _run_slots(user, start, end, now) > ROOM_MAX_SLOTS:
+                raise ValidationError(TOO_LONG_A_RUN)
             session = Event.objects.create(
                 club=None,
                 created_by=user,
