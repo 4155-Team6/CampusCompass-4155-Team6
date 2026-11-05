@@ -10,9 +10,9 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import include, path
-from django.views.generic import TemplateView
 
 from resources import email_account_views as email_views
+from resources import home_page
 from resources.account_views import signup
 from resources.auth_rate_limit import limit_login
 from resources.views import StudentLoginView, campus_map
@@ -38,7 +38,7 @@ urlpatterns = [
         name="password_reset_confirm",
     ),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
-    path("", TemplateView.as_view(template_name="landing.html"), name="landing"),
+    path("", home_page.home, name="landing"),
     path("", include("resources.urls")),
 ]
 

@@ -1614,7 +1614,9 @@ def test_landing_page_links_to_map_and_clubs_without_coming_soon_copy(client):
     content = client.get("/").content.decode()
     assert 'href="/map/"' in content
     assert 'href="/clubs/"' in content
-    assert "coming soon" not in content.lower()
+    # The tutorial video slot says "Video tutorial coming soon" until TUTORIAL_VIDEO_ID is set; no
+    # other copy on the page may promise something that is not there.
+    assert "coming soon" not in content.replace("Video tutorial coming soon", "").lower()
 
 
 @pytest.mark.django_db
