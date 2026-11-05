@@ -22,6 +22,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
 from . import event_emails, study_cards
@@ -561,6 +562,10 @@ def event_unregister(request, pk):
         messages.error(request, _error_message(error))
     else:
         messages.success(request, "You're unregistered.")
+    # "My study rooms" posts a same-site ``next`` so the list updates where the student is.
+    target = request.POST.get("next", "")
+    if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
+        return redirect(target)
     return redirect("event_detail", pk=event.pk)
 
 

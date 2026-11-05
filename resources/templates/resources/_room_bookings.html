@@ -33,7 +33,7 @@
             {% endif %}
             <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'building_detail' booking.room.building_id %}?tab=rooms&amp;day={{ booking.start_time|date:'Y-m-d' }}&amp;move={{ booking.pk }}#tabs">Move</a>
             {% if event and row.others %}
-              <form method="post" action="{% url 'event_unregister' event.pk %}">{% csrf_token %}<button class="cc-button cc-button--quiet cc-button--small" type="submit" title="The next person to have joined becomes the host">Leave</button></form>
+              <form method="post" action="{% url 'event_unregister' event.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button class="cc-button cc-button--quiet cc-button--small" type="submit" title="The next person to have joined becomes the host">Leave</button></form>
             {% endif %}
             <details class="cc-confirm">
               <summary class="cc-button cc-button--quiet cc-button--small">Cancel booking</summary>
@@ -45,7 +45,7 @@
               </form>
             </details>
           {% else %}
-            <form method="post" action="{% url 'event_unregister' event.pk %}">{% csrf_token %}<button class="cc-button cc-button--quiet cc-button--small" type="submit">Leave</button></form>
+            <form method="post" action="{% url 'event_unregister' event.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button class="cc-button cc-button--quiet cc-button--small" type="submit">Leave</button></form>
           {% endif %}
         </div>
       </li>

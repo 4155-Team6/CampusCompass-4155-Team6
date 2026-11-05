@@ -19,6 +19,7 @@ from .room_rules import DEMO_RESERVATION_LABEL, DEMO_ROOMS_NOTE, ROOM_PLACEHOLDE
 TABS = ("overview", "inside", "hours", "events", "rooms", "reports")
 DEFAULT_TAB = "overview"
 BUILDING_EVENTS_SHOWN = 10
+MY_ROOMS_SHOWN = 3  # "My study rooms" shows the next three; the rest are behind "Show all"
 
 
 def clean_tab(value):
@@ -100,6 +101,7 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None, move_id=
             }
         )
     signed_in = getattr(user, "is_authenticated", False)
+    my_rooms = rooms.my_study_rooms(user, now=now) if signed_in else []
     return {
         "room_days": [(d.isoformat(), _day_label(d, today)) for d in days],
         "room_day": day,
@@ -109,7 +111,9 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None, move_id=
         "room_rows_closed": bool(rows) and not any(row["slots"] for row in rows),
         "room_has_demo": any(row["room"].is_demo for row in rows),
         "my_room_bookings": mine if signed_in else [],
-        "my_study_rooms": rooms.my_study_rooms(user, now=now) if signed_in else [],
+        "my_study_rooms": my_rooms,
+        "my_rooms_first": my_rooms[:MY_ROOMS_SHOWN],
+        "my_rooms_rest": my_rooms[MY_ROOMS_SHOWN:],
         "moving": moving,
         "hosted_today": {b.pk: b for b in mine},
         "rooms_as_of": now,

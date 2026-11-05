@@ -644,3 +644,30 @@ button.cc-slot--mine .cc-slot-text::after {
 .cc-pick-actions .cc-button {
   min-height: 2.75rem;
 }
+
+/* "My study rooms" sits above the day picker: tight, and one line when empty. */
+.cc-rooms-mine {
+  margin: 0 0 1rem;
+}
+
+.cc-rooms-mine h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.cc-rooms-none {
+  margin: 0;
+}
+
+.cc-show-all summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cc-show-all[open] summary {
+  margin-bottom: 0.25rem;
+}
