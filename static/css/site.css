@@ -4011,6 +4011,18 @@ padding: 4rem 2rem;
 border-radius: 16px;
 }
 
+/* The quiet buttons sit on the campus photo, so they need light text and a dark backing. */
+.landing-hero .cc-button--quiet {
+  border-color: rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+
+.landing-hero .cc-button--quiet:hover,
+.landing-hero .cc-button--quiet:focus-visible {
+  background: rgba(0, 0, 0, 0.55);
+}
+
 /* Site footer: one About link. Not on the full-screen map page. */
 .cc-footer {
   padding: 1rem;
