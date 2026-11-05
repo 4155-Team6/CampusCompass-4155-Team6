@@ -4033,41 +4033,120 @@ border-radius: 16px;
 }
 
 /* Main Campus Compass heading */
+
+/* ---- Campus Compass homepage hero ---- */
+
+.landing-hero {
+  /* Your UNC Charlotte photo with a transparent dark overlay */
+  background:
+    linear-gradient(
+      rgba(10, 16, 14, 0.62),
+      rgba(10, 16, 14, 0.62)
+    ),
+    url("../images/uncc-campus.png") center center / cover no-repeat;
+
+  /* Make the hero section wide */
+  width: 100%;
+  max-width: none;
+  min-height: 85vh;
+  box-sizing: border-box;
+
+  /* Center the homepage content */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+
+  text-align: center;
+  padding: 5rem 3rem;
+  margin: 0 auto;
+
+  color: #ffffff;
+  border-radius: 0;
+}
+
+
+/* Main heading */
 .landing-hero h1 {
-  color: #62ca98;
   font-size: clamp(3.5rem, 6vw, 5.5rem);
   font-weight: 750;
-  margin-bottom: 1rem;
+  color: #62ca98;
+  margin: 0 0 1rem;
+  line-height: 1.1;
 }
 
-/* Existing tagline */
+/* Tagline */
 .landing-hero .tagline {
-  color: #ffffff;
   font-size: clamp(1.5rem, 2.5vw, 2.2rem);
   font-weight: 500;
-  margin-bottom: 2rem;
+  color: #ffffff;
+  margin: 0 0 2rem;
+  line-height: 1.4;
 }
 
-/* Existing description */
+/* Description and gold divider */
 .landing-hero .status {
-  color: #e0e5e2;
-  font-size: clamp(1.15rem, 1.8vw, 1.5rem);
-  line-height: 1.6;
-  max-width: 1000px;
-  margin-bottom: 2rem;
+  width: 90%;
+  max-width: 68rem;
+  color: #e5e9e6;
+  font-size: clamp(1.2rem, 1.8vw, 1.55rem);
+  line-height: 1.5;
+  font-weight: 400;
+
+  border-top: 3px solid var(--uncc-gold);
+  padding-top: 1.5rem;
+  margin: 0 auto;
 }
 
 /* Homepage buttons */
 .landing-hero .cc-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  flex-wrap: wrap;
   gap: 1.2rem;
+  margin-top: 2rem;
 }
 
 .landing-hero .cc-button {
   font-size: 1.15rem;
-  padding: 1rem 1.8rem;
-  border-radius: 999px;
+  font-weight: 600;
+  padding: 1rem 1.7rem;
 }
+
+/* Mobile screen adjustments */
+@media (max-width: 600px) {
+  .landing-hero {
+    min-height: 80vh;
+    padding: 3rem 1.2rem;
+  }
+
+  .landing-hero h1 {
+    font-size: 2.8rem;
+  }
+
+  .landing-hero .tagline {
+    font-size: 1.3rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .landing-hero .status {
+    width: 100%;
+    font-size: 1rem;
+    padding-top: 1.2rem;
+  }
+
+  .landing-hero .cc-actions {
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+
+  .landing-hero .cc-button {
+    width: 100%;
+    max-width: 18rem;
+    text-align: center;
+    box-sizing: border-box;
+  }
+}
+
