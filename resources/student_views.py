@@ -339,6 +339,7 @@ def _render_building(request, building, tip_form, room_form_state=None):
             tip_cap=TIPS_SHOWN,
             day_raw=room_form_state["day"] if room_form_state else request.GET.get("day", ""),
             room_form_state=room_form_state,
+            move_id=(room_form_state or {}).get("move") or request.GET.get("move"),
         )
     )
     return render(request, "resources/building_detail.html", context)

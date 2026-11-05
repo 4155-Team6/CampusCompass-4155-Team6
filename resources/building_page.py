@@ -45,11 +45,13 @@ def _day_label(day: date, today: date) -> str:
     return f"{day:%a}, {day:%b} {day.day}"
 
 
-def rooms_tab_context(building, *, user, day_raw, now, form_state=None):
+def rooms_tab_context(building, *, user, day_raw, now, form_state=None, move_id=None):
     """What the Study rooms tab shows: the day picker, each active room as a row of slot chips,
     and the viewer's own upcoming bookings.
 
     ``day_raw`` is the ``?day=`` text; anything that is not a bookable day falls back to today.
+    ``move_id`` is ``?move=``: the viewer's own booking they are moving, if it is one of theirs and
+    still upcoming; the chips then pick the new first slot instead of a new booking.
     ``form_state`` carries a refused booking back to its room: ``{"errors": {room id: message},
     "picked": {room id: set of slot values}}``, so the row keeps what was ticked.
     """
@@ -62,6 +64,12 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None):
         day = today
     if day not in days:
         day = today
+    mine = (
+        list(rooms.upcoming_bookings(user, now=now))
+        if getattr(user, "is_authenticated", False)
+        else []
+    )
+    moving = next((b for b in mine if str(b.pk) == str(move_id)), None)
     room_day = rooms.open_rooms(building, day, user=user, now=now)
     errors, picked = form_state.get("errors", {}), form_state.get("picked", {})
     join_links = form_state.get("join_links", {})
@@ -75,6 +83,7 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None):
                 "state": slot.state,
                 "value": slot.start.isoformat(),
                 "checked": slot.start.isoformat() in chosen,
+                "booking_id": slot.booking_id,
                 "next_day": slot.start.date() != day,
             }
             for slot in availability.slots
@@ -84,6 +93,7 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None):
                 "room": availability.room,
                 "slots": slots,
                 "has_free": any(slot["state"] == rooms.SlotState.FREE for slot in slots),
+                "hosted": sorted({slot["booking_id"] for slot in slots if slot["booking_id"]}),
                 "error": errors.get(availability.room.pk, ""),
                 "join_instead": join_links.get(availability.room.pk),
                 "sessions": availability.sessions,
@@ -98,7 +108,9 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None):
         "room_rows": rows,
         "room_rows_closed": bool(rows) and not any(row["slots"] for row in rows),
         "room_has_demo": any(row["room"].is_demo for row in rows),
-        "my_room_bookings": list(rooms.upcoming_bookings(user, now=now)) if signed_in else [],
+        "my_room_bookings": mine if signed_in else [],
+        "moving": moving,
+        "hosted_today": {b.pk: b for b in mine},
         "rooms_as_of": now,
         "rooms_next": f"{reverse('building_detail', args=[building.pk])}?tab=rooms#tabs",
         "demo_label": DEMO_RESERVATION_LABEL,
@@ -108,7 +120,16 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None):
 
 
 def build_building_page(
-    building, *, user, tab, active_tips, tip_cap, now=None, day_raw="", room_form_state=None
+    building,
+    *,
+    user,
+    tab,
+    active_tips,
+    tip_cap,
+    now=None,
+    day_raw="",
+    room_form_state=None,
+    move_id=None,
 ):
     """Everything building_detail.html needs besides what the view already passes.
 
@@ -123,7 +144,12 @@ def build_building_page(
     extra = {}
     if tab == "rooms" and has_rooms:
         extra = rooms_tab_context(
-            building, user=user, day_raw=day_raw, now=now, form_state=room_form_state
+            building,
+            user=user,
+            day_raw=day_raw,
+            now=now,
+            form_state=room_form_state,
+            move_id=move_id,
         )
     return {
         **extra,

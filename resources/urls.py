@@ -95,6 +95,7 @@ urlpatterns = [
     # Phase 16: booking a study room. Rooms are made in the admin only; there is no create or
     # edit page for students.
     path("rooms/<int:pk>/book/", room_views.room_book, name="room_book"),
+    path("rooms/bookings/<int:pk>/move/", room_views.room_booking_move, name="room_booking_move"),
     path(
         "rooms/bookings/<int:pk>/cancel/",
         room_views.room_booking_cancel,
