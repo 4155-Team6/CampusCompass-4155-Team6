@@ -3988,3 +3988,20 @@ a.cc-chip {
 .cc-email-banner .cc-button {
   min-height: 2.75rem;
 }
+.landing-hero {
+  background:
+    linear-gradient(
+      rgba(0, 0, 0, 0.55),
+      rgba(0, 0, 0, 0.55)
+    ),
+    url("../images/uncc-campus.jpg") center / cover no-repeat;
+
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  color: white;
+  padding: 4rem;
+  border-radius: 16px;
+}
