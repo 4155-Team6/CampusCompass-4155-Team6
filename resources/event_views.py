@@ -31,7 +31,7 @@ from .club_pages import TONES, club_initials
 from .clubs import user_can_post_events
 from .directions import directions_for, prefers_apple_maps
 from .email_gate import confirmed_email_required
-from .event_forms import EventForm, StudySessionForm
+from .event_forms import EventForm, RoomSessionForm, StudySessionForm
 from .events import (
     accept_session_invite,
     admit_past_capacity,
@@ -56,7 +56,7 @@ from .events import (
 from .friends import friend_ids_of
 from .models import Building, Club, ClubMembership, Event, EventRegistration
 from .my_events_page import my_events_context
-from .rooms import attach_session, room_location, upcoming_bookings
+from .rooms import attach_session, is_room_session, room_location, upcoming_bookings
 
 User = get_user_model()
 
@@ -691,6 +691,8 @@ def event_edit(request, pk):
     if not user_can_manage_event(request.user, event):
         raise PermissionDenied
     form_class = StudySessionForm if event.club_id is None else EventForm
+    if event.club_id is None and is_room_session(event):
+        form_class = RoomSessionForm
     if request.method == "POST":
         before = event_emails.snapshot(event)  # a valid form changes `event` in place
         form = form_class(request.POST, instance=event)

@@ -8,6 +8,7 @@ ROOM_MAX_SLOTS = 2  # one booking is one or two consecutive slots: at most one h
 ROOM_MAX_ADVANCE_DAYS = 14
 ROOM_MAX_ACTIVE_BOOKINGS = 3  # confirmed bookings that have not ended, per student
 ROOM_REMINDER_LEAD_MINUTES = 30
+ROOM_SESSION_TITLE_MAX = 80  # the host may rename a room's session, up to this many characters
 
 # Used only for a building whose hours cannot be found (no door-access windows and no typical
 # open/close times). The pages label the slots "Placeholder hours" whenever these apply.

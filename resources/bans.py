@@ -7,8 +7,11 @@ so a stranger cannot learn who is suspended, and a wrong password still just say
 
 Not done here: cancelling a suspended student's hosted events or moving a president through
 succession (the board's "What happens to their content"); their tips, votes and events stay as they
-are until an administrator acts on them.
+are until an administrator acts on them. The one exception is a study session held in a room: its
+host is treated as leaving, so the next member takes over (``rooms.host_leaves``).
 """
+
+import logging
 
 from django.conf import settings
 from django.contrib.sessions.models import Session
@@ -20,6 +23,8 @@ from django.utils import timezone
 from . import suspension_notices
 from .emailing import send_app_email
 from .models import AccountBan
+
+logger = logging.getLogger(__name__)
 
 SUBJECT = "Your Campus Compass account was suspended"
 
@@ -90,6 +95,18 @@ def after_ban(ban) -> None:
     )
     # The club's other leaders are told after the suspension is in force; this never raises.
     suspension_notices.notify_suspended(ban.user)
+    _release_hosted_rooms(ban.user)
+
+
+def _release_hosted_rooms(user) -> None:
+    """A suspended student cannot host: their upcoming room sessions pass to the next member (or
+    free the room). Unsuspending does not restore the hosting. Never fails the ban; logged."""
+    from . import rooms  # rooms imports this module, so the import waits until it is needed
+
+    try:
+        rooms.release_hosted_rooms(user)
+    except Exception:
+        logger.exception("Could not hand over room sessions hosted by suspended user %s", user.pk)
 
 
 def ban_user(user, *, by, reason="") -> AccountBan:

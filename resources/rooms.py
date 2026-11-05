@@ -22,10 +22,17 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from resources import events
+from resources import activity, events
 from resources.access import CAMPUS_TIME_ZONE, access_snapshot, open_intervals
 from resources.bans import active_ban
-from resources.models import Building, Event, RoomBlock, RoomBooking, StudyRoom
+from resources.models import (
+    Building,
+    Event,
+    EventRegistration,
+    RoomBlock,
+    RoomBooking,
+    StudyRoom,
+)
 from resources.notifications import notify
 from resources.room_rules import (
     ROOM_MAX_ACTIVE_BOOKINGS,
@@ -34,6 +41,7 @@ from resources.room_rules import (
     ROOM_PLACEHOLDER_CLOSE,
     ROOM_PLACEHOLDER_OPEN,
     ROOM_REMINDER_LEAD_MINUTES,
+    ROOM_SESSION_TITLE_MAX,
     ROOM_SLOT_MINUTES,
 )
 
@@ -62,6 +70,7 @@ BOOKING_HAS_SESSION = "This booking already has a study session."
 SESSION_HAS_ROOM = "This session already has a room."
 SESSION_NOT_ACTIVE = "Only an active study session can be put in a room."
 SESSION_OUTSIDE_BOOKING = "The session has to fit inside the time you booked the room for."
+TITLE_TOO_LONG = f"Keep the session title to {ROOM_SESSION_TITLE_MAX} characters or fewer."
 STAFF_CANCEL_NEEDS_REASON = "Say why you are cancelling, so the student can be told."
 
 OVERLAP_CONSTRAINT = "roombooking_no_overlap"
@@ -209,10 +218,33 @@ def _slot_is_taken(room: StudyRoom, start: datetime, end: datetime) -> bool:
     ).exists()
 
 
+def clean_session_title(title: str | None, room: StudyRoom) -> str:
+    """The title for a room's session: ``title`` trimmed, or "<room> study session" when blank.
+    Raises ``ValidationError`` over ROOM_SESSION_TITLE_MAX characters. Stored as typed: pages,
+    emails and the calendar file escape it where they print it."""
+    title = (title or "").strip()
+    if not title:
+        return f"{room.name} study session"[:ROOM_SESSION_TITLE_MAX]
+    if len(title) > ROOM_SESSION_TITLE_MAX:
+        raise ValidationError(TITLE_TOO_LONG)
+    return title
+
+
 def book_room(
-    user, room: StudyRoom, first_slot_start: datetime, n_slots: int, *, now: datetime | None = None
+    user,
+    room: StudyRoom,
+    first_slot_start: datetime,
+    n_slots: int,
+    *,
+    title: str | None = None,
+    visibility: str | None = None,
+    now: datetime | None = None,
 ) -> RoomBooking:
     """Book ``n_slots`` consecutive slots of ``room`` starting at ``first_slot_start`` for ``user``.
+
+    A booked slot is a study session: in the same transaction this creates the session (no club,
+    held in the room, as big as the room, open unless ``visibility`` says otherwise) with the
+    booker as its host and first registrant. ``title`` defaults to "<room> study session".
 
     Raises ``ValidationError`` with a message for the student when the booking breaks a rule:
     a suspended account, a slot count outside 1..ROOM_MAX_SLOTS, an inactive room, a start that
@@ -232,6 +264,7 @@ def book_room(
         or not 1 <= n_slots <= ROOM_MAX_SLOTS
     ):
         raise ValidationError(BAD_SLOT_COUNT)
+    title = clean_session_title(title, room)
     if not room.is_active:
         raise ValidationError(ROOM_NOT_AVAILABLE)
     if first_slot_start <= now:
@@ -265,8 +298,29 @@ def book_room(
                 raise ValidationError(TOO_MANY_BOOKINGS)
             if _slot_is_taken(room, start, end):
                 raise ValidationError(SLOT_TAKEN)
+            session = Event.objects.create(
+                club=None,
+                created_by=user,
+                title=title,
+                event_type=Event.EventType.STUDY_GROUP,
+                building=room.building,
+                location_detail=room_location(room),
+                start_time=start,
+                end_time=end,
+                capacity=room.capacity,
+                waitlist_cap=0,
+                visibility=visibility or Event.Visibility.OPEN,
+            )
+            EventRegistration.objects.create(
+                user=user, event=session, status=EventRegistration.Status.REGISTERED
+            )
             booking = RoomBooking.objects.create(
-                room=room, user=user, start_time=start, end_time=end, is_demo=room.is_demo
+                room=room,
+                user=user,
+                event=session,
+                start_time=start,
+                end_time=end,
+                is_demo=room.is_demo,
             )
             notify(
                 user=user,
@@ -294,6 +348,7 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
     if not by_owner and not reason:
         raise ValidationError(STAFF_CANCEL_NEEDS_REASON)
     with transaction.atomic():
+        StudyRoom.objects.select_for_update().get(pk=booking.room_id)  # room first, then the rest
         booking = RoomBooking.objects.select_for_update().select_related("room").get(pk=booking.pk)
         if booking.status != RoomBooking.Status.CONFIRMED:
             raise ValidationError(BOOKING_NOT_CONFIRMED)
@@ -316,6 +371,84 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
                 link_url=_booking_link(booking),
             )
         return booking
+
+
+def _next_host(event: Event, leaving):
+    """The earliest-registered member of ``event`` other than ``leaving`` who can take over: still
+    registered (so not removed, not waitlisted), an active account, and not suspended. None when
+    nobody qualifies. Limits on bookings do not apply to a member who inherits a session."""
+    members = (
+        EventRegistration.objects.filter(event=event, status=EventRegistration.Status.REGISTERED)
+        .exclude(user=leaving)
+        .select_related("user")
+        .order_by("created_at", "id")
+    )
+    for registration in members:
+        if registration.user.is_active and active_ban(registration.user) is None:
+            return registration.user
+    return None
+
+
+def host_leaves(booking: RoomBooking, host) -> object | None:
+    """The host of a room's session leaves (Leave, a suspension, or deleting the account).
+
+    The earliest-registered eligible member becomes host: the session's host AND the booking's
+    owner change, they are told, and the slot stays taken. If nobody is left the booking and the
+    session are cancelled and the slot is free at once. Returns the new host, or None.
+
+    Under the room lock, so a join arriving at the same moment either lands before this looks for
+    a successor (and can be chosen) or after the session is cancelled (and is refused): the session
+    is never left with a booking and nobody in it. Unsuspending a former host does not give the
+    session back. A friends-only session keeps everyone already in it; only new joins are checked
+    against the new host's friends.
+    """
+    with transaction.atomic():
+        StudyRoom.objects.select_for_update().get(pk=booking.room_id)
+        booking = RoomBooking.objects.select_for_update().get(pk=booking.pk)
+        if booking.status != RoomBooking.Status.CONFIRMED or booking.event_id is None:
+            return None
+        event = Event.objects.select_for_update().get(pk=booking.event_id)
+        if event.status != Event.Status.ACTIVE or booking.user_id != host.pk:
+            return None
+        EventRegistration.objects.filter(
+            user=host,
+            event=event,
+            status__in=(EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED),
+        ).update(status=EventRegistration.Status.CANCELLED, waitlist_position=None)
+        activity.record(event, host, activity.Kind.LEFT)
+        successor = _next_host(event, host)
+        if successor is None:
+            booking.status = RoomBooking.Status.CANCELLED
+            booking.save(update_fields=["status"])
+            event.status = Event.Status.CANCELLED
+            event.save(update_fields=["status"])
+            return None
+        event.created_by = successor
+        event.save(update_fields=["created_by"])
+        booking.user = successor
+        booking.save(update_fields=["user"])
+        notify(
+            user=successor,
+            type="room_host",
+            message=f"You are now the host of {event.title}.",
+            link_url=reverse("event_detail", args=[event.pk]),
+        )
+        events.promote_waitlist_after_leave(event)
+        return successor
+
+
+def release_hosted_rooms(user, *, now: datetime | None = None) -> int:
+    """Treat ``user`` as leaving every upcoming room session they host: used when they are
+    suspended or their account is deleted. Returns how many sessions they hosted."""
+    now = now or timezone.now()
+    hosted = list(
+        RoomBooking.objects.filter(
+            user=user, status=RoomBooking.Status.CONFIRMED, end_time__gt=now, event__isnull=False
+        ).select_related("event")
+    )
+    for booking in hosted:
+        host_leaves(booking, user)
+    return len(hosted)
 
 
 PLACEHOLDER_ROOM_COUNT = 6
@@ -341,6 +474,11 @@ def add_placeholder_rooms(
         )
         created += was_created
     return created, count - created
+
+
+def is_room_session(event: Event) -> bool:
+    """Whether ``event`` is held in a booked room (its booking is confirmed)."""
+    return RoomBooking.objects.filter(event=event, status=RoomBooking.Status.CONFIRMED).exists()
 
 
 def room_location(room: StudyRoom) -> str:
