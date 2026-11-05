@@ -318,6 +318,31 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
         return booking
 
 
+PLACEHOLDER_ROOM_COUNT = 6
+
+
+def add_placeholder_rooms(
+    building: Building, count: int = PLACEHOLDER_ROOM_COUNT
+) -> tuple[int, int]:
+    """Give ``building`` ``count`` labelled demo rooms ("Placeholder Room 1"...), for a deployment
+    with no shell to run the seed. Returns ``(created, already_there)``. Rooms are matched by
+    name, so a second run adds nothing and never overwrites a staff edit."""
+    created = 0
+    for number in range(1, count + 1):
+        _, was_created = StudyRoom.objects.get_or_create(
+            building=building,
+            name=f"Placeholder Room {number}",
+            defaults={
+                "floor": "1",
+                "capacity": 4,
+                "amenities": "Placeholder, not a real room",
+                "is_demo": True,
+            },
+        )
+        created += was_created
+    return created, count - created
+
+
 def room_location(room: StudyRoom) -> str:
     """ "Study 4, floor 2": what a session held in ``room`` shows as its place."""
     return f"{room.name}, floor {room.floor}" if room.floor else room.name

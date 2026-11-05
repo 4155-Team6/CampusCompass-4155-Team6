@@ -125,6 +125,23 @@ class BuildingAdmin(admin.ModelAdmin):
     )
     list_filter = ("building_type",)
     search_fields = ("name", "campus_number")
+    actions = ["add_placeholder_study_rooms"]
+
+    @admin.action(description="Add 6 placeholder study rooms")
+    def add_placeholder_study_rooms(self, request, queryset):
+        """For a deployment with no shell: six labelled demo rooms per selected building."""
+        if not request.user.has_perm("resources.add_studyroom"):
+            self.message_user(
+                request, "You do not have permission to add study rooms.", level=messages.ERROR
+            )
+            return
+        for building in queryset:
+            created, existing = rooms.add_placeholder_rooms(building)
+            self.message_user(
+                request,
+                f"{building.name}: added {created} placeholder room(s); {existing} already there. "
+                "They are labelled as demos.",
+            )
 
 
 @admin.register(Resource)

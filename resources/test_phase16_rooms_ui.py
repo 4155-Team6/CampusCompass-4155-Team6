@@ -101,7 +101,7 @@ def test_the_tab_only_appears_for_a_building_with_active_rooms(client):
 def test_asking_for_the_tab_of_a_building_without_rooms_says_so(client):
     response = client.get(tab_url(make_building()))
     assert response.status_code == 200
-    assert b"No study rooms are listed in this building yet." in response.content
+    assert b"No study rooms in this building yet." in response.content
 
 
 @pytest.mark.django_db
@@ -561,3 +561,85 @@ def test_a_plain_session_still_works_without_a_booking(client):
     )
     assert response.status_code == 302
     assert Event.objects.filter(created_by=owner).exists()
+
+
+# --- step 0: empty states and the admin action --------------------------------------
+
+
+@pytest.mark.django_db
+def test_every_state_of_the_rooms_tab_has_visible_content(client):
+    """No account type or room count may produce an empty panel (the reported blank page)."""
+    staff = User.objects.create_superuser("root", "r@charlotte.edu", "pw")
+    with_rooms, none, inactive = make_building(), make_building(), make_building()
+    make_room(with_rooms)
+    make_room(inactive, is_active=False)
+    for viewer in (None, make_user(), staff):
+        client.logout()
+        if viewer:
+            client.force_login(viewer)
+        for building in (with_rooms, none, inactive):
+            html = client.get(tab_url(building)).content.decode()
+            panel = html.split('id="panel-rooms"')[1].split("</section>")[0]
+            visible = " ".join(panel.replace("<", " <").split())
+            assert "cc-room" in panel or "No study rooms in this building yet." in panel, (
+                viewer,
+                building,
+            )
+            assert len(visible) > 60
+
+
+@pytest.mark.django_db
+def test_the_rooms_tab_works_with_no_javascript_on_the_page(client):
+    building = make_building()
+    make_room(building)
+    html = client.get(tab_url(building)).content.decode()
+    panel = html.split('id="panel-rooms"')[1].split("</section>")[0]
+    assert "<script" not in panel and "cc-room" in panel
+
+
+@pytest.mark.django_db
+def test_overview_points_to_the_rooms(client):
+    building = make_building()
+    make_room(building)
+    html = client.get(reverse("building_detail", args=[building.pk])).content.decode()
+    assert "See open rooms" in html
+    plain = make_building()
+    assert (
+        "See open rooms"
+        not in client.get(reverse("building_detail", args=[plain.pk])).content.decode()
+    )
+
+
+@pytest.mark.django_db
+def test_admin_action_adds_six_labelled_placeholder_rooms_once(client):
+    building = make_building()
+    client.force_login(User.objects.create_superuser("root", "r@charlotte.edu", "pw"))
+    data = {"action": "add_placeholder_study_rooms", "_selected_action": [building.pk]}
+    url = reverse("admin:resources_building_changelist")
+    client.post(url, data, follow=True)
+    assert StudyRoom.objects.filter(building=building, is_demo=True).count() == 6
+    StudyRoom.objects.filter(name="Placeholder Room 1").update(capacity=9)
+    response = client.post(url, data, follow=True)
+    assert StudyRoom.objects.filter(building=building).count() == 6
+    assert StudyRoom.objects.get(name="Placeholder Room 1").capacity == 9  # staff edit kept
+    assert "already there" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_admin_action_needs_permission_to_add_rooms(client):
+    from django.contrib.auth.models import Permission
+
+    building = make_building()
+    staff = make_user()
+    staff.is_staff = True
+    staff.save()
+    staff.user_permissions.set(
+        Permission.objects.filter(codename__in=["change_building", "view_building"])
+    )
+    client.force_login(staff)
+    client.post(
+        reverse("admin:resources_building_changelist"),
+        {"action": "add_placeholder_study_rooms", "_selected_action": [building.pk]},
+        follow=True,
+    )
+    assert not StudyRoom.objects.exists()
