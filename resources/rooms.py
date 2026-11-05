@@ -21,9 +21,10 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from resources import events
 from resources.access import CAMPUS_TIME_ZONE, access_snapshot, open_intervals
 from resources.bans import active_ban
-from resources.models import Building, RoomBlock, RoomBooking, StudyRoom
+from resources.models import Building, Event, RoomBlock, RoomBooking, StudyRoom
 from resources.notifications import notify
 from resources.room_rules import (
     ROOM_MAX_ACTIVE_BOOKINGS,
@@ -53,6 +54,13 @@ TOO_MANY_BOOKINGS = (
 CANNOT_CANCEL_BOOKING = "You can't cancel this booking."
 BOOKING_NOT_CONFIRMED = "This booking is already cancelled."
 BOOKING_ALREADY_ENDED = "This booking has already ended."
+NOT_YOUR_BOOKING = "Only the person who booked the room can start a session there."
+NOT_YOUR_SESSION = "You can only put your own study session in a room."
+BOOKING_NOT_ACTIVE = "This booking is cancelled or has ended."
+BOOKING_HAS_SESSION = "This booking already has a study session."
+SESSION_HAS_ROOM = "This session already has a room."
+SESSION_NOT_ACTIVE = "Only an active study session can be put in a room."
+SESSION_OUTSIDE_BOOKING = "The session has to fit inside the time you booked the room for."
 STAFF_CANCEL_NEEDS_REASON = "Say why you are cancelling, so the student can be told."
 
 OVERLAP_CONSTRAINT = "roombooking_no_overlap"
@@ -279,6 +287,11 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
         booking.status = RoomBooking.Status.CANCELLED
         booking.cancel_reason = "" if by_owner else reason
         booking.save(update_fields=["status", "cancel_reason"])
+        # The session was held in this room, so it goes with the booking: cancelled for its
+        # registrants the same way a host's own cancel does it.
+        session = booking.event
+        if session is not None and session.status == Event.Status.ACTIVE:
+            events.cancel_event_as_system(session, " because its study room booking was cancelled")
         if not by_owner:
             notify(
                 user=booking.user,
@@ -287,6 +300,49 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
                 f"Reason: {reason}",
                 link_url=_booking_link(booking),
             )
+        return booking
+
+
+def room_location(room: StudyRoom) -> str:
+    """ "Study 4, floor 2": what a session held in ``room`` shows as its place."""
+    return f"{room.name}, floor {room.floor}" if room.floor else room.name
+
+
+def attach_session(user, booking: RoomBooking, event: Event, *, now: datetime | None = None):
+    """Hold the study session ``event`` in the room ``booking`` reserved: the session's place
+    becomes the room's building, name and floor.
+
+    Only the booking's owner may, and only for a study session they host (a club event cannot be
+    moved into a student's room). A booking carries at most one active session, and a session sits
+    in at most one booking. The session has to fit inside the booked time.
+    """
+    now = now or timezone.now()
+    if user.pk != booking.user_id:
+        raise ValidationError(NOT_YOUR_BOOKING)
+    if event.club_id is not None or event.created_by_id != user.pk:
+        raise ValidationError(NOT_YOUR_SESSION)
+    with transaction.atomic():
+        booking = RoomBooking.objects.select_for_update().select_related("room").get(pk=booking.pk)
+        event = Event.objects.select_for_update().get(pk=event.pk)
+        if booking.status != RoomBooking.Status.CONFIRMED or booking.end_time <= now:
+            raise ValidationError(BOOKING_NOT_ACTIVE)
+        if event.status != Event.Status.ACTIVE:
+            raise ValidationError(SESSION_NOT_ACTIVE)
+        if booking.event_id is not None and booking.event.status == Event.Status.ACTIVE:
+            raise ValidationError(BOOKING_HAS_SESSION)
+        if (
+            RoomBooking.objects.filter(event=event, status=RoomBooking.Status.CONFIRMED)
+            .exclude(pk=booking.pk)
+            .exists()
+        ):
+            raise ValidationError(SESSION_HAS_ROOM)
+        if event.start_time < booking.start_time or event.end_time > booking.end_time:
+            raise ValidationError(SESSION_OUTSIDE_BOOKING)
+        event.building = booking.room.building
+        event.location_detail = room_location(booking.room)
+        event.save(update_fields=["building", "location_detail"])
+        booking.event = event
+        booking.save(update_fields=["event"])
         return booking
 
 
