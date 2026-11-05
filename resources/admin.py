@@ -13,15 +13,16 @@ Task 4, Group A) — see the bottom of this file.
 """
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
+from django.core.exceptions import ValidationError
 from django.shortcuts import render
 from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html
 
-from . import bans
+from . import bans, rooms
 from .accounts import email_flag_confirmed, mark_email_confirmed
 from .clubs import approve_club, ensure_president, force_transfer_presidency, seed_default_roles
 from .contacts import contact_for_target, contacts_for_reports, report_mailto
@@ -560,21 +561,62 @@ class RoomBlockAdmin(admin.ModelAdmin):
     date_hierarchy = "start_time"
 
 
+class RoomBookingCancelForm(forms.ModelForm):
+    """The only thing staff change on a booking: cancel it, with the reason the student is told."""
+
+    class Meta:
+        model = RoomBooking
+        fields = ("status", "cancel_reason")
+
+    def clean(self):
+        cleaned = super().clean()
+        was_confirmed = self.instance.status == RoomBooking.Status.CONFIRMED
+        wants_cancel = cleaned.get("status") == RoomBooking.Status.CANCELLED
+        if not was_confirmed and cleaned.get("status") == RoomBooking.Status.CONFIRMED:
+            # The slot may have been taken since, so a cancellation cannot be undone here.
+            raise forms.ValidationError("A cancelled booking cannot be confirmed again.")
+        if was_confirmed and wants_cancel and not (cleaned.get("cancel_reason") or "").strip():
+            self.add_error("cancel_reason", rooms.STAFF_CANCEL_NEEDS_REASON)
+        if was_confirmed and wants_cancel and self.instance.end_time <= timezone.now():
+            raise forms.ValidationError(rooms.BOOKING_ALREADY_ENDED)
+        return cleaned
+
+
 @admin.register(RoomBooking)
 class RoomBookingAdmin(admin.ModelAdmin):
-    """Bookings are made by students on the building page. Staff only read them here."""
+    """Bookings are made by students on the building page. Staff read them here and can cancel
+    one, which tells the student why."""
 
+    form = RoomBookingCancelForm
     list_display = ("room", "user", "start_time", "end_time", "status", "is_demo")
     list_filter = ("room__building", "status", "is_demo")
     search_fields = ("room__name", "user__username")
     list_select_related = ("room", "room__building", "user")
     date_hierarchy = "start_time"
+    readonly_fields = ("room", "user", "event", "start_time", "end_time", "is_demo", "created_at")
+    fields = (
+        "room",
+        "user",
+        "event",
+        "start_time",
+        "end_time",
+        "is_demo",
+        "created_at",
+        "status",
+        "cancel_reason",
+    )
 
     def has_add_permission(self, request):
         return False
 
-    def has_change_permission(self, request, obj=None):
-        return False
-
     def has_delete_permission(self, request, obj=None):
         return False
+
+    def save_model(self, request, obj, form, change):
+        if "status" not in form.changed_data:
+            obj.save()
+            return
+        try:
+            rooms.cancel_booking(obj, request.user, obj.cancel_reason)
+        except ValidationError as error:
+            self.message_user(request, " ".join(error.messages), level=messages.ERROR)
