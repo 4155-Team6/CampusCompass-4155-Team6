@@ -1,6 +1,7 @@
 from django.urls import path
 
 from resources import (
+    about_page,
     activity_views,
     attendee_pages,
     calendar_views,
@@ -18,6 +19,7 @@ from resources import (
 )
 
 urlpatterns = [
+    path("about/", about_page.about, name="about"),
     path("clubs/register/", views.register_club_view, name="club_register"),
     path("api/near-me/", views.near_me, name="near_me"),
     path("api/tips/feed/", feed_views.tips_feed_view, name="tips_feed"),
