@@ -3994,7 +3994,7 @@ a.cc-chip {
       rgba(0, 0, 0, 0.55),
       rgba(0, 0, 0, 0.55)
     ),
-    url("../images/uncc-campus.jpg") center / cover no-repeat;
+    url("../images/uncc-campus.png") center / cover no-repeat;
 
   min-height: 70vh;
   display: flex;
