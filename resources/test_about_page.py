@@ -9,9 +9,8 @@ from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
-from django.views.generic import TemplateView
 
-from resources import about_page, about_team
+from resources import about_page, about_team, home_page
 from resources.about_team import TEAM, Member
 
 TASK_LETTERS = {letter for letter, _ in about_page.TASK_GROUPS}
@@ -211,7 +210,7 @@ def test_the_footer_has_an_about_link_signed_out_and_signed_in(path):
         if viewer:
             client.force_login(viewer)
         body = client.get(path).content.decode()
-        footer = re.search(r'<footer class="cc-footer">(.*?)</footer>', body, re.S)
+        footer = re.search(r'<footer class="cc-footer[^"]*">(.*?)</footer>', body, re.S)
         assert footer, (path, viewer)
         assert f'<a href="{reverse("about")}">About</a>' in footer.group(1)
 
@@ -219,7 +218,7 @@ def test_the_footer_has_an_about_link_signed_out_and_signed_in(path):
 @pytest.mark.django_db
 def test_the_footer_is_one_link_only():
     body = Client().get("/about/").content.decode()
-    footer = re.search(r'<footer class="cc-footer">(.*?)</footer>', body, re.S).group(1)
+    footer = re.search(r'<footer class="cc-footer[^"]*">(.*?)</footer>', body, re.S).group(1)
     assert footer.count("<a ") == 1
 
 
@@ -227,11 +226,10 @@ def test_the_footer_is_one_link_only():
 
 
 @pytest.mark.django_db
-def test_the_homepage_view_and_template_are_untouched():
+def test_the_homepage_is_served_by_the_home_view():
     match = resolve("/")
     assert match.url_name == "landing"
-    assert match.func.view_class is TemplateView
-    assert match.func.view_initkwargs["template_name"] == "landing.html"
+    assert match.func is home_page.home
 
 
 @pytest.mark.django_db

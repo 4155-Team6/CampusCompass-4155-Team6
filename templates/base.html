@@ -113,7 +113,7 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="cc-footer"><a href="{% url 'about' %}">About</a></footer>
+  {% block footer %}<footer class="cc-footer"><a href="{% url 'about' %}">About</a></footer>{% endblock %}
   <script src="{% static 'resources/toasts.js' %}"></script>
   {% if user.is_authenticated %}<script src="{% static 'resources/notify-live.js' %}" defer></script>{% endif %}
   {% block extra_body %}{% endblock %}

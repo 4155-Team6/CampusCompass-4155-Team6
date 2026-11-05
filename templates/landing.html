@@ -1,18 +1,191 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Campus Compass{% endblock %}
+{% comment %}
+  Homepage ("/"), resources.home_page.home. Static: no database access and no scripts of its own.
+  Order: hero (campus photo under a dark scrim, text in the HTML, a decorative phone mockup on wide
+  screens), What you can do, How to use it, officers and install panels, the tutorial video, A look
+  inside, How it was built, and its own footer. The photo is an <img> (WebP, two sizes) rather than a
+  CSS background so it can be sized and prioritised; if it fails to load the hero keeps its dark
+  green background and the text stays readable. Styles: static/css/home.css.
+  The video is embedded only for a valid TUTORIAL_VIDEO_ID (``video_id`` is "" otherwise).
+{% endcomment %}
+
+{% block title %}Campus Compass — find the right spot on campus{% endblock %}
+
+{% block extra_head %}
+  {% with description="Campus Compass helps UNC Charlotte students find a place to sit out of the weather, food, a quiet study spot, parking and vending, plus clubs, events and study rooms. Built by students." %}
+  <meta name="description" content="{{ description }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Campus Compass">
+  <meta property="og:title" content="Campus Compass — find the right spot on campus">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  <meta name="twitter:card" content="summary">
+  {% endwith %}
+  <link rel="preload" as="image" href="{% static 'images/hero-1600.webp' %}" imagesrcset="{% static 'images/hero-800.webp' %} 800w, {% static 'images/hero-1600.webp' %} 1600w" imagesizes="100vw" fetchpriority="high">
+  <link rel="stylesheet" href="{% static 'css/home.css' %}">
+{% endblock %}
+
+{% block body_class %}home{% endblock %}
 
 {% block content %}
-<section class="landing landing-hero">
-  <h1>Campus Compass</h1>
-  <p class="tagline">Find campus resources at UNC Charlotte — fast.</p>
-  <p class="status">Find places to rest, eat and study, see what's nearest to you, and browse student clubs.</p>
-  <div class="cc-actions">
-    <a class="cc-button" href="{% url 'map' %}">Open the campus map</a>
-    <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
-    {% if not user.is_authenticated %}
-      <a class="cc-button cc-button--quiet" href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a>
-    {% endif %}
+<section class="home-hero" aria-labelledby="home-title">
+  <img class="home-hero-img" src="{% static 'images/hero-1600.webp' %}" srcset="{% static 'images/hero-800.webp' %} 800w, {% static 'images/hero-1600.webp' %} 1600w" sizes="100vw" width="1600" height="900" alt="" decoding="async" fetchpriority="high">
+  <div class="home-hero-scrim"></div>
+  <div class="home-wrap home-hero-grid">
+    <div class="home-hero-copy">
+      <p class="home-label">UNC Charlotte · built by students</p>
+      <h1 id="home-title">Find the right spot on campus, right now.</h1>
+      <p class="home-lead">A place to sit out of the weather, food, a quiet study spot, parking and vending, plus the clubs, events and study rooms around you.</p>
+      <div class="home-hero-actions">
+        <a class="cc-button home-btn-primary" href="{% url 'map' %}">Open the map</a>
+        {% if not user.is_authenticated %}
+          <a class="cc-button cc-button--quiet home-btn-quiet" href="{% url 'signup' %}">Sign up</a>
+          <a class="cc-button cc-button--quiet home-btn-quiet" href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="home-phone" aria-hidden="true">
+      <div class="home-phone-screen">
+        <div class="home-phone-search">{% include "resources/_place_icon.html" with name="search" %}<span>Search buildings, places, parking</span></div>
+        <div class="home-phone-chips"><span>Rest</span><span>Food</span><span>Quiet study</span><span>Parking</span></div>
+        <div class="home-phone-map">
+          <i class="pin pin-1"></i><i class="pin pin-2"></i><i class="pin pin-3"></i><i class="pin pin-4"></i><i class="pin pin-5"></i>
+          <span class="home-phone-near">{% include "resources/_place_icon.html" with name="map" %} Near me</span>
+        </div>
+        <div class="home-phone-result"><strong>Atkins, 3rd floor silent zone</strong><span>Quiet · under 1 min walk · open now</span></div>
+      </div>
+    </div>
   </div>
 </section>
+
+<div class="home-wrap home-sections">
+  <section class="home-section" aria-labelledby="home-do">
+    <h2 id="home-do">What you can do</h2>
+    <ul class="home-cards">
+      <li class="home-card">
+        <span class="home-ico">{% include "_nav_icon.html" with name="explore" %}</span>
+        <h3>Near Me</h3>
+        <p>Ranks places around you by type, walking distance and what other students are reporting right now.</p>
+      </li>
+      <li class="home-card">
+        <span class="home-ico">{% include "resources/_place_icon.html" with name="building" %}</span>
+        <h3>Crowd levels and tips</h3>
+        <p>See how busy a spot is, and leave a quick tip so the next student knows what to expect.</p>
+      </li>
+      <li class="home-card">
+        <span class="home-ico">{% include "resources/_place_icon.html" with name="parking" %}</span>
+        <h3>Parking availability</h3>
+        <p>Check how full each lot and deck is before you drive in. The numbers are simulated in this demo.</p>
+      </li>
+      <li class="home-card">
+        <span class="home-ico">{% include "_nav_icon.html" with name="events" %}</span>
+        <h3>Clubs and events</h3>
+        <p>Join clubs, register for events, take a place on a waitlist, get reminders and add everything to your calendar app with a calendar feed.</p>
+      </li>
+      <li class="home-card">
+        <span class="home-ico">{% include "_nav_icon.html" with name="study" %}</span>
+        <h3>Study sessions and rooms</h3>
+        <p>Book a 30-minute slot in a study room and host it, or join a friend's session.</p>
+      </li>
+      <li class="home-card">
+        <span class="home-ico">{% include "_nav_icon.html" with name="friends" %}</span>
+        <h3>Friends</h3>
+        <p>Add friends to see who is studying where, and join their sessions.</p>
+      </li>
+      <li class="home-card">
+        <span class="home-ico">{% include "_nav_icon.html" with name="saved" %}</span>
+        <h3>Saved places and notifications</h3>
+        <p>Star the places you use, and get notified about waitlists, club news and reminders.</p>
+      </li>
+      <li class="home-card home-card--cta">
+        <h3>Ready to look around?</h3>
+        <p>The map is open to everyone, no account needed.</p>
+        <a class="cc-button home-btn-primary" href="{% url 'map' %}">Open the map</a>
+      </li>
+    </ul>
+  </section>
+
+  <section class="home-section" aria-labelledby="home-how">
+    <h2 id="home-how">How to use it</h2>
+    <ol class="home-steps">
+      <li><h3>Open the map or tap Near Me</h3><p>Browse buildings and everything inside them, or let Near Me rank what is closest.</p></li>
+      <li><h3>Check crowd levels and tips</h3><p>See how busy a place is and what other students have said about it.</p></li>
+      <li><h3>Join clubs, register for events or book a study room</h3><p>A confirmed email address is needed to join, register or book.</p></li>
+      <li><h3>Sign in to save places and get reminders</h3><p>Your saved places, notifications and calendar feed live in your profile.</p></li>
+    </ol>
+  </section>
+
+  <div class="home-panels">
+    <section class="home-panel" aria-labelledby="home-officers">
+      <h2 id="home-officers">For club officers</h2>
+      <ul>
+        <li>Register a club and get it approved.</li>
+        <li>Post events, with capacity, waitlists and reminders.</li>
+        <li>Pin members-only announcements.</li>
+        <li>Invite students to join.</li>
+        <li>See the attendee list for every event.</li>
+      </ul>
+      <a class="cc-button cc-button--quiet" href="{% url 'club_list' %}">Browse clubs</a>
+    </section>
+    <section class="home-panel" aria-labelledby="home-install">
+      <h2 id="home-install">Install it on your phone</h2>
+      <p><strong>iPhone or iPad:</strong> open this site in Safari, tap Share, then Add to Home Screen.</p>
+      <p><strong>Mac or Android:</strong> in Chrome or Brave, click the Install icon at the right end of the address bar.</p>
+      <p class="home-note">It then opens like an app, and shows an offline page if you lose signal.</p>
+    </section>
+  </div>
+
+  <section class="home-section" aria-labelledby="home-video">
+    <h2 id="home-video">Watch the tutorial</h2>
+    <div class="home-video">
+      {% if video_id %}
+        <iframe src="https://www.youtube-nocookie.com/embed/{{ video_id }}" title="Campus Compass tutorial video" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      {% else %}
+        <p class="home-video-empty">Video tutorial coming soon</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="home-section" aria-labelledby="home-look">
+    <h2 id="home-look">A look inside</h2>
+    <div class="home-shots">
+      <figure>
+        <img src="{% static 'images/home/near-me.webp' %}" width="1200" height="675" loading="lazy" decoding="async" alt="The campus map with a list of nearby places ranked by Near Me, each with its walking time and how busy it is">
+        <figcaption>Near Me ranks what is closest and quietest.</figcaption>
+      </figure>
+      <figure>
+        <img src="{% static 'images/home/event.webp' %}" width="1200" height="675" loading="lazy" decoding="async" alt="An event page showing the date, place, how many people have registered and a Register button">
+        <figcaption>Events show where, when and how many spots are left.</figcaption>
+      </figure>
+      <figure>
+        <img src="{% static 'images/home/study-rooms.webp' %}" width="1200" height="675" loading="lazy" decoding="async" alt="A study room with its 30-minute slots, some taken, and a study session you can join">
+        <figcaption>Study rooms are booked in 30-minute slots, and each booking is a session to join.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="home-section home-built" aria-labelledby="home-built">
+    <h2 id="home-built">How it was built</h2>
+    <ul class="home-stack">
+      <li>Django</li><li>PostgreSQL</li><li>Leaflet</li><li>Render</li>
+      <li>3,000+ automated tests</li>
+      <li>5 groups working as one Scrum team</li>
+    </ul>
+    <p><a class="home-link" href="{% url 'about' %}">Meet the team and read how we worked</a></p>
+  </section>
+</div>
+{% endblock %}
+
+{% block footer %}
+<footer class="cc-footer cc-footer--home">
+  <p>ITSC 4155 Software Development Projects · Team 6 · UNC Charlotte</p>
+  <nav aria-label="Footer">
+    <a href="{% url 'landing' %}">Home</a>
+    <a href="{% url 'map' %}">Map</a>
+    <a href="{% url 'about' %}">About</a>
+    {% if not user.is_authenticated %}<a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a>{% endif %}
+  </nav>
+</footer>
 {% endblock %}

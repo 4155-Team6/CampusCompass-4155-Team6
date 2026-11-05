@@ -219,6 +219,10 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 # those say "contact the Campus Compass team" without an address.
 SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "")
 
+# The YouTube video id of the tutorial on the homepage. Empty shows a placeholder instead. Only an id
+# that is exactly 11 letters, digits, "-" or "_" is ever embedded (resources.home_page.valid_video_id).
+TUTORIAL_VIDEO_ID = os.environ.get("TUTORIAL_VIDEO_ID", "").strip()
+
 
 # --- Accounts (Phase 19h) ----------------------------------------------------
 

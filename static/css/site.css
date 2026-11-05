@@ -323,39 +323,11 @@ main {
   }
 }
 
-/* ---- landing ---- */
-
-.landing {
-  max-width: 32rem;
-  text-align: center;
-}
-
-.landing h1 {
-  margin: 0 0 0.5rem;
-  font-size: 2.5rem;
-  color: var(--accent);
-}
-
-.landing .tagline {
-  font-size: 1.25rem;
-  margin: 0 0 1.5rem;
-}
-
-.landing .status {
-  color: var(--ink-2);
-  border-top: 3px solid var(--uncc-gold);
-  padding-top: 1.5rem;
-}
-
 .cc-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
   margin: 1rem 0;
-}
-
-.landing .cc-actions {
-  justify-content: center;
 }
 
 .cc-search-form {
@@ -3987,28 +3959,6 @@ a.cc-chip {
 
 .cc-email-banner .cc-button {
   min-height: 2.75rem;
-}
-.landing-hero {
-background:
-linear-gradient(
-rgba(0, 0, 0, 0.45),
-rgba(0, 0, 0, 0.45)
-),
-url("../images/uncc-campus.png") center / cover no-repeat;
-
-width: 100%;
-max-width: none;
-min-height: 70vh;
-box-sizing: border-box;
-
-display: flex;
-flex-direction: column;
-justify-content: center;
-align-items: center;
-
-color: white;
-padding: 4rem 2rem;
-border-radius: 16px;
 }
 
 /* Site footer: one About link. Not on the full-screen map page. */
