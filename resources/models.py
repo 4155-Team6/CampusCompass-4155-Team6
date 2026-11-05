@@ -21,6 +21,8 @@ and that is by design, not a gap.
 """
 
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -1648,3 +1650,112 @@ class ActivityGroupState(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} read {self.event} at {self.last_read_at:%Y-%m-%d %H:%M}"
+
+
+# --- Phase 16: bookable study rooms ------------------------------------------------------------
+
+
+class TsTzRange(models.Func):
+    """``tstzrange(start, end)``, half-open ``[start, end)`` by default, so a booking that ends at
+    10:00 and one that starts at 10:00 do not overlap."""
+
+    function = "TSTZRANGE"
+    output_field = DateTimeRangeField()
+
+
+class StudyRoom(models.Model):
+    """A room students can book in fixed slots. Created and edited only in the admin by staff:
+    no student-facing page creates or changes one. ``is_demo`` marks a placeholder room from the
+    seed, which every page labels as a demo."""
+
+    building = models.ForeignKey(Building, on_delete=models.CASCADE, related_name="study_rooms")
+    name = models.CharField(max_length=100)
+    floor = models.CharField(max_length=20, blank=True)
+    capacity = models.PositiveIntegerField()
+    amenities = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    is_demo = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["building", "floor", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["building", "name"], name="studyroom_unique_name"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.building})"
+
+
+class RoomBooking(models.Model):
+    """One student's reservation of one room for one or two consecutive slots.
+
+    Two confirmed bookings of the same room can never overlap: the exclusion constraint below
+    makes the database refuse the second, so two requests arriving together cannot both succeed.
+    ``event`` is the study session the owner attached, whose location is then the room.
+    """
+
+    class Status(models.TextChoices):
+        CONFIRMED = "confirmed", "Confirmed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    room = models.ForeignKey(StudyRoom, on_delete=models.PROTECT, related_name="bookings")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="room_bookings"
+    )
+    event = models.ForeignKey(
+        Event, on_delete=models.SET_NULL, null=True, blank=True, related_name="room_bookings"
+    )
+    start_time = models.DateTimeField()
+    end_time = models.DateTimeField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.CONFIRMED)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_demo = models.BooleanField(default=False)
+    # Why staff cancelled it, shown to the student. Blank when the owner cancelled.
+    cancel_reason = models.CharField(max_length=300, blank=True)
+    # When the "starts soon" reminder was sent; set before sending so a repeat run never repeats it.
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["start_time"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_time__gt=models.F("start_time")),
+                name="roombooking_end_after_start",
+            ),
+            ExclusionConstraint(
+                name="roombooking_no_overlap",
+                expressions=[
+                    (models.F("room"), RangeOperators.EQUAL),
+                    (TsTzRange("start_time", "end_time"), RangeOperators.OVERLAPS),
+                ],
+                condition=models.Q(status="confirmed"),
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "status", "end_time"], name="roombooking_user_active")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.room} {self.start_time:%Y-%m-%d %H:%M} ({self.status})"
+
+
+class RoomBlock(models.Model):
+    """A range staff mark unavailable for a room (maintenance, a closure). Nothing can be
+    booked inside it; an existing booking is not touched, staff cancel it themselves."""
+
+    room = models.ForeignKey(StudyRoom, on_delete=models.CASCADE, related_name="blocks")
+    start_time = models.DateTimeField()
+    end_time = models.DateTimeField()
+    reason = models.CharField(max_length=200)
+
+    class Meta:
+        ordering = ["start_time"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_time__gt=models.F("start_time")),
+                name="roomblock_end_after_start",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.room} blocked {self.start_time:%Y-%m-%d %H:%M}: {self.reason}"

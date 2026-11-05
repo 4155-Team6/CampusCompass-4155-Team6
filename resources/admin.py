@@ -47,8 +47,11 @@ from .models import (
     ParkingFacility,
     Report,
     Resource,
+    RoomBlock,
+    RoomBooking,
     Screening,
     StudentProfile,
+    StudyRoom,
     Tip,
     TipVote,
 )
@@ -534,3 +537,44 @@ class AccountBanAdmin(admin.ModelAdmin):
             bans.lift_ban(ban, by=request.user)
             lifted += 1
         self.message_user(request, f"Lifted {lifted} suspension{'s' if lifted != 1 else ''}.")
+
+
+# --- Phase 16: study rooms ---------------------------------------------------------------------
+# Staff create and edit rooms and blocks here and nowhere else; students have no page that does.
+
+
+@admin.register(StudyRoom)
+class StudyRoomAdmin(admin.ModelAdmin):
+    list_display = ("name", "building", "floor", "capacity", "is_active", "is_demo")
+    list_filter = ("building", "is_active", "is_demo")
+    search_fields = ("name", "building__name", "amenities")
+    list_select_related = ("building",)
+
+
+@admin.register(RoomBlock)
+class RoomBlockAdmin(admin.ModelAdmin):
+    list_display = ("room", "start_time", "end_time", "reason")
+    list_filter = ("room__building", "room__is_active")
+    search_fields = ("room__name", "reason")
+    list_select_related = ("room", "room__building")
+    date_hierarchy = "start_time"
+
+
+@admin.register(RoomBooking)
+class RoomBookingAdmin(admin.ModelAdmin):
+    """Bookings are made by students on the building page. Staff only read them here."""
+
+    list_display = ("room", "user", "start_time", "end_time", "status", "is_demo")
+    list_filter = ("room__building", "status", "is_demo")
+    search_fields = ("room__name", "user__username")
+    list_select_related = ("room", "room__building", "user")
+    date_hierarchy = "start_time"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
