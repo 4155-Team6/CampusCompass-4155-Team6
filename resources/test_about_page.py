@@ -267,3 +267,15 @@ def test_public_pages_still_return_200():
     client = Client()
     for path in ("/", "/map/", "/clubs/", "/accounts/login/", "/signup/", "/about/"):
         assert client.get(path).status_code == 200, path
+
+
+@pytest.mark.django_db
+def test_the_homepage_has_an_about_button_beside_the_other_buttons():
+    body = Client().get("/").content.decode()
+    actions = body.split('<div class="cc-actions">')[1].split("</div>")[0]
+    assert (
+        actions.index("Open the campus map")
+        < actions.index("Browse clubs")
+        < actions.index(">About<")
+    )
+    assert f'href="{reverse("about")}"' in actions
