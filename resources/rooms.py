@@ -25,6 +25,7 @@ from django.utils import timezone
 from resources import activity, events
 from resources.access import CAMPUS_TIME_ZONE, access_snapshot, open_intervals
 from resources.bans import active_ban
+from resources.friends import friend_ids_of
 from resources.models import (
     Building,
     Event,
@@ -95,18 +96,38 @@ class SlotState:
     TAKEN = "taken"
     BLOCKED = "blocked"
     PAST = "past"
-    MINE = "mine"
+    MINE = "mine"  # a booking the viewer hosts
+    JOINED = "joined"  # a session in this slot that the viewer is in
+
+
+class SessionInfo(NamedTuple):
+    """The study session held in a booked slot, as one viewer may see it. Built only for a viewer
+    who is allowed to see the session; a friends-only session is just "Taken" to everyone else."""
+
+    event_id: int
+    booking_id: int
+    title: str
+    start: datetime
+    end: datetime
+    registered: int
+    capacity: int | None
+    hosting: bool
+    joined: bool
+    joinable: bool
+    full: bool
 
 
 class SlotStatus(NamedTuple):
     start: datetime
     end: datetime
     state: str
+    session: SessionInfo | None = None
 
 
 class RoomAvailability(NamedTuple):
     room: StudyRoom
     slots: list
+    sessions: tuple = ()  # the sessions in this room that day the viewer may see, soonest first
 
     @property
     def free_slots(self) -> list:
@@ -524,10 +545,30 @@ def attach_session(user, booking: RoomBooking, event: Event, *, now: datetime | 
         return booking
 
 
+def _may_see_session(event: Event, viewer_id, viewer_status, friend_ids) -> bool:
+    """The rule for who sees a room session's title and head count: only a signed-in student, and
+    for a friends-only session only its host, someone already in it, or a friend of its host."""
+    if viewer_id is None or event.status != Event.Status.ACTIVE:
+        return False
+    if event.visibility == Event.Visibility.OPEN:
+        return True
+    return (
+        event.created_by_id == viewer_id
+        or viewer_status
+        in (
+            EventRegistration.Status.REGISTERED,
+            EventRegistration.Status.WAITLISTED,
+            EventRegistration.Status.INVITED,
+        )
+        or event.created_by_id in friend_ids
+    )
+
+
 def open_rooms(building: Building, day: date, *, user=None, now: datetime | None = None) -> RoomDay:
     """Every active room in ``building`` with the state of each of ``day``'s slots: free, taken,
-    blocked, already past, or (for ``user``) their own booking. A constant number of queries
-    however many rooms there are.
+    blocked, already past, the viewer's own, or one they joined. A taken slot also carries its
+    session (title, "n of capacity", whether the viewer can join) when the viewer may see it. A
+    constant number of queries however many rooms and sessions there are.
 
     ``day`` is a local date. Rooms are listed even on a closed day, with no slots.
     """
@@ -544,7 +585,7 @@ def open_rooms(building: Building, day: date, *, user=None, now: datetime | None
         status=RoomBooking.Status.CONFIRMED,
         start_time__lt=window_end,
         end_time__gt=window_start,
-    ).only("room_id", "user_id", "start_time", "end_time"):
+    ).select_related("event"):
         bookings.setdefault(booking.room_id, []).append(booking)
     blocks: dict[int, list] = {}
     for block in RoomBlock.objects.filter(
@@ -553,9 +594,55 @@ def open_rooms(building: Building, day: date, *, user=None, now: datetime | None
         blocks.setdefault(block.room_id, []).append(block)
 
     user_id = user.pk if getattr(user, "is_authenticated", False) else None
+    event_ids = [b.event_id for group in bookings.values() for b in group if b.event_id]
+    registered_count: dict[int, int] = {}
+    viewer_status: dict[int, str] = {}
+    friend_ids: set = set()
+    if event_ids:
+        for event_id, member_id, status in EventRegistration.objects.filter(
+            event_id__in=event_ids
+        ).values_list("event_id", "user_id", "status"):
+            if status == EventRegistration.Status.REGISTERED:
+                registered_count[event_id] = registered_count.get(event_id, 0) + 1
+            if member_id == user_id:
+                viewer_status[event_id] = status
+        if user_id is not None:
+            friend_ids = set(friend_ids_of(user))
+
+    def session_info(booking):
+        event = booking.event
+        if event is None:
+            return None
+        status = viewer_status.get(event.pk)
+        if not _may_see_session(event, user_id, status, friend_ids):
+            return None
+        count = registered_count.get(event.pk, 0)
+        in_it = status in (EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED)
+        full = event.capacity is not None and count >= event.capacity
+        hosting = event.created_by_id == user_id
+        return SessionInfo(
+            event_id=event.pk,
+            booking_id=booking.pk,
+            title=event.title,
+            start=booking.start_time,
+            end=booking.end_time,
+            registered=count,
+            capacity=event.capacity,
+            hosting=hosting,
+            joined=in_it and not hosting,
+            joinable=(
+                not in_it
+                and not hosting
+                and not full
+                and status != EventRegistration.Status.REMOVED_BY_OFFICER
+                and booking.end_time > now
+            ),
+            full=full and not in_it,
+        )
+
     result = []
     for room in rooms:
-        statuses = []
+        statuses, seen = [], {}
         for slot in slot_day.slots:
             taken_by = next(
                 (
@@ -565,8 +652,16 @@ def open_rooms(building: Building, day: date, *, user=None, now: datetime | None
                 ),
                 None,
             )
+            info = None
             if taken_by is not None:
-                state = SlotState.MINE if taken_by.user_id == user_id else SlotState.TAKEN
+                info = seen[taken_by.pk] if taken_by.pk in seen else session_info(taken_by)
+                seen[taken_by.pk] = info
+                if taken_by.user_id == user_id:
+                    state = SlotState.MINE
+                elif info is not None and info.joined:
+                    state = SlotState.JOINED
+                else:
+                    state = SlotState.TAKEN
             elif any(
                 b.start_time < slot.end and b.end_time > slot.start for b in blocks.get(room.pk, [])
             ):
@@ -575,9 +670,45 @@ def open_rooms(building: Building, day: date, *, user=None, now: datetime | None
                 state = SlotState.PAST
             else:
                 state = SlotState.FREE
-            statuses.append(SlotStatus(slot.start, slot.end, state))
-        result.append(RoomAvailability(room, statuses))
+            statuses.append(SlotStatus(slot.start, slot.end, state, info))
+        sessions = tuple(sorted((i for i in seen.values() if i is not None), key=lambda i: i.start))
+        result.append(RoomAvailability(room, statuses, sessions))
     return RoomDay(day, slot_day.placeholder, result)
+
+
+def session_for_slot(room: StudyRoom, first_start: datetime, n_slots: int, user) -> Event | None:
+    """The open-to-this-viewer session already held in ``room`` over the slots the viewer tried to
+    book, for the "Join that session instead" link; None when there is none or they may not see it.
+    """
+    end = first_start + n_slots * SLOT_LENGTH
+    booking = (
+        RoomBooking.objects.filter(
+            room=room,
+            status=RoomBooking.Status.CONFIRMED,
+            start_time__lt=end,
+            end_time__gt=first_start,
+            event__isnull=False,
+        )
+        .select_related("event")
+        .first()
+    )
+    if booking is None:
+        return None
+    status = (
+        EventRegistration.objects.filter(event=booking.event, user=user)
+        .values_list("status", flat=True)
+        .first()
+    )
+    friends = set(friend_ids_of(user))
+    if not _may_see_session(booking.event, user.pk, status, friends):
+        return None
+    if status in (
+        EventRegistration.Status.REGISTERED,
+        EventRegistration.Status.WAITLISTED,
+        EventRegistration.Status.REMOVED_BY_OFFICER,
+    ):
+        return None
+    return booking.event
 
 
 def upcoming_bookings(user, *, now: datetime | None = None):

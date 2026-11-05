@@ -64,6 +64,7 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None):
         day = today
     room_day = rooms.open_rooms(building, day, user=user, now=now)
     errors, picked = form_state.get("errors", {}), form_state.get("picked", {})
+    join_links = form_state.get("join_links", {})
     rows = []
     for availability in room_day.rooms:
         chosen = picked.get(availability.room.pk, set())
@@ -84,6 +85,8 @@ def rooms_tab_context(building, *, user, day_raw, now, form_state=None):
                 "slots": slots,
                 "has_free": any(slot["state"] == rooms.SlotState.FREE for slot in slots),
                 "error": errors.get(availability.room.pk, ""),
+                "join_instead": join_links.get(availability.room.pk),
+                "sessions": availability.sessions,
             }
         )
     signed_in = getattr(user, "is_authenticated", False)

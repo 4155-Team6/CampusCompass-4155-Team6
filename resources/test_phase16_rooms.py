@@ -546,7 +546,8 @@ def test_open_rooms_on_a_closed_day_lists_rooms_without_slots():
 def test_open_rooms_query_count_does_not_grow_with_the_number_of_rooms():
     building = make_building()
     user = make_user()
-    make_room(building)
+    # Both measurements include a booked session, which costs a fixed two more queries.
+    book(make_room(building), make_user(), at(TUESDAY, 15))
     with CaptureQueriesContext(connection) as few:
         rooms.open_rooms(building, TUESDAY, user=user, now=NOW)
     for _ in range(9):

@@ -40,7 +40,11 @@
           <p class="cc-muted">{% if row.room.floor %}Floor {{ row.room.floor }} · {% endif %}Seats {{ row.room.capacity }}{% if row.room.amenities %} · {{ row.room.amenities }}{% endif %}</p>
           {% if row.room.is_demo %}<p><span class="cc-pill cc-pill--mute">{{ demo_label }}</span></p>{% endif %}
         </header>
-        {% if row.error %}<p class="errorlist cc-room-error" role="alert" id="room-error-{{ row.room.pk }}">{{ row.error }}</p>{% endif %}
+        {% if row.error %}
+          <p class="errorlist cc-room-error" role="alert" id="room-error-{{ row.room.pk }}">{{ row.error }}
+            {% if row.join_instead %}<a class="cc-link-strong" href="{{ row.join_instead.url }}">Join that session instead</a>{% endif %}
+          </p>
+        {% endif %}
 
         {% if row.slots %}
           <form method="post" action="{% url 'room_book' row.room.pk %}">
@@ -59,7 +63,7 @@
                     {% else %}
                       <span class="cc-slot cc-slot--{{ slot.state }}">
                         <span class="cc-slot-text">{{ slot.start|time:"g:i A" }}{% if slot.next_day %} <span class="cc-slot-note">next day</span>{% endif %}
-                          <span class="cc-slot-note">{% if slot.state == "free" %}Free{% elif slot.state == "taken" %}Taken{% elif slot.state == "blocked" %}Blocked{% elif slot.state == "mine" %}Yours{% else %}Past{% endif %}</span>
+                          <span class="cc-slot-note">{% if slot.state == "free" %}Free{% elif slot.state == "taken" %}Taken{% elif slot.state == "blocked" %}Blocked{% elif slot.state == "mine" %}Yours{% elif slot.state == "joined" %}Joined{% else %}Past{% endif %}</span>
                         </span>
                       </span>
                     {% endif %}
@@ -69,12 +73,35 @@
             </fieldset>
             {% if user.is_authenticated %}
               {% if row.has_free %}
-                <p class="cc-room-actions"><button class="cc-button" type="submit">Book</button> <span class="cc-muted">One slot, or two side by side (up to 1 hour).</span></p>
+                <div class="cc-room-options">
+                  <label for="title-{{ row.room.pk }}">Session title <span class="cc-muted">(optional)</span></label>
+                  <input id="title-{{ row.room.pk }}" type="text" name="title" maxlength="80" placeholder="{{ row.room.name }} study session">
+                  <label class="cc-check"><input type="checkbox" name="friends_only"> Friends only</label>
+                </div>
+                <p class="cc-room-actions"><button class="cc-button" type="submit">Book</button> <span class="cc-muted">One slot, or two side by side (up to 1 hour). Your booking is a study session you host.</span></p>
               {% else %}
                 <p class="cc-muted">No free slots left on this day.</p>
               {% endif %}
             {% endif %}
           </form>
+        {% endif %}
+        {% if row.sessions %}
+          <ul class="cc-room-sessions" aria-label="Study sessions in {{ row.room.name }}">
+            {% for session in row.sessions %}
+              <li>
+                <span class="cc-room-session-when">{{ session.start|time:"g:i A" }} to {{ session.end|time:"g:i A" }}</span>
+                <span class="cc-room-session-what"><a href="{% url 'event_detail' session.event_id %}">{{ session.title }}</a>
+                  <span class="cc-muted">{{ session.registered }}{% if session.capacity %} of {{ session.capacity }}{% endif %} going</span></span>
+                <span class="cc-room-session-act">
+                  {% if session.hosting %}<span class="cc-pill cc-pill--quiet">You host this</span>
+                  {% elif session.joined %}<span class="cc-pill cc-pill--acc">Joined</span>
+                  {% elif session.joinable and user.is_authenticated %}
+                    <form method="post" action="{% url 'event_register' session.event_id %}">{% csrf_token %}<button class="cc-button cc-button--small" type="submit">Join</button></form>
+                  {% elif session.full %}<span class="cc-pill cc-pill--mute">Full</span>{% endif %}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
         {% endif %}
       </section>
     {% empty %}

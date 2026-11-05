@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 
 from . import rooms
 from .email_gate import confirmed_email_required
-from .models import RoomBooking, StudyRoom
+from .models import Event, RoomBooking, StudyRoom
 from .room_rules import DEMO_RESERVATION_LABEL, ROOM_MAX_SLOTS
 from .student_forms import TipForm
 from .student_views import _render_building
@@ -67,10 +67,29 @@ def room_book(request, pk):
     """Book the slots ticked on one room's form. A refusal shows on that room's row."""
     room = get_object_or_404(StudyRoom.objects.select_related("building"), pk=pk)
     day = request.POST.get("day", "")
+    visibility = (
+        Event.Visibility.FRIENDS_ONLY if request.POST.get("friends_only") else Event.Visibility.OPEN
+    )
     try:
         first, count = parse_slot_choice(request.POST.getlist("slot"))
-        booking = rooms.book_room(request.user, room, first, count)
+        booking = rooms.book_room(
+            request.user,
+            room,
+            first,
+            count,
+            title=request.POST.get("title", ""),
+            visibility=visibility,
+        )
     except ValidationError as error:
+        join_links = {}
+        if rooms.SLOT_TAKEN in error.messages:
+            # Someone booked it first. If their session is one this student may join, offer it.
+            taken = rooms.session_for_slot(room, first, count, request.user)
+            if taken is not None:
+                join_links[room.pk] = {
+                    "url": reverse("event_detail", args=[taken.pk]),
+                    "title": taken.title,
+                }
         return _render_building(
             request,
             room.building,
@@ -79,6 +98,7 @@ def room_book(request, pk):
                 "day": day,
                 "errors": {room.pk: booking_error_message(error)},
                 "picked": {room.pk: set(request.POST.getlist("slot"))},
+                "join_links": join_links,
             },
         )
     messages.success(request, f"Booked: {rooms.describe_booking(booking)}.")
