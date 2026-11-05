@@ -8,6 +8,24 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+def _no_overlap_constraint():
+    return django.contrib.postgres.constraints.ExclusionConstraint(
+        condition=models.Q(('status', 'confirmed')),
+        expressions=[(models.F('room'), '='), (resources.models.TsTzRange('start_time', 'end_time'), '&&')],
+        name='roombooking_no_overlap',
+    )
+
+
+def add_no_overlap_constraint(apps, schema_editor):
+    if schema_editor.connection.vendor == 'postgresql':
+        schema_editor.add_constraint(apps.get_model('resources', 'RoomBooking'), _no_overlap_constraint())
+
+
+def remove_no_overlap_constraint(apps, schema_editor):
+    if schema_editor.connection.vendor == 'postgresql':
+        schema_editor.remove_constraint(apps.get_model('resources', 'RoomBooking'), _no_overlap_constraint())
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -79,9 +97,18 @@ class Migration(migrations.Migration):
             model_name='roombooking',
             constraint=models.CheckConstraint(condition=models.Q(('end_time__gt', models.F('start_time'))), name='roombooking_end_after_start'),
         ),
-        migrations.AddConstraint(
-            model_name='roombooking',
-            constraint=django.contrib.postgres.constraints.ExclusionConstraint(condition=models.Q(('status', 'confirmed')), expressions=[(models.F('room'), '='), (resources.models.TsTzRange('start_time', 'end_time'), '&&')], name='roombooking_no_overlap'),
+        # Postgres only: SQLite has no exclusion constraints, so there the overlap check is
+        # book_room's own (see resources/rooms.py). The model state has the constraint either way.
+        migrations.SeparateDatabaseAndState(
+            state_operations=[
+                migrations.AddConstraint(
+                    model_name='roombooking',
+                    constraint=django.contrib.postgres.constraints.ExclusionConstraint(condition=models.Q(('status', 'confirmed')), expressions=[(models.F('room'), '='), (resources.models.TsTzRange('start_time', 'end_time'), '&&')], name='roombooking_no_overlap'),
+                ),
+            ],
+            database_operations=[
+                migrations.RunPython(add_no_overlap_constraint, remove_no_overlap_constraint),
+            ],
         ),
         migrations.AddConstraint(
             model_name='roomblock',

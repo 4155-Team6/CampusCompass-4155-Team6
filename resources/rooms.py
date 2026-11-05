@@ -197,6 +197,18 @@ def _find_run(building: Building, first_start: datetime, count: int):
     return None
 
 
+def _slot_is_taken(room: StudyRoom, start: datetime, end: datetime) -> bool:
+    """Whether a confirmed booking of ``room`` overlaps [start, end). On PostgreSQL the exclusion
+    constraint is the real guard and this is a friendlier first answer; SQLite (quick start only)
+    has no such constraint, so there this is the only check."""
+    return RoomBooking.objects.filter(
+        room=room,
+        status=RoomBooking.Status.CONFIRMED,
+        start_time__lt=end,
+        end_time__gt=start,
+    ).exists()
+
+
 def book_room(
     user, room: StudyRoom, first_slot_start: datetime, n_slots: int, *, now: datetime | None = None
 ) -> RoomBooking:
@@ -206,8 +218,8 @@ def book_room(
     a suspended account, a slot count outside 1..ROOM_MAX_SLOTS, an inactive room, a start that
     is not a slot the building offers, a slot already started, one further ahead than
     ROOM_MAX_ADVANCE_DAYS, a blocked range, ROOM_MAX_ACTIVE_BOOKINGS upcoming bookings already,
-    or a slot someone else has. The last is decided by the database, not by a check here, so it
-    holds when two requests race.
+    or a slot someone else has. The last holds when two requests race: bookings of one room are
+    serialised by a row lock, and on PostgreSQL the database refuses an overlap even without it.
     """
     if timezone.is_naive(first_slot_start):
         raise ValueError("book_room needs a timezone-aware start time.")
@@ -251,6 +263,8 @@ def book_room(
             ).count()
             if active >= ROOM_MAX_ACTIVE_BOOKINGS:
                 raise ValidationError(TOO_MANY_BOOKINGS)
+            if _slot_is_taken(room, start, end):
+                raise ValidationError(SLOT_TAKEN)
             booking = RoomBooking.objects.create(
                 room=room, user=user, start_time=start, end_time=end, is_demo=room.is_demo
             )

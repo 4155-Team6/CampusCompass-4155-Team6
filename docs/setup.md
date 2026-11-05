@@ -300,7 +300,9 @@ order:
 1. `step_parking_occupancy` moves the simulated parking numbers one step. Without it they stay frozen.
 2. `send_session_reminders` notifies people before a study session starts, and emails the event
    reminders (an hour before, and the day before for those who opted in). Nothing else sends these.
-3. `complete_past_events` turns registrations for ended events into completed ones. (My events also
+3. `send_room_reminders` notifies a student 30 minutes before a booked study room starts (in the app
+   only; it needs no email setup, so it still runs when email is not configured).
+4. `complete_past_events` turns registrations for ended events into completed ones. (My events also
    does this when someone opens it.)
 
 Each job is wrapped on its own: if one fails its traceback is printed, the next still runs, and at
@@ -348,6 +350,46 @@ move twice as fast.
 If the paid cron is not wanted, remove it from `render.yaml`; the app works without it, with static
 parking numbers and no study session reminders. Adding a job means adding its name to `JOBS` in
 `resources/management/commands/run_scheduled_jobs.py`.
+
+## Study rooms
+
+Staff create rooms and block ranges (maintenance, closures) in the Django admin (**Study rooms**,
+**Room blocks**); there is no page where a student creates or edits a room. Students book from a
+building's **Study rooms** tab. Staff can read every booking and cancel one with a reason, which the
+student is told (and the booking's study session, if any, is cancelled for the people who joined).
+
+The limits are one block of constants in `resources/room_rules.py`:
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `ROOM_SLOT_MINUTES` | 30 | Length of one slot. Students pick slots; they never type a time |
+| `ROOM_MAX_SLOTS` | 2 | A booking is one slot or two side by side (at most an hour) |
+| `ROOM_MAX_ADVANCE_DAYS` | 14 | How far ahead a slot can be booked |
+| `ROOM_MAX_ACTIVE_BOOKINGS` | 3 | Confirmed bookings a student can hold that have not ended |
+| `ROOM_REMINDER_LEAD_MINUTES` | 30 | How long before the start the reminder goes out |
+
+- **Slots come from the building's hours**: its door-access windows, or its typical open and close
+  times. A close after midnight belongs to the day it opened on. A closed day or a holiday has no
+  slots. A building with no hours at all gets 9 AM to 5 PM, and the page says "Placeholder hours".
+  Slots are counted in real elapsed time, so a daylight-saving day has one slot fewer or more.
+- **Atkins.** The library's own hours (Mon-Thu 7 AM-2 AM) exist only as text in
+  `FACILITY_HOURS`, by design never as door-access windows. Its structured typical hours are
+  7 AM to 10 PM, so Atkins demo rooms offer slots until 10 PM. To offer slots after midnight, give
+  Atkins structured hours (a Phase 13 data decision); the slot code already handles it.
+- **PostgreSQL enforces no overlap.** Migration `0035_study_rooms` runs `CREATE EXTENSION btree_gist`
+  and adds an exclusion constraint on (room, time range) for confirmed bookings. `btree_gist` is a
+  trusted extension from PostgreSQL 13, so the database owner can create it without being a
+  superuser. SQLite (quick start only) has no such constraint: there `book_room` checks for an
+  overlap itself, and two truly simultaneous requests could double-book. Use PostgreSQL for anything
+  shared.
+- **The seeded rooms are demos.** `seed_demo` adds about 14 rooms (10 in Atkins) and bookings placed
+  relative to the day it runs, all with `is_demo` set and labelled "Demo reservation (not an official
+  booking)". They are placeholders, not the library's inventory: Campus Compass does not connect to
+  the library's reservation system. Running it again moves them to the current date and adds nothing.
+  (There is no `--refresh` option; re-running `seed_demo` does that.)
+- **Not built**: walk-in "studying here now" presence (Phase 16 task 9, blocked on unanswered
+  design questions). Booked rooms are not added to the "studying now" count, which still counts
+  registrations. Room notifications are in the app only: there is no room email kind.
 
 ## Calendar subscription
 

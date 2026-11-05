@@ -345,6 +345,16 @@ def test_overlapping_booking_is_rejected_with_the_just_taken_message(start_hour,
 
 
 @pytest.mark.django_db
+def test_the_database_constraint_alone_also_answers_with_the_just_taken_message(monkeypatch):
+    # With the app-level check switched off, only the exclusion constraint stands in the way.
+    room = make_room()
+    book(room, make_user(), at(TUESDAY, 10))
+    monkeypatch.setattr(rooms, "_slot_is_taken", lambda *args: False)
+    rejected(room, make_user(), at(TUESDAY, 10), 1, rooms.SLOT_TAKEN)
+    assert RoomBooking.objects.count() == 1
+
+
+@pytest.mark.django_db
 def test_a_failed_booking_does_not_leave_the_connection_unusable():
     room = make_room()
     book(room, make_user(), at(TUESDAY, 10))

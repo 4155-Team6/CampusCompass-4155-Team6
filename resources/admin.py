@@ -57,6 +57,7 @@ from .models import (
     TipVote,
 )
 from .reports import is_stale
+from .room_rules import DEMO_RESERVATION_LABEL
 from .widgets import LatLngMapWidget
 
 admin.site.register(StudentProfile)
@@ -546,10 +547,14 @@ class AccountBanAdmin(admin.ModelAdmin):
 
 @admin.register(StudyRoom)
 class StudyRoomAdmin(admin.ModelAdmin):
-    list_display = ("name", "building", "floor", "capacity", "is_active", "is_demo")
+    list_display = ("name", "building", "floor", "capacity", "is_active", "reservation_label")
     list_filter = ("building", "is_active", "is_demo")
     search_fields = ("name", "building__name", "amenities")
     list_select_related = ("building",)
+
+    @admin.display(description="Demo", ordering="is_demo")
+    def reservation_label(self, room):
+        return DEMO_RESERVATION_LABEL if room.is_demo else ""
 
 
 @admin.register(RoomBlock)
@@ -588,7 +593,7 @@ class RoomBookingAdmin(admin.ModelAdmin):
     one, which tells the student why."""
 
     form = RoomBookingCancelForm
-    list_display = ("room", "user", "start_time", "end_time", "status", "is_demo")
+    list_display = ("room", "user", "start_time", "end_time", "status", "reservation_label")
     list_filter = ("room__building", "status", "is_demo")
     search_fields = ("room__name", "user__username")
     list_select_related = ("room", "room__building", "user")
@@ -605,6 +610,10 @@ class RoomBookingAdmin(admin.ModelAdmin):
         "status",
         "cancel_reason",
     )
+
+    @admin.display(description="Demo", ordering="is_demo")
+    def reservation_label(self, booking):
+        return DEMO_RESERVATION_LABEL if booking.is_demo else ""
 
     def has_add_permission(self, request):
         return False
