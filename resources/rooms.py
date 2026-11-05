@@ -22,10 +22,18 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from resources import events
+from resources import activity, event_emails, events
 from resources.access import CAMPUS_TIME_ZONE, access_snapshot, open_intervals
 from resources.bans import active_ban
-from resources.models import Building, Event, RoomBlock, RoomBooking, StudyRoom
+from resources.friends import friend_ids_of
+from resources.models import (
+    Building,
+    Event,
+    EventRegistration,
+    RoomBlock,
+    RoomBooking,
+    StudyRoom,
+)
 from resources.notifications import notify
 from resources.room_rules import (
     ROOM_MAX_ACTIVE_BOOKINGS,
@@ -34,6 +42,7 @@ from resources.room_rules import (
     ROOM_PLACEHOLDER_CLOSE,
     ROOM_PLACEHOLDER_OPEN,
     ROOM_REMINDER_LEAD_MINUTES,
+    ROOM_SESSION_TITLE_MAX,
     ROOM_SLOT_MINUTES,
 )
 
@@ -62,6 +71,21 @@ BOOKING_HAS_SESSION = "This booking already has a study session."
 SESSION_HAS_ROOM = "This session already has a room."
 SESSION_NOT_ACTIVE = "Only an active study session can be put in a room."
 SESSION_OUTSIDE_BOOKING = "The session has to fit inside the time you booked the room for."
+TITLE_TOO_LONG = f"Keep the session title to {ROOM_SESSION_TITLE_MAX} characters or fewer."
+TOO_LONG_A_RUN = (
+    f"You can hold at most {ROOM_MAX_SLOTS} slots in a row ({ROOM_MAX_SLOTS * ROOM_SLOT_MINUTES} "
+    "minutes). That booking would join your other booking and make a longer stretch. "
+    "Pick a time with a gap."
+)
+ALREADY_HOSTING_THEN = (
+    "You are already hosting a room at that time. Cancel it first or pick another time."
+)
+CANNOT_MOVE_BOOKING = "Only the person hosting a booking can move it."
+MOVE_SLOT_TAKEN = (
+    "That slot was just taken, so your booking has not moved. You still have your original slot."
+)
+MOVE_SAME_PLACE = "Your booking is already there."
+MOVE_ROOM_TOO_SMALL = "That room is too small for the people who have joined your session."
 STAFF_CANCEL_NEEDS_REASON = "Say why you are cancelling, so the student can be told."
 
 OVERLAP_CONSTRAINT = "roombooking_no_overlap"
@@ -86,18 +110,39 @@ class SlotState:
     TAKEN = "taken"
     BLOCKED = "blocked"
     PAST = "past"
-    MINE = "mine"
+    MINE = "mine"  # a booking the viewer hosts
+    JOINED = "joined"  # a session in this slot that the viewer is in
+
+
+class SessionInfo(NamedTuple):
+    """The study session held in a booked slot, as one viewer may see it. Built only for a viewer
+    who is allowed to see the session; a friends-only session is just "Taken" to everyone else."""
+
+    event_id: int
+    booking_id: int
+    title: str
+    start: datetime
+    end: datetime
+    registered: int
+    capacity: int | None
+    hosting: bool
+    joined: bool
+    joinable: bool
+    full: bool
 
 
 class SlotStatus(NamedTuple):
     start: datetime
     end: datetime
     state: str
+    session: SessionInfo | None = None
+    booking_id: int | None = None  # set on the viewer's own slots, for Move and Cancel
 
 
 class RoomAvailability(NamedTuple):
     room: StudyRoom
     slots: list
+    sessions: tuple = ()  # the sessions in this room that day the viewer may see, soonest first
 
     @property
     def free_slots(self) -> list:
@@ -114,14 +159,16 @@ def _clock(moment: datetime) -> str:
     return f"{moment.hour % 12 or 12}:{moment:%M %p}"
 
 
-def describe_booking(booking: RoomBooking) -> str:
-    """ "Study 4, Atkins, Tue Jan 12, 10:00 AM to 10:30 AM" in campus time, for notifications."""
+def booking_when(booking: RoomBooking) -> str:
+    """ "Tue Jan 12, 10:00 AM to 10:30 AM" in campus time."""
     start = booking.start_time.astimezone(CAMPUS_TIME_ZONE)
     end = booking.end_time.astimezone(CAMPUS_TIME_ZONE)
-    return (
-        f"{booking.room.name}, {booking.room.building.name}, "
-        f"{start:%a %b} {start.day}, {_clock(start)} to {_clock(end)}"
-    )
+    return f"{start:%a %b} {start.day}, {_clock(start)} to {_clock(end)}"
+
+
+def describe_booking(booking: RoomBooking) -> str:
+    """ "Study 4, Atkins, Tue Jan 12, 10:00 AM to 10:30 AM" in campus time, for notifications."""
+    return f"{booking.room.name}, {booking.room.building.name}, {booking_when(booking)}"
 
 
 def _booking_link(booking: RoomBooking) -> str:
@@ -197,22 +244,112 @@ def _find_run(building: Building, first_start: datetime, count: int):
     return None
 
 
-def _slot_is_taken(room: StudyRoom, start: datetime, end: datetime) -> bool:
+def _run_slots(user, start: datetime, end: datetime, now: datetime, exclude_pk=None) -> int:
+    """How many slots in a row ``user`` would hold if they booked [start, end): the new span plus
+    every booking of theirs, in any room, that touches it end to start, and those touching those.
+    Two bookings that merely touch are one stretch of sitting, whatever room each is in."""
+    mine = [
+        (s.astimezone(UTC), e.astimezone(UTC))
+        for s, e in RoomBooking.objects.filter(
+            user=user, status=RoomBooking.Status.CONFIRMED, end_time__gt=now
+        )
+        .exclude(pk=exclude_pk)
+        .values_list("start_time", "end_time")
+    ]
+    first, last = start.astimezone(UTC), end.astimezone(UTC)
+    grew = True
+    while grew:
+        grew = False
+        for s, e in list(mine):
+            if e == first or s == last:
+                first, last = min(first, s), max(last, e)
+                mine.remove((s, e))
+                grew = True
+    return round((last - first) / SLOT_LENGTH)
+
+
+def _hosts_overlapping(user, start: datetime, end: datetime, exclude_pk=None) -> bool:
+    """Whether ``user`` already hosts a confirmed booking, in any room, that overlaps [start, end)."""
+    return (
+        RoomBooking.objects.filter(
+            user=user, status=RoomBooking.Status.CONFIRMED, start_time__lt=end, end_time__gt=start
+        )
+        .exclude(pk=exclude_pk)
+        .exists()
+    )
+
+
+def _slot_is_taken(room: StudyRoom, start: datetime, end: datetime, exclude_pk=None) -> bool:
     """Whether a confirmed booking of ``room`` overlaps [start, end). On PostgreSQL the exclusion
     constraint is the real guard and this is a friendlier first answer; SQLite (quick start only)
     has no such constraint, so there this is the only check."""
-    return RoomBooking.objects.filter(
-        room=room,
-        status=RoomBooking.Status.CONFIRMED,
-        start_time__lt=end,
-        end_time__gt=start,
-    ).exists()
+    return (
+        RoomBooking.objects.filter(
+            room=room,
+            status=RoomBooking.Status.CONFIRMED,
+            start_time__lt=end,
+            end_time__gt=start,
+        )
+        .exclude(pk=exclude_pk)
+        .exists()
+    )
+
+
+def _validate_slot(room: StudyRoom, first_slot_start: datetime, n_slots, now: datetime):
+    """The checks on a wanted booking that need no lock: slot count, room open for booking, not
+    started, a real slot, not too far ahead, not past closing, not blocked. Returns the booking's
+    (start, end). Shared by booking and moving."""
+    if (
+        isinstance(n_slots, bool)
+        or not isinstance(n_slots, int)
+        or not 1 <= n_slots <= ROOM_MAX_SLOTS
+    ):
+        raise ValidationError(BAD_SLOT_COUNT)
+    if not room.is_active:
+        raise ValidationError(ROOM_NOT_AVAILABLE)
+    if first_slot_start <= now:
+        raise ValidationError(SLOT_IN_THE_PAST)
+    found = _find_run(room.building, first_slot_start, n_slots)
+    if found is None:
+        raise ValidationError(NOT_A_SLOT)
+    opening_day, run = found
+    if opening_day > local_today(now) + timedelta(days=ROOM_MAX_ADVANCE_DAYS):
+        raise ValidationError(SLOT_TOO_FAR_AHEAD)
+    if run is None:
+        raise ValidationError(RUNS_PAST_CLOSING)
+    start, end = run[0].start, run[-1].end
+    if RoomBlock.objects.filter(room=room, start_time__lt=end, end_time__gt=start).exists():
+        raise ValidationError(SLOT_BLOCKED)
+    return start, end
+
+
+def clean_session_title(title: str | None, room: StudyRoom) -> str:
+    """The title for a room's session: ``title`` trimmed, or "<room> study session" when blank.
+    Raises ``ValidationError`` over ROOM_SESSION_TITLE_MAX characters. Stored as typed: pages,
+    emails and the calendar file escape it where they print it."""
+    title = (title or "").strip()
+    if not title:
+        return f"{room.name} study session"[:ROOM_SESSION_TITLE_MAX]
+    if len(title) > ROOM_SESSION_TITLE_MAX:
+        raise ValidationError(TITLE_TOO_LONG)
+    return title
 
 
 def book_room(
-    user, room: StudyRoom, first_slot_start: datetime, n_slots: int, *, now: datetime | None = None
+    user,
+    room: StudyRoom,
+    first_slot_start: datetime,
+    n_slots: int,
+    *,
+    title: str | None = None,
+    visibility: str | None = None,
+    now: datetime | None = None,
 ) -> RoomBooking:
     """Book ``n_slots`` consecutive slots of ``room`` starting at ``first_slot_start`` for ``user``.
+
+    A booked slot is a study session: in the same transaction this creates the session (no club,
+    held in the room, as big as the room, open unless ``visibility`` says otherwise) with the
+    booker as its host and first registrant. ``title`` defaults to "<room> study session".
 
     Raises ``ValidationError`` with a message for the student when the booking breaks a rule:
     a suspended account, a slot count outside 1..ROOM_MAX_SLOTS, an inactive room, a start that
@@ -226,29 +363,8 @@ def book_room(
     now = now or timezone.now()
     if active_ban(user) is not None:
         raise ValidationError(SUSPENDED_CANNOT_BOOK)
-    if (
-        isinstance(n_slots, bool)
-        or not isinstance(n_slots, int)
-        or not 1 <= n_slots <= ROOM_MAX_SLOTS
-    ):
-        raise ValidationError(BAD_SLOT_COUNT)
-    if not room.is_active:
-        raise ValidationError(ROOM_NOT_AVAILABLE)
-    if first_slot_start <= now:
-        raise ValidationError(SLOT_IN_THE_PAST)
-
-    found = _find_run(room.building, first_slot_start, n_slots)
-    if found is None:
-        raise ValidationError(NOT_A_SLOT)
-    opening_day, run = found
-    if opening_day > local_today(now) + timedelta(days=ROOM_MAX_ADVANCE_DAYS):
-        raise ValidationError(SLOT_TOO_FAR_AHEAD)
-    if run is None:
-        raise ValidationError(RUNS_PAST_CLOSING)
-    start, end = run[0].start, run[-1].end
-
-    if RoomBlock.objects.filter(room=room, start_time__lt=end, end_time__gt=start).exists():
-        raise ValidationError(SLOT_BLOCKED)
+    title = clean_session_title(title, room)
+    start, end = _validate_slot(room, first_slot_start, n_slots, now)
 
     try:
         with transaction.atomic():
@@ -265,8 +381,33 @@ def book_room(
                 raise ValidationError(TOO_MANY_BOOKINGS)
             if _slot_is_taken(room, start, end):
                 raise ValidationError(SLOT_TAKEN)
+            if _hosts_overlapping(user, start, end):
+                raise ValidationError(ALREADY_HOSTING_THEN)
+            if _run_slots(user, start, end, now) > ROOM_MAX_SLOTS:
+                raise ValidationError(TOO_LONG_A_RUN)
+            session = Event.objects.create(
+                club=None,
+                created_by=user,
+                title=title,
+                event_type=Event.EventType.STUDY_GROUP,
+                building=room.building,
+                location_detail=room_location(room),
+                start_time=start,
+                end_time=end,
+                capacity=room.capacity,
+                waitlist_cap=0,
+                visibility=visibility or Event.Visibility.OPEN,
+            )
+            EventRegistration.objects.create(
+                user=user, event=session, status=EventRegistration.Status.REGISTERED
+            )
             booking = RoomBooking.objects.create(
-                room=room, user=user, start_time=start, end_time=end, is_demo=room.is_demo
+                room=room,
+                user=user,
+                event=session,
+                start_time=start,
+                end_time=end,
+                is_demo=room.is_demo,
             )
             notify(
                 user=user,
@@ -294,6 +435,7 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
     if not by_owner and not reason:
         raise ValidationError(STAFF_CANCEL_NEEDS_REASON)
     with transaction.atomic():
+        StudyRoom.objects.select_for_update().get(pk=booking.room_id)  # room first, then the rest
         booking = RoomBooking.objects.select_for_update().select_related("room").get(pk=booking.pk)
         if booking.status != RoomBooking.Status.CONFIRMED:
             raise ValidationError(BOOKING_NOT_CONFIRMED)
@@ -306,7 +448,8 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
         # registrants the same way a host's own cancel does it.
         session = booking.event
         if session is not None and session.status == Event.Status.ACTIVE:
-            events.cancel_event_as_system(session, " because its study room booking was cancelled")
+            why = " because its study room booking was cancelled"
+            events.cancel_event_as_system(session, why + (f": {reason}" if not by_owner else ""))
         if not by_owner:
             notify(
                 user=booking.user,
@@ -316,6 +459,283 @@ def cancel_booking(booking: RoomBooking, actor, reason: str = "", *, now=None) -
                 link_url=_booking_link(booking),
             )
         return booking
+
+
+def _next_host(event: Event, leaving):
+    """The earliest-registered member of ``event`` other than ``leaving`` who can take over: still
+    registered (so not removed, not waitlisted), an active account, and not suspended. None when
+    nobody qualifies. Limits on bookings do not apply to a member who inherits a session."""
+    members = (
+        EventRegistration.objects.filter(event=event, status=EventRegistration.Status.REGISTERED)
+        .exclude(user=leaving)
+        .select_related("user")
+        .order_by("created_at", "id")
+    )
+    for registration in members:
+        if registration.user.is_active and active_ban(registration.user) is None:
+            return registration.user
+    return None
+
+
+def host_leaves(booking: RoomBooking, host) -> object | None:
+    """The host of a room's session leaves (Leave, a suspension, or deleting the account).
+
+    The earliest-registered eligible member becomes host: the session's host AND the booking's
+    owner change, they are told, and the slot stays taken. If nobody is left the booking and the
+    session are cancelled and the slot is free at once. Returns the new host, or None.
+
+    Under the room lock, so a join arriving at the same moment either lands before this looks for
+    a successor (and can be chosen) or after the session is cancelled (and is refused): the session
+    is never left with a booking and nobody in it. Unsuspending a former host does not give the
+    session back. A friends-only session keeps everyone already in it; only new joins are checked
+    against the new host's friends.
+    """
+    with transaction.atomic():
+        StudyRoom.objects.select_for_update().get(pk=booking.room_id)
+        booking = RoomBooking.objects.select_for_update().get(pk=booking.pk)
+        if booking.status != RoomBooking.Status.CONFIRMED or booking.event_id is None:
+            return None
+        event = Event.objects.select_for_update().get(pk=booking.event_id)
+        if event.status != Event.Status.ACTIVE or booking.user_id != host.pk:
+            return None
+        EventRegistration.objects.filter(
+            user=host,
+            event=event,
+            status__in=(EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED),
+        ).update(status=EventRegistration.Status.CANCELLED, waitlist_position=None)
+        activity.record(event, host, activity.Kind.LEFT)
+        successor = _next_host(event, host)
+        if successor is None:
+            booking.status = RoomBooking.Status.CANCELLED
+            booking.save(update_fields=["status"])
+            event.status = Event.Status.CANCELLED
+            event.save(update_fields=["status"])
+            return None
+        event.created_by = successor
+        event.save(update_fields=["created_by"])
+        booking.user = successor
+        booking.save(update_fields=["user"])
+        notify(
+            user=successor,
+            type="room_host",
+            message=f"You are now the host of {event.title}.",
+            link_url=reverse("event_detail", args=[event.pk]),
+        )
+        events.promote_waitlist_after_leave(event)
+        return successor
+
+
+def release_hosted_rooms(user, *, now: datetime | None = None) -> int:
+    """Treat ``user`` as leaving every upcoming room session they host: used when they are
+    suspended or their account is deleted. Returns how many sessions they hosted."""
+    now = now or timezone.now()
+    hosted = list(
+        RoomBooking.objects.filter(
+            user=user, status=RoomBooking.Status.CONFIRMED, end_time__gt=now, event__isnull=False
+        ).select_related("event")
+    )
+    for booking in hosted:
+        host_leaves(booking, user)
+    return len(hosted)
+
+
+def move_booking(
+    user, booking: RoomBooking, room: StudyRoom, first_slot_start: datetime, *, now=None
+) -> RoomBooking:
+    """Move ``user``'s booking to the same number of slots starting at ``first_slot_start`` in
+    ``room`` (the same room or another). All or nothing: if the new slot is gone or breaks a rule
+    the old booking is untouched and the message says so.
+
+    The session moves with it (its time, place and size), the people in it are told, and the
+    reminders start over for the new time: the session's through ``Event.save`` noticing a new
+    start, the booking's by clearing ``reminder_sent_at``. Both rooms are locked, lowest id first,
+    so two moves in opposite directions cannot wait on each other.
+    """
+    now = now or timezone.now()
+    if timezone.is_naive(first_slot_start):
+        raise ValueError("move_booking needs a timezone-aware start time.")
+    slots = round((booking.end_time - booking.start_time) / SLOT_LENGTH)
+    start, end = _validate_slot(room, first_slot_start, slots, now)
+    try:
+        with transaction.atomic():
+            list(
+                StudyRoom.objects.select_for_update()
+                .filter(pk__in={booking.room_id, room.pk})
+                .order_by("pk")
+            )
+            booking = (
+                RoomBooking.objects.select_for_update()
+                .select_related("room__building")
+                .get(pk=booking.pk)
+            )
+            if booking.user_id != user.pk:
+                raise ValidationError(CANNOT_MOVE_BOOKING)
+            if booking.status != RoomBooking.Status.CONFIRMED or booking.end_time <= now:
+                raise ValidationError(BOOKING_NOT_ACTIVE)
+            if (booking.room_id, booking.start_time) == (room.pk, start):
+                raise ValidationError(MOVE_SAME_PLACE)
+            if (
+                _slot_is_taken(room, start, end, booking.pk)
+                or _hosts_overlapping(user, start, end, booking.pk)
+                or _run_slots(user, start, end, now, booking.pk) > ROOM_MAX_SLOTS
+            ):
+                raise ValidationError(MOVE_SLOT_TAKEN)
+            event = None
+            if booking.event_id is not None:
+                event = Event.objects.select_for_update().get(pk=booking.event_id)
+            if event is not None and event.status == Event.Status.ACTIVE:
+                joined = EventRegistration.objects.filter(
+                    event=event, status=EventRegistration.Status.REGISTERED
+                ).count()
+                if joined > room.capacity:
+                    raise ValidationError(MOVE_ROOM_TOO_SMALL)
+                before = event_emails.snapshot(event)
+                event.start_time, event.end_time = start, end
+                event.building = room.building
+                event.location_detail = room_location(room)
+                event.capacity = room.capacity
+                event.save()  # a new start time also resets everyone's "starts soon" reminders
+                event_emails.notify_event_changed(event, before)
+            booking.room, booking.start_time, booking.end_time = room, start, end
+            booking.reminder_sent_at = None
+            booking.is_demo = room.is_demo
+            booking.save()
+            if event is not None and event.status == Event.Status.ACTIVE:
+                where = f"{room_location(room)}, {room.building.name}"
+                for member in EventRegistration.objects.filter(
+                    event=event,
+                    status__in=(
+                        EventRegistration.Status.REGISTERED,
+                        EventRegistration.Status.WAITLISTED,
+                    ),
+                ).exclude(user=user):
+                    notify(
+                        user=member.user,
+                        type="room_moved",
+                        message=f"{event.title} moved to {where}, {booking_when(booking)}.",
+                        link_url=reverse("event_detail", args=[event.pk]),
+                    )
+            return booking
+    except IntegrityError as error:
+        if OVERLAP_CONSTRAINT not in str(error):
+            raise
+        raise ValidationError(MOVE_SLOT_TAKEN) from error
+
+
+def apply_block(block: RoomBlock, actor, *, now: datetime | None = None) -> int:
+    """Cancel every upcoming confirmed booking of ``block``'s room that overlaps the blocked range,
+    with the block's reason: each host is told, and each session is cancelled for the people in it
+    with the same reason. Returns how many bookings were cancelled. Called when staff save a block
+    in the admin; a booking made later cannot overlap the block (``_validate_slot``)."""
+    now = now or timezone.now()
+    overlapping = list(
+        RoomBooking.objects.filter(
+            room=block.room,
+            status=RoomBooking.Status.CONFIRMED,
+            start_time__lt=block.end_time,
+            end_time__gt=max(block.start_time, now),
+        )
+    )
+    cancelled = 0
+    for booking in overlapping:
+        try:
+            cancel_booking(booking, actor, f"Room unavailable: {block.reason}", now=now)
+        except ValidationError:
+            continue  # cancelled or ended since the list was read: nothing left to do for it
+        cancelled += 1
+    return cancelled
+
+
+def reassign_host(booking: RoomBooking, new_host, actor) -> RoomBooking:
+    """Staff hand a room session to ``new_host`` (any active, unsuspended student): the session's
+    host and the booking's owner both change, the new host is registered (taking a seat) and both
+    hosts are told. Under the room lock like every other change."""
+    if not getattr(actor, "is_staff", False):
+        raise ValidationError(CANNOT_CANCEL_BOOKING)
+    with transaction.atomic():
+        StudyRoom.objects.select_for_update().get(pk=booking.room_id)
+        booking = RoomBooking.objects.select_for_update().get(pk=booking.pk)
+        if booking.status != RoomBooking.Status.CONFIRMED or booking.event_id is None:
+            raise ValidationError(BOOKING_NOT_ACTIVE)
+        if not new_host.is_active or active_ban(new_host) is not None:
+            raise ValidationError(
+                "That student cannot host: their account is suspended or inactive."
+            )
+        if booking.user_id == new_host.pk:
+            return booking
+        event = Event.objects.select_for_update().get(pk=booking.event_id)
+        registration = EventRegistration.objects.filter(user=new_host, event=event).first()
+        if registration is None or registration.status != EventRegistration.Status.REGISTERED:
+            taken = EventRegistration.objects.filter(
+                event=event, status=EventRegistration.Status.REGISTERED
+            ).count()
+            if event.capacity is not None and taken >= event.capacity:
+                raise ValidationError("The session is full, so there is no seat for a new host.")
+            if registration is None:
+                EventRegistration.objects.create(
+                    user=new_host, event=event, status=EventRegistration.Status.REGISTERED
+                )
+            else:
+                registration.status = EventRegistration.Status.REGISTERED
+                registration.waitlist_position = None
+                registration.save()
+        former = booking.user
+        event.created_by = new_host
+        event.save(update_fields=["created_by"])
+        booking.user = new_host
+        booking.save(update_fields=["user"])
+        link = reverse("event_detail", args=[event.pk])
+        notify(
+            user=new_host,
+            type="room_host",
+            message=f"You are now the host of {event.title}.",
+            link_url=link,
+        )
+        notify(
+            user=former,
+            type="room_host",
+            message=f"Staff made someone else the host of {event.title}.",
+            link_url=link,
+        )
+        return booking
+
+
+def release_bookings_of(event: Event) -> int:
+    """For staff cancelling a session in the admin: free the slot of any confirmed booking that
+    holds ``event``. Returns how many were freed."""
+    return RoomBooking.objects.filter(event=event, status=RoomBooking.Status.CONFIRMED).update(
+        status=RoomBooking.Status.CANCELLED
+    )
+
+
+PLACEHOLDER_ROOM_COUNT = 6
+
+
+def add_placeholder_rooms(
+    building: Building, count: int = PLACEHOLDER_ROOM_COUNT
+) -> tuple[int, int]:
+    """Give ``building`` ``count`` labelled demo rooms ("Placeholder Room 1"...), for a deployment
+    with no shell to run the seed. Returns ``(created, already_there)``. Rooms are matched by
+    name, so a second run adds nothing and never overwrites a staff edit."""
+    created = 0
+    for number in range(1, count + 1):
+        _, was_created = StudyRoom.objects.get_or_create(
+            building=building,
+            name=f"Placeholder Room {number}",
+            defaults={
+                "floor": "1",
+                "capacity": 4,
+                "amenities": "Placeholder, not a real room",
+                "is_demo": True,
+            },
+        )
+        created += was_created
+    return created, count - created
+
+
+def is_room_session(event: Event) -> bool:
+    """Whether ``event`` is held in a booked room (its booking is confirmed)."""
+    return RoomBooking.objects.filter(event=event, status=RoomBooking.Status.CONFIRMED).exists()
 
 
 def room_location(room: StudyRoom) -> str:
@@ -361,10 +781,30 @@ def attach_session(user, booking: RoomBooking, event: Event, *, now: datetime | 
         return booking
 
 
+def _may_see_session(event: Event, viewer_id, viewer_status, friend_ids) -> bool:
+    """The rule for who sees a room session's title and head count: only a signed-in student, and
+    for a friends-only session only its host, someone already in it, or a friend of its host."""
+    if viewer_id is None or event.status != Event.Status.ACTIVE:
+        return False
+    if event.visibility == Event.Visibility.OPEN:
+        return True
+    return (
+        event.created_by_id == viewer_id
+        or viewer_status
+        in (
+            EventRegistration.Status.REGISTERED,
+            EventRegistration.Status.WAITLISTED,
+            EventRegistration.Status.INVITED,
+        )
+        or event.created_by_id in friend_ids
+    )
+
+
 def open_rooms(building: Building, day: date, *, user=None, now: datetime | None = None) -> RoomDay:
     """Every active room in ``building`` with the state of each of ``day``'s slots: free, taken,
-    blocked, already past, or (for ``user``) their own booking. A constant number of queries
-    however many rooms there are.
+    blocked, already past, the viewer's own, or one they joined. A taken slot also carries its
+    session (title, "n of capacity", whether the viewer can join) when the viewer may see it. A
+    constant number of queries however many rooms and sessions there are.
 
     ``day`` is a local date. Rooms are listed even on a closed day, with no slots.
     """
@@ -381,7 +821,7 @@ def open_rooms(building: Building, day: date, *, user=None, now: datetime | None
         status=RoomBooking.Status.CONFIRMED,
         start_time__lt=window_end,
         end_time__gt=window_start,
-    ).only("room_id", "user_id", "start_time", "end_time"):
+    ).select_related("event"):
         bookings.setdefault(booking.room_id, []).append(booking)
     blocks: dict[int, list] = {}
     for block in RoomBlock.objects.filter(
@@ -390,9 +830,55 @@ def open_rooms(building: Building, day: date, *, user=None, now: datetime | None
         blocks.setdefault(block.room_id, []).append(block)
 
     user_id = user.pk if getattr(user, "is_authenticated", False) else None
+    event_ids = [b.event_id for group in bookings.values() for b in group if b.event_id]
+    registered_count: dict[int, int] = {}
+    viewer_status: dict[int, str] = {}
+    friend_ids: set = set()
+    if event_ids:
+        for event_id, member_id, status in EventRegistration.objects.filter(
+            event_id__in=event_ids
+        ).values_list("event_id", "user_id", "status"):
+            if status == EventRegistration.Status.REGISTERED:
+                registered_count[event_id] = registered_count.get(event_id, 0) + 1
+            if member_id == user_id:
+                viewer_status[event_id] = status
+        if user_id is not None:
+            friend_ids = set(friend_ids_of(user))
+
+    def session_info(booking):
+        event = booking.event
+        if event is None:
+            return None
+        status = viewer_status.get(event.pk)
+        if not _may_see_session(event, user_id, status, friend_ids):
+            return None
+        count = registered_count.get(event.pk, 0)
+        in_it = status in (EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED)
+        full = event.capacity is not None and count >= event.capacity
+        hosting = event.created_by_id == user_id
+        return SessionInfo(
+            event_id=event.pk,
+            booking_id=booking.pk,
+            title=event.title,
+            start=booking.start_time,
+            end=booking.end_time,
+            registered=count,
+            capacity=event.capacity,
+            hosting=hosting,
+            joined=in_it and not hosting,
+            joinable=(
+                not in_it
+                and not hosting
+                and not full
+                and status != EventRegistration.Status.REMOVED_BY_OFFICER
+                and booking.end_time > now
+            ),
+            full=full and not in_it,
+        )
+
     result = []
     for room in rooms:
-        statuses = []
+        statuses, seen = [], {}
         for slot in slot_day.slots:
             taken_by = next(
                 (
@@ -402,8 +888,16 @@ def open_rooms(building: Building, day: date, *, user=None, now: datetime | None
                 ),
                 None,
             )
+            info = None
             if taken_by is not None:
-                state = SlotState.MINE if taken_by.user_id == user_id else SlotState.TAKEN
+                info = seen[taken_by.pk] if taken_by.pk in seen else session_info(taken_by)
+                seen[taken_by.pk] = info
+                if taken_by.user_id == user_id:
+                    state = SlotState.MINE
+                elif info is not None and info.joined:
+                    state = SlotState.JOINED
+                else:
+                    state = SlotState.TAKEN
             elif any(
                 b.start_time < slot.end and b.end_time > slot.start for b in blocks.get(room.pk, [])
             ):
@@ -412,9 +906,87 @@ def open_rooms(building: Building, day: date, *, user=None, now: datetime | None
                 state = SlotState.PAST
             else:
                 state = SlotState.FREE
-            statuses.append(SlotStatus(slot.start, slot.end, state))
-        result.append(RoomAvailability(room, statuses))
+            mine_id = taken_by.pk if state == SlotState.MINE else None
+            statuses.append(SlotStatus(slot.start, slot.end, state, info, mine_id))
+        sessions = tuple(sorted((i for i in seen.values() if i is not None), key=lambda i: i.start))
+        result.append(RoomAvailability(room, statuses, sessions))
     return RoomDay(day, slot_day.placeholder, result)
+
+
+def session_for_slot(room: StudyRoom, first_start: datetime, n_slots: int, user) -> Event | None:
+    """The open-to-this-viewer session already held in ``room`` over the slots the viewer tried to
+    book, for the "Join that session instead" link; None when there is none or they may not see it.
+    """
+    end = first_start + n_slots * SLOT_LENGTH
+    booking = (
+        RoomBooking.objects.filter(
+            room=room,
+            status=RoomBooking.Status.CONFIRMED,
+            start_time__lt=end,
+            end_time__gt=first_start,
+            event__isnull=False,
+        )
+        .select_related("event")
+        .first()
+    )
+    if booking is None:
+        return None
+    status = (
+        EventRegistration.objects.filter(event=booking.event, user=user)
+        .values_list("status", flat=True)
+        .first()
+    )
+    friends = set(friend_ids_of(user))
+    if not _may_see_session(booking.event, user.pk, status, friends):
+        return None
+    if status in (
+        EventRegistration.Status.REGISTERED,
+        EventRegistration.Status.WAITLISTED,
+        EventRegistration.Status.REMOVED_BY_OFFICER,
+    ):
+        return None
+    return booking.event
+
+
+class MyRoom(NamedTuple):
+    """One line of "My study rooms": a booking the student hosts, or a room session they joined."""
+
+    booking: RoomBooking
+    event: Event | None
+    hosting: bool
+    others: int  # people in the session besides the student, for "Leave" on a hosted one
+
+
+def my_study_rooms(user, *, now: datetime | None = None) -> list:
+    """The student's upcoming room sessions, soonest first: bookings they host (with or without a
+    session) and sessions in a booked room that they have joined. A fixed number of queries."""
+    now = now or timezone.now()
+    hosted = list(upcoming_bookings(user, now=now))
+    joined = list(
+        RoomBooking.objects.filter(
+            status=RoomBooking.Status.CONFIRMED,
+            end_time__gt=now,
+            event__registrations__user=user,
+            event__registrations__status__in=(
+                EventRegistration.Status.REGISTERED,
+                EventRegistration.Status.WAITLISTED,
+            ),
+        )
+        .exclude(user=user)
+        .select_related("room", "room__building", "event")
+        .distinct()
+    )
+    event_ids = [b.event_id for b in hosted + joined if b.event_id]
+    counts: dict[int, int] = {}
+    if event_ids:
+        for event_id, member_id in EventRegistration.objects.filter(
+            event_id__in=event_ids, status=EventRegistration.Status.REGISTERED
+        ).values_list("event_id", "user_id"):
+            if member_id != user.pk:
+                counts[event_id] = counts.get(event_id, 0) + 1
+    rows = [MyRoom(b, b.event, True, counts.get(b.event_id, 0)) for b in hosted]
+    rows += [MyRoom(b, b.event, False, counts.get(b.event_id, 0)) for b in joined]
+    return sorted(rows, key=lambda row: row.booking.start_time)
 
 
 def upcoming_bookings(user, *, now: datetime | None = None):
@@ -432,12 +1004,17 @@ def send_room_reminders(*, now: datetime | None = None) -> int:
     """Remind each student whose confirmed booking starts within ROOM_REMINDER_LEAD_MINUTES, once.
     Returns how many reminders were sent.
 
+    Only a booking with no session: a booking that holds a study session is reminded by the
+    session's own reminder (``events.send_session_reminders``, to everyone in it), so the host does
+    not get two. That makes this job matter only for a booking made before bookings had sessions.
+
     The booking is marked before its reminder goes out, with an update that only succeeds for a
     booking not yet marked, so a repeat or overlapping run never sends the same one twice.
     """
     now = now or timezone.now()
     due = RoomBooking.objects.filter(
         status=RoomBooking.Status.CONFIRMED,
+        event__isnull=True,
         reminder_sent_at__isnull=True,
         start_time__gt=now,
         start_time__lte=now + timedelta(minutes=ROOM_REMINDER_LEAD_MINUTES),

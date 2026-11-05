@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 
 from . import rooms
 from .email_gate import confirmed_email_required
-from .models import RoomBooking, StudyRoom
+from .models import Event, RoomBooking, StudyRoom
 from .room_rules import DEMO_RESERVATION_LABEL, ROOM_MAX_SLOTS
 from .student_forms import TipForm
 from .student_views import _render_building
@@ -67,10 +67,29 @@ def room_book(request, pk):
     """Book the slots ticked on one room's form. A refusal shows on that room's row."""
     room = get_object_or_404(StudyRoom.objects.select_related("building"), pk=pk)
     day = request.POST.get("day", "")
+    visibility = (
+        Event.Visibility.FRIENDS_ONLY if request.POST.get("friends_only") else Event.Visibility.OPEN
+    )
     try:
         first, count = parse_slot_choice(request.POST.getlist("slot"))
-        booking = rooms.book_room(request.user, room, first, count)
+        booking = rooms.book_room(
+            request.user,
+            room,
+            first,
+            count,
+            title=request.POST.get("title", ""),
+            visibility=visibility,
+        )
     except ValidationError as error:
+        join_links = {}
+        if rooms.SLOT_TAKEN in error.messages:
+            # Someone booked it first. If their session is one this student may join, offer it.
+            taken = rooms.session_for_slot(room, first, count, request.user)
+            if taken is not None:
+                join_links[room.pk] = {
+                    "url": reverse("event_detail", args=[taken.pk]),
+                    "title": taken.title,
+                }
         return _render_building(
             request,
             room.building,
@@ -79,9 +98,44 @@ def room_book(request, pk):
                 "day": day,
                 "errors": {room.pk: booking_error_message(error)},
                 "picked": {room.pk: set(request.POST.getlist("slot"))},
+                "join_links": join_links,
             },
         )
     messages.success(request, f"Booked: {rooms.describe_booking(booking)}.")
+    return redirect(_rooms_tab_url(room.building_id, day))
+
+
+@login_required
+@require_POST
+@confirmed_email_required
+def room_booking_move(request, pk):
+    """Move the student's own booking (and its session) to the slot picked on ``room``'s row. If
+    the new slot is gone nothing changes, and the refusal shows on that room's row."""
+    booking = get_object_or_404(
+        RoomBooking.objects.select_related("room", "room__building"), pk=pk, user=request.user
+    )
+    room = get_object_or_404(
+        StudyRoom.objects.select_related("building"), pk=request.POST.get("room") or 0
+    )
+    day = request.POST.get("day", "")
+    try:
+        first, count = parse_slot_choice(request.POST.getlist("slot"))
+        if count != 1:
+            raise ValidationError("Pick the slot your booking should start at.")
+        moved = rooms.move_booking(request.user, booking, room, first)
+    except ValidationError as error:
+        return _render_building(
+            request,
+            room.building,
+            TipForm(building=room.building),
+            room_form_state={
+                "day": day,
+                "errors": {room.pk: booking_error_message(error)},
+                "picked": {},
+                "move": booking.pk,
+            },
+        )
+    messages.success(request, f"Moved: {rooms.describe_booking(moved)}.")
     return redirect(_rooms_tab_url(room.building_id, day))
 
 
@@ -110,7 +164,7 @@ def my_room_bookings(request):
         request,
         "resources/my_room_bookings.html",
         {
-            "bookings": list(rooms.upcoming_bookings(request.user)),
+            "my_study_rooms": rooms.my_study_rooms(request.user),
             "demo_label": DEMO_RESERVATION_LABEL,
         },
     )

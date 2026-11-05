@@ -49,7 +49,14 @@ from resources import activity, event_emails
 from resources.bans import active_ban
 from resources.clubs import user_can_post_events
 from resources.friends import are_friends, friend_ids_of
-from resources.models import Club, ClubMembership, Event, EventRegistration
+from resources.models import (
+    Club,
+    ClubMembership,
+    Event,
+    EventRegistration,
+    RoomBooking,
+    StudyRoom,
+)
 from resources.notifications import notify
 
 EVENT_NOT_ACCEPTING_REGISTRATIONS = "This event is no longer open for registration."
@@ -92,6 +99,20 @@ PAST_EVENT_MAP_WINDOW_DAYS = 7
 _OPEN_STATUSES = (EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED)
 
 
+def _lock_room_of(event: Event) -> None:
+    """Take the row lock of the study room an event is held in, if it is held in one. Every change
+    to a room session (book, join, leave, promote, move, cancel) locks the room first and the event
+    second, always in that order, so a host leaving while someone joins cannot strand the session.
+    """
+    room_ids = list(
+        RoomBooking.objects.filter(event=event, status=RoomBooking.Status.CONFIRMED).values_list(
+            "room_id", flat=True
+        )
+    )
+    if room_ids:
+        list(StudyRoom.objects.select_for_update().filter(pk__in=room_ids))
+
+
 def user_can_manage_event(actor, event: Event) -> bool:
     """Whoever may cancel, edit, reactivate, or manage attendees for this
     event. A club event defers to ``user_can_post_events`` unchanged; a
@@ -121,7 +142,21 @@ def _can_view_friends_only_session(user) -> Q:
     non-friends get an empty ``Q`` so a friends-only session never leaks.
     """
     if user is not None and getattr(user, "is_authenticated", False):
-        return Q(created_by=user) | Q(created_by_id__in=friend_ids_of(user))
+        # A session held in a booked room passes to the next member when its host leaves. Someone
+        # already registered (or invited, or waitlisted) in such a session keeps seeing it even if
+        # the new host is not their friend: only NEW joins are checked against the current host's
+        # friends. This is only for room sessions. For any other friends-only session, unfriending
+        # still takes it away from the person who was in it.
+        already_in = EventRegistration.objects.filter(
+            user=user,
+            status__in=(
+                EventRegistration.Status.REGISTERED,
+                EventRegistration.Status.WAITLISTED,
+                EventRegistration.Status.INVITED,
+            ),
+            event__room_bookings__status=RoomBooking.Status.CONFIRMED,
+        ).values("event_id")
+        return Q(created_by=user) | Q(created_by_id__in=friend_ids_of(user)) | Q(pk__in=already_in)
     return Q(pk__in=[])  # anonymous: never the host of anything
 
 
@@ -366,6 +401,7 @@ def register_for_event(*, user, event: Event) -> EventRegistration:
     if user is not None and active_ban(user) is not None:
         raise ValidationError(SUSPENDED_CANNOT_REGISTER)
     with transaction.atomic():
+        _lock_room_of(event)
         event = Event.objects.select_for_update().get(pk=event.pk)
         if event.status != Event.Status.ACTIVE:
             raise ValidationError(EVENT_NOT_ACCEPTING_REGISTRATIONS)
@@ -459,6 +495,12 @@ def _promote_next_waitlisted(event: Event) -> None:
     _close_waitlist_gaps(event)
 
 
+def promote_waitlist_after_leave(event: Event) -> None:
+    """For ``rooms.host_leaves``: a seat was freed, so the first waitlisted person moves in. The
+    caller holds the room and event locks."""
+    _promote_next_waitlisted(event)
+
+
 def _close_waitlist_gaps(event: Event) -> None:
     """Renumbers the waitlist 1, 2, 3 … so "first in line" is always position 1."""
     still_waitlisted = EventRegistration.objects.filter(
@@ -473,8 +515,24 @@ def _close_waitlist_gaps(event: Event) -> None:
 def unregister_from_event(*, user, event: Event) -> EventRegistration:
     """Cancels the user's own registration. Freeing a registered seat
     promotes the first waitlisted registrant into it (task 3).
+
+    The host of a study session held in a room is different: leaving hands the session to the
+    next member (or frees the room if nobody is left), which ``rooms.host_leaves`` does.
     """
+    hosted = RoomBooking.objects.filter(
+        event=event, user=user, status=RoomBooking.Status.CONFIRMED
+    ).first()
+    if hosted is not None:
+        from resources import rooms  # rooms imports this module at the top, so only one side defers
+
+        registration = EventRegistration.objects.filter(user=user, event=event).first()
+        if registration is None or registration.status not in _OPEN_STATUSES:
+            raise ValidationError(NOT_REGISTERED)
+        rooms.host_leaves(hosted, user)
+        registration.refresh_from_db()
+        return registration
     with transaction.atomic():
+        _lock_room_of(event)
         event = Event.objects.select_for_update().get(pk=event.pk)
         registration = EventRegistration.objects.filter(user=user, event=event).first()
         if registration is None or registration.status not in _OPEN_STATUSES:
@@ -504,6 +562,7 @@ def officer_remove_attendee(*, actor, event: Event, user) -> EventRegistration:
     if not user_can_manage_event(actor, event):
         raise ValidationError(CANNOT_MANAGE_EVENT)
     with transaction.atomic():
+        _lock_room_of(event)
         event = Event.objects.select_for_update().get(pk=event.pk)
         registration = EventRegistration.objects.filter(user=user, event=event).first()
         if registration is None or registration.status not in _OPEN_STATUSES:
@@ -534,6 +593,7 @@ def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
     if not user_can_manage_event(actor, event):
         raise ValidationError(CANNOT_MANAGE_EVENT)
     with transaction.atomic():
+        _lock_room_of(event)
         event = Event.objects.select_for_update().get(pk=event.pk)
         if event.members_only and not _is_active_member(user, event.club):
             raise ValidationError(MEMBERS_ONLY_EVENT)
@@ -575,9 +635,14 @@ def cancel_event_as_system(event: Event, because: str = "") -> Event:
     cancelled. ``because`` ends the in-app message, for example "because its room was cancelled".
     """
     with transaction.atomic():
+        _lock_room_of(event)
         event = Event.objects.select_for_update().get(pk=event.pk)
         event.status = Event.Status.CANCELLED
         event.save(update_fields=["status"])
+        # A session held in a study room takes the booking with it: the slot is free at once.
+        RoomBooking.objects.filter(event=event, status=RoomBooking.Status.CONFIRMED).update(
+            status=RoomBooking.Status.CANCELLED
+        )
         registrants = EventRegistration.objects.filter(
             event=event, status__in=_OPEN_STATUSES
         ).select_related("user")
@@ -838,7 +903,7 @@ def archive_events_created_by(user, club) -> None:
     depart (task 7) — data intact, reactivable by any current officer.
     """
     Event.objects.filter(club=club, created_by=user, status=Event.Status.ACTIVE).update(
-        status=Event.Status.ARCHIVED
+        status=Event.Status.ARCHIVED, modified_at=Event.modified_bump()
     )
 
 

@@ -175,3 +175,27 @@ def test_the_admin_labels_demo_rooms_and_bookings(client, seeded_buildings, stud
     )
     html = client.get(reverse("admin:resources_studyroom_changelist")).content.decode()
     assert html.count(label) == len(DEMO_ROOMS) and real.name in html
+
+
+@pytest.mark.django_db
+def test_each_demo_booking_has_one_demo_session_that_follows_it_when_rebased(
+    seeded_buildings, students
+):
+    from resources.models import Event, EventRegistration
+
+    seed_study_rooms(command(), students, NOW)
+    assert Event.objects.count() == len(DEMO_BOOKINGS)
+    ids = set(Event.objects.values_list("pk", flat=True))
+    for booking in RoomBooking.objects.select_related("event"):
+        assert booking.event.title.startswith("Demo: ") and booking.event.created_by == booking.user
+        assert (
+            EventRegistration.objects.get(event=booking.event, user=booking.user).status
+            == "registered"
+        )
+    seed_study_rooms(command(), students, NOW + timedelta(days=3))
+    assert set(Event.objects.values_list("pk", flat=True)) == ids  # no duplicates
+    for booking in RoomBooking.objects.select_related("event"):
+        assert (booking.event.start_time, booking.event.end_time) == (
+            booking.start_time,
+            booking.end_time,
+        )

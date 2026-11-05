@@ -9,6 +9,7 @@ explicit action, not something to flip by editing a dropdown.
 from django import forms
 
 from resources.models import Event
+from resources.room_rules import ROOM_SESSION_TITLE_MAX
 
 CLOCK_CHANGE = (
     "That time doesn't exist or happens twice because the clocks change that night. "
@@ -135,3 +136,35 @@ class StudySessionForm(forms.ModelForm):
         if start and end and end <= start:
             raise forms.ValidationError({"end_time": "End time must be after the start time."})
         return cleaned
+
+
+class RoomSessionForm(StudySessionForm):
+    """Edit a study session held in a booked room. The host may rename it, describe it, change who
+    can join and add a course tag or link. The place, the times and the size come from the room
+    booking, so those fields are shown but locked: moving the session is done by moving the
+    booking, which keeps the room, the calendar and everyone's reminders in step."""
+
+    LOCKED = (
+        "building",
+        "location_detail",
+        "start_time",
+        "end_time",
+        "capacity",
+        "waitlist_cap",
+        "meeting_mode",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in self.LOCKED:
+            self.fields[name].disabled = True
+            self.fields[name].help_text = "Set by the room booking. Use Move on your booking."
+        self.fields["title"].widget.attrs["maxlength"] = ROOM_SESSION_TITLE_MAX
+
+    def clean_title(self):
+        title = self.cleaned_data["title"].strip()
+        if len(title) > ROOM_SESSION_TITLE_MAX:
+            raise forms.ValidationError(
+                f"Keep the title to {ROOM_SESSION_TITLE_MAX} characters or fewer."
+            )
+        return title

@@ -546,7 +546,8 @@ def test_open_rooms_on_a_closed_day_lists_rooms_without_slots():
 def test_open_rooms_query_count_does_not_grow_with_the_number_of_rooms():
     building = make_building()
     user = make_user()
-    make_room(building)
+    # Both measurements include a booked session, which costs a fixed two more queries.
+    book(make_room(building), make_user(), at(TUESDAY, 15))
     with CaptureQueriesContext(connection) as few:
         rooms.open_rooms(building, TUESDAY, user=user, now=NOW)
     for _ in range(9):
@@ -668,8 +669,9 @@ def test_cancelling_your_own_booking_sends_no_cancellation_notice():
 
 @pytest.mark.django_db
 def test_reminder_goes_out_once_thirty_minutes_before_the_start():
+    # A booking with no session (made before bookings had one); a session is reminded elsewhere.
     owner, room = make_user(), make_room()
-    book(room, owner, at(TUESDAY, 10))
+    legacy_book(room, owner, at(TUESDAY, 10))
     assert rooms.send_room_reminders(now=at(TUESDAY, 9, 20)) == 0  # 40 minutes out
     assert rooms.send_room_reminders(now=at(TUESDAY, 9, 30)) == 1  # exactly 30 minutes out
     assert len(notes(owner, "room_reminder")) == 1
@@ -682,9 +684,9 @@ def test_reminder_goes_out_once_thirty_minutes_before_the_start():
 @pytest.mark.django_db
 def test_reminder_skips_cancelled_and_started_bookings():
     owner, room = make_user(), make_room()
-    cancelled = book(room, owner, at(TUESDAY, 10))
+    cancelled = legacy_book(room, owner, at(TUESDAY, 10))
     rooms.cancel_booking(cancelled, owner, now=NOW)
-    book(room, owner, at(TUESDAY, 11))
+    legacy_book(room, owner, at(TUESDAY, 11))
     assert rooms.send_room_reminders(now=at(TUESDAY, 9, 45)) == 0  # cancelled one only in window
     assert rooms.send_room_reminders(now=at(TUESDAY, 11, 5)) == 0  # already started
     assert notes(owner, "room_reminder") == []
@@ -700,6 +702,14 @@ def test_the_reminder_command_runs_through_the_scheduled_jobs_list():
 
 
 # --- attaching a study session ---------------------------------------------------
+# A booking made now already has its session. attach_session is for bookings made before that
+# (no session yet), so these build such a booking directly.
+
+
+def legacy_book(room, owner, start, n=1, now=NOW):
+    return RoomBooking.objects.create(
+        room=room, user=owner, start_time=start, end_time=start + n * rooms.SLOT_LENGTH
+    )
 
 
 def make_session(host, start=None, end=None, **overrides):
@@ -717,7 +727,7 @@ def make_session(host, start=None, end=None, **overrides):
 @pytest.mark.django_db
 def test_attaching_a_session_makes_the_room_its_location():
     owner, room = make_user(), make_room(floor="2", name="Study 4")
-    booking = book(room, owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(room, owner, at(TUESDAY, 10), 2)
     session = make_session(owner)
     attached = rooms.attach_session(owner, booking, session, now=NOW)
     session.refresh_from_db()
@@ -728,7 +738,7 @@ def test_attaching_a_session_makes_the_room_its_location():
 @pytest.mark.django_db
 def test_a_room_without_a_floor_shows_just_its_name():
     owner, room = make_user(), make_room(floor="", name="Pod A")
-    booking = book(room, owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(room, owner, at(TUESDAY, 10), 2)
     session = make_session(owner)
     rooms.attach_session(owner, booking, session, now=NOW)
     session.refresh_from_db()
@@ -738,7 +748,7 @@ def test_a_room_without_a_floor_shows_just_its_name():
 @pytest.mark.django_db
 def test_only_the_booking_owner_can_attach_a_session():
     owner, other = make_user(), make_user()
-    booking = book(make_room(), owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(make_room(), owner, at(TUESDAY, 10), 2)
     with pytest.raises(ValidationError) as caught:
         rooms.attach_session(other, booking, make_session(other), now=NOW)
     assert caught.value.messages == [rooms.NOT_YOUR_BOOKING]
@@ -749,7 +759,7 @@ def test_only_the_booking_owner_can_attach_a_session():
 @pytest.mark.django_db
 def test_you_cannot_put_someone_elses_session_or_a_club_event_in_your_room():
     owner, host = make_user(), make_user()
-    booking = book(make_room(), owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(make_room(), owner, at(TUESDAY, 10), 2)
     with pytest.raises(ValidationError) as caught:
         rooms.attach_session(owner, booking, make_session(host), now=NOW)
     assert caught.value.messages == [rooms.NOT_YOUR_SESSION]
@@ -762,7 +772,7 @@ def test_you_cannot_put_someone_elses_session_or_a_club_event_in_your_room():
 @pytest.mark.django_db
 def test_a_booking_carries_at_most_one_session():
     owner = make_user()
-    booking = book(make_room(), owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(make_room(), owner, at(TUESDAY, 10), 2)
     rooms.attach_session(owner, booking, make_session(owner), now=NOW)
     second = make_session(owner, title="Another")
     with pytest.raises(ValidationError) as caught:
@@ -773,8 +783,8 @@ def test_a_booking_carries_at_most_one_session():
 @pytest.mark.django_db
 def test_a_session_sits_in_one_booking_only():
     owner, room = make_user(), make_room()
-    first = book(room, owner, at(TUESDAY, 10), 2)
-    second = book(room, owner, at(TUESDAY, 14), 2)
+    first = legacy_book(room, owner, at(TUESDAY, 10), 2)
+    second = legacy_book(room, owner, at(TUESDAY, 14), 2)
     session = make_session(owner)
     rooms.attach_session(owner, first, session, now=NOW)
     # Same session, second booking: it cannot be in two rooms.
@@ -788,7 +798,7 @@ def test_a_session_sits_in_one_booking_only():
 @pytest.mark.django_db
 def test_a_session_must_fit_inside_the_booked_time():
     owner = make_user()
-    booking = book(make_room(), owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(make_room(), owner, at(TUESDAY, 10), 2)
     for start, end in [
         (at(TUESDAY, 9, 30), at(TUESDAY, 10, 30)),
         (at(TUESDAY, 10), at(TUESDAY, 11, 30)),
@@ -801,7 +811,7 @@ def test_a_session_must_fit_inside_the_booked_time():
 @pytest.mark.django_db
 def test_a_cancelled_booking_or_a_cancelled_session_cannot_be_attached():
     owner = make_user()
-    booking = book(make_room(), owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(make_room(), owner, at(TUESDAY, 10), 2)
     cancelled_session = make_session(owner, status=Event.Status.CANCELLED)
     with pytest.raises(ValidationError) as caught:
         rooms.attach_session(owner, booking, cancelled_session, now=NOW)
@@ -815,7 +825,7 @@ def test_a_cancelled_booking_or_a_cancelled_session_cannot_be_attached():
 @pytest.mark.django_db
 def test_cancelling_the_booking_cancels_the_session_and_tells_its_registrants():
     owner, friend = make_user(), make_user()
-    booking = book(make_room(), owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(make_room(), owner, at(TUESDAY, 10), 2)
     session = make_session(owner)
     rooms.attach_session(owner, booking, session, now=NOW)
     EventRegistration.objects.create(user=friend, event=session)
@@ -830,7 +840,7 @@ def test_cancelling_the_booking_cancels_the_session_and_tells_its_registrants():
 @pytest.mark.django_db
 def test_cancelling_a_booking_without_a_session_touches_no_event():
     owner = make_user()
-    booking = book(make_room(), owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(make_room(), owner, at(TUESDAY, 10), 2)
     other = make_session(owner)  # a session that was never attached stays active
     rooms.cancel_booking(booking, owner, now=NOW)
     other.refresh_from_db()
@@ -838,19 +848,21 @@ def test_cancelling_a_booking_without_a_session_touches_no_event():
 
 
 @pytest.mark.django_db
-def test_a_cancelled_session_frees_the_booking_for_another_session():
+def test_cancelling_the_session_frees_the_slot():
     owner = make_user()
-    booking = book(make_room(), owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(make_room(), owner, at(TUESDAY, 10), 2)
     first = make_session(owner)
     rooms.attach_session(owner, booking, first, now=NOW)
     events.cancel_event(actor=owner, event=first)
-    rooms.attach_session(owner, booking, make_session(owner, title="Retry"), now=NOW)
+    booking.refresh_from_db()
+    assert booking.status == "cancelled"
+    book(booking.room, make_user(), at(TUESDAY, 10), 2)
 
 
 @pytest.mark.django_db
 def test_studying_now_count_ignores_booked_rooms():
     owner, room = make_user(), make_room()
-    booking = book(room, owner, at(TUESDAY, 10), 2)
+    booking = legacy_book(room, owner, at(TUESDAY, 10), 2)
     assert events.session_counts_for_building(room.building) == {"studying_now": 0, "coming_up": 0}
     session = make_session(owner)
     rooms.attach_session(owner, booking, session, now=NOW)

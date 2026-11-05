@@ -85,6 +85,14 @@
         {% endif %}
       </section>
 
+      <section class="cc-profile-section" aria-labelledby="my-rooms-heading">
+        <div class="cc-section-row">
+          <h2 id="my-rooms-heading">My study rooms</h2>
+          <a class="cc-link-strong" href="{% url 'my_room_bookings' %}">See all</a>
+        </div>
+        {% include "resources/_room_bookings.html" with next=request.path %}
+      </section>
+
       <section class="cc-profile-section" aria-labelledby="my-events-heading">
         <div class="cc-section-row">
           <h2 id="my-events-heading">My events</h2>

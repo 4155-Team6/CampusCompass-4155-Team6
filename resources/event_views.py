@@ -22,6 +22,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
 from . import event_emails, study_cards
@@ -31,7 +32,7 @@ from .club_pages import TONES, club_initials
 from .clubs import user_can_post_events
 from .directions import directions_for, prefers_apple_maps
 from .email_gate import confirmed_email_required
-from .event_forms import EventForm, StudySessionForm
+from .event_forms import EventForm, RoomSessionForm, StudySessionForm
 from .events import (
     accept_session_invite,
     admit_past_capacity,
@@ -56,7 +57,7 @@ from .events import (
 from .friends import friend_ids_of
 from .models import Building, Club, ClubMembership, Event, EventRegistration
 from .my_events_page import my_events_context
-from .rooms import attach_session, room_location, upcoming_bookings
+from .rooms import attach_session, is_room_session, room_location, upcoming_bookings
 
 User = get_user_model()
 
@@ -495,6 +496,7 @@ def event_detail(request, pk):
             "spots_left": max(0, capacity - registered_count) if capacity else None,
             # What pressing Register would do: "registered", "waitlisted" or "full" (decides the
             # button: Register / Join waitlist / a disabled Full).
+            "ended": event.end_time <= timezone.now(),
             "seat": seat_outcome(capacity, event.waitlist_cap, registered_count, waitlist_count),
             "fill_percent": (
                 min(100, round(100 * registered_count / capacity)) if capacity else None
@@ -560,6 +562,10 @@ def event_unregister(request, pk):
         messages.error(request, _error_message(error))
     else:
         messages.success(request, "You're unregistered.")
+    # "My study rooms" posts a same-site ``next`` so the list updates where the student is.
+    target = request.POST.get("next", "")
+    if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
+        return redirect(target)
     return redirect("event_detail", pk=event.pk)
 
 
@@ -690,6 +696,8 @@ def event_edit(request, pk):
     if not user_can_manage_event(request.user, event):
         raise PermissionDenied
     form_class = StudySessionForm if event.club_id is None else EventForm
+    if event.club_id is None and is_room_session(event):
+        form_class = RoomSessionForm
     if request.method == "POST":
         before = event_emails.snapshot(event)  # a valid form changes `event` in place
         form = form_class(request.POST, instance=event)

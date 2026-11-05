@@ -77,12 +77,15 @@ from .notifications import (
 )
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
 from .resource_page import build_resource_page
+from .room_rules import DEMO_RESERVATION_LABEL
+from .rooms import my_study_rooms
 from .student_forms import TipForm
 from .tip_display import SAVED_TIPS_SHOWN, TIPS_SHOWN, tips_for_page, tips_on_saved_places
 from .tips import CLEAR_VOTE, cast_vote, create_tip
 
 NOTIFICATION_PAGE_SIZE = 20
 # How many upcoming registered events the Profile page lists before "See all".
+PROFILE_ROOMS_SHOWN = 3
 PROFILE_EVENTS_SHOWN = 3
 
 
@@ -178,6 +181,8 @@ def profile(request):
             "membership_total": membership_total,
             "view_all_clubs": membership_total > my_clubs.PROFILE_CLUBS_SHOWN,
             "upcoming_events": upcoming_events,
+            "my_study_rooms": my_study_rooms(user)[:PROFILE_ROOMS_SHOWN],
+            "demo_label": DEMO_RESERVATION_LABEL,
             "manage_link_club_ids": manage_link_club_ids,
             "registered_clubs": registered_clubs,
             "submissions_used": len(collect_submission_times(user)),
@@ -339,6 +344,7 @@ def _render_building(request, building, tip_form, room_form_state=None):
             tip_cap=TIPS_SHOWN,
             day_raw=room_form_state["day"] if room_form_state else request.GET.get("day", ""),
             room_form_state=room_form_state,
+            move_id=(room_form_state or {}).get("move") or request.GET.get("move"),
         )
     )
     return render(request, "resources/building_detail.html", context)

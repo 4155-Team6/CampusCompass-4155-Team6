@@ -166,25 +166,35 @@ class TestTheButton:
         assert ">Register</button>" in detail(client, event, person())
 
 
-class TestTheHeaderButtonAgrees:
-    """The page header repeats the registration button as a link to it; it must say the same."""
+class TestTheRegistrationCardHoldsTheOneControl:
+    """The page header no longer repeats the registration button (it was a link that did nothing).
+    The Registration card holds the single control, and it says what the seat outcome is."""
 
     def header(self, html):
         return html.split('class="cc-resource-actions"')[1].split("</header>")[0]
 
+    def card(self, html):
+        return html.split('id="registration"')[1].split("</section>")[0]
+
     def test_register_when_a_seat_is_free(self, client):
         event = make_event(capacity=2, waitlist_cap=1)
-        assert ">Register</a>" in self.header(detail(client, event, person()))
+        html = detail(client, event, person())
+        assert "Register" not in self.header(html)
+        assert ">Register</button>" in self.card(html)
 
     def test_join_waitlist_when_only_the_waitlist_has_room(self, client):
         event = make_event(capacity=1, waitlist_cap=1)
         fill(event, 1)
-        header = self.header(detail(client, event, person()))
-        assert ">Join waitlist</a>" in header and ">Register</a>" not in header
+        html = detail(client, event, person())
+        assert "Join waitlist" not in self.header(html) and "Register" not in self.header(html)
+        card = self.card(html)
+        assert ">Join waitlist</button>" in card and ">Register</button>" not in card
 
     def test_a_disabled_full_when_both_are_full(self, client):
         event = make_event(capacity=1, waitlist_cap=1)
         fill(event, 1, waiting=1)
-        header = self.header(detail(client, event, person()))
-        assert 'disabled aria-disabled="true">Full</button>' in header
-        assert "Register</a>" not in header and "Join waitlist</a>" not in header
+        html = detail(client, event, person())
+        assert "Full" not in self.header(html)
+        card = self.card(html)
+        assert 'disabled aria-disabled="true">Full</button>' in card
+        assert "Register</button>" not in card and "Join waitlist</button>" not in card

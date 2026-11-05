@@ -58,9 +58,10 @@ accurate for each other.
 - Study groups hosted by students, with course tags, seats, a waitlist and
   reminders
 - Bookable study rooms: staff publish rooms in a building, students book one or two
-  30-minute slots from the building's hours (up to 14 days ahead, 3 at a time), and a
-  booking can hold the student's own study session. The seeded rooms are labelled
-  demos, not the library's real inventory
+  30-minute slots in a row from the building's hours (up to 14 days ahead, 3 at a time).
+  A booked slot is a study session: the first booker hosts it, others join from the
+  slot grid, and it passes to the next member if the host leaves. The seeded rooms are
+  labelled demos, not the library's real inventory
 - Friends, a Saved page (favourite buildings, resources and parking), a profile and
   an in-app notification bell with live toasts
 
