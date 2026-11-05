@@ -5,7 +5,7 @@ events stay up to date. The address is the credential (calendar apps cannot sign
 is long and random, and "Make a new link" replaces it.
 
 The feed holds the events the student is registered for or hosts. A cancelled event stays in it
-with ``STATUS:CANCELLED`` (and a higher SEQUENCE) so the calendar app marks or removes the entry
+with ``STATUS:CANCELLED`` (and a higher SEQUENCE: see ``calendar_links.event_sequence``) so the calendar app marks or removes the entry
 rather than keeping a stale one; one the student left simply drops out. Times are written in
 America/New_York with a VTIMEZONE block, the way the events are shown in the app. UIDs are the same
 ``event-<pk>@campus-compass`` the one-event download uses, so the two never duplicate each other.
@@ -31,9 +31,6 @@ CALENDAR_NAME = "Campus Compass"
 # Events that ended longer ago than this are left out, so the file stays small. Calendar apps keep
 # the entries they already have.
 KEEP_PAST_DAYS = 30
-# Hosting a cancelled event still lists it; SEQUENCE tells calendar apps the cancellation is newer
-# than the confirmed copy they hold (Event has no "modified" time to count edits with).
-CANCELLED_SEQUENCE = 1
 
 # US daylight-saving rules since 2007: second Sunday in March to first Sunday in November.
 VTIMEZONE = (
@@ -140,7 +137,6 @@ def feed_ics(user, *, request, now=None) -> str:
             event_url=event_url,
             now=now,
             moment_line=_local_line,
-            sequence=CANCELLED_SEQUENCE if event.status == Event.Status.CANCELLED else 0,
         )
     lines.append("END:VCALENDAR")
     return fold_lines(lines)

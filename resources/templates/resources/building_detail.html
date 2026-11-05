@@ -87,6 +87,10 @@
               <dd>{{ building.campus_number }}{% if building.building_type %} · {{ building.building_type }}{% endif %}</dd>
               <dt>Inside</dt>
               <dd>{% if resources %}{{ resources|length }} place{{ resources|length|pluralize }} listed. <a href="?tab=inside#tabs">See what's inside</a>{% else %}Nothing listed yet{% endif %}</dd>
+              {% if has_rooms %}
+                <dt>Study rooms</dt>
+                <dd>Bookable by the half hour. <a href="?tab=rooms#tabs">See open rooms</a></dd>
+              {% endif %}
             </dl>
 
           {% elif tab == "inside" %}

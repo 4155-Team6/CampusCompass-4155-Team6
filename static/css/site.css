@@ -4010,3 +4010,21 @@ color: white;
 padding: 4rem 2rem;
 border-radius: 16px;
 }
+
+/* Site footer: one About link. Not on the full-screen map page. */
+.cc-footer {
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.cc-footer a {
+  display: inline-block;
+  padding: 0.6rem 0.75rem;
+}
+
+.map-page .cc-footer {
+  display: none;
+}

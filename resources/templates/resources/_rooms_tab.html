@@ -1,16 +1,39 @@
+{% load static %}
 {% comment %}
-  The building page's Study rooms tab (Phase 16). Server-rendered forms, so it works without
-  JavaScript: pick a day, tick one slot or two slots side by side on a room's row, press Book.
-  Slots are fixed 30-minute steps from the building's hours; students never type a time.
-  Chips say what they are in words (Taken, Blocked, Past, Yours), never colour alone.
-  Needs the context from building_page.rooms_tab_context.
+  The building page's Study rooms tab (Phase 16). Everything works without JavaScript: pick a day,
+  tick one slot or two side by side on a room's row, press Book. static/resources/rooms.js only
+  enhances it (a selection summary bar, aria-pressed chip buttons, the Move / Cancel menu on your
+  own slots); if it fails the server-drawn page below is still complete.
+
+  Slots are fixed 30-minute steps from the building's hours; students never type a time. Chips say
+  what they are in words (Taken, Blocked, Past, Yours, Joined), never colour alone. In move mode
+  (?move=<booking>) the chips are radios that choose the new first slot and the form posts to the
+  move view. Needs the context from building_page.rooms_tab_context.
 {% endcomment %}
 {% if not has_rooms %}
-  <p class="cc-empty">No study rooms are listed in this building yet.</p>
+  <p class="cc-empty">No study rooms in this building yet.</p>
 {% else %}
-  <div class="cc-rooms">
+  <div class="cc-rooms" data-rooms-panel data-building="{{ building.pk }}">
+    {% if user.is_authenticated %}
+      <section class="cc-rooms-mine" aria-labelledby="my-bookings">
+        <h3 id="my-bookings">My study rooms{% if my_study_rooms %} <span class="cc-muted">({{ my_study_rooms|length }})</span>{% endif %}</h3>
+        {% if my_study_rooms %}
+          {% include "resources/_room_bookings.html" with my_study_rooms=my_rooms_first next=rooms_next %}
+          {% if my_rooms_rest %}
+            <details class="cc-show-all">
+              <summary>Show all {{ my_study_rooms|length }}</summary>
+              {% include "resources/_room_bookings.html" with my_study_rooms=my_rooms_rest next=rooms_next %}
+            </details>
+          {% endif %}
+        {% else %}
+          <p class="cc-muted cc-rooms-none">Nothing booked yet.</p>
+        {% endif %}
+      </section>
+    {% endif %}
+
     <form method="get" action="#tabs" class="cc-rooms-day">
       <input type="hidden" name="tab" value="rooms">
+      {% if moving %}<input type="hidden" name="move" value="{{ moving.pk }}">{% endif %}
       <label for="room-day">Day</label>
       <select id="room-day" name="day">
         {% for value, label in room_days %}<option value="{{ value }}"{% if value == room_day.isoformat %} selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -19,6 +42,9 @@
     </form>
     <p class="cc-muted cc-rooms-fresh">Showing {{ room_day_label|lower }}, as of {{ rooms_as_of|date:"g:i A" }}. Reload to see new bookings.</p>
 
+    {% if moving %}
+      <p class="cc-banner" role="status">Moving your booking from <strong>{{ moving.room.name }}, {{ moving.start_time|date:"D, M j" }}, {{ moving.start_time|date:"g:i A" }} to {{ moving.end_time|date:"g:i A" }}</strong>. Pick the slot it should start at, in any room, then press Move here. If the slot is taken your booking stays where it is. <a class="cc-link-strong" href="{{ rooms_next }}">Keep it where it is</a></p>
+    {% endif %}
     {% if room_placeholder %}
       <p class="cc-banner cc-banner--warn" role="note"><span class="cc-pill cc-pill--warn">{{ placeholder_label }}</span> We could not find this building's hours, so these slots use stand-in hours and may not match when it is really open.</p>
     {% endif %}
@@ -40,26 +66,37 @@
           <p class="cc-muted">{% if row.room.floor %}Floor {{ row.room.floor }} · {% endif %}Seats {{ row.room.capacity }}{% if row.room.amenities %} · {{ row.room.amenities }}{% endif %}</p>
           {% if row.room.is_demo %}<p><span class="cc-pill cc-pill--mute">{{ demo_label }}</span></p>{% endif %}
         </header>
-        {% if row.error %}<p class="errorlist cc-room-error" role="alert" id="room-error-{{ row.room.pk }}">{{ row.error }}</p>{% endif %}
+        {% if row.error %}
+          <p class="errorlist cc-room-error" role="alert" id="room-error-{{ row.room.pk }}">{{ row.error }}
+            {% if row.join_instead %}<a class="cc-link-strong" href="{{ row.join_instead.url }}">Join that session instead</a>{% endif %}
+          </p>
+        {% endif %}
 
         {% if row.slots %}
-          <form method="post" action="{% url 'room_book' row.room.pk %}">
+          <form method="post" id="room-form-{{ row.room.pk }}" data-room-form data-room-id="{{ row.room.pk }}" data-room-name="{{ row.room.name }}" data-mode="{% if moving %}move{% else %}book{% endif %}"
+                action="{% if moving %}{% url 'room_booking_move' moving.pk %}{% else %}{% url 'room_book' row.room.pk %}{% endif %}">
             {% csrf_token %}
             <input type="hidden" name="day" value="{{ room_day.isoformat }}">
+            {% if moving %}<input type="hidden" name="room" value="{{ row.room.pk }}">{% endif %}
             <fieldset class="cc-slots-set"{% if row.error %} aria-describedby="room-error-{{ row.room.pk }}"{% endif %}>
-              <legend class="cc-visually-hidden">Slots for {{ row.room.name }}. Pick one, or two next to each other.</legend>
+              <legend class="cc-visually-hidden">{% if moving %}Slots in {{ row.room.name }} to move your booking to. Pick the one it should start at.{% else %}Slots for {{ row.room.name }}. Pick one, or two next to each other.{% endif %}</legend>
               <ul class="cc-slots">
                 {% for slot in row.slots %}
                   <li>
                     {% if slot.state == "free" and user.is_authenticated %}
                       <label class="cc-slot cc-slot--free">
-                        <input type="checkbox" name="slot" value="{{ slot.value }}"{% if slot.checked %} checked{% endif %}>
+                        <input type="{% if moving %}radio{% else %}checkbox{% endif %}" name="slot" value="{{ slot.value }}" data-start="{{ slot.start|time:'g:i A' }}" data-end="{{ slot.end|time:'g:i A' }}"{% if slot.checked %} checked{% endif %}>
                         <span class="cc-slot-text">{{ slot.start|time:"g:i A" }}{% if slot.next_day %} <span class="cc-slot-note">next day</span>{% endif %}<span class="cc-visually-hidden"> free</span></span>
                       </label>
+                    {% elif slot.state == "mine" and slot.booking_id and not moving %}
+                      <span class="cc-slot cc-slot--mine" data-yours data-booking-id="{{ slot.booking_id }}" data-move-url="?tab=rooms&amp;day={{ room_day.isoformat }}&amp;move={{ slot.booking_id }}#tabs">
+                        <span class="cc-slot-text">{{ slot.start|time:"g:i A" }}{% if slot.next_day %} <span class="cc-slot-note">next day</span>{% endif %}
+                          <span class="cc-slot-note">Yours</span></span>
+                      </span>
                     {% else %}
                       <span class="cc-slot cc-slot--{{ slot.state }}">
                         <span class="cc-slot-text">{{ slot.start|time:"g:i A" }}{% if slot.next_day %} <span class="cc-slot-note">next day</span>{% endif %}
-                          <span class="cc-slot-note">{% if slot.state == "free" %}Free{% elif slot.state == "taken" %}Taken{% elif slot.state == "blocked" %}Blocked{% elif slot.state == "mine" %}Yours{% else %}Past{% endif %}</span>
+                          <span class="cc-slot-note">{% if slot.state == "free" %}Free{% elif slot.state == "taken" %}Taken{% elif slot.state == "blocked" %}Blocked{% elif slot.state == "mine" %}Yours{% elif slot.state == "joined" %}Joined{% else %}Past{% endif %}</span>
                         </span>
                       </span>
                     {% endif %}
@@ -69,12 +106,46 @@
             </fieldset>
             {% if user.is_authenticated %}
               {% if row.has_free %}
-                <p class="cc-room-actions"><button class="cc-button" type="submit">Book</button> <span class="cc-muted">One slot, or two side by side (up to 1 hour).</span></p>
+                {% if not moving %}
+                  <div class="cc-room-options">
+                    <label for="title-{{ row.room.pk }}">Session title <span class="cc-muted">(optional)</span></label>
+                    <input id="title-{{ row.room.pk }}" type="text" name="title" maxlength="80" placeholder="{{ row.room.name }} study session">
+                    <label class="cc-check"><input type="checkbox" name="friends_only"> Friends only</label>
+                  </div>
+                {% endif %}
+                <p class="cc-room-actions"><button class="cc-button" type="submit" data-room-submit>{% if moving %}Move here{% else %}Book{% endif %}</button> <span class="cc-muted">{% if moving %}Choose the slot your booking should start at.{% else %}One slot, or two side by side (up to 1 hour). Your booking is a study session you host.{% endif %}</span></p>
               {% else %}
                 <p class="cc-muted">No free slots left on this day.</p>
               {% endif %}
             {% endif %}
           </form>
+          {% for booking_id in row.hosted %}
+            <form method="post" class="cc-pop" id="cancel-pop-{{ booking_id }}" action="{% url 'room_booking_cancel' booking_id %}" hidden>
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ rooms_next }}">
+              <p>Cancel this booking? The slot is free for others straight away, and the session is cancelled for the people who joined.</p>
+              <button class="cc-button cc-button--small" type="submit">Yes, cancel booking</button>
+              <button class="cc-button cc-button--quiet cc-button--small" type="button" data-pop-close>Keep it</button>
+            </form>
+          {% endfor %}
+        {% endif %}
+        {% if row.sessions %}
+          <ul class="cc-room-sessions" aria-label="Study sessions in {{ row.room.name }}">
+            {% for session in row.sessions %}
+              <li>
+                <span class="cc-room-session-when">{{ session.start|time:"g:i A" }} to {{ session.end|time:"g:i A" }}</span>
+                <span class="cc-room-session-what"><a href="{% url 'event_detail' session.event_id %}">{{ session.title }}</a>
+                  <span class="cc-muted">{{ session.registered }}{% if session.capacity %} of {{ session.capacity }}{% endif %} going</span></span>
+                <span class="cc-room-session-act">
+                  {% if session.hosting %}<span class="cc-pill cc-pill--quiet">You host this</span>
+                  {% elif session.joined %}<span class="cc-pill cc-pill--acc">Joined</span>
+                  {% elif session.joinable and user.is_authenticated %}
+                    <form method="post" action="{% url 'event_register' session.event_id %}">{% csrf_token %}<button class="cc-button cc-button--small" type="submit">Join</button></form>
+                  {% elif session.full %}<span class="cc-pill cc-pill--mute">Full</span>{% endif %}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
         {% endif %}
       </section>
     {% empty %}
@@ -82,10 +153,15 @@
     {% endfor %}
 
     {% if user.is_authenticated %}
-      <section class="cc-rooms-mine" aria-labelledby="my-bookings">
-        <h3 id="my-bookings">My bookings</h3>
-        {% include "resources/_room_bookings.html" with bookings=my_room_bookings next=rooms_next %}
-      </section>
+      <div class="cc-pick-bar" id="pick-bar" data-pick-bar hidden role="status" aria-live="polite">
+        <p class="cc-pick-text">Selected: <strong data-pick-text></strong></p>
+        <p class="cc-pick-hint" data-pick-hint></p>
+        <div class="cc-pick-actions">
+          <button class="cc-button" type="submit" data-pick-book>Book</button>
+          <button class="cc-button cc-button--quiet" type="button" data-pick-clear>Clear</button>
+        </div>
+      </div>
     {% endif %}
   </div>
+  <script src="{% static 'resources/rooms.js' %}" defer></script>
 {% endif %}

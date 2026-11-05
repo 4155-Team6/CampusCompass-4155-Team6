@@ -1,6 +1,7 @@
 from django.urls import path
 
 from resources import (
+    about_page,
     activity_views,
     attendee_pages,
     calendar_views,
@@ -18,6 +19,7 @@ from resources import (
 )
 
 urlpatterns = [
+    path("about/", about_page.about, name="about"),
     path("clubs/register/", views.register_club_view, name="club_register"),
     path("api/near-me/", views.near_me, name="near_me"),
     path("api/tips/feed/", feed_views.tips_feed_view, name="tips_feed"),
@@ -95,6 +97,7 @@ urlpatterns = [
     # Phase 16: booking a study room. Rooms are made in the admin only; there is no create or
     # edit page for students.
     path("rooms/<int:pk>/book/", room_views.room_book, name="room_book"),
+    path("rooms/bookings/<int:pk>/move/", room_views.room_booking_move, name="room_booking_move"),
     path(
         "rooms/bookings/<int:pk>/cancel/",
         room_views.room_booking_cancel,

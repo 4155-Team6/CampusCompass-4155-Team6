@@ -16,8 +16,9 @@ from datetime import datetime, time, timedelta
 from django.utils import timezone
 
 from resources.access import CAMPUS_TIME_ZONE
-from resources.models import Building, RoomBooking, StudyRoom
+from resources.models import Building, Event, EventRegistration, RoomBooking, StudyRoom
 from resources.room_rules import ROOM_SLOT_MINUTES
+from resources.rooms import room_location
 
 # (building, name, floor, capacity, amenities). "Demo" is in every name so no one mistakes them
 # for the library's own rooms.
@@ -64,6 +65,34 @@ def _local_start(day_offset: int, hour: int, minute: int, today) -> datetime:
     return datetime.combine(
         today + timedelta(days=day_offset), time(hour, minute), CAMPUS_TIME_ZONE
     )
+
+
+def _place_demo_session(booking: RoomBooking, room: StudyRoom, host) -> None:
+    """Give a demo booking its study session (a booked slot is one), hosted and joined by the demo
+    student, and keep the session's time and place the same as the booking's. Never duplicates."""
+    event = booking.event
+    if event is None:
+        event = Event.objects.create(
+            club=None,
+            created_by=host,
+            title=f"Demo: {room.name} study session"[:80],
+            description="Demo reservation (not an official booking).",
+            event_type=Event.EventType.STUDY_GROUP,
+            building=room.building,
+            location_detail=room_location(room),
+            start_time=booking.start_time,
+            end_time=booking.end_time,
+            capacity=room.capacity,
+            waitlist_cap=0,
+        )
+        EventRegistration.objects.get_or_create(
+            user=host, event=event, defaults={"status": EventRegistration.Status.REGISTERED}
+        )
+        booking.event = event
+        booking.save(update_fields=["event"])
+    elif (event.start_time, event.end_time) != (booking.start_time, booking.end_time):
+        event.start_time, event.end_time = booking.start_time, booking.end_time
+        event.save()  # also restarts the reminders for the new time
 
 
 def seed_study_rooms(command, users: dict, now=None) -> None:
@@ -129,10 +158,11 @@ def seed_study_rooms(command, users: dict, now=None) -> None:
             command.stdout.write(f"  [rooms] {room_name} is booked at {start:%a %H:%M}; skipped")
             continue
         if existing is None:
-            RoomBooking.objects.create(
+            existing = RoomBooking.objects.create(
                 room=room, user=student, start_time=start, end_time=end, is_demo=True
             )
         elif (existing.start_time, existing.end_time) != (start, end):
             existing.start_time, existing.end_time = start, end
             existing.save(update_fields=["start_time", "end_time"])
+        _place_demo_session(existing, room, student)
     command.stdout.write(f"  [rooms] {len(DEMO_BOOKINGS)} demo booking(s) placed from {today}")

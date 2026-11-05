@@ -1,0 +1,264 @@
+/* About page (/about/). Theme tokens only, so dark mode follows. */
+
+.cc-about {
+  width: 100%;
+  max-width: 72rem;
+}
+
+.cc-about h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.cc-about h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+}
+
+.cc-about h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.cc-about-head {
+  padding: 1.5rem 0 1rem;
+}
+
+.cc-about-lead {
+  max-width: 46rem;
+  margin: 0 0 1rem;
+  color: var(--ink-2);
+  font-size: 1.1rem;
+  line-height: 1.55;
+}
+
+.cc-about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.cc-about-links .cc-button {
+  min-height: 2.75rem;
+}
+
+.cc-about-section {
+  margin: 2rem 0 0;
+}
+
+.cc-about-team {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 700px) {
+  .cc-about-team {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .cc-about-team {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cc-about-member {
+  min-width: 0;
+  padding: 1.1rem 1.25rem;
+}
+
+.cc-about-member-head {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.cc-about-member-head .cc-pills {
+  margin: 0.35rem 0 0;
+}
+
+.cc-about-av {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border: 1.5px solid var(--acc-line);
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.cc-about-member .cc-label {
+  margin: 0 0 0.25rem;
+}
+
+.cc-about-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.cc-about-list li {
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-about-how {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 760px) {
+  .cc-about-how {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cc-about-how .cc-card {
+  min-width: 0;
+  padding: 1.1rem 1.25rem;
+}
+
+.cc-about-how p {
+  margin: 0.5rem 0 0;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+
+.cc-about-lanes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: lane;
+}
+
+.cc-about-lanes li {
+  counter-increment: lane;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--acc-line);
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cc-about-lanes li::before {
+  content: counter(lane) ". ";
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.cc-about-groups {
+  display: grid;
+  gap: 0.4rem 0.75rem;
+  margin: 0.75rem 0 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.cc-about-groups dt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.cc-about-groups dd {
+  margin: 0;
+}
+
+.cc-timeline {
+  position: relative;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-timeline::before {
+  content: "";
+  position: absolute;
+  top: 0.4rem;
+  bottom: 0.4rem;
+  left: 0.45rem;
+  width: 2px;
+  background: var(--line-strong);
+}
+
+.cc-timeline li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0 0 1.1rem;
+  padding-left: 1.75rem;
+}
+
+.cc-timeline li::before {
+  content: "";
+  position: absolute;
+  top: 0.35rem;
+  left: 0;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.cc-timeline-when {
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.cc-timeline-body p {
+  margin: 0.2rem 0 0;
+  max-width: 44rem;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+@media (min-width: 760px) {
+  .cc-timeline li {
+    flex-direction: row;
+    gap: 1.5rem;
+    padding-left: 2rem;
+  }
+
+  .cc-timeline-when {
+    flex: none;
+    width: 11rem;
+    padding-top: 0.15rem;
+  }
+}
+
+.cc-timeline-next {
+  margin: 0.25rem 0 0;
+}
+
+.cc-about-foot {
+  margin: 2rem 0 1rem;
+}

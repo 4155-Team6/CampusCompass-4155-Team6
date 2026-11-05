@@ -148,7 +148,9 @@ def roll_dates(*, now=None, dry_run=False):
                 )
             )
             if not dry_run:
-                Event.objects.filter(pk=event.pk).update(start_time=new_start, end_time=new_end)
+                Event.objects.filter(pk=event.pk).update(
+                    start_time=new_start, end_time=new_end, modified_at=Event.modified_bump()
+                )
 
         screenings = seed_screenings()
         taken = {(s.resource_id, s.title, s.start_time) for s in screenings}

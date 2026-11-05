@@ -2,11 +2,11 @@
 {% load static %}
 
 {% comment %}
-  My room bookings (Phase 16): the signed-in student's upcoming study room bookings across all
+  My study rooms (Phase 16): the signed-in student's upcoming study room bookings across all
   buildings, with Cancel and "Start a study session here". resources.room_views.my_room_bookings.
 {% endcomment %}
 
-{% block title %}My room bookings — Campus Compass{% endblock %}
+{% block title %}My study rooms — Campus Compass{% endblock %}
 
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/detail-pages.css' %}">{% endblock %}
 
@@ -14,7 +14,7 @@
 
 {% block content %}
 <section class="cc-page">
-  <h1>My room bookings</h1>
+  <h1>My study rooms</h1>
   <p class="cc-muted">Study rooms you have booked that have not ended. Book one from a building's Study rooms tab under <a href="{% url 'map' %}">Resources</a>.</p>
   <section class="cc-card cc-rooms-card">
     {% include "resources/_room_bookings.html" with next=request.path %}

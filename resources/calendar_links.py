@@ -94,19 +94,35 @@ def _host_line(event: Event) -> str:
     return f"Hosted by {event.club.name}" if event.club_id else "Study session"
 
 
-def vevent_lines(event: Event, *, event_url: str, now, moment_line=None, sequence=None) -> list:
+def event_sequence(event: Event) -> int:
+    """The event's SEQUENCE: its ``modified_at`` as a whole number of seconds (0 when it never
+    changed after creation). It rises every time the time, place or status changes (``Event.save``
+    makes each change at least a second later than the last), which is how calendar apps know an
+    entry is newer. A cancelled event is never 0, so the cancellation outranks the entry a calendar
+    app already holds even if the cancel was recorded without a timestamp."""
+    sequence = int(event.modified_at.timestamp()) if event.modified_at else 0
+    return max(sequence, 1) if event.status == Event.Status.CANCELLED else sequence
+
+
+def vevent_lines(event: Event, *, event_url: str, now=None, moment_line=None) -> list:
     """The unfolded lines of one VEVENT. ``moment_line(name, moment)`` writes DTSTART/DTEND (default:
-    UTC ``...Z``); ``sequence`` adds a SEQUENCE line. Shared by the one-event download and the
-    subscription feed so the two describe an event, and its UID, identically."""
+    UTC ``...Z``). Shared by the one-event download and the subscription feed so the two describe an
+    event, and its UID, identically.
+
+    DTSTAMP and LAST-MODIFIED are when the event last changed (``modified_at``, else ``created_at``),
+    not when the file was made, so two fetches of an unchanged event are identical. ``now`` is only
+    the fallback for an event with neither."""
     moment_line = moment_line or (lambda name, moment: f"{name}:{_utc_stamp(moment)}")
     description_parts = [event.description, _host_line(event)]
     if event.external_link:
         description_parts.append(event.external_link)
     status = "CANCELLED" if event.status == Event.Status.CANCELLED else "CONFIRMED"
+    stamp = _utc_stamp(event.modified_at or event.created_at or now or timezone.now())
     return [
         "BEGIN:VEVENT",
         f"UID:event-{event.pk}@campus-compass",
-        f"DTSTAMP:{_utc_stamp(now)}",
+        f"DTSTAMP:{stamp}",
+        f"LAST-MODIFIED:{stamp}",
         moment_line("DTSTART", event.start_time),
         *([moment_line("DTEND", event.end_time)] if _has_valid_end(event) else []),
         f"SUMMARY:{_escape_text(event.title)}",
@@ -114,7 +130,7 @@ def vevent_lines(event: Event, *, event_url: str, now, moment_line=None, sequenc
         f"DESCRIPTION:{_escape_text(chr(10).join(p for p in description_parts if p))}",
         f"URL:{event_url}",
         f"STATUS:{status}",
-        *([f"SEQUENCE:{sequence}"] if sequence is not None else []),
+        f"SEQUENCE:{event_sequence(event)}",
         "END:VEVENT",
     ]
 
@@ -133,7 +149,7 @@ def event_ics(event: Event, *, event_url: str, now=None) -> str:
         "VERSION:2.0",
         f"PRODID:{PRODID}",
         "CALSCALE:GREGORIAN",
-        *vevent_lines(event, event_url=event_url, now=now or timezone.now()),
+        *vevent_lines(event, event_url=event_url, now=now),
         "END:VCALENDAR",
     ]
     return fold_lines(lines)
