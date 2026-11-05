@@ -495,6 +495,7 @@ def event_detail(request, pk):
             "spots_left": max(0, capacity - registered_count) if capacity else None,
             # What pressing Register would do: "registered", "waitlisted" or "full" (decides the
             # button: Register / Join waitlist / a disabled Full).
+            "ended": event.end_time <= timezone.now(),
             "seat": seat_outcome(capacity, event.waitlist_cap, registered_count, waitlist_count),
             "fill_percent": (
                 min(100, round(100 * registered_count / capacity)) if capacity else None

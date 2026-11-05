@@ -7,8 +7,9 @@
   non-member reaches directly: events.visible_events_for already filtered it out, the same
   "hidden means 404" rule the rest of the site uses for a pending/rejected club.
 
-  Header: date tile, title, pills, Copy link, Add to calendar, and Register (a link to the
-  registration card, which holds the real form). Main column: About with the key facts, Who's
+  Header: date tile, title, pills, Copy link, Add to calendar. There is exactly one registration
+  control per state, a POST form in the Registration card (the header used to repeat it as a link
+  that did nothing). Main column: About with the key facts, Who's
   coming, the overlap warning, and the Manage block. Side column: registration, map, hosting club.
   Who's coming lists only the viewer and their friends, and only once the viewer is registered
   (events.visible_checked_in_attendees); everyone else is just counted.
@@ -53,17 +54,6 @@
       <button type="button" class="cc-button cc-button--quiet" data-copy-url="{{ share_url }}">Copy link</button>
       {% if calendar %}<a class="cc-button cc-button--quiet" href="{{ calendar.ics_url }}">Add to calendar</a>{% endif %}
       {% if can_manage %}<a class="cc-button cc-button--quiet" href="{% url 'event_edit' event.pk %}">Edit</a>{% endif %}
-      {% if event.status == "active" and not registration %}
-        {% if user.is_authenticated %}
-          {% if seat == "full" %}
-            <button type="button" class="cc-button" disabled aria-disabled="true">Full</button>
-          {% else %}
-            <a class="cc-button" href="#registration">{% if seat == "waitlisted" %}Join waitlist{% else %}Register{% endif %}</a>
-          {% endif %}
-        {% else %}
-          <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to register</a>
-        {% endif %}
-      {% endif %}
     </div>
   </header>
 
@@ -200,7 +190,9 @@
         {% endif %}
 
         {% if user.is_authenticated %}
-          {% if event.status == "active" %}
+          {% if event.status == "active" and ended %}
+            <p class="cc-muted">This event has ended. Registration is closed.</p>
+          {% elif event.status == "active" %}
             {% if registration and registration.status == "registered" %}
               <p class="cc-state cc-state--ok">You're registered.</p>
               <form method="post" action="{% url 'event_unregister' event.pk %}" class="cc-actions">
@@ -244,10 +236,14 @@
           {% else %}
             <p class="cc-muted">Registration is closed: this event is {{ event.get_status_display|lower }}.</p>
           {% endif %}
-        {% else %}
+        {% elif event.status == "active" and not ended %}
           <div class="cc-actions">
             <a class="cc-button" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to register</a>
           </div>
+        {% elif event.status == "active" %}
+          <p class="cc-muted">This event has ended. Registration is closed.</p>
+        {% else %}
+          <p class="cc-muted">Registration is closed: this event is {{ event.get_status_display|lower }}.</p>
         {% endif %}
       </section>
 
