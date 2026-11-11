@@ -29,9 +29,11 @@ def remember_email_state_at_login(sender, request, user, **kwargs):
     pre_delete, sender=settings.AUTH_USER_MODEL, dispatch_uid="resources_hosted_rooms_handover"
 )
 def hand_over_hosted_rooms(sender, instance, **kwargs):
-    """Deleting an account while it hosts an upcoming room session passes the session to the next
-    member (or frees the room) first; otherwise the account's bookings would be deleted with it and
-    leave the session without a room. The import waits until it is needed (rooms uses accounts)."""
-    from . import rooms
+    """Before an account is deleted (the admin, a bulk delete, a shell): a room session it hosts
+    passes to the next member, or the room is freed, so the session is never left without a room; and
+    its other open registrations are cancelled the normal way, so a waitlist moves up. The imports
+    wait until they are needed (rooms and events use accounts)."""
+    from . import events, rooms
 
     rooms.release_hosted_rooms(instance)
+    events.leave_all_open_events(instance)
