@@ -671,3 +671,22 @@ button.cc-slot--mine .cc-slot-text::after {
 .cc-show-all[open] summary {
   margin-bottom: 0.25rem;
 }
+
+/* Long names with no spaces (a room, its amenities, a booking line) wrap instead of widening the
+   page. Staff type these, so they can be anything. */
+.cc-room-head,
+.cc-room-head h3,
+.cc-room-head p,
+.cc-room-error,
+.cc-booking-main,
+.cc-booking-main p,
+.cc-booking-when {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-room-head .cc-pill,
+.cc-booking-main .cc-pill {
+  max-width: 100%;
+  white-space: normal;
+}

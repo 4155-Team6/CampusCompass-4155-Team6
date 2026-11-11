@@ -13,6 +13,8 @@
 
 {% block extra_head %}
   <link rel="stylesheet" href="{% static 'css/account-pages.css' %}">
+  {# The "My study rooms" list on this page is drawn by the same partial as the building page. #}
+  <link rel="stylesheet" href="{% static 'css/detail-pages.css' %}">
   <script src="{% static 'theme.js' %}" defer></script>
 {% endblock %}
 
