@@ -281,3 +281,91 @@ def test_a_host_whose_own_registration_is_gone_still_hands_the_session_over(supe
     assert delete_user_in_admin(admin_client(superuser), host).status_code == 302
     booking.refresh_from_db()
     assert booking.user == member and booking.status == "confirmed"
+
+
+# --- F5: deleting a room session's Event frees its slot ---------------------------------------
+
+
+@pytest.fixture
+def session(room):
+    host = person()
+    booking = rooms.book_room(host, room, tomorrow_at(14), 2, title="Doomed session")
+    return booking
+
+
+def slot_is_free(room):
+    return not RoomBooking.objects.filter(room=room, status="confirmed").exists()
+
+
+@pytest.mark.django_db
+def test_deleting_a_room_session_in_the_admin_frees_the_slot(superuser, session, room):
+    client = admin_client(superuser)
+    event_id = session.event_id
+    assert client.get(reverse("admin:resources_event_delete", args=[event_id])).status_code == 200
+    response = client.post(
+        reverse("admin:resources_event_delete", args=[event_id]), {"post": "yes"}
+    )
+    assert response.status_code == 302
+    session.refresh_from_db()
+    assert (session.status, session.event_id) == ("cancelled", None)
+    assert slot_is_free(room)
+    assert rooms.book_room(person(), room, tomorrow_at(14), 2).status == "confirmed"
+
+
+@pytest.mark.django_db
+def test_the_admin_bulk_delete_action_on_events_frees_every_slot(superuser, room):
+    first = rooms.book_room(person(), room, tomorrow_at(10), 1)
+    second = rooms.book_room(person(), room, tomorrow_at(12), 1)
+    response = admin_client(superuser).post(
+        reverse("admin:resources_event_changelist"),
+        {
+            "action": "delete_selected",
+            "_selected_action": [first.event_id, second.event_id],
+            "post": "yes",
+        },
+    )
+    assert response.status_code == 302
+    assert not Event.objects.filter(pk__in=[first.event_id, second.event_id]).exists()
+    assert slot_is_free(room)
+
+
+@pytest.mark.django_db
+def test_a_queryset_delete_frees_the_slots_too(room):
+    first = rooms.book_room(person(), room, tomorrow_at(10), 1)
+    rooms.book_room(person(), room, tomorrow_at(12), 1)
+    Event.objects.filter(room_bookings__room=room).delete()
+    assert slot_is_free(room)
+    assert RoomBooking.objects.filter(pk=first.pk, status="cancelled").exists()
+
+
+@pytest.mark.django_db
+def test_deleting_a_club_that_owns_a_room_session_does_not_leave_the_slot_held(room):
+    from resources.models import Club
+
+    host = person()
+    booking = rooms.book_room(host, room, tomorrow_at(10), 1)
+    club = Club.objects.create(name=f"Gone Club {next(_n)}", description="x", status="approved")
+    Event.objects.filter(pk=booking.event_id).update(club=club)
+    club.delete()
+    assert slot_is_free(room)
+
+
+@pytest.mark.django_db
+def test_deleting_an_ordinary_event_touches_no_booking(room):
+    kept = rooms.book_room(person(), room, tomorrow_at(10), 1)
+    other = small_event(person(), room, hours_from_now=40)
+    other.delete()
+    kept.refresh_from_db()
+    assert kept.status == "confirmed" and kept.event_id is not None
+
+
+@pytest.mark.django_db
+def test_an_already_cancelled_booking_is_left_as_it_was(room):
+    host = person()
+    booking = rooms.book_room(host, room, tomorrow_at(10), 1)
+    rooms.cancel_booking(booking, host, "", now=timezone.now())
+    booking.refresh_from_db()
+    event_id = booking.event_id
+    Event.objects.filter(pk=event_id).delete()
+    booking.refresh_from_db()
+    assert booking.status == "cancelled"
