@@ -171,3 +171,51 @@ def test_favouriting_an_id_that_is_not_a_place_is_a_404(world, bad):
         "/favorites/toggle/", {"target_type": "building", "target_id": bad}
     )
     assert response.status_code == 404, (bad, response.status_code)
+
+
+# --- ids in a query string (F3) -----------------------------------------------------------
+
+JUNK_QUERY = ["²", "٣", "９", "-1", "1.5", "9" * 20, "9" * 5000]
+FILTERS = [
+    ("/events/", "club", "student"),
+    ("/events/new/", "club", "president"),
+    ("/study/", "building", "student"),
+    ("/study/new/", "booking", "student"),
+    ("/notifications/", "before", "student"),
+    ("/clubs/{club}/announcements/", "page", "president"),
+    ("/clubs/{club}/announcements/", "edit", "president"),
+    ("/clubs/{club}/announcements/", "delete", "president"),
+    ("/clubs/{club}/announcements/", "pin", "president"),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "junk", JUNK_QUERY, ids=lambda v: v[:6] + (f"...({len(v)})" if len(v) > 6 else "")
+)
+@pytest.mark.parametrize("path,param,actor", FILTERS)
+def test_an_id_filter_that_is_not_a_usable_id_is_ignored_not_a_500(world, path, param, actor, junk):
+    user = world["president"] if actor == "president" else world["member"]
+    response = client_for(user).get(path.format(club=world["club"].pk), {param: junk})
+    assert response.status_code in (200, 302), (path, param, junk[:10], response.status_code)
+
+
+@pytest.mark.django_db
+def test_a_real_id_in_a_filter_still_filters(world):
+    response = client_for(world["member"]).get("/events/", {"club": world["club"].pk})
+    assert response.status_code == 200
+    page = client_for(world["president"]).get(
+        f"/clubs/{world['club'].pk}/announcements/", {"edit": world["announcement"].pk}
+    )
+    assert page.status_code == 200 and "News" in page.content.decode()
+    study = client_for(world["member"]).get("/study/", {"building": world["building"].pk})
+    assert study.status_code == 200
+
+
+@pytest.mark.django_db
+def test_the_page_number_falls_back_to_the_first_page(world):
+    for junk in ("²", "9" * 5000, "0", "-3", "abc"):
+        response = client_for(world["president"]).get(
+            f"/clubs/{world['club'].pk}/announcements/", {"page": junk}
+        )
+        assert response.status_code == 200

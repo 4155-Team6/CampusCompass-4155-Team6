@@ -600,8 +600,8 @@ def notifications_view(request):
             notifications = notifications.filter(type__in=raw_types_for(request.user, active))
         # ?q= keeps messages with every word in them: the event, club or person is named in the text.
         notifications = notifications.filter(words_filter(query, "message"))
-        before = request.GET.get("before")
-        if before and before.isdigit():
+        before = positive_int(request.GET.get("before"))
+        if before:
             # A composite (created_at, id) cursor, matching the -created_at, -id
             # ordering exactly — not just id__lt=before, which silently breaks
             # the moment id order and created_at order disagree even slightly
