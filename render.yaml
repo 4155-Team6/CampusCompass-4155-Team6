@@ -48,9 +48,10 @@ services:
         value: "3.12.13"
 
   # The one scheduled job (resources/management/commands/run_scheduled_jobs.py). Every 10 minutes
-  # it steps the simulated parking numbers (resources/parking.py), sends study session reminders
-  # and marks ended registrations completed, each wrapped so a failure does not stop the others;
-  # the run fails if any of them did. Render has no free tier for Cron Jobs -- web services and
+  # it runs, in order: step_parking_occupancy (the simulated parking numbers), send_session_reminders
+  # (study session reminders and the event reminder emails), send_room_reminders (the in-app reminder
+  # for a booked study room that has no session) and complete_past_events (ended registrations become
+  # completed). Each is wrapped so a failure does not stop the others; the run fails if any of them did. Render has no free tier for Cron Jobs -- web services and
   # the database do, cron jobs don't -- so this is the cheapest paid tier that runs one; see
   # docs/setup.md before deploying this blueprint if that's a problem.
   - type: cron
