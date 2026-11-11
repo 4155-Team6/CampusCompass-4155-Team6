@@ -89,6 +89,7 @@ from .models import (
 from .parking_display import parking_availability
 from .ranking import rank_resources
 from .rate_limit import SubmissionLimitExceeded
+from .request_ids import positive_int
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
 from .service_status import service_payload, service_status
 from .tip_display import crowd_by_place, tip_summaries, tips_by_place
@@ -910,7 +911,9 @@ def club_transfer_submit(request, club_id):
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
     _forbid_unless_president(request, club)
     if request.method == "POST":
-        target = get_object_or_404(get_user_model(), pk=request.POST.get("new_president") or 0)
+        target = get_object_or_404(
+            get_user_model(), pk=positive_int(request.POST.get("new_president")) or 0
+        )
         try:
             transfer_presidency(actor=request.user, club=club, user=target)
             messages.success(request, "Presidency transferred.")
@@ -939,7 +942,9 @@ def club_pass_nomination(request, club_id):
         return bounced
     club = get_object_or_404(Club.objects.visible(), pk=club_id)
     if request.method == "POST":
-        target = get_object_or_404(get_user_model(), pk=request.POST.get("to_user") or 0)
+        target = get_object_or_404(
+            get_user_model(), pk=positive_int(request.POST.get("to_user")) or 0
+        )
         try:
             pass_nomination(user=request.user, club=club, to_user=target)
             messages.success(request, "Nomination passed on.")

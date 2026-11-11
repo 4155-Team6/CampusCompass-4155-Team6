@@ -39,6 +39,7 @@ from .announcements import (
 )
 from .forms import ClubAnnouncementEditForm, ClubAnnouncementForm
 from .models import Club, ClubAnnouncement
+from .request_ids import positive_int
 
 ACTIONS = ("edit", "delete", "pin", "unpin")
 
@@ -210,8 +211,10 @@ def club_announcement_action(request, club_id, pk, action):
             messages.success(request, "Unpinned.")
         else:
             replace = None
-            if back.get("unpin", "").isdigit():
-                replace = get_object_or_404(ClubAnnouncement, pk=int(back["unpin"]), club=club)
+            if positive_int(back.get("unpin")):
+                replace = get_object_or_404(
+                    ClubAnnouncement, pk=positive_int(back.get("unpin")), club=club
+                )
             try:
                 set_pinned(
                     actor=request.user, announcement=announcement, pinned=True, replace=replace

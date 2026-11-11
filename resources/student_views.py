@@ -76,6 +76,7 @@ from .notifications import (
     updates_for,
 )
 from .rate_limit import SUBMISSION_CAP, collect_submission_times
+from .request_ids import positive_int
 from .resource_page import build_resource_page
 from .room_rules import DEMO_RESERVATION_LABEL
 from .rooms import my_study_rooms
@@ -517,10 +518,9 @@ def favorite_toggle(request):
     notification's link: never an off-site or scheme-relative URL.
     """
     target_type = request.POST.get("target_type")
-    try:
-        target_id = int(request.POST.get("target_id", ""))
-    except ValueError as error:
-        raise Http404 from error
+    target_id = positive_int(request.POST.get("target_id"))
+    if target_id is None:
+        raise Http404
 
     try:
         is_favorited = toggle_favorite(request.user, target_type, target_id)

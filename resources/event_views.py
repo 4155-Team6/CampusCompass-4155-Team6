@@ -57,6 +57,7 @@ from .events import (
 from .friends import friend_ids_of
 from .models import Building, Club, ClubMembership, Event, EventRegistration
 from .my_events_page import my_events_context
+from .request_ids import positive_int
 from .rooms import attach_session, is_room_session, room_location, upcoming_bookings
 
 User = get_user_model()
@@ -657,8 +658,8 @@ def event_create_pick(request):
     club_error = ""
     if request.method == "POST":
         raw = request.POST.get("club", "")
-        if raw.isdigit() and int(raw) in by_club:
-            club = by_club[int(raw)].club
+        if positive_int(raw) in by_club:
+            club = by_club[positive_int(raw)].club
         elif raw:
             # A club the viewer cannot post for (someone else's, unapproved, or made up): refuse,
             # exactly as the per-club URL does, rather than quietly picking another one.
@@ -952,7 +953,7 @@ def session_create(request):
 @require_POST
 def event_invite(request, pk):
     event = _event_or_404(request, pk)
-    target = get_object_or_404(User, pk=request.POST.get("user_id"))
+    target = get_object_or_404(User, pk=positive_int(request.POST.get("user_id")) or 0)
     try:
         invite_to_session(actor=request.user, event=event, user=target)
     except ValidationError as error:
