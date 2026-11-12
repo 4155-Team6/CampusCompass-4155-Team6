@@ -31,3 +31,11 @@ htmlcov/
 # Local MCP server config (per-developer, e.g. IDE bridge)
 .mcp.json
 qodana.yaml
+
+# Claude Code: per-developer settings and state stay local. The agent definitions in
+# .claude/agents/ are part of the project (README, "How we work"), so only they are tracked.
+.claude/*
+!.claude/agents/
+
+# Linter cache
+.ruff_cache/
