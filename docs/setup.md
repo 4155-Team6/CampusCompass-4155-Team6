@@ -34,7 +34,7 @@ cp .env.example .env
 # 5. Apply migrations
 python manage.py migrate
 
-# 6. Confirm the setup works
+# 6. Confirm the setup works (needs DATABASE_URL pointing at PostgreSQL; see below)
 pytest
 
 # 7. Run the dev server
@@ -43,7 +43,9 @@ python manage.py runserver
 
 `pytest` passing is the real signal that your environment is correct — it
 exercises the database, the models and a rendered page. If all tests pass, you
-are set up properly.
+are set up properly. Run it against PostgreSQL: some tests check PostgreSQL-only
+behaviour (the `btree_gist` extension) and send real concurrent requests, so on the
+SQLite fallback a number of them fail and a full run can hang.
 
 Open http://127.0.0.1:8000/ for the landing page,
 http://127.0.0.1:8000/map/ for the campus map, and
@@ -178,7 +180,9 @@ The Outbox keeps the text of each email, including confirm-email and password-re
 visible to administrators; those links expire and work once.
 
 To check a deploy, run `python manage.py send_test_email you@example.com` (on Render, in the service's
-Shell). It prints whether the send worked and exits with an error if not.
+Shell if your plan has one, otherwise from your own machine with `DATABASE_URL` set to the database's
+External Database URL and the same email variables). It prints whether the send worked and exits with an
+error if not.
 
 ### Confirming an email and resetting a password
 
