@@ -257,7 +257,7 @@ python manage.py send_test_email you@example.com   # check email delivery
 These are what CI runs. Run them from the repo root with the virtualenv active:
 
 ```bash
-pytest                                  # the whole suite; takes about 13 minutes
+pytest                                  # the whole suite; takes 10 to 20 minutes
 black --check .
 ruff check .
 python manage.py check
