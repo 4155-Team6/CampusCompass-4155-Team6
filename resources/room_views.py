@@ -18,6 +18,7 @@ from django.views.decorators.http import require_POST
 from . import rooms
 from .email_gate import confirmed_email_required
 from .models import Event, RoomBooking, StudyRoom
+from .request_ids import positive_int
 from .room_rules import DEMO_RESERVATION_LABEL, ROOM_MAX_SLOTS
 from .student_forms import TipForm
 from .student_views import _render_building
@@ -115,7 +116,7 @@ def room_booking_move(request, pk):
         RoomBooking.objects.select_related("room", "room__building"), pk=pk, user=request.user
     )
     room = get_object_or_404(
-        StudyRoom.objects.select_related("building"), pk=request.POST.get("room") or 0
+        StudyRoom.objects.select_related("building"), pk=positive_int(request.POST.get("room")) or 0
     )
     day = request.POST.get("day", "")
     try:

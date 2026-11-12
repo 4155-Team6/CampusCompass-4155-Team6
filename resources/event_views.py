@@ -57,6 +57,7 @@ from .events import (
 from .friends import friend_ids_of
 from .models import Building, Club, ClubMembership, Event, EventRegistration
 from .my_events_page import my_events_context
+from .request_ids import positive_int
 from .rooms import attach_session, is_room_session, room_location, upcoming_bookings
 
 User = get_user_model()
@@ -87,7 +88,11 @@ def events_list(request):
     # ?club= may repeat (Phase 20k: the rail's club filter is multi-select); a lone ?club=5 from an
     # old link still means that one club. Blank and non-numeric values are ignored.
     selected_club_ids = list(
-        dict.fromkeys(int(raw) for raw in request.GET.getlist("club") if raw.isdigit())
+        dict.fromkeys(
+            club_id
+            for club_id in (positive_int(raw) for raw in request.GET.getlist("club"))
+            if club_id
+        )
     )
     scope = events_scope(request, selected_club_ids)
     if scope["mode"] == "mine":
@@ -657,8 +662,8 @@ def event_create_pick(request):
     club_error = ""
     if request.method == "POST":
         raw = request.POST.get("club", "")
-        if raw.isdigit() and int(raw) in by_club:
-            club = by_club[int(raw)].club
+        if positive_int(raw) in by_club:
+            club = by_club[positive_int(raw)].club
         elif raw:
             # A club the viewer cannot post for (someone else's, unapproved, or made up): refuse,
             # exactly as the per-club URL does, rather than quietly picking another one.
@@ -667,8 +672,8 @@ def event_create_pick(request):
             club_error = "Choose which club this event is for."
     else:
         raw = request.GET.get("club", "")
-        if raw.isdigit() and int(raw) in by_club:
-            club = by_club[int(raw)].club
+        if positive_int(raw) in by_club:
+            club = by_club[positive_int(raw)].club
         elif len(memberships) == 1:
             club = memberships[0].club
 
@@ -812,8 +817,7 @@ def study_list(request):
     meeting_mode = request.GET.get("meeting_mode", "")
     if meeting_mode not in dict(Event.MeetingMode.choices):
         meeting_mode = ""
-    building_id = request.GET.get("building")
-    selected_building_id = int(building_id) if building_id and building_id.isdigit() else None
+    selected_building_id = positive_int(request.GET.get("building"))
     open_only = request.GET.get("open") == "1"
     hosted_by_friends = request.GET.get("friends") == "1"
     sessions = study_sessions_for(
@@ -902,10 +906,10 @@ def _booking_for_session(request):
     """The student's own upcoming room booking named by ``?booking=`` (or the hidden ``booking``
     field on the form), when it can still host a session; otherwise None. Anyone else's booking,
     a bad id and a finished booking are all None, so a session is then created without a room."""
-    raw = request.POST.get("booking") or request.GET.get("booking") or ""
-    if not raw.isdigit():
+    booking_id = positive_int(request.POST.get("booking") or request.GET.get("booking"))
+    if booking_id is None:
         return None
-    return upcoming_bookings(request.user).filter(pk=int(raw)).first()
+    return upcoming_bookings(request.user).filter(pk=booking_id).first()
 
 
 @login_required
@@ -952,7 +956,7 @@ def session_create(request):
 @require_POST
 def event_invite(request, pk):
     event = _event_or_404(request, pk)
-    target = get_object_or_404(User, pk=request.POST.get("user_id"))
+    target = get_object_or_404(User, pk=positive_int(request.POST.get("user_id")) or 0)
     try:
         invite_to_session(actor=request.user, event=event, user=target)
     except ValidationError as error:

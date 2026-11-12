@@ -39,6 +39,7 @@ from .announcements import (
 )
 from .forms import ClubAnnouncementEditForm, ClubAnnouncementForm
 from .models import Club, ClubAnnouncement
+from .request_ids import positive_int
 
 ACTIONS = ("edit", "delete", "pin", "unpin")
 
@@ -51,7 +52,7 @@ def _signed_in_or_login(request):
 
 
 def _page_number(value) -> int:
-    return int(value) if str(value or "").isdigit() and int(value) > 0 else 1
+    return positive_int(value) or 1
 
 
 def manage_url(club, *, source=None, **extra) -> str:
@@ -93,8 +94,7 @@ def _manage_context(club, source, *, new_form=None, edit_form=None, editing=None
     by_id = {item.pk: item for item in everything}
 
     def target(name):
-        value = source.get(name, "")
-        return by_id.get(int(value)) if value.isdigit() else None
+        return by_id.get(positive_int(source.get(name)))
 
     base_params = {
         key: value
@@ -210,8 +210,10 @@ def club_announcement_action(request, club_id, pk, action):
             messages.success(request, "Unpinned.")
         else:
             replace = None
-            if back.get("unpin", "").isdigit():
-                replace = get_object_or_404(ClubAnnouncement, pk=int(back["unpin"]), club=club)
+            if positive_int(back.get("unpin")):
+                replace = get_object_or_404(
+                    ClubAnnouncement, pk=positive_int(back.get("unpin")), club=club
+                )
             try:
                 set_pinned(
                     actor=request.user, announcement=announcement, pinned=True, replace=replace

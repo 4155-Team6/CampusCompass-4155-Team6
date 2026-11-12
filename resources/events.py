@@ -495,6 +495,27 @@ def _promote_next_waitlisted(event: Event) -> None:
     _close_waitlist_gaps(event)
 
 
+def leave_all_open_events(user, *, now=None) -> int:
+    """Cancel ``user``'s open (registered or waitlisted) registrations for events that have not
+    ended, the way leaving each one would, so a waitlisted person moves up and the event's list is
+    right. Used before an account is deleted. Returns how many were cancelled."""
+    now = now or timezone.now()
+    cancelled = 0
+    open_registrations = EventRegistration.objects.filter(
+        user=user,
+        status__in=_OPEN_STATUSES,
+        event__status=Event.Status.ACTIVE,
+        event__end_time__gt=now,
+    ).select_related("event")
+    for registration in open_registrations:
+        try:
+            unregister_from_event(user=user, event=registration.event)
+        except ValidationError:
+            continue  # already gone: another request got there first
+        cancelled += 1
+    return cancelled
+
+
 def promote_waitlist_after_leave(event: Event) -> None:
     """For ``rooms.host_leaves``: a seat was freed, so the first waitlisted person moves in. The
     caller holds the room and event locks."""

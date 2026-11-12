@@ -471,6 +471,16 @@ class CampusUserAdmin(UserAdmin):
 
     actions = ["mark_email_verified"]
 
+    def get_deleted_objects(self, objs, request):
+        """Deleting a user also deletes their room bookings, which the booking admin refuses to
+        delete on its own (bookings are cancelled so the student is told). That refusal counted as
+        "you have no permission" for the whole cascade, so nobody could delete a user who had ever
+        booked a room. The user's bookings are not a separate decision: their sessions are handed
+        over or freed before the delete (``account_signals.hand_over_hosted_rooms``)."""
+        deleted, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
+        perms_needed.discard(RoomBooking._meta.verbose_name)
+        return deleted, model_count, perms_needed, protected
+
     @admin.action(
         description="Mark selected users as email-verified",
         permissions=["change"],
