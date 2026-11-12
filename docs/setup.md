@@ -34,7 +34,7 @@ cp .env.example .env
 # 5. Apply migrations
 python manage.py migrate
 
-# 6. Confirm the setup works
+# 6. Confirm the setup works (needs DATABASE_URL pointing at PostgreSQL; see below)
 pytest
 
 # 7. Run the dev server
@@ -43,7 +43,9 @@ python manage.py runserver
 
 `pytest` passing is the real signal that your environment is correct — it
 exercises the database, the models and a rendered page. If all tests pass, you
-are set up properly.
+are set up properly. Run it against PostgreSQL: some tests check PostgreSQL-only
+behaviour (the `btree_gist` extension) and send real concurrent requests, so on the
+SQLite fallback a number of them fail and a full run can hang.
 
 Open http://127.0.0.1:8000/ for the landing page,
 http://127.0.0.1:8000/map/ for the campus map, and
@@ -145,7 +147,7 @@ before it merges.
 | `DEFAULT_FROM_EMAIL` | with `brevo` or `resend` | The From address, e.g. `Campus Compass <noreply@yourdomain.example>`. With Brevo it must be a verified sender, with Resend an address on a verified domain. Defaults to `Campus Compass <no-reply@localhost>`. |
 | `EMAIL_DAILY_CAP` | no (default `300`) | Optional emails stop after this many are sent in a day, to stay inside a free plan (Brevo's is 300 a day). Account emails (confirm email, password reset, account notices) are not held back. |
 | `EMAIL_VERIFICATION_REQUIRED` | no (default `True`) | The safety net for email confirmation. Set to `false` (on Render, in the service's environment) and nobody is held back from posting tips, registering for events or joining clubs, the "Confirm your email" banner is hidden, and event emails go to unconfirmed accounts too. Confirmation emails are still sent and the links still work; the stored "confirmed" flags are not changed. Turn it back on and the gate and banner return with each account's real state. Use it if mail delivery fails. |
-| `SIGNUP_EMAIL_ALLOWED_DOMAINS` | no (**testing only**) | Replaces the allowed email domains (`uncc.edu`, `charlotte.edu`) for sign-up and "change email", e.g. `uncc.edu,charlotte.edu,gmail.com`. Comma-separated, case-insensitive. `*` allows any domain. Unset or blank keeps the campus list. Read once at start-up, so restart or redeploy after changing it. Accounts made on other domains stay valid after you unset it; only new sign-ups and address changes are checked. Do not leave it set in production. Admin-created users are not checked either way. Only the domain check changes: email confirmation works as before. A value with no domains (e.g. `,`) stops the app starting. |
+| `SIGNUP_EMAIL_ALLOWED_DOMAINS` | no (**testing only**) | Replaces the allowed email domains (`uncc.edu`, `charlotte.edu`) for sign-up and "change email", e.g. `uncc.edu,charlotte.edu,example.edu`. Comma-separated, case-insensitive. `*` allows any domain. Unset or blank keeps the campus list. Read once at start-up, so restart or redeploy after changing it. Accounts made on other domains stay valid after you unset it; only new sign-ups and address changes are checked. Do not leave it set in production. Admin-created users are not checked either way. Only the domain check changes: email confirmation works as before. A value with no domains (e.g. `,`) stops the app starting. |
 | `SUPPORT_EMAIL` | no | Where a suspended student is told to write (the suspended page and the notice email). Empty means those say "contact the Campus Compass team" with no address. |
 | `EMAIL_IN_BACKGROUND` | no (default `True`) | Send the password-reset email after the response, so the form takes the same time whether or not the address has an account. Tests turn it off. |
 | `TUTORIAL_VIDEO_ID` | no | The YouTube video id (the 11 characters after `v=`) of the tutorial shown on the homepage, embedded from `youtube-nocookie.com`. Unset or invalid (anything but exactly 11 letters, digits, `-` or `_`) shows a "Video tutorial coming soon" placeholder, and nothing from the variable is rendered. The app sets no Content-Security-Policy header, so there is no `frame-src` to update; if you add one, allow `https://www.youtube-nocookie.com`. |
@@ -178,7 +180,9 @@ The Outbox keeps the text of each email, including confirm-email and password-re
 visible to administrators; those links expire and work once.
 
 To check a deploy, run `python manage.py send_test_email you@example.com` (on Render, in the service's
-Shell). It prints whether the send worked and exits with an error if not.
+Shell if your plan has one, otherwise from your own machine with `DATABASE_URL` set to the database's
+External Database URL and the same email variables). It prints whether the send worked and exits with an
+error if not.
 
 ### Confirming an email and resetting a password
 

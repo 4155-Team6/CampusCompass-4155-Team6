@@ -230,7 +230,7 @@ TUTORIAL_VIDEO_ID = os.environ.get("TUTORIAL_VIDEO_ID", "").strip()
 # evil-charlotte.edu is refused. Lowercase, no "@".
 #
 # TESTING ONLY: SIGNUP_EMAIL_ALLOWED_DOMAINS (comma-separated, case-insensitive) replaces this list,
-# e.g. "uncc.edu,charlotte.edu,gmail.com", and "*" allows any domain. Unset or blank keeps the
+# e.g. "uncc.edu,charlotte.edu,example.edu", and "*" allows any domain. Unset or blank keeps the
 # campus list. It is read here once at start-up and applies to sign-up and "change email" alike.
 ALLOWED_EMAIL_DOMAINS = ("charlotte.edu", "uncc.edu")
 _signup_domains_raw = os.environ.get("SIGNUP_EMAIL_ALLOWED_DOMAINS", "").strip()

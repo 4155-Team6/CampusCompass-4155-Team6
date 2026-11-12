@@ -675,14 +675,14 @@ place and time, as events people register for.
    cannot register again for that session.
 4. `[Group A]` Other ways to join, besides pressing Join: the host invites a friend
    (friend accepts or declines), and a shareable session link (login required,
-   honours visibility). Unscheduled "studying here now" walk-in is Phase 16
-   (it is presence at a building, not a scheduled session).
+   honours visibility). An unscheduled "studying here now" walk-in was planned as
+   Phase 16 task 9 and was cut (see Phase 16).
 5. `[Group A]` Visibility rule for friends' check-ins enforced in one query helper
    used by every view.
 6. `[Group A]` Building panel shows "N studying now, M coming up" as aggregate
    counts only; names appear only under the friend rule. "Studying now" counts
-   registrations for sessions in progress at that building. Booked rooms and
-   walk-in presence are added in Phase 16.
+   registrations for sessions in progress at that building. The people in a booked room's
+   session are registrations like any other, so they are counted; walk-in presence was cut.
 7. `[Group B]` Study page (its own tab): browse open sessions and friends' sessions,
    create a session, see who is coming, Copy link, and Add to calendar. Search by
    keyword and filter by course tag, date, meeting mode (in person, online, hybrid),
@@ -764,18 +764,19 @@ only after Phase 14 is stable, and only if tests are green.
 5. `[Group B]` Building panel for a building with rooms: "Open rooms" list for a
    chosen day, showing each room's free and taken 30-minute slots, with a slot
    picker and a "my bookings" view with cancel.
-6. `[Group A]` A study session may be attached to a booking, so the session's
-   location is the room.
+6. `[Group A]` A booking **is** a study session (the room host model, below), so the
+   session's location is the room.
 7. `[Group A]` Notifications: booking confirmed, cancelled by staff, reminder.
 8. `[Group C]` Seed about 10 clearly fictional demo rooms in Atkins Library and a
    few elsewhere, with bookings spread across the day. These are placeholders, not
    the library's real inventory.
-9. `[Group A]` Unscheduled "studying here now" walk-in (moved from Phase 14). A
-   signed-in student can check in at a building without creating a session. Do
-   not start this task until the team answers the questions below. It does not
-   reuse a scheduled `Event`.
+9. `[Group A]` **CUT, not built.** Unscheduled "studying here now" walk-in (moved from
+   Phase 14). A signed-in student could check in at a building without creating a
+   session. It was never started because the questions below were never answered, and
+   it was cut before the 9 Nov feature freeze. The questions stay here for whoever picks
+   it up (README, Future work). It would not reuse a scheduled `Event`.
 
-   Decide before building:
+   Open design questions:
    - **Who can see you?** Anyone at that building, friends only (same rule as
      session check-in names), or only an anonymous count in "N studying now"?
    - **How long does it last?** A Leave button, a timeout (and how long), until
@@ -799,8 +800,27 @@ only after Phase 14 is stable, and only if tests are green.
 - The open-rooms list for a time frame excludes booked and blocked rooms.
 - Every demo room and booking is labelled as a demo reservation, not an official
   one.
-- Walk-in (task 9): write acceptance criteria only after the "Decide before
-  building" list is answered. Do not treat rooms (tasks 1-8) as blocked on it.
+- Walk-in (task 9): cut. No acceptance criteria were written because the open design
+  questions were never answered. Rooms (tasks 1-8) did not depend on it.
+
+**The room host model (as built)**
+- Booking a slot creates a study session in the same transaction: no club, held in the
+  room, as big as the room, open to everyone unless the booker picks friends-only. The
+  booker is the session's **host** and its first member. The first person to book wins
+  (the database decides); the loser is offered "Join that session instead".
+- Other students see an open session's title and "n of capacity" in the slot grid and
+  join it through the normal event registration. A friends-only session is just "Taken"
+  to anyone who may not see it.
+- The host has what any host of a study session has (edit, invite friends, remove a
+  member, share, cancel). Place, time and size are changed together with **Move**.
+- **When the host leaves** (Leave, a suspension or deleting the account) the
+  earliest-registered member who is still registered, active and not suspended becomes
+  host: the session's host and the booking's owner both change, the slot stays taken,
+  and they are told. If nobody is left, the booking is cancelled and the slot is free
+  at once. Unsuspending does not give the session back. Cancelling the session is
+  separate: everyone is told and the slot is freed. Deleting a room session's event
+  also frees the slot.
+- A member who inherits a session is not held to the per-user booking limits.
 
 ---
 
@@ -858,7 +878,8 @@ release prep.
 | Building `hours` is free text with optional typical open and close times | Structured access windows per building, term and break, with typical times kept as a fallback (Phase 13). |
 | Seed has 44 buildings | 54 buildings: 8 access-page buildings plus Hickory and Cedar added from PaTS data; 25 food places with weekly hours (2026-10-09). |
 | Clubs are the only source of events | Study sessions are events with no club (Phase 14), shown on a Study page and in the Events tab. |
-| Phase 14 task 4 includes a parked walk-in | Unscheduled "studying here now" walk-in is Phase 16 task 9. Phase 14 join paths are invite and share link only. |
+| Phase 14 task 4 includes a parked walk-in | The walk-in was moved to Phase 16 task 9 and then cut. Phase 14 join paths are invite and share link only. |
+| Phase 16 task 9: unscheduled walk-in presence | Cut before the 9 Nov freeze; its design questions stay open (README, Future work). Phase 16 tasks 1 to 8 are built, with the room host model above: a booked slot is a study session, hosted by the first booker and handed to the earliest member when the host leaves. |
 
 Still out of scope: live parking data from PaTS (a request is pending), photos on
 tips, crowd heat on pins, class-schedule import, group chat, turn-by-turn routing,
