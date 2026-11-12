@@ -358,8 +358,8 @@ not redeploy anything.
 
 ## Demo
 
-- **Tutorial video:** _link to be added once it is recorded._ To show it on the home
-  page, set `TUTORIAL_VIDEO_ID` to the video's 11-character YouTube id.
+- **Tutorial video:** https://youtu.be/dqz2cvgio44 — to show it on the home page, set
+  `TUTORIAL_VIDEO_ID` to `dqz2cvgio44` (the video's 11-character YouTube id).
 - **Live site:** https://campus-compass-hz5d.onrender.com
 - **Demo script:** [`docs/demo-script.md`](docs/demo-script.md) — the order to show
   things in, what to prepare the day before, and how to show suspension and the
