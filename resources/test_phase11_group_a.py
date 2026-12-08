@@ -332,7 +332,12 @@ def test_submitting_and_resolving_a_report_sends_no_email(campus):
     client.force_login(student)
     response = client.post(
         reverse("report_new"),
-        {"target": f"building:{building.pk}", "description": "The door will not open."},
+        {
+            "target": f"building:{building.pk}",
+            "issue_type": "closed_or_broken",
+            "title": "Door stuck",
+            "description": "The door will not open.",
+        },
     )
     assert response.status_code == 302
     report = Report.objects.get()

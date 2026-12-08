@@ -182,6 +182,8 @@ def test_signed_in_student_can_submit_a_building_report(client):
         reverse("report_new"),
         {
             "target": f"building:{building.pk}",
+            "issue_type": "closed_or_broken",
+            "title": "Door stuck",
             "description": "The hours listed for Atkins are a day behind.",
         },
     )
@@ -212,11 +214,21 @@ def test_report_form_accepts_resource_and_parking_targets(client):
 
     first = client.post(
         reverse("report_new"),
-        {"target": f"resource:{resource.pk}", "description": "This lounge is closed on weekends."},
+        {
+            "target": f"resource:{resource.pk}",
+            "issue_type": "closed_or_broken",
+            "title": "Door stuck",
+            "description": "This lounge is closed on weekends.",
+        },
     )
     second = client.post(
         reverse("report_new"),
-        {"target": f"parking:{parking.pk}", "description": "Visitor rates on this deck are stale."},
+        {
+            "target": f"parking:{parking.pk}",
+            "issue_type": "closed_or_broken",
+            "title": "Door stuck",
+            "description": "Visitor rates on this deck are stale.",
+        },
     )
     assert first.status_code == 302
     assert second.status_code == 302
@@ -230,7 +242,12 @@ def test_report_form_rejects_a_missing_target(client):
     client.force_login(user)
     response = client.post(
         reverse("report_new"),
-        {"target": "building:999999", "description": "This building is not in the database."},
+        {
+            "target": "building:999999",
+            "issue_type": "closed_or_broken",
+            "title": "Door stuck",
+            "description": "This building is not in the database.",
+        },
     )
     assert response.status_code == 200
     assert not Report.objects.exists()
@@ -256,6 +273,8 @@ def test_report_form_surfaces_the_submission_cap(client):
         reverse("report_new"),
         {
             "target": f"building:{building.pk}",
+            "issue_type": "closed_or_broken",
+            "title": "Door stuck",
             "description": "One more report that should be blocked by the cap.",
         },
     )

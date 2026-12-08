@@ -1,0 +1,5 @@
+{% comment %}
+  A report's status as students read it: an icon and the word, never colour alone.
+  Needs ``status`` (Report.Status value) and ``label``.
+{% endcomment %}
+<span class="cc-rstatus cc-rstatus--{{ status }}"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">{% if status == "open" %}<path d="M4 14V2.5M4 3h8l-1.6 3L12 9H4"/>{% elif status == "in_progress" %}<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>{% elif status == "resolved" %}<path d="M3 8.5l3.2 3.2L13 4.8"/>{% else %}<path d="M4 4l8 8M12 4l-8 8"/>{% endif %}</svg>{{ label }}</span>

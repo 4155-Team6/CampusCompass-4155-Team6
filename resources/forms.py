@@ -102,13 +102,26 @@ class AddMemberForm(forms.Form):
 
 
 class ReportForm(forms.Form):
-    """Pick a building, resource, or parking facility and describe the error."""
+    """Pick a building, resource, or parking facility, say what kind of problem it is, give it a
+    short title and, if useful, more detail."""
 
     target = forms.ChoiceField(label="What needs a correction?")
+    issue_type = forms.ChoiceField(
+        label="What kind of problem?",
+        choices=Report.IssueType.choices,
+        widget=forms.RadioSelect,
+        error_messages={"required": "Choose what kind of problem it is."},
+    )
+    title = forms.CharField(
+        label="Title",
+        max_length=Report.TITLE_MAX,
+        widget=forms.TextInput(attrs={"aria-describedby": "report-title-count"}),
+        error_messages={"required": "Give the problem a short title."},
+    )
     description = forms.CharField(
-        label="What's wrong?",
-        widget=forms.Textarea(attrs={"rows": 5}),
-        min_length=10,
+        label="More detail (optional)",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 4}),
     )
 
     def __init__(self, *args, **kwargs):
@@ -130,6 +143,10 @@ class ReportForm(forms.Form):
             for facility in ParkingFacility.objects.order_by("name")
         )
         return choices
+
+    def clean_title(self):
+        # One line: it is shown in lists.
+        return " ".join(self.cleaned_data["title"].split())
 
     def clean_target(self):
         raw = self.cleaned_data["target"]

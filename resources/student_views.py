@@ -42,7 +42,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
-from . import activity, my_clubs, saved_cards
+from . import activity, my_clubs, report_issues, saved_cards
 from .accounts import profile_for
 from .building_page import build_building_page
 from .club_pages import can_see_members
@@ -307,6 +307,12 @@ def _directions_context(request, place):
     }
 
 
+def _issues_context(viewer, target_type, target_id):
+    """The Known issues card and the header chip's count of unfixed ones."""
+    issues = report_issues.known_issues(target_type, target_id, viewer=viewer)
+    return {"issues": issues, "open_issues": report_issues.open_count(issues)}
+
+
 def _render_building(request, building, tip_form, room_form_state=None):
     """The building page. Its "Access" block (Phase 13) comes from ``building_access``, the same
     function the resource page uses, so the two always agree.
@@ -348,6 +354,7 @@ def _render_building(request, building, tip_form, room_form_state=None):
             move_id=(room_form_state or {}).get("move") or request.GET.get("move"),
         )
     )
+    context.update(_issues_context(request.user, "building", building.pk))
     return render(request, "resources/building_detail.html", context)
 
 
@@ -373,6 +380,7 @@ def _render_resource(request, resource, tip_form):
             tip_cap=TIPS_SHOWN,
         )
     )
+    context.update(_issues_context(request.user, "resource", resource.pk))
     return render(request, "resources/resource_detail.html", context)
 
 

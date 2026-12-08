@@ -31,6 +31,12 @@
   --accent-ink: #ffffff;
   --past-bg: #e9e9e4;
   --past-ink: #55564f;
+  --report-open-bg: #f7e6e0;
+  --report-open-ink: #8a3a22;
+  --report-progress-bg: #e4edf8;
+  --report-progress-ink: #1f4f8a;
+  --report-fixed-bg: #e2ede8;
+  --report-fixed-ink: #1e5c38;
   --acc-line: #b7d2c5;
   --rest: #2a7048;
   --food: #b26a00;
@@ -82,6 +88,12 @@
     --accent-ink: #0e1610;
     --past-bg: #262a27;
     --past-ink: #a9aba3;
+    --report-open-bg: #3a241d;
+    --report-open-ink: #f0b8a6;
+    --report-progress-bg: #1b2a3d;
+    --report-progress-ink: #a9c8ee;
+    --report-fixed-bg: #1c3026;
+    --report-fixed-ink: #9fd6b5;
     --acc-line: #2e5640;
     --rest: #62bc85;
     --food: #d99a3c;
@@ -120,6 +132,12 @@
   --accent-ink: #0e1610;
   --past-bg: #262a27;
   --past-ink: #a9aba3;
+  --report-open-bg: #3a241d;
+  --report-open-ink: #f0b8a6;
+  --report-progress-bg: #1b2a3d;
+  --report-progress-ink: #a9c8ee;
+  --report-fixed-bg: #1c3026;
+  --report-fixed-ink: #9fd6b5;
   --acc-line: #2e5640;
   --rest: #62bc85;
   --food: #d99a3c;
@@ -4072,4 +4090,122 @@ a.cc-chip {
 
 .map-page .cc-footer {
   display: none;
+}
+
+/* Reports: status pill, known issues, the "already reported" card. */
+.cc-rstatus,
+.cc-issue-chip {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cc-rstatus svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cc-rstatus--open,
+.cc-issue-chip,
+a.cc-issue-chip {
+  background: var(--report-open-bg);
+  color: var(--report-open-ink);
+}
+
+a.cc-issue-chip {
+  min-height: 2rem;
+}
+
+.cc-rstatus--in_progress {
+  background: var(--report-progress-bg);
+  color: var(--report-progress-ink);
+}
+
+.cc-rstatus--resolved {
+  background: var(--report-fixed-bg);
+  color: var(--report-fixed-ink);
+}
+
+.cc-rstatus--dismissed {
+  background: var(--past-bg);
+  color: var(--past-ink);
+}
+
+.cc-issue-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.cc-issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.cc-issue-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-issue-text p {
+  margin: 0;
+}
+
+.cc-issue-title {
+  font-weight: 700;
+}
+
+.cc-issue form {
+  flex-basis: 100%;
+}
+
+.cc-similar {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.cc-similar h3 {
+  margin: 0 0 0.25rem;
+}
+
+.cc-issue-types {
+  border: 0;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.cc-issue-types legend {
+  font-weight: 700;
+  padding: 0;
+}
+
+.cc-issue-types label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.cc-issue-types input {
+  width: auto;
+  accent-color: var(--accent);
 }

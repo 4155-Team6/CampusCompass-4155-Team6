@@ -216,16 +216,20 @@ def test_visible_reports_and_possible_duplicates():
         Report.objects.visible_for("announcement", 1)
 
 
-def test_the_existing_form_still_works(client):
+def test_the_form_gives_its_author_a_voice(client):
     author, building = _user(), _building()
     client.force_login(author)
     response = client.post(
         reverse("report_new"),
-        {"target": f"building:{building.pk}", "description": "The door is stuck."},
+        {
+            "target": f"building:{building.pk}",
+            "issue_type": "closed_or_broken",
+            "title": "Door stuck",
+        },
     )
     assert response.status_code == 302
     report = Report.objects.get()
-    assert (report.title, report.issue_type) == ("Problem: Atkins", "")
+    assert (report.title, report.issue_type) == ("Door stuck", "closed_or_broken")
     assert [voice.user for voice in report.voices.all()] == [author]
 
 

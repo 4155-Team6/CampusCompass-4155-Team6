@@ -51,6 +51,7 @@
           {% if status_pill %}<span class="cc-pill cc-pill--{{ status_pill.tone }}">{{ status_pill.label }}</span>{% endif %}
         </p>
       {% endif %}
+      {% if open_issues %}<p class="cc-pills"><a class="cc-issue-chip" href="?tab=reports#known-issues">{{ open_issues }} known issue{{ open_issues|pluralize }}</a></p>{% endif %}
       {% include "resources/_crowd_dot.html" with crowd=crowd %}
     </div>
     <div class="cc-resource-actions">
@@ -158,8 +159,7 @@
             {% endif %}
 
           {% else %}
-            <p>See something wrong with {{ resource.name }}? Reports go to the people who look after this place.</p>
-            <p><a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type=resource&amp;target_id={{ resource.pk }}">Report a problem</a></p>
+            {% include "resources/_known_issues.html" with place_name=resource.name target_type="resource" target_id=resource.pk %}
           {% endif %}
         </div>
       </section>

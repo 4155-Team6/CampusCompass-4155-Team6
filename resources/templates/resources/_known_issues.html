@@ -1,0 +1,25 @@
+{% comment %}
+  The Reports tab of a building or resource page. Needs ``issues`` (report_issues.known_issues),
+  ``place_name``, ``target_type`` and ``target_id``. Counts only, never who reported.
+{% endcomment %}
+<div id="known-issues" class="cc-issues">
+  <h2 class="cc-label">Known issues</h2>
+  {% if issues %}
+    <ul class="cc-issue-list">
+      {% for issue in issues %}
+        <li class="cc-issue">
+          <div class="cc-issue-text">
+            <p class="cc-issue-title">{{ issue.title }}</p>
+            <p class="cc-muted">{% if issue.students %}{{ issue.students }} student{{ issue.students|pluralize }} reported{% endif %}{% if issue.fixed_on %}{% if issue.students %} · {% endif %}Fixed {{ issue.fixed_on }}{% endif %}</p>
+            {% if issue.note %}<p class="cc-issue-note">{{ issue.note }}</p>{% endif %}
+          </div>
+          {% include "resources/_report_status.html" with status=issue.status label=issue.status_label %}
+        </li>
+      {% endfor %}
+    </ul>
+    <p><a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type={{ target_type }}&amp;target_id={{ target_id }}">Report a different problem</a></p>
+  {% else %}
+    <p>No known issues at {{ place_name }} right now. See something wrong? Reports go to the people who look after this place.</p>
+    <p><a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type={{ target_type }}&amp;target_id={{ target_id }}">Report a problem</a></p>
+  {% endif %}
+</div>

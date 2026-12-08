@@ -217,6 +217,8 @@ committed). Anything not marked required has a safe default.
 | `SUPPORT_EMAIL` | no | empty | Where a suspended student is told to write. Empty means "contact the Campus Compass team". |
 | `EMAIL_VERIFICATION_REQUIRED` | no | `True` | `false` lets unconfirmed accounts post, register and join, and hides the banner. Use it if mail delivery fails. Never leave it blank on a cron job (blank counts as false). |
 | `REPORT_REOPEN_DAYS` | no | `7` | How many days after a fix a student may reopen a report. Staff can reopen any time. |
+| `REPORTS_PUBLIC_FROM` | no | when the feature was first deployed | ISO date and time (e.g. `2026-12-08T09:00:00-05:00`). Reports filed before it are shown only to staff and the student who filed them. Set it on the web service and redeploy to change it. |
+| `REPORT_MAX_PER_HOUR` | no | `5` | New problem reports one student may send in an hour. |
 | `REPORT_FIXED_VISIBLE_DAYS` | no | `3` | How many days a fixed report stays visible on its place's page. |
 | `EMAIL_DAILY_CAP` | no | `300` | Optional emails stop after this many a day (Brevo's free plan allows 300). Account emails are never held back. |
 | `EMAIL_IN_BACKGROUND` | no | `True` | Send the password-reset email after the response. The cron job sets it `False`. |
