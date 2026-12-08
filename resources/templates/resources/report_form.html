@@ -118,6 +118,10 @@
               </ul>
             {% endif %}
             <input type="hidden" name="target" value="{{ chosen.value }}">
+            {% if previous %}
+              <input type="hidden" name="previous" value="{{ previous.pk }}">
+              <p class="cc-previous">Previously reported and fixed{% if previous.fixed_at %} {{ previous.fixed_at|date:"F j, Y" }}{% endif %}.</p>
+            {% endif %}
             <fieldset class="cc-issue-types">
               <legend>{{ form.issue_type.label }}</legend>
               {{ form.issue_type.errors }}

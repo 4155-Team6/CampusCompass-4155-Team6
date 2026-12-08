@@ -1,17 +1,18 @@
-"""The "add my voice" action and the form's live suggestions. The report form itself is
-``views.submit_report``."""
+"""My reports, the "add my voice" and "reopen" actions, and the form's live suggestions. The
+report form itself is ``views.submit_report``."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_safe
 
+from . import my_reports as my_report_cards
 from .contacts import contact_for_target
 from .models import Report
-from .report_actions import add_voice
+from .report_actions import add_voice, mine, reopen
 from .report_issues import similar_reports
 from .report_picker import chosen_place
 
@@ -74,3 +75,36 @@ def report_suggest(request):
             ]
         }
     )
+
+
+@require_safe
+@login_required
+def my_reports(request):
+    """The student's own reports and the ones they added a voice to, newest change first."""
+    show = my_report_cards.clean_filter(request.GET.get("show"))
+    return render(
+        request,
+        "resources/my_reports.html",
+        {
+            "show": show,
+            "filters": [(key, label) for key, (label, _) in my_report_cards.FILTERS.items()],
+            "cards": my_report_cards.cards(request.user, show=show),
+        },
+    )
+
+
+@login_required
+@require_POST
+def report_reopen(request, pk):
+    """ "Still broken?": reopen a fixed report the student is behind. Safe to send twice."""
+    report = get_object_or_404(mine(request.user), pk=pk)
+    try:
+        reopened = reopen(request.user, report)
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        if reopened:
+            messages.success(request, "Reopened. Staff will see it in their queue again.")
+        else:
+            messages.info(request, "This report is already open again.")
+    return redirect("my_reports")

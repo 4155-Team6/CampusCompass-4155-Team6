@@ -568,6 +568,19 @@ def submit_report(request):
     target_id = request.GET.get("target_id")
     if target_type and target_id:
         initial["target"] = f"{target_type}:{target_id}"
+    # "Report again" on a fix too old to reopen: ?again= prefills the form, which then posts it
+    # back as ``previous`` to link the two. The old report is not touched.
+    previous = report_actions.followup_source(
+        request.user, request.POST.get("previous") or request.GET.get("again")
+    )
+    if previous:
+        initial.update(
+            target=f"{previous.target_type}:{previous.target_id}",
+            issue_type=previous.issue_type,
+            title=previous.title,
+            # Only its author wrote the description, and only they and staff may read it.
+            description=previous.description if previous.user_id == request.user.pk else "",
+        )
 
     similar = []
     if request.method == "POST":
@@ -588,6 +601,12 @@ def submit_report(request):
                         issue_type=data["issue_type"],
                         title=data["title"],
                         description=data["description"],
+                        # A different place is a different problem, so no link.
+                        previous_report=(
+                            previous
+                            if previous and (previous.target_type, previous.target_id) == (kind, pk)
+                            else None
+                        ),
                     )
                 except ValidationError as error:
                     form.add_error(None, error)
@@ -602,6 +621,7 @@ def submit_report(request):
     )
     context["form"] = form
     context["similar"] = similar
+    context["previous"] = previous
     context["chosen"] = report_picker.chosen_place(form["target"].value())
     return render(request, "resources/report_form.html", context)
 

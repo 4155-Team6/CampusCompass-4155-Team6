@@ -1,4 +1,5 @@
-"""What a student can do with reports: file a new one, or add their voice to one."""
+"""What a student can do with reports: file one, add their voice, reopen a fix or report it
+again."""
 
 from datetime import timedelta
 
@@ -6,11 +7,14 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import Report, ReportVoice
 from .rate_limit import assert_can_submit
 from .report_issues import ACTIVE
+from .reports import change_status, reopen_deadline
+from .request_ids import positive_int
 
 HOURLY_LIMIT = (
     "You've sent {limit} reports in the last hour, which is the most allowed. "
@@ -46,6 +50,42 @@ def create_report(user, **fields):
                 HOURLY_LIMIT.format(limit=limit, minutes=minutes, s="" if minutes == 1 else "s")
             )
         return Report.objects.create(user=user, **fields)
+
+
+def mine(user):
+    """The place reports ``user`` filed or added their voice to, as far as they may see them."""
+    return (
+        Report.objects.shown_to(user)
+        .filter(Q(user=user) | Q(pk__in=user.report_voices.values("report_id")))
+        .filter(target_type__in=Report.PLACE_TYPES)
+    )
+
+
+def reopen(user, report):
+    """Reopen a fixed report for one of the students behind it. True if this call reopened it,
+    False if it was already open again. Raises ``ValidationError`` when it is closed or the
+    window has passed. Nobody is notified."""
+    with transaction.atomic():
+        current = Report.objects.select_for_update().get(pk=report.pk)
+        if current.status in ACTIVE:
+            return False
+        change_status(current, Report.Status.OPEN, actor=user, announce=False)
+    return True
+
+
+def can_reopen(report, now) -> bool:
+    deadline = reopen_deadline(report.fixed_at)
+    return report.status == Report.Status.RESOLVED and deadline is not None and now <= deadline
+
+
+def followup_source(user, raw_id):
+    """The report ``raw_id`` names, if ``user`` may file it again: one of theirs, fixed, and too
+    long ago to reopen. None otherwise."""
+    pk = positive_int(raw_id)
+    report = mine(user).filter(pk=pk, status=Report.Status.RESOLVED).first() if pk else None
+    if report is None or can_reopen(report, timezone.now()):
+        return None
+    return report
 
 
 def add_voice(user, report):

@@ -4209,3 +4209,71 @@ a.cc-issue-chip {
   width: auto;
   accent-color: var(--accent);
 }
+
+/* My reports. */
+.cc-myreport-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+
+.cc-myreport {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.9rem 1rem;
+}
+
+.cc-myreport h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.cc-myreport-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.cc-track {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+}
+
+.cc-track li {
+  border-top: 3px solid var(--line-strong);
+  padding-top: 0.3rem;
+}
+
+.cc-track li.cc-track-done {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.cc-myreport-note {
+  background: var(--surface-2);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-myreport-note p {
+  margin: 0;
+}
+
+.cc-previous {
+  background: var(--surface-2);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
