@@ -363,6 +363,11 @@ def campus_map(request):
     hide_full = wants_hide_full(request.GET)
     # map.js starts its "Not full" chip from this, so the page and the script agree on first paint.
     payload["hide_full"] = hide_full
+    payload["satellite"] = {
+        "url": settings.MAP_SATELLITE_TILE_URL,
+        "attribution": settings.MAP_SATELLITE_ATTRIBUTION,
+        "max_native_zoom": settings.MAP_SATELLITE_MAX_NATIVE_ZOOM,
+    }
     return render(
         request,
         "resources/map.html",

@@ -84,6 +84,12 @@
     <button type="button" id="cc-recenter" aria-label="Recenter on campus"><svg class="cc-ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></button>
   </div>
 
+  {# map.js moves this into a Leaflet control at the top right; without a map it stays hidden. #}
+  <div id="cc-layers" class="cc-layers" role="group" aria-label="Map view" hidden>
+    <button type="button" data-layer="map" aria-pressed="true">Map</button>
+    <button type="button" data-layer="satellite" aria-pressed="false">Satellite</button>
+  </div>
+
   {% comment %}
     Detail-page URLs are passed as patterns with a 0 placeholder id, so
     map.js never hard-codes a path; it swaps the "/0/" for the real id.

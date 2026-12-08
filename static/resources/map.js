@@ -556,11 +556,111 @@
   // OSM's tile policy blocks requests without a Referer, and Django's default
   // Referrer-Policy (same-origin) strips it, so ask for the origin to be sent.
   // map.css mutes the tiles' colours so the pins stand out.
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  var streetLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     referrerPolicy: "strict-origin-when-cross-origin",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Map / Satellite. Only the tiles change: pins, panel, zoom and centre stay.
+  // Leaflet swaps the credit along with the layer.
+  // ---------------------------------------------------------------------------
+
+  var LAYER_KEY = "cc-map-layer";
+  // Leaflet writes attributions as HTML, and this one comes from a setting.
+  var credit = document.createElement("span");
+  credit.textContent = data.satellite.attribution;
+  var tileLayers = {
+    map: streetLayer,
+    satellite: L.tileLayer(data.satellite.url, {
+      maxZoom: 19,
+      maxNativeZoom: data.satellite.max_native_zoom,
+      attribution: credit.innerHTML,
+    }),
+  };
+  var layerToggle = document.getElementById("cc-layers");
+
+  function showLayer(name) {
+    Object.keys(tileLayers).forEach(function (key) {
+      if (key === name) tileLayers[key].addTo(map);
+      else map.removeLayer(tileLayers[key]);
+    });
+    // map.css mutes or darkens the street tiles; photographs are left as they are.
+    map.getContainer().classList.toggle("cc-map--satellite", name === "satellite");
+    layerToggle.querySelectorAll("button").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-layer") === name));
+    });
+  }
+
+  function savedLayer() {
+    try {
+      return window.localStorage.getItem(LAYER_KEY) === "satellite" ? "satellite" : "map";
+    } catch (error) {
+      console.warn("Storage is blocked, so the map view is not remembered.", error);
+      return "map";
+    }
+  }
+
+  layerToggle.addEventListener("click", function (event) {
+    var button = event.target.closest("button[data-layer]");
+    if (!button) return;
+    var name = button.getAttribute("data-layer");
+    showLayer(name);
+    try {
+      window.localStorage.setItem(LAYER_KEY, name);
+    } catch (error) {
+      console.warn("Storage is blocked, so the map view is not remembered.", error);
+    }
+  });
+
+  var LayerControl = L.Control.extend({
+    options: { position: "topright" },
+    onAdd: function () {
+      layerToggle.hidden = false;
+      L.DomEvent.disableClickPropagation(layerToggle);
+      L.DomEvent.disableScrollPropagation(layerToggle);
+      return layerToggle;
+    },
+  });
+  new LayerControl().addTo(map);
+  // Keyboard order is DOM order: the controls come before the pins, not after all of them.
+  map.getContainer().prepend(map.getContainer().querySelector(".leaflet-control-container"));
+  showLayer(savedLayer());
+
+  // On a phone the search card covers the top of the map, so the toggle sits just under it.
+  var floatCard = document.getElementById("cc-float");
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () {
+      map.getContainer().style.setProperty(
+        "--cc-float-bottom", floatCard.offsetTop + floatCard.offsetHeight + "px"
+      );
+    }).observe(floatCard);
+  }
+
+  // On a phone the open place sheet covers the bottom, where the credit has to stay readable.
+  var sheet = document.getElementById("cc-sheet");
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () {
+      map.getContainer().style.setProperty("--cc-sheet-height", sheet.offsetHeight + "px");
+    }).observe(sheet);
+  }
+
+  // Building name tags, close in only: further out they would cover each other.
+  var NAME_ZOOM = 18;
+  function syncNameTags() {
+    map.getContainer().classList.toggle("cc-map--names", map.getZoom() >= NAME_ZOOM);
+  }
+  map.on("zoom", syncNameTags);
+  syncNameTags();
+
+  function nameTagHtml(name) {
+    var tag = document.createElement("span");
+    tag.className = "cc-pin-name";
+    tag.setAttribute("aria-hidden", "true"); // the pin already has this as its accessible name
+    tag.textContent = name;
+    return tag.outerHTML;
+  }
 
   var pinLayer = L.layerGroup().addTo(map);
 
@@ -627,7 +727,8 @@
           '<span class="cc-pin cc-pin--building">' +
           svg("building") +
           '</span><span class="cc-badge" hidden></span>' +
-          tipPinHtml(b),
+          tipPinHtml(b) +
+          nameTagHtml(b.name),
         iconSize: [SIZE_BUILDING, SIZE_BUILDING],
         iconAnchor: [SIZE_BUILDING / 2, SIZE_BUILDING / 2],
       }),

@@ -237,6 +237,21 @@ REPORT_MAX_PER_HOUR = int(os.environ.get("REPORT_MAX_PER_HOUR", "5"))
 REPORT_FIXED_VISIBLE_DAYS = int(os.environ.get("REPORT_FIXED_VISIBLE_DAYS", "3"))
 
 
+# The map's Satellite view. Esri World Imagery, because USGS imagery stops short of zoom 18 here.
+# Use of it falls under Esri's Master License Agreement; set these to move to another provider.
+# Past MAX_NATIVE_ZOOM the map enlarges the last tiles instead of asking for ones that don't exist.
+MAP_SATELLITE_TILE_URL = os.environ.get(
+    "MAP_SATELLITE_TILE_URL",
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+)
+# Plain text: it is shown as written, never as HTML.
+MAP_SATELLITE_ATTRIBUTION = os.environ.get(
+    "MAP_SATELLITE_ATTRIBUTION",
+    "Powered by Esri | Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community",
+)
+MAP_SATELLITE_MAX_NATIVE_ZOOM = int(os.environ.get("MAP_SATELLITE_MAX_NATIVE_ZOOM", "19"))
+
+
 # --- Accounts (Phase 19h) ----------------------------------------------------
 
 # Email domains that may sign up. Exact match on the part after the "@": mail.charlotte.edu or
