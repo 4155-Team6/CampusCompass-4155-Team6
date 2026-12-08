@@ -141,7 +141,7 @@
     <h2 id="home-video">Watch the tutorial</h2>
     <div class="home-video">
       {% if video_id %}
-        <iframe src="https://www.youtube-nocookie.com/embed/dqz2cvgio44" title="Campus Compass tutorial video" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <iframe src="https://www.youtube-nocookie.com/embed/{{ video_id }}" title="Campus Compass tutorial video" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
       {% else %}
         <p class="home-video-empty">Video tutorial coming soon</p>
       {% endif %}
