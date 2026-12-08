@@ -4096,6 +4096,7 @@ a.cc-chip {
 .cc-rstatus,
 .cc-issue-chip {
   display: inline-flex;
+  width: fit-content;
   align-items: center;
   gap: 0.3rem;
   border-radius: 999px;
@@ -4206,4 +4207,5 @@ a.cc-issue-chip {
 
 .cc-issue-types input {
   width: auto;
+  accent-color: var(--accent);
 }
