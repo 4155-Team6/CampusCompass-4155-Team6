@@ -29,7 +29,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
-from . import report_picker
+from . import report_actions, report_issues, report_picker
 from .access import access_now, access_snapshot, access_status_payload
 from .announcements import (
     can_read_announcements,
@@ -83,12 +83,10 @@ from .models import (
     Event,
     Favorite,
     ParkingFacility,
-    Report,
     Resource,
 )
 from .parking_display import parking_availability
 from .ranking import rank_resources
-from .rate_limit import SubmissionLimitExceeded
 from .request_ids import positive_int
 from .seed_demo_data import TEST_ACCOUNT_PASSWORD
 from .service_status import service_payload, service_status
@@ -140,6 +138,8 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     ``is_past``; upcoming ones come first, then past ones newest first.
     """
     favorite_ids = favorite_ids or {}
+    # Open and in-progress reports per place, one query.
+    issue_counts = report_issues.open_counts_by_place()
     # Phase 10 task 8: active tip count and most severe active tip type per
     # building and resource, from one query (tip_display.tip_summaries).
     building_tips, resource_tips = tip_summaries()
@@ -183,6 +183,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "tips": building_tip_texts.get(building.id, []),
             **building_crowd.get(building.id, no_crowd),
             "directions": directions_url(building.latitude, building.longitude)._asdict(),
+            "known_issues": issue_counts.get(("building", building.id), 0),
             "access": access_status_payload(access_now(building, access_at, snapshot=access_snap)),
             # Phase 20f: a building with no published door schedule shows its own service hours
             # (Open now / Closed / Reservation only) instead of "Restricted"; null otherwise.
@@ -208,6 +209,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "tips": resource_tip_texts.get(resource.id, []),
             **resource_crowd.get(resource.id, no_crowd),
             "directions": directions_url(resource.latitude, resource.longitude)._asdict(),
+            "known_issues": issue_counts.get(("resource", resource.id), 0),
         }
         for resource in Resource.objects.prefetch_related("categories")
     ]
@@ -225,6 +227,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
             "lng": float(facility.longitude),
             "is_favorited": facility.id in favorited_parking,
             "directions": directions_url(facility.latitude, facility.longitude)._asdict(),
+            "known_issues": issue_counts.get(("parking", facility.id), 0),
             "availability": parking_availability(facility.total_spaces, facility.occupied_spaces),
         }
         for facility in ParkingFacility.objects.all()
@@ -319,6 +322,7 @@ def map_fallback_places(payload: dict, query: str, *, hide_full=False) -> list[d
             "sub": f"Building {b['campus_number']}" if b["campus_number"] else "Building",
             "url": reverse("building_detail", args=[b["id"]]),
             "crowd": dot(b),
+            "known_issues": b.get("known_issues", 0),
         }
         for b in payload["buildings"]
         if listed(b)
@@ -329,6 +333,7 @@ def map_fallback_places(payload: dict, query: str, *, hide_full=False) -> list[d
             "sub": buildings[r["building_id"]]["name"] if r["building_id"] in buildings else "",
             "url": reverse("resource_detail", args=[r["id"]]),
             "crowd": dot(r),
+            "known_issues": r.get("known_issues", 0),
         }
         for r in payload["resources"]
         if listed(r)
@@ -549,6 +554,10 @@ def _require_signed_in(request):
 def submit_report(request):
     """Student form that creates a ``Report`` for the admin queue.
 
+    Before saving, open reports at the place with a similar title are offered back to the student,
+    who either adds their voice to one (``report_views.report_voice``) or sends theirs anyway
+    (``different``). Nothing is merged for them.
+
     ``target`` is encoded as ``type:id`` so one dropdown can cover buildings,
     resources, and parking facilities. Query-string ``target_type`` +
     ``target_id`` (from map "Report incorrect information" links) preselect
@@ -560,22 +569,31 @@ def submit_report(request):
     if target_type and target_id:
         initial["target"] = f"{target_type}:{target_id}"
 
+    similar = []
     if request.method == "POST":
         form = ReportForm(request.POST)
         if form.is_valid():
-            kind, pk = form.cleaned_data["target"]
-            try:
-                Report.objects.create(
-                    user=request.user,
-                    target_type=kind,
-                    target_id=pk,
-                    description=form.cleaned_data["description"],
+            data = form.cleaned_data
+            kind, pk = data["target"]
+            if "different" not in request.POST:
+                similar = report_issues.similar_reports(
+                    kind, pk, data["issue_type"], data["title"], user=request.user
                 )
-            except SubmissionLimitExceeded as error:
-                form.add_error(None, error)
-            else:
-                messages.success(request, "Thanks — your report is in the admin queue.")
-                return redirect("map")
+            if not similar:
+                try:
+                    report_actions.create_report(
+                        request.user,
+                        target_type=kind,
+                        target_id=pk,
+                        issue_type=data["issue_type"],
+                        title=data["title"],
+                        description=data["description"],
+                    )
+                except ValidationError as error:
+                    form.add_error(None, error)
+                else:
+                    messages.success(request, "Thanks — your report is in the admin queue.")
+                    return redirect("map")
     else:
         form = ReportForm(initial=initial)
     # Step 1 (Phase 19f): the place picked so far, and the search that picks one. Both read-only.
@@ -583,6 +601,7 @@ def submit_report(request):
         request.user, request.GET.get("q"), report_picker.clean_kind(request.GET.get("kind"))
     )
     context["form"] = form
+    context["similar"] = similar
     context["chosen"] = report_picker.chosen_place(form["target"].value())
     return render(request, "resources/report_form.html", context)
 

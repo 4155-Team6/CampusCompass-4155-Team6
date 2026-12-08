@@ -230,6 +230,8 @@ DEMO_SEED_ENABLED = os.environ.get("DEMO_SEED_ENABLED") == "true"
 # Reports: how long after a fix a student may reopen it (staff always can), and how long a fixed
 # report stays visible on its place's page.
 REPORT_REOPEN_DAYS = int(os.environ.get("REPORT_REOPEN_DAYS", "7"))
+# New reports one student may send in an hour.
+REPORT_MAX_PER_HOUR = int(os.environ.get("REPORT_MAX_PER_HOUR", "5"))
 REPORT_FIXED_VISIBLE_DAYS = int(os.environ.get("REPORT_FIXED_VISIBLE_DAYS", "3"))
 
 
