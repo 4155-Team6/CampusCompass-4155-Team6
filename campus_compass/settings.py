@@ -10,7 +10,9 @@ See docs/setup.md for the from-fresh-clone setup steps.
 """
 
 import os
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
@@ -274,6 +276,21 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = "America/New_York"
 USE_I18N = True
 USE_TZ = True
+
+# Reports filed before this are shown only to staff and to whoever filed them. ISO format, e.g.
+# 2026-12-08T09:00:00-05:00; without an offset it is read in TIME_ZONE. Unset (None) means from
+# when this feature was deployed (see ReportQuerySet.shown_to).
+REPORTS_PUBLIC_FROM = None
+_reports_public_from = os.environ.get("REPORTS_PUBLIC_FROM", "").strip()
+if _reports_public_from:
+    try:
+        REPORTS_PUBLIC_FROM = datetime.fromisoformat(_reports_public_from)
+    except ValueError as error:
+        raise ImproperlyConfigured(
+            f"REPORTS_PUBLIC_FROM is not an ISO date and time: {_reports_public_from!r}"
+        ) from error
+    if REPORTS_PUBLIC_FROM.tzinfo is None:
+        REPORTS_PUBLIC_FROM = REPORTS_PUBLIC_FROM.replace(tzinfo=ZoneInfo(TIME_ZONE))
 
 
 # --- Static and media files ----------------------------------------------------

@@ -1,7 +1,8 @@
 """What students are shown about reports on a place: the known issues list, the open-issue counts
 for the map, and the existing reports a new one might repeat. Read-only.
 
-Nothing here returns who reported: only titles, statuses, notes and counts.
+Nothing here returns who reported: only titles, statuses, notes and counts. Every query goes
+through ``Report.objects.shown_to``, which holds back reports the viewer may not see.
 """
 
 import re
@@ -38,10 +39,10 @@ def _row(report):
     }
 
 
-def known_issues(target_type, target_id, *, now=None):
+def known_issues(target_type, target_id, *, viewer=None, now=None):
     """Rows for a place's Known issues card: in progress, then reported, then recently fixed;
     within each, the most reported first, then the newest."""
-    reports = Report.objects.visible_for(target_type, target_id, now=now).annotate(
+    reports = Report.objects.visible_for(target_type, target_id, viewer=viewer, now=now).annotate(
         students=Count("voices")
     )
     ordered = sorted(
@@ -55,10 +56,11 @@ def open_count(rows):
     return sum(1 for row in rows if row["status"] in ACTIVE)
 
 
-def open_counts_by_place():
+def open_counts_by_place(viewer=None):
     """``{(target_type, target_id): open and in-progress reports}``, in one query."""
     counted = (
-        Report.objects.filter(status__in=ACTIVE, target_type__in=Report.PLACE_TYPES)
+        Report.objects.shown_to(viewer)
+        .filter(status__in=ACTIVE, target_type__in=Report.PLACE_TYPES)
         .values_list("target_type", "target_id")
         .annotate(n=Count("id"))
         .order_by()
@@ -85,7 +87,8 @@ def similar_reports(target_type, target_id, issue_type, title, *, user):
     if not wanted:
         return []
     candidates = (
-        Report.objects.filter(target_type=target_type, target_id=target_id, status__in=ACTIVE)
+        Report.objects.shown_to(user)
+        .filter(target_type=target_type, target_id=target_id, status__in=ACTIVE)
         .exclude(pk__in=user.report_voices.values("report_id"))
         .annotate(students=Count("voices"))
     )

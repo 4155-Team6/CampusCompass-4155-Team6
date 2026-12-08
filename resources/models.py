@@ -28,7 +28,8 @@ from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
-from django.db.models import Q
+from django.db.migrations.recorder import MigrationRecorder
+from django.db.models import Q, Subquery
 from django.db.models.functions import Greatest, Least, Lower
 from django.utils import timezone
 
@@ -353,29 +354,57 @@ class ParkingFacility(models.Model):
             raise ValidationError({"contact_email": problem})
 
 
+# Its recorded apply time is when public titles were deployed here.
+_PUBLIC_REPORTS_MIGRATION = "0041_reports_public_from_marker"
+
+
 class ReportQuerySet(models.QuerySet):
-    def visible_for(self, target_type, target_id, *, now=None):
+    def shown_to(self, viewer):
+        """The reports whose title and counts ``viewer`` (None or anonymous is fine) may be shown.
+        Every student-facing surface goes through this.
+
+        Staff see all. Others see reports filed from ``REPORTS_PUBLIC_FROM`` on, plus their own:
+        earlier ones were written for staff only.
+        """
+        if viewer is not None and viewer.is_staff:
+            return self
+        public_from = settings.REPORTS_PUBLIC_FROM
+        if public_from is None:
+            # A subquery, so it costs no extra query. With no record it matches nothing.
+            public_from = Subquery(
+                MigrationRecorder.Migration.objects.filter(
+                    app="resources", name=_PUBLIC_REPORTS_MIGRATION
+                ).values("applied")[:1]
+            )
+        shown = Q(created_at__gte=public_from)
+        if viewer is not None and viewer.is_authenticated:
+            shown |= Q(user=viewer)
+        return self.filter(shown)
+
+    def visible_for(self, target_type, target_id, *, viewer=None, now=None):
         """The reports on one building, resource or parking facility that students may be shown:
         open, in progress, or fixed within ``REPORT_FIXED_VISIBLE_DAYS``. Reports on that target
-        itself only (a building's does not include its resources'). Raises ``ValueError`` for any
+        itself only (a building's does not include its resources'), as far as ``shown_to(viewer)``
+        allows. Raises ``ValueError`` for any
         other target type, so reports about club announcements never reach a student list."""
         if target_type not in Report.PLACE_TYPES:
             raise ValueError(f"{target_type!r} is not a place that reports are listed for.")
         now = now or timezone.now()
         fixed_since = now - timedelta(days=settings.REPORT_FIXED_VISIBLE_DAYS)
-        return self.filter(
+        return self.shown_to(viewer).filter(
             Q(status__in=[Report.Status.OPEN, Report.Status.IN_PROGRESS])
             | Q(status=Report.Status.RESOLVED, fixed_at__gte=fixed_since),
             target_type=target_type,
             target_id=target_id,
         )
 
-    def possible_duplicates(self, target_type, target_id, issue_type, *, now=None):
+    def possible_duplicates(self, target_type, target_id, issue_type, *, viewer=None, now=None):
         """The ``visible_for`` reports with the same issue type. None when the issue type is
         blank: two reports of unknown type are not known to be about the same thing."""
         if not issue_type:
             return self.none()
-        return self.visible_for(target_type, target_id, now=now).filter(issue_type=issue_type)
+        reports = self.visible_for(target_type, target_id, viewer=viewer, now=now)
+        return reports.filter(issue_type=issue_type)
 
 
 class Report(models.Model):

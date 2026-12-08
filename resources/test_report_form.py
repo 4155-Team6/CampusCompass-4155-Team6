@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import connection
+from django.db.migrations.recorder import MigrationRecorder
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -333,3 +334,100 @@ def test_suggestions_return_similar_reports_without_names(client, student):
 def test_suggestions_refuse_an_unknown_place(client, student, target):
     response = client.get(reverse("report_suggest"), {"target": target, "title": "elevator"})
     assert response.status_code == 400
+
+
+# --- reports filed before titles were public -------------------------------------------------
+
+
+def _surfaces(client, building):
+    """What each student-facing surface shows for ``building`` to whoever ``client`` is."""
+    page = client.get(
+        reverse("building_detail", args=[building.pk]), {"tab": "reports"}
+    ).content.decode()
+    campus = client.get(reverse("map"), {"q": building.name})
+    row = next(b for b in campus.context["map_data"]["buildings"] if b["id"] == building.pk)
+    found = {
+        "card": "Elevator broken" in page,
+        "header chip": "1 known issue</a>" in page,
+        "map chip": row["known_issues"] == 1,
+        "search chip": "1 known issue</span>" in campus.content.decode(),
+    }
+    if "_auth_user_id" in client.session:
+        suggested = client.get(
+            reverse("report_suggest"),
+            {"target": f"building:{building.pk}", "title": "elevator"},
+        ).json()["results"]
+        found["suggestions"] = bool(suggested)
+    assert "author-name" not in page and "author-name" not in campus.content.decode()
+    return found
+
+
+@pytest.fixture
+def cutoff(settings):
+    settings.REPORTS_PUBLIC_FROM = timezone.now() - timedelta(days=1)
+    return settings.REPORTS_PUBLIC_FROM
+
+
+def _filed(report, when):
+    Report.objects.filter(pk=report.pk).update(created_at=when)
+    return report
+
+
+@pytest.mark.parametrize("signed_in", [True, False])
+def test_an_old_report_is_hidden_from_other_students_everywhere(client, cutoff, signed_in):
+    building = _building()
+    old = _filed(
+        _report(building, "Elevator broken", user=_user("author-name")),
+        cutoff - timedelta(seconds=1),
+    )
+    if signed_in:
+        client.force_login(_user())
+    assert not any(_surfaces(client, building).values())
+    if signed_in:
+        assert _voice(client, old).status_code == 404
+        assert old.voice_count() == 1
+        assert _post(client, building).status_code == 302  # no duplicate card
+
+
+@pytest.mark.parametrize("who", ["owner", "staff"])
+def test_the_owner_and_staff_still_see_an_old_report(client, cutoff, who):
+    building = _building()
+    author = _user("author-name")
+    _filed(_report(building, "Elevator broken", user=author), cutoff - timedelta(days=30))
+    viewer = author
+    if who == "staff":
+        viewer = _user("staff-member")
+        viewer.is_staff = True
+        viewer.save()
+    client.force_login(viewer)
+    page = client.get(reverse("building_detail", args=[building.pk]), {"tab": "reports"})
+    assert "Elevator broken" in page.content.decode()
+    payload = client.get(reverse("map")).context["map_data"]
+    assert payload["buildings"][0]["known_issues"] == 1
+    # The owner already has a voice on it, so only staff are offered it as a duplicate.
+    assert ("This looks already reported" in _post(client, building).content.decode()) == (
+        who == "staff"
+    )
+
+
+def test_a_new_report_shows_everywhere(client, cutoff):
+    building = _building()
+    _filed(_report(building, "Elevator broken", user=_user("author-name")), cutoff)
+    client.force_login(_user())
+    assert all(_surfaces(client, building).values())
+    content = _post(client, building).content.decode()
+    assert "This looks already reported" in content and "author-name" not in content
+
+
+def test_by_default_public_reports_start_when_the_feature_was_deployed(settings):
+    settings.REPORTS_PUBLIC_FROM = None
+    deployed = (
+        MigrationRecorder(connection)
+        .migration_qs.get(app="resources", name="0041_reports_public_from_marker")
+        .applied
+    )
+    building = _building()
+    before = _filed(_report(building, "Before"), deployed - timedelta(seconds=1))
+    after = _filed(_report(building, "After"), deployed + timedelta(seconds=1))
+    shown = Report.objects.shown_to(None)
+    assert after in shown and before not in shown

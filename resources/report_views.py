@@ -28,7 +28,10 @@ def place_url(target_type, target_id):
 @require_POST
 def report_voice(request, pk):
     """Add the signed-in student's voice to a report, then show the place it is about."""
-    report = get_object_or_404(Report, pk=pk, target_type__in=Report.PLACE_TYPES)
+    # A report the student may not see answers 404, like one that does not exist.
+    report = get_object_or_404(
+        Report.objects.shown_to(request.user), pk=pk, target_type__in=Report.PLACE_TYPES
+    )
     if contact_for_target(report.target_type, report.target_id) is None:
         raise Http404
     try:

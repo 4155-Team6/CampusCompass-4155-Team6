@@ -307,9 +307,9 @@ def _directions_context(request, place):
     }
 
 
-def _issues_context(target_type, target_id):
+def _issues_context(viewer, target_type, target_id):
     """The Known issues card and the header chip's count of unfixed ones."""
-    issues = report_issues.known_issues(target_type, target_id)
+    issues = report_issues.known_issues(target_type, target_id, viewer=viewer)
     return {"issues": issues, "open_issues": report_issues.open_count(issues)}
 
 
@@ -354,7 +354,7 @@ def _render_building(request, building, tip_form, room_form_state=None):
             move_id=(room_form_state or {}).get("move") or request.GET.get("move"),
         )
     )
-    context.update(_issues_context("building", building.pk))
+    context.update(_issues_context(request.user, "building", building.pk))
     return render(request, "resources/building_detail.html", context)
 
 
@@ -380,7 +380,7 @@ def _render_resource(request, resource, tip_form):
             tip_cap=TIPS_SHOWN,
         )
     )
-    context.update(_issues_context("resource", resource.pk))
+    context.update(_issues_context(request.user, "resource", resource.pk))
     return render(request, "resources/resource_detail.html", context)
 
 

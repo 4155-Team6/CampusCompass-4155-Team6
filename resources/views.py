@@ -139,7 +139,7 @@ def map_payload(*, favorite_ids=None, viewer=None, include_past=False) -> dict:
     """
     favorite_ids = favorite_ids or {}
     # Open and in-progress reports per place, one query.
-    issue_counts = report_issues.open_counts_by_place()
+    issue_counts = report_issues.open_counts_by_place(viewer)
     # Phase 10 task 8: active tip count and most severe active tip type per
     # building and resource, from one query (tip_display.tip_summaries).
     building_tips, resource_tips = tip_summaries()
