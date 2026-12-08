@@ -227,6 +227,12 @@ TUTORIAL_VIDEO_ID = os.environ.get("TUTORIAL_VIDEO_ID", "").strip()
 DEMO_SEED_ENABLED = os.environ.get("DEMO_SEED_ENABLED") == "true"
 
 
+# Reports: how long after a fix a student may reopen it (staff always can), and how long a fixed
+# report stays visible on its place's page.
+REPORT_REOPEN_DAYS = int(os.environ.get("REPORT_REOPEN_DAYS", "7"))
+REPORT_FIXED_VISIBLE_DAYS = int(os.environ.get("REPORT_FIXED_VISIBLE_DAYS", "3"))
+
+
 # --- Accounts (Phase 19h) ----------------------------------------------------
 
 # Email domains that may sign up. Exact match on the part after the "@": mail.charlotte.edu or
