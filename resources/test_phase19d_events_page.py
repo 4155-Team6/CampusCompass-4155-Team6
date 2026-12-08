@@ -104,7 +104,7 @@ def test_the_rail_renders_every_existing_filter_with_its_query_parameter(client)
     form = rail(content)
     assert 'name="q"' in form
     assert 'name="sort"' in form
-    assert 'name="past"' in form
+    assert "Show past events" in content  # a link beside the calendar, not a field in the rail
     assert 'name="club"' in form and f'value="{club.pk}"' in form
     assert 'name="type" value="study"' in form
     assert '<details class="cc-filters" open>' in form  # open: works without JavaScript
@@ -124,7 +124,7 @@ def test_the_rail_shows_the_applied_filters(client):
     form = rail(page(client, q="Match", club=club.pk, type="study", past="1", sort="newest"))
     assert 'value="Match"' in form
     assert re.search(rf'<input type="checkbox" name="club" value="{club.pk}" checked>', form)
-    assert re.search(r'name="past" value="1" checked', form)
+    assert '<input type="hidden" name="past" value="1">' in form
     assert '<option value="newest" selected>' in form
     assert 'name="type" value="study" class="cc-chip" aria-pressed="true"' in form
 
@@ -193,7 +193,7 @@ def test_event_chips_are_real_links_to_the_event(client):
     content = page(client, view="month", month=MONTH)
     assert re.search(
         rf'<a class="cc-cal-event cc-cal-event--food" href="{reverse("event_detail", args=[event.pk])}">'
-        r'<span>6:00p</span> <span class="cc-cal-title">Chip Event</span></a>',
+        r'<span class="cc-cal-time">6:00p</span> <span class="cc-cal-title">Chip Event</span></a>',
         content,
     )
 

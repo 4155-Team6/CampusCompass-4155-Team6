@@ -3,12 +3,13 @@
   the real link; site.css stretches it over the whole card so the card is clickable too.
   Needs: event, now (events_list's context).
 {% endcomment %}
-<li class="cc-evrow{% if event.end_time < now %} cc-evrow--past{% endif %}{% if event.status == "cancelled" %} cc-evrow--cancelled{% endif %}">
+<li class="cc-evrow{% if event.status == "cancelled" %} cc-evrow--cancelled{% elif event.end_time < now %} cc-evrow--past{% endif %}">
   <span class="cc-when"><b>{{ event.start_time|date:"g:i" }}</b><span>{{ event.start_time|date:"A" }}</span></span>
   <span class="cc-evbody">
     <a class="cc-evlink" href="{% url 'event_detail' event.pk %}">{{ event.title }}</a>
     <span class="cc-muted">{% if event.club %}{{ event.club.name }}{% else %}Study session{% endif %}{% if event.building %} · {{ event.building.name }}{% elif event.location_detail %} · {{ event.location_detail }}{% endif %}</span>
   </span>
+  {% if event.status != "cancelled" and event.end_time < now %}<span class="cc-past-label">Past</span>{% endif %}
   {% if event.status == "cancelled" %}
     <span class="cc-evtype cc-evtype--cancelled">Cancelled</span>
   {% else %}

@@ -29,6 +29,8 @@
   --accent: #005035;
   --accent-bg: #e2ede8;
   --accent-ink: #ffffff;
+  --past-bg: #e9e9e4;
+  --past-ink: #55564f;
   --acc-line: #b7d2c5;
   --rest: #2a7048;
   --food: #b26a00;
@@ -78,6 +80,8 @@
     --accent: #5fbf8d;
     --accent-bg: #1e3329;
     --accent-ink: #0e1610;
+    --past-bg: #262a27;
+    --past-ink: #a9aba3;
     --acc-line: #2e5640;
     --rest: #62bc85;
     --food: #d99a3c;
@@ -114,6 +118,8 @@
   --accent: #5fbf8d;
   --accent-bg: #1e3329;
   --accent-ink: #0e1610;
+  --past-bg: #262a27;
+  --past-ink: #a9aba3;
   --acc-line: #2e5640;
   --rest: #62bc85;
   --food: #d99a3c;
@@ -1317,7 +1323,67 @@ a.cc-chip {
 }
 
 .cc-evrow--past {
-  opacity: 0.65;
+  background: var(--past-bg);
+}
+
+.cc-evrow--past .cc-evlink,
+.cc-evrow--past .cc-muted,
+.cc-evrow--past .cc-when b,
+.cc-evrow--past .cc-when span,
+.cc-evrow--past .cc-evtype {
+  color: var(--past-ink);
+}
+
+.cc-evrow--past .cc-when,
+.cc-evrow--past .cc-evtype {
+  border-color: var(--line-strong);
+  background: var(--past-bg);
+}
+
+/* The word "Past" on an ended event: the colour is never the only sign. */
+.cc-past-label {
+  flex: none;
+  padding: 0 0.35rem;
+  border: 1px solid var(--past-ink);
+  border-radius: 4px;
+  color: var(--past-ink);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cc-past-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.cc-past-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 4px;
+  font-size: 0.8rem;
+}
+
+.cc-past-box:not(:empty) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* No ?view= chosen: phones show the list, so its toggle; wide screens swap (below). */
+.cc-past-toggle--auto.cc-past-toggle--calendar {
+  display: none;
 }
 
 .cc-when {
@@ -1512,7 +1578,7 @@ a.cc-chip {
   white-space: nowrap;
 }
 
-.cc-cal-event > span:first-child {
+.cc-cal-time {
   flex: none;
   color: var(--ink-3);
   font-weight: 500;
@@ -1534,8 +1600,29 @@ a.cc-chip {
   text-decoration: line-through;
 }
 
+/* Past days and ended events. Both come after the day, tone and "outside the month" rules. */
+.cc-cal td.cc-cal-past {
+  background: var(--past-bg);
+}
+
+.cc-cal-past .cc-cal-date {
+  color: var(--past-ink);
+}
+
 .cc-cal-event--past {
-  opacity: 0.6;
+  flex-wrap: wrap;
+  border-color: var(--line-strong);
+  background: var(--past-bg);
+  color: var(--past-ink);
+}
+
+.cc-cal-event--past .cc-cal-time {
+  color: var(--past-ink);
+}
+
+/* The label takes room, so the title gets its own line. */
+.cc-cal-event--past .cc-cal-title {
+  flex-basis: 100%;
 }
 
 .cc-cal-more {
@@ -1612,6 +1699,14 @@ a.cc-chip {
     display: none;
   }
 
+  .cc-past-toggle--auto.cc-past-toggle--calendar {
+    display: inline-flex;
+  }
+
+  .cc-past-toggle--auto.cc-past-toggle--list {
+    display: none;
+  }
+
   .cc-view-switch--auto .cc-view-chip--list {
     background: transparent;
     color: var(--ink-2);
@@ -1657,7 +1752,7 @@ a.cc-chip {
     min-height: 2.75rem;
   }
 
-  .cc-cal-event > span:first-child {
+  .cc-cal-time {
     display: none;
   }
 }

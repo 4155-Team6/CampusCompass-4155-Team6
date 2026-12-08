@@ -254,11 +254,12 @@ def test_calendar_views_keep_the_list_filters(client):
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-def test_a_past_event_stays_hidden_in_the_month_grid_unless_past_is_on(client):
+def test_a_past_event_is_in_the_month_grid_unless_past_is_off(client):
     club, organizer = _approved_club()
     past = _event(club, organizer, title="Last Week's Meetup", hours_from_now=-24 * 7)
     month = _local_day(past).strftime("%Y-%m")
-    assert "Last Week" not in _events_page(client, view="month", month=month)
+    assert "Last Week" in _events_page(client, view="month", month=month)
+    assert "Last Week" not in _events_page(client, view="month", month=month, past="0")
     assert "Last Week" in _events_page(client, view="month", month=month, past="1")
 
 
