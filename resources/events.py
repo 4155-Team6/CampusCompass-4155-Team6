@@ -113,6 +113,13 @@ def _lock_room_of(event: Event) -> None:
         list(StudyRoom.objects.select_for_update().filter(pk__in=room_ids))
 
 
+def _notify_about(event: Event, **notification) -> None:
+    """``notify`` for a message about ``event``. A demo session sends none, even to a real student
+    who joined it. (Its emails are stopped in ``event_emails``.)"""
+    if not event.is_demo:
+        notify(**notification)
+
+
 def user_can_manage_event(actor, event: Event) -> bool:
     """Whoever may cancel, edit, reactivate, or manage attendees for this
     event. A club event defers to ``user_can_post_events`` unchanged; a
@@ -486,7 +493,8 @@ def _promote_next_waitlisted(event: Event) -> None:
     next_up.waitlist_position = None
     next_up.save()
     activity.record(event, next_up.user, activity.Kind.JOINED)
-    notify(
+    _notify_about(
+        event,
         user=next_up.user,
         type="waitlist",
         message=f"You're off the waitlist for {event.title} — you're registered.",
@@ -596,7 +604,8 @@ def officer_remove_attendee(*, actor, event: Event, user) -> EventRegistration:
             _promote_next_waitlisted(event)
         else:
             _close_waitlist_gaps(event)  # a waitlisted person left: the ones behind move up
-        notify(
+        _notify_about(
+            event,
             user=user,
             type="event_removed",
             message=f"You were removed from {event.title}.",
@@ -633,7 +642,8 @@ def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
         activity.record(event, user, activity.Kind.JOINED)
         if was_waitlisted:
             _close_waitlist_gaps(event)  # the people behind them each move up one place
-        notify(
+        _notify_about(
+            event,
             user=user,
             type="waitlist",
             message=f"You were registered for {event.title} by an organizer.",
@@ -669,7 +679,8 @@ def cancel_event_as_system(event: Event, because: str = "") -> Event:
         ).select_related("user")
         place = event.club.name if event.club_id else "study session"
         for registration in registrants:
-            notify(
+            _notify_about(
+                event,
                 user=registration.user,
                 type="event_cancelled",
                 message=f"{event.title} ({place}) was cancelled{because}.",
@@ -729,6 +740,7 @@ def send_session_reminders() -> int:
         status__in=_OPEN_STATUSES,
         reminder_sent=False,
         event__club__isnull=True,
+        event__is_demo=False,
         event__status=Event.Status.ACTIVE,
         event__start_time__gte=now,
         event__start_time__lte=soon,

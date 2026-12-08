@@ -94,7 +94,13 @@ def _users(ids):
 
 
 def _event(pk):
-    return Event.objects.select_related("club", "building", "resource").filter(pk=pk).first()
+    """The event an email is about, or None when there is nothing to send: it was deleted, or it is
+    a demo session."""
+    return (
+        Event.objects.select_related("club", "building", "resource")
+        .filter(pk=pk, is_demo=False)
+        .first()
+    )
 
 
 # --- events --------------------------------------------------------------------------------------
@@ -274,6 +280,7 @@ def send_reminder_emails(*, now=None) -> int:
         due = EventRegistration.objects.filter(
             status=EventRegistration.Status.REGISTERED,
             event__status=Event.Status.ACTIVE,
+            event__is_demo=False,
             event__start_time__gt=window[0],
             event__start_time__lte=window[1],
             **{f"{field}__isnull": True},

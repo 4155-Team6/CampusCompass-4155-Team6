@@ -8,6 +8,7 @@ Group A's model stores the rows; succession (and later events) write through
 own feed (``resources.tips.tips_feed``) and never mix with Updates.
 """
 
+from resources.demo_accounts import is_demo_account
 from resources.models import Notification, NotificationState
 
 # Types that belong to the tips feed, never to Updates. A Tip is a row in
@@ -28,7 +29,7 @@ def safe_notification_link(url):
 
 
 def notify(*, user, type, message, link_url=""):
-    """Append one newest-first notification for ``user``.
+    """Append one newest-first notification for ``user``. A demo account gets none (returns None).
 
     Raises ValueError for a type in TIP_NOTIFICATION_TYPES, so a future
     caller cannot silently write a row that no list will ever show.
@@ -38,6 +39,8 @@ def notify(*, user, type, message, link_url=""):
     # case-insensitively as a second line of defence for rows written elsewhere.
     if str(type).strip().lower() in TIP_NOTIFICATION_TYPES:
         raise ValueError(TIP_NOTIFICATION_REFUSED)
+    if is_demo_account(user):
+        return None
     return Notification.objects.create(
         user=user,
         type=type,
