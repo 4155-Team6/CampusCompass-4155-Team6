@@ -46,6 +46,7 @@
       {% elif door_access.schedule_status %}
         <p class="cc-pills"><span class="cc-pill cc-pill--mute">{{ door_access.schedule_status }}</span></p>
       {% endif %}
+      {% if open_issues %}<p class="cc-pills"><a class="cc-issue-chip" href="?tab=reports#known-issues">{{ open_issues }} known issue{{ open_issues|pluralize }}</a></p>{% endif %}
       {% include "resources/_crowd_dot.html" with crowd=crowd %}
     </div>
     <div class="cc-resource-actions">
@@ -132,8 +133,7 @@
             {% include "resources/_rooms_tab.html" %}
 
           {% else %}
-            <p>See something wrong with {{ building.name }}? Reports go to the people who look after this building.</p>
-            <p><a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?target_type=building&amp;target_id={{ building.pk }}">Report a problem</a></p>
+            {% include "resources/_known_issues.html" with place_name=building.name target_type="building" target_id=building.pk %}
           {% endif %}
         </div>
       </section>
