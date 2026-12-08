@@ -265,7 +265,8 @@ Students choose which optional emails they get at **Profile → Notifications an
 The deployment is defined by:
 
 - `render.yaml` — blueprint defining one free web service, one **paid** managed
-  Postgres database (`basic-256mb`), and one **paid** Cron Job (`campus-compass-scheduled-jobs`).
+  Postgres database (`basic-256mb`), and two **paid** Cron Jobs (`campus-compass-scheduled-jobs`
+  and `campus-compass-study-demo`, described in the README under "Demo study sessions").
   Source of truth for the build and start commands (`buildCommand: ./build.sh`,
   `startCommand: gunicorn campus_compass.wsgi:application`).
 - `build.sh` — installs dependencies, runs `collectstatic`, runs `migrate`.

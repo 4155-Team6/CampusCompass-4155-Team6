@@ -210,12 +210,27 @@ def test_a_failing_job_and_a_missing_key_are_both_reported(ran, mail_settings):
 # --- render.yaml ----------------------------------------------------------------------------------
 
 
-def test_render_has_exactly_one_cron_and_it_runs_the_combined_command():
-    assert RENDER_YAML.count("type: cron") == 1
+def cron_block(name):
+    """The text of one cron service in render.yaml."""
+    blocks = RENDER_YAML.split("- type: cron")[1:]
+    return next(block for block in blocks if f"name: {name}\n" in block)
+
+
+def test_render_has_one_cron_for_the_scheduled_jobs_and_it_runs_the_combined_command():
+    assert RENDER_YAML.count("type: cron") == 2  # the scheduled jobs and the study demo
     assert 'startCommand: "python manage.py run_scheduled_jobs"' in RENDER_YAML
-    cron = RENDER_YAML[RENDER_YAML.index("type: cron") :]
+    cron = cron_block("campus-compass-scheduled-jobs")
     assert 'schedule: "*/10 * * * *"' in cron
     assert "startCommand" in cron and cron.count("startCommand") == 1
+
+
+def test_the_study_demo_cron_runs_every_six_hours_and_is_switched_on_in_the_dashboard():
+    cron = cron_block("campus-compass-study-demo")
+    assert 'startCommand: "python manage.py seed_study_demo --target 10"' in cron
+    assert 'schedule: "0 */6 * * *"' in cron
+    for key in ("DATABASE_URL", "SECRET_KEY", "DEBUG", "ALLOWED_HOSTS", "PYTHON_VERSION"):
+        assert f"key: {key}" in cron, key
+    assert "sync: false" in cron.split("key: DEMO_SEED_ENABLED")[1].split("- key:")[0]
 
 
 def test_the_old_parking_only_cron_is_gone_from_the_blueprint():
@@ -224,7 +239,7 @@ def test_the_old_parking_only_cron_is_gone_from_the_blueprint():
 
 
 def test_the_cron_has_what_the_commands_need_to_start():
-    cron = RENDER_YAML[RENDER_YAML.index("type: cron") :]
+    cron = cron_block("campus-compass-scheduled-jobs")
     for key in ("DATABASE_URL", "SECRET_KEY", "DEBUG", "ALLOWED_HOSTS", "PYTHON_VERSION"):
         assert f"key: {key}" in cron, key
 
@@ -239,7 +254,7 @@ def test_setup_md_describes_the_scheduled_jobs_in_order():
 
 
 def test_the_cron_declares_the_email_environment_without_a_secret_in_the_file():
-    cron = RENDER_YAML[RENDER_YAML.index("type: cron") :]
+    cron = cron_block("campus-compass-scheduled-jobs")
     for key in (
         "EMAIL_PROVIDER",
         "BREVO_API_KEY",

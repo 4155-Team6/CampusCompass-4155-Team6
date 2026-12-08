@@ -123,7 +123,7 @@ are listed.
 | Frontend | Django templates, plain JavaScript, Leaflet.js |
 | Map tiles | OpenStreetMap via Leaflet (no API key) |
 | Email | Brevo or Resend over HTTPS (the console by default, which sends nothing) |
-| Hosting | Render: one web service, one Postgres database, one cron job |
+| Hosting | Render: one web service, one Postgres database, two cron jobs |
 | Code quality | Black, Ruff, pre-commit, GitHub Actions |
 | Testing | pytest, pytest-django |
 
@@ -222,6 +222,7 @@ committed). Anything not marked required has a safe default.
 | `TUTORIAL_VIDEO_ID` | no | unset | The 11-character YouTube id of the tutorial shown on the home page. Unset shows a "Video tutorial coming soon" placeholder. |
 | `DEMO_MODE` | no | `False` | `True` on the site that serves the class demo: moves the seed's events and tips forward once a day. |
 | `DEMO_AUTO_ROLL` | no | follows `DEMO_MODE` | Turns the daily roll on or off by itself. |
+| `DEMO_SEED_ENABLED` | study demo cron | unset (off) | `seed_study_demo` runs only when this is exactly `true`. See [Demo study sessions](#demo-study-sessions). |
 | `TRUSTED_PROXY_HOPS` | no | `1` on Render, else `0` | How many proxies sit in front of Django; decides whose IP the sign-in and sign-up limits count. |
 | `RENDER_EXTERNAL_HOSTNAME` | no | set by Render | Read for the host and `SITE_URL` fallbacks. Do not set it yourself. |
 | `PYTHON_VERSION` | Render only | none | Must be `3.12.13` or newer on Render (the blueprint sets it). |
@@ -243,6 +244,26 @@ rooms, tips, reports, showtimes and the ten sign-in accounts, anchored to the da
 it runs. Run **`roll_demo_dates` before a demo** so the events and crowd levels are
 current; with `DEMO_MODE=True` the first request each day does it for you. What the
 seed creates is listed in [`docs/demo-data-expansion.md`](docs/demo-data-expansion.md).
+
+### Demo study sessions
+
+```bash
+DEMO_SEED_ENABLED=true python manage.py seed_study_demo --dry-run  # show it, save nothing
+DEMO_SEED_ENABLED=true python manage.py seed_study_demo            # --target 10 --cleanup-days 2
+```
+
+Keeps the Study groups page populated: it tops the upcoming demo sessions up to
+`--target`, keeps two of them full with a waitlist, and deletes demo sessions that
+ended more than `--cleanup-days` days ago. **These sessions are demo data**, hosted by
+the accounts `demo_host_1` to `demo_host_6` (no password, no email); each one's
+description says so. Nobody is emailed or notified about them. In-person and hybrid
+ones are booked into the seeded demo rooms, for an hour; online ones last 60 to 120
+minutes. A run late in the evening may find no time left for a session today.
+
+**To turn it off**, suspend `campus-compass-study-demo` in the Render dashboard. Removing
+`DEMO_SEED_ENABLED` also stops it from changing anything, but each run is then marked
+failed. Existing demo sessions stay until they end; nothing deletes them once the job
+is off.
 
 Other commands you may want:
 
@@ -304,7 +325,7 @@ accounts are ordinary students and cannot open the admin.
 ## Deployment on Render
 
 The site is deployed from `render.yaml` (New → Blueprint, pointed at this repo's
-`main` branch) and redeploys on every push to `main`. It has three parts:
+`main` branch) and redeploys on every push to `main`. It has four parts:
 
 - **Web service** (free): `./build.sh` installs dependencies, collects static files,
   migrates, runs `seed_demo --full` and `roll_demo_dates`; it starts with
@@ -316,6 +337,10 @@ The site is deployed from `render.yaml` (New → Blueprint, pointed at this repo
   simulated parking numbers, sends study session and event reminders, sends the
   in-app reminder for a booked room, and completes ended registrations. One failing
   job does not stop the others, but the run is marked failed.
+- **Cron job** `campus-compass-study-demo` (paid `starter`): runs
+  `python manage.py seed_study_demo --target 10` every 6 hours. Set
+  `DEMO_SEED_ENABLED=true` on it in the dashboard (see
+  [Demo study sessions](#demo-study-sessions)).
 
 After the first deploy, set `ALLOWED_HOSTS` (host name only) and
 `CSRF_TRUSTED_ORIGINS` (with `https://`) on the web service and redeploy. Set the

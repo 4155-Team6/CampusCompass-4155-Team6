@@ -223,6 +223,9 @@ SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "")
 # that is exactly 11 letters, digits, "-" or "_" is ever embedded (resources.home_page.valid_video_id).
 TUTORIAL_VIDEO_ID = os.environ.get("TUTORIAL_VIDEO_ID", "").strip()
 
+# ``seed_study_demo`` refuses to run unless this is exactly "true".
+DEMO_SEED_ENABLED = os.environ.get("DEMO_SEED_ENABLED") == "true"
+
 
 # --- Accounts (Phase 19h) ----------------------------------------------------
 

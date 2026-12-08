@@ -1236,6 +1236,9 @@ class Event(models.Model):
     course_tag = models.CharField(max_length=50, blank=True)
     external_link = models.URLField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Made by ``seed_study_demo``: a study session that is not real. Nobody is emailed or notified
+    # about one, and the command deletes it after it ends.
+    is_demo = models.BooleanField(default=False, db_index=True, editable=False)
     # When the time, place or status last changed after creation; null means never. Set in
     # ``save()`` (and by ``Event.modified_bump()`` in the bulk updates that touch those fields), and
     # used by the calendar feed as the event's SEQUENCE and LAST-MODIFIED so calendar apps notice a
