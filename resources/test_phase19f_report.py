@@ -149,7 +149,7 @@ def test_a_long_query_is_cut_and_html_in_it_is_escaped(client, signed_in):
     assert len(report_picker.picker_context(signed_in, "x" * 500, "")["query"]) == 80
 
 
-# --- step 2: the unchanged form -----------------------------------------------------------------
+# --- step 2: the details form -----------------------------------------------------------------
 
 
 def test_picking_a_place_fills_step_two_and_the_form_still_submits(client, signed_in):
@@ -161,7 +161,11 @@ def test_picking_a_place_fills_step_two_and_the_form_still_submits(client, signe
     assert 'name="description"' in form and "csrfmiddlewaretoken" in form
     response = client.post(
         reverse("report_new"),
-        {"target": f"building:{building.pk}", "description": "The hours listed are wrong."},
+        {
+            "target": f"building:{building.pk}",
+            "issue_type": "closed_or_broken",
+            "title": "Door stuck",
+        },
     )
     assert response.status_code == 302
     report = Report.objects.get()
@@ -179,10 +183,10 @@ def test_step_two_waits_for_a_place_and_says_so(client, signed_in):
     assert "cc-step-card--off" in content
 
 
-def test_a_too_short_description_keeps_the_place_and_shows_the_error(client, signed_in):
+def test_a_missing_title_keeps_the_place_and_shows_the_error(client, signed_in):
     building = make_building()
     response = client.post(
-        reverse("report_new"), {"target": f"building:{building.pk}", "description": "short"}
+        reverse("report_new"), {"target": f"building:{building.pk}", "description": "No title."}
     )
     content = response.content.decode()
     assert response.status_code == 200 and not Report.objects.exists()

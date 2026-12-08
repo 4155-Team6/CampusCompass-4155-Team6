@@ -962,7 +962,8 @@ def test_map_page_query_count_does_not_grow_when_signed_in_with_favorites(
     # +1 for Phase 19e's tips_by_place query (the panel's tip texts).
     # +1 for Phase 20c's viewer-votes query (which arrow of a tip is yours): one however many tips.
     # +1 for Phase 20d's crowd_by_place query (each place's newest live availability tip).
-    with django_assert_max_num_queries(15):
+    # +1 for the open report counts: one grouped query however many places.
+    with django_assert_max_num_queries(16):
         assert client.get(reverse("map")).status_code == 200
 
 
@@ -1520,8 +1521,14 @@ def _report_url(target_type, target_id):
 
 
 def _report_data(target_type, target_id, description):
-    """POST data for Group D's ReportForm (``target`` is ``<type>:<id>``)."""
-    return {"target": f"{target_type}:{target_id}", "description": description}
+    """POST data for Group D's ReportForm (``target`` is ``<type>:<id>``). The title follows the
+    description, so reports with different text are not offered to each other as duplicates."""
+    return {
+        "target": f"{target_type}:{target_id}",
+        "issue_type": "closed_or_broken",
+        "title": " ".join(description.split())[:80],
+        "description": description,
+    }
 
 
 def _fill_submissions(user, reports, clubs=0):
@@ -1532,6 +1539,8 @@ def _fill_submissions(user, reports, clubs=0):
         )
     for i in range(clubs):
         Club.objects.create(name=f"Quota club {i}", submitted_by=user)
+    # Older than the report form's hourly limit, still inside the weekly one.
+    Report.objects.filter(user=user).update(created_at=timezone.now() - datetime.timedelta(hours=2))
 
 
 @pytest.mark.django_db
@@ -1942,15 +1951,14 @@ def test_report_to_an_unknown_target_shows_an_error_and_saves_nothing(client, ta
 
 @pytest.mark.django_db
 @_PLAIN_STATIC_STORAGE
-@pytest.mark.parametrize("description", ["", "    \n  "])
-def test_blank_report_shows_a_form_error_and_saves_nothing(client, description):
+@pytest.mark.parametrize("title", ["", "    \n  "])
+def test_blank_report_shows_a_form_error_and_saves_nothing(client, title):
     resource = _resource()
     client.force_login(_student())
-    response = client.post(
-        reverse("report_new"), _report_data("resource", resource.pk, description)
-    )
+    data = {**_report_data("resource", resource.pk, "Broken."), "title": title}
+    response = client.post(reverse("report_new"), data)
     assert response.status_code == 200
-    assert "This field is required." in response.content.decode()
+    assert "Give the problem a short title." in response.content.decode()
     assert Report.objects.count() == 0
 
 
