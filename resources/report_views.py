@@ -1,16 +1,19 @@
-"""The "add my voice" action. The report form itself is ``views.submit_report``."""
+"""The "add my voice" action and the form's live suggestions. The report form itself is
+``views.submit_report``."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .contacts import contact_for_target
 from .models import Report
 from .report_actions import add_voice
+from .report_issues import similar_reports
+from .report_picker import chosen_place
 
 
 def place_url(target_type, target_id):
@@ -38,3 +41,33 @@ def report_voice(request, pk):
         else:
             messages.info(request, "You've already added your voice to this one.")
     return redirect(place_url(report.target_type, report.target_id))
+
+
+@login_required
+@require_GET
+def report_suggest(request):
+    """The form's live suggestions: ``?target=kind:id&issue_type=&title=`` gives
+    ``{"results": [...]}``, the same reports the duplicate check would offer on submit."""
+    place = chosen_place(request.GET.get("target"))
+    if place is None:
+        return JsonResponse({"error": "Pick a place first."}, status=400)
+    rows = similar_reports(
+        place["kind"],
+        place["pk"],
+        request.GET.get("issue_type", ""),
+        request.GET.get("title", "")[: Report.TITLE_MAX],
+        user=request.user,
+    )
+    return JsonResponse(
+        {
+            "results": [
+                {
+                    "title": row["title"],
+                    "students": row["students"],
+                    "status_label": row["status_label"],
+                    "voice_url": reverse("report_voice", args=[row["id"]]),
+                }
+                for row in rows
+            ]
+        }
+    )

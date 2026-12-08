@@ -300,3 +300,36 @@ def test_the_search_list_shows_the_chip_only_when_there_are_issues(client):
         .split('class="cc-fallback"')[1]
         .split("cc-map-data")[0]
     )
+
+
+# --- live suggestions -----------------------------------------------------------------------
+
+
+def test_suggestions_need_login(client):
+    response = client.get(reverse("report_suggest"))
+    assert response.status_code == 302 and "/accounts/login/" in response["Location"]
+
+
+def test_suggestions_return_similar_reports_without_names(client, student):
+    building = _building()
+    report = _report(building, "Elevator broken", user=_user("author-name"))
+    response = client.get(
+        reverse("report_suggest"),
+        {"target": f"building:{building.pk}", "issue_type": BROKEN, "title": "elevator"},
+    )
+    assert response.json() == {
+        "results": [
+            {
+                "title": "Elevator broken",
+                "students": 1,
+                "status_label": "Reported",
+                "voice_url": reverse("report_voice", args=[report.pk]),
+            }
+        ]
+    }
+
+
+@pytest.mark.parametrize("target", ["", "building:999999", "club:1"])
+def test_suggestions_refuse_an_unknown_place(client, student, target):
+    response = client.get(reverse("report_suggest"), {"target": target, "title": "elevator"})
+    assert response.status_code == 400

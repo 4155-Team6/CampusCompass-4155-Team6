@@ -110,7 +110,7 @@
               <button type="submit" class="cc-btn" form="report-form" name="different" value="1">This is different, continue</button>
             </section>
           {% endif %}
-          <form method="post" class="cc-form" id="report-form">
+          <form method="post" class="cc-form" id="report-form" data-suggest-url="{% url 'report_suggest' %}">
             {% csrf_token %}
             {% if form.non_field_errors %}
               <ul class="errorlist" role="alert">
@@ -129,6 +129,7 @@
               {{ form.title }}
               <span class="cc-muted cc-fine" id="report-title-count">Up to 80 characters.</span>
             </p>
+            {% if not similar %}<div id="report-suggestions" aria-live="polite"></div>{% endif %}
             {{ form.description.errors }}
             <p>
               <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
