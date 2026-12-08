@@ -655,7 +655,11 @@ def reassign_host(booking: RoomBooking, new_host, actor) -> RoomBooking:
     with transaction.atomic():
         StudyRoom.objects.select_for_update().get(pk=booking.room_id)
         booking = RoomBooking.objects.select_for_update().get(pk=booking.pk)
-        if booking.status != RoomBooking.Status.CONFIRMED or booking.event_id is None:
+        if (
+            booking.status != RoomBooking.Status.CONFIRMED
+            or booking.event_id is None
+            or booking.end_time <= timezone.now()
+        ):
             raise ValidationError(BOOKING_NOT_ACTIVE)
         if not new_host.is_active or active_ban(new_host) is not None:
             raise ValidationError(

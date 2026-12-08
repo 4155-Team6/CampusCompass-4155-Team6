@@ -6,7 +6,7 @@ only creates the shortfall below ``--target``. ``--dry-run`` does the whole run 
 so what it prints is what a real run would do (slots are picked at random, so times differ).
 
 Usage:
-    python manage.py seed_study_demo [--target 10] [--cleanup-days 2] [--dry-run]
+    python manage.py seed_study_demo [--target 10] [--cleanup-days 90] [--dry-run]
 """
 
 from django.conf import settings
@@ -34,7 +34,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--cleanup-days",
             type=_whole_number,
-            default=2,
+            default=90,
             help="Delete demo sessions that ended more than this many days ago.",
         )
         parser.add_argument(

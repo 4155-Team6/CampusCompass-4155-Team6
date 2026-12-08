@@ -95,8 +95,10 @@ def test_events_list_hides_past_events_unless_asked_for(client):
     default_content = client.get(reverse("events")).content.decode()
     with_past_content = client.get(reverse("events"), {"past": "1"}).content.decode()
 
-    assert "Already Happened" not in default_content
-    assert "Already Happened" in with_past_content
+    # The default page also holds the month grid, which does show past events.
+    listing = default_content[default_content.index('<div class="cc-event-list">') :]
+    assert "Already Happened" not in listing
+    assert "Already Happened" in with_past_content[with_past_content.index("cc-event-list") :]
 
 
 @pytest.mark.django_db

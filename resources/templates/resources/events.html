@@ -57,6 +57,7 @@
       {% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
       {% if view == "week" %}<input type="hidden" name="week" value="{{ week_param }}">{% endif %}
       {% if view == "month" %}<input type="hidden" name="month" value="{{ month_param }}">{% endif %}
+      {% if past %}<input type="hidden" name="past" value="{{ past }}">{% endif %}
       {% if scope.asked %}<input type="hidden" name="clubs" value="{{ scope.asked }}">{% endif %}
 
       <div class="cc-rail-search">
@@ -91,15 +92,11 @@
             </select>
           </div>
 
-          <div class="cc-rail-sec">
-            <p class="cc-rail-label" id="events-show-label">Show</p>
-            <div class="cc-checks" role="group" aria-labelledby="events-show-label">
-              <label class="cc-check"><input type="checkbox" name="past" value="1" {% if show_past %}checked{% endif %}> Show past events</label>
-              {% if user.is_authenticated %}
-                <a class="cc-check cc-check--link" href="{% url 'my_events' %}">My events</a>
-              {% endif %}
+          {% if user.is_authenticated %}
+            <div class="cc-rail-sec">
+              <a class="cc-check cc-check--link" href="{% url 'my_events' %}">My events</a>
             </div>
-          </div>
+          {% endif %}
 
           <button type="submit" class="cc-button cc-apply">Apply</button>
         </div>
@@ -135,6 +132,11 @@
             <a class="cc-navbtn cc-navbtn--today" href="?view=month&amp;month={{ today_month_param }}{% if keep_params %}&amp;{{ keep_params }}{% endif %}">Today</a>
           </div>
         {% endif %}
+        {% for toggle in past_toggles %}
+          <a class="cc-past-toggle cc-past-toggle--{{ toggle.kind }}{% if not view %} cc-past-toggle--auto{% endif %}" href="{{ toggle.url }}">
+            <span class="cc-past-box" aria-hidden="true">{% if toggle.on %}✓{% endif %}</span>Show past events<span class="cc-visually-hidden">: {% if toggle.on %}on, turn off{% else %}off, turn on{% endif %}</span>
+          </a>
+        {% endfor %}
         <p class="cc-scope-banner" role="status">
           {% if scope.mode == "mine" %}
             Showing your clubs and sessions you joined. <strong>{{ scope.scope_events }} event{{ scope.scope_events|pluralize }}</strong>{% if month %} this month{% endif %}.
@@ -201,11 +203,11 @@
                   <tr>
                     {% for day in week_row %}
                       {% with total=day.events|length %}
-                      <td class="{% if not day.in_month %}cc-cal-out{% endif %}{% if day.is_today %} cc-cal-today{% endif %}">
+                      <td class="{% if not day.in_month %}cc-cal-out{% endif %}{% if day.is_today %} cc-cal-today{% endif %}{% if day.is_past %} cc-cal-past{% endif %}">
                         <span class="cc-cal-date"{% if day.is_today %} aria-current="date"{% endif %}>{{ day.date.day }}</span>
                         {% for event in day.events %}
                           {% if total <= 2 or forloop.counter <= 2 %}
-                            <a class="cc-cal-event cc-cal-event--{{ event.event_type }}{% if event.status == 'cancelled' %} cc-cal-event--cancelled{% endif %}{% if event.end_time < now %} cc-cal-event--past{% endif %}" href="{% url 'event_detail' event.pk %}"><span>{{ event.start_time|date:"g:i" }}{{ event.start_time|date:"a"|slice:":1" }}</span> <span class="cc-cal-title">{{ event.title }}</span></a>
+                            <a class="cc-cal-event cc-cal-event--{{ event.event_type }}{% if event.status == 'cancelled' %} cc-cal-event--cancelled{% elif event.end_time < now %} cc-cal-event--past{% endif %}" href="{% url 'event_detail' event.pk %}">{% if event.status != 'cancelled' and event.end_time < now %}<span class="cc-past-label">Past</span> {% endif %}<span class="cc-cal-time">{{ event.start_time|date:"g:i" }}{{ event.start_time|date:"a"|slice:":1" }}</span> <span class="cc-cal-title">{{ event.title }}</span></a>
                           {% endif %}
                         {% endfor %}
                         {% if total > 2 %}
@@ -220,7 +222,7 @@
             </table>
           </div>
           {% if not month.event_count %}
-            <p class="cc-muted cc-empty">Nothing scheduled in {{ month.start|date:"F Y" }}{% if query or selected_club_ids or selected_type %} matching those filters{% endif %}. Try another month{% if query or selected_club_ids or selected_type or show_past %} or <a href="{% url 'events' %}?view=month&amp;month={{ month_param }}">clear the filters</a>{% endif %}.</p>
+            <p class="cc-muted cc-empty">Nothing scheduled in {{ month.start|date:"F Y" }}{% if query or selected_club_ids or selected_type %} matching those filters{% endif %}. Try another month{% if query or selected_club_ids or selected_type or past %} or <a href="{% url 'events' %}?view=month&amp;month={{ month_param }}">clear the filters</a>{% endif %}.</p>
           {% endif %}
         </section>
       {% endif %}

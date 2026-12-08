@@ -106,13 +106,19 @@ def events_list(request):
     if selected_type:
         visible = visible.filter(event_type=selected_type)
 
-    show_past = request.GET.get("past") == "1"
-    if not show_past:
-        visible = visible.filter(end_time__gte=timezone.now())
-
+    # ?past=1 shows ended events everywhere and ?past=0 nowhere. With neither, the calendar (month,
+    # week and the phone's week strip) shows them and the list does not.
+    past = request.GET.get("past", "")
+    past = past if past in ("0", "1") else ""
+    show_past = past == "1"
+    now = timezone.now()
     sort = request.GET.get("sort", "date")
     visible = visible.select_related("club", "building")
-    listed = visible.order_by("-created_at" if sort == "newest" else "start_time")
+    upcoming = visible.filter(end_time__gte=now)
+    on_calendar = upcoming if past == "0" else visible
+    listed = (visible if show_past else upcoming).order_by(
+        "-created_at" if sort == "newest" else "start_time"
+    )
 
     grouped = []
     current_date, current_group = None, None
@@ -127,8 +133,7 @@ def events_list(request):
     # Phase 11 task 2: list, week or month. With no ?view=, the page carries
     # both the list and the month grid and CSS picks one by screen width
     # (events.html), so the list stays the default on narrow screens. Every
-    # view draws from the same filtered `visible` queryset, so an event shows
-    # the same way in all three.
+    # view applies the same search and filters; only ?past= differs (above).
     view = request.GET.get("view", "")
     if view not in EVENT_VIEWS:
         view = ""
@@ -154,6 +159,8 @@ def events_list(request):
         "scope": scope,
         "club_filter": club_filter_rows(request, selected_club_ids),
         "show_past": show_past,
+        "past": past,
+        "past_toggles": _past_toggles(request, view, past),
         "sort": sort,
         "selected_type": selected_type,
         "event_type_choices": Event.EventType.choices,
@@ -163,19 +170,35 @@ def events_list(request):
         "week_param": week_start.isoformat(),
         # Phase 19d: the page header, the Today buttons and dimmed past events.
         "event_total": sum(len(group["events"]) for group in grouped),
-        "now": timezone.now(),
+        "now": now,
         "today_month_param": today.replace(day=1).strftime("%Y-%m"),
         "today_week_param": _sunday_of(today).isoformat(),
     }
     if view in ("", "month"):
-        context["month"] = _month_grid(visible, month_start, today)
+        context["month"] = _month_grid(on_calendar, month_start, today)
     # The phone's week strip shows above the list too, so the default view needs it.
     if view in ("", "week"):
-        context["week"] = _week_days(visible, week_start, today)
+        context["week"] = _week_days(on_calendar, week_start, today)
     scope["scope_events"] = (
         context["month"]["event_count"] if context.get("month") else context["event_total"]
     )
     return render(request, "resources/events.html", context)
+
+
+def _past_toggles(request, view, past):
+    """The "Show past events" links: ``{"kind", "on", "url"}``, where the URL turns it the other
+    way and keeps everything else. With no ``?view=`` the page holds both the calendar and the list,
+    which default differently, so there is one for each and CSS shows the one that fits."""
+    kinds = {"list": ["list"], "": ["calendar", "list"]}.get(view, ["calendar"])
+    kept = [
+        (key, value) for key, values in request.GET.lists() for value in values if key != "past"
+    ]
+    toggles = []
+    for kind in kinds:
+        on = past == "1" or (past == "" and kind == "calendar")
+        url = "?" + urlencode([*kept, ("past", "0" if on else "1")])
+        toggles.append({"kind": kind, "on": on, "url": url})
+    return toggles
 
 
 def _scope_url(request, clubs, pick=None):
@@ -239,7 +262,11 @@ def events_scope(request, selected_club_ids):
     registered = EventRegistration.objects.filter(
         event=OuterRef("pk"),
         user=user,
-        status__in=[EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED],
+        status__in=[
+            EventRegistration.Status.REGISTERED,
+            EventRegistration.Status.WAITLISTED,
+            EventRegistration.Status.COMPLETED,  # what "registered" becomes once an event ends
+        ],
     )
     result["filter"] = (
         Q(club_id__in=my_club_ids)
@@ -400,6 +427,7 @@ def _month_grid(events, month_start, today):
                     "date": day,
                     "in_month": day.month == month_start.month,
                     "is_today": day == today,
+                    "is_past": day < today,
                     "events": by_day.get(day, []),
                 }
                 for day in week

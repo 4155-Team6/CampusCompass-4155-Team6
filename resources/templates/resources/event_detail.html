@@ -47,7 +47,7 @@
         {% if event.course_tag %}<span class="cc-pill cc-pill--mute">{{ event.course_tag }}</span>{% endif %}
         {% if event.club_id is None %}<span class="cc-pill cc-pill--mute">{{ event.get_meeting_mode_display }}</span><span class="cc-pill cc-pill--mute">{{ event.get_visibility_display }}</span>{% endif %}
         {% if event.members_only %}<span class="cc-pill cc-pill--food">Members only</span>{% endif %}
-        {% if event.status == "cancelled" %}<span class="cc-pill cc-pill--warn">Cancelled</span>{% elif event.status == "archived" %}<span class="cc-pill cc-pill--warn">Archived</span>{% endif %}
+        {% if event.status == "cancelled" %}<span class="cc-pill cc-pill--warn">Cancelled</span>{% elif event.status == "archived" %}<span class="cc-pill cc-pill--warn">Archived</span>{% elif ended %}<span class="cc-pill cc-pill--mute">This event has passed</span>{% endif %}
       </p>
     </div>
     <div class="cc-resource-actions">
@@ -145,7 +145,7 @@
           <li>
             <span>#{{ row.waitlist_position }} {{ row.user.get_full_name|default:row.user.username }} <span class="cc-muted">{{ row.user.username }}</span></span>
             <span class="cc-row-end">
-              <a class="cc-button cc-button--small" href="{% url 'event_attendee_confirm' event.pk row.user_id 'admit' %}">Admit</a>
+              {% if not ended %}<a class="cc-button cc-button--small" href="{% url 'event_attendee_confirm' event.pk row.user_id 'admit' %}">Admit</a>{% endif %}
               <a class="cc-button cc-button--quiet cc-button--small" href="{% url 'event_attendee_confirm' event.pk row.user_id 'remove' %}">Remove</a>
             </span>
           </li>
@@ -155,7 +155,7 @@
       <p class="cc-muted">No one waitlisted.</p>
     {% endif %}
 
-    {% if event.club_id is None %}
+    {% if event.club_id is None and not ended %}
       <h3>Invite a friend</h3>
       {% if inviteable %}
         <form method="post" action="{% url 'event_invite' event.pk %}" class="cc-form">

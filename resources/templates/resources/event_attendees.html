@@ -70,7 +70,7 @@
                   <p class="cc-muted">{{ row.when }}</p>
                 </div>
                 <span class="cc-pill {% if row.role == 'Guest' %}cc-pill--mute{% else %}cc-pill--acc{% endif %}">{{ row.role }}</span>
-                {% if view.tab == "waitlist" %}
+                {% if view.tab == "waitlist" and not ended %}
                   <a class="cc-button cc-button--small" href="{% url 'event_attendee_confirm' event.pk row.user.pk 'admit' %}{% if return_query %}?{{ return_query }}{% endif %}" aria-label="Admit {{ row.name }} past capacity">Admit past capacity</a>
                 {% endif %}
                 {% if view.tab != "removed" %}

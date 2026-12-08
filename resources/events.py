@@ -115,8 +115,9 @@ def _lock_room_of(event: Event) -> None:
 
 def _notify_about(event: Event, **notification) -> None:
     """``notify`` for a message about ``event``. A demo session sends none, even to a real student
-    who joined it. (Its emails are stopped in ``event_emails``.)"""
-    if not event.is_demo:
+    who joined it, and neither does an event that has ended. (Their emails are stopped in
+    ``event_emails``.)"""
+    if not event.is_demo and event.end_time > timezone.now():
         notify(**notification)
 
 
@@ -480,8 +481,10 @@ def _promote_next_waitlisted(event: Event) -> None:
     """Moves the first waitlisted registrant into the seat a cancellation
     or removal just freed, notifies them, then closes the gap in the
     remaining waitlist positions. Assumes the caller already holds the
-    row lock on ``event``.
+    row lock on ``event``. Nobody moves up once the event has ended.
     """
+    if event.end_time <= timezone.now():
+        return
     next_up = (
         EventRegistration.objects.filter(event=event, status=EventRegistration.Status.WAITLISTED)
         .order_by("waitlist_position")
@@ -570,7 +573,8 @@ def unregister_from_event(*, user, event: Event) -> EventRegistration:
         registration.status = EventRegistration.Status.CANCELLED
         registration.waitlist_position = None
         registration.save()
-        activity.record(event, user, activity.Kind.LEFT)
+        if event.end_time > timezone.now():  # the host is not told about a past event
+            activity.record(event, user, activity.Kind.LEFT)
         if was_registered:
             _promote_next_waitlisted(event)
         else:
@@ -625,6 +629,8 @@ def admit_past_capacity(*, actor, event: Event, user) -> EventRegistration:
     with transaction.atomic():
         _lock_room_of(event)
         event = Event.objects.select_for_update().get(pk=event.pk)
+        if event.end_time <= timezone.now():
+            raise ValidationError(EVENT_ALREADY_ENDED)
         if event.members_only and not _is_active_member(user, event.club):
             raise ValidationError(MEMBERS_ONLY_EVENT)
         registration = EventRegistration.objects.filter(user=user, event=event).first()
@@ -863,6 +869,8 @@ def invite_to_session(*, actor, event: Event, user) -> EventRegistration:
         raise ValidationError(INVITE_NOT_A_FRIEND)
     if event.status != Event.Status.ACTIVE:
         raise ValidationError(EVENT_NOT_ACCEPTING_REGISTRATIONS)
+    if event.end_time <= timezone.now():
+        raise ValidationError(EVENT_ALREADY_ENDED)
 
     existing = EventRegistration.objects.filter(user=user, event=event).first()
     if existing is not None:
