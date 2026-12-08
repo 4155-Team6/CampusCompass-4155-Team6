@@ -94,11 +94,11 @@ def _users(ids):
 
 
 def _event(pk):
-    """The event an email is about, or None when there is nothing to send: it was deleted, or it is
-    a demo session."""
+    """The event an email is about, or None when there is nothing to send: it was deleted, has
+    ended, or is a demo session."""
     return (
         Event.objects.select_related("club", "building", "resource")
-        .filter(pk=pk, is_demo=False)
+        .filter(pk=pk, is_demo=False, end_time__gt=timezone.now())
         .first()
     )
 

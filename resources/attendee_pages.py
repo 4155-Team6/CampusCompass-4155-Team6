@@ -207,6 +207,7 @@ def event_attendees(request, pk):
         "resources/event_attendees.html",
         {
             "event": event,
+            "ended": event.end_time <= timezone.now(),
             "view": view,
             "tabs": [
                 {
