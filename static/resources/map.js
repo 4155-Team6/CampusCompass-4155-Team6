@@ -827,6 +827,13 @@
     else renderIdle();
   }
 
+  /** "N known issues" (open and in-progress reports), or null when there are none. */
+  function issueChip(place) {
+    var n = place && place.known_issues;
+    if (!n) return null;
+    return el("span", { className: "cc-issue-chip" }, [n + (n === 1 ? " known issue" : " known issues")]);
+  }
+
   function resourceItem(r, subtitle) {
     var category = displayCategory(r) || r.categories[0];
     var key = category ? category.icon_key : "default";
@@ -837,6 +844,7 @@
           el("span", { className: "cc-item-name" }, [r.name]),
           el("span", { className: "cc-item-sub" }, [subtitle]),
         ]),
+        issueChip(r),
         crowdTag(r),
       ]),
     ]);
@@ -1502,14 +1510,16 @@
       nodes.push(el("div", { className: "cc-hover-head" }, [el("strong", {}, [place.name])]));
       nodes.push(el("p", { className: "cc-meta" }, [[parkingTypeLabel(place), place.permit_type].filter(Boolean).join(" · ")]));
       nodes.push(parkingLevelNode(place));
+      nodes.push(issueChip(place));
     } else {
       var pill = accessPill(kind, place);
       nodes.push(el("div", { className: "cc-hover-head" }, [el("strong", {}, [place.name]), pillNode(pill.label, pill.tone)]));
       nodes.push(el("p", { className: "cc-meta" }, [accessLine(kind, place)]));
       nodes.push(crowdNode(place));
       nodes.push(el("p", { className: "cc-meta" }, [place.tip_count ? tipCountText(place.tip_count) : "No active tips"]));
+      nodes.push(issueChip(place));
     }
-    hoverCard.replaceChildren.apply(hoverCard, nodes);
+    hoverCard.replaceChildren.apply(hoverCard, nodes.filter(Boolean));
     hoverCard.hidden = false;
     var box = app.getBoundingClientRect();
     var pin = found.node.getBoundingClientRect();
@@ -1596,6 +1606,7 @@
             el("span", { className: "cc-item-name" }, [p.name]),
             el("span", { className: "cc-item-sub" }, [parkingItemSub(p)]),
           ]),
+          issueChip(p),
         ]
       ),
     ]);
@@ -1666,6 +1677,7 @@
             el("span", { className: "cc-item-name" }, [b.name]),
             el("span", { className: "cc-item-sub" }, ["Building " + b.campus_number + " · " + count]),
           ]),
+          issueChip(b),
           el(
             "button",
             {
