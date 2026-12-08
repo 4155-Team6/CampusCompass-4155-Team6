@@ -80,6 +80,10 @@
   filter: invert(1) hue-rotate(180deg) saturate(0.3) brightness(0.8) contrast(0.85);
 }
 
+.map-page .cc-map.cc-map--satellite .leaflet-tile-pane {
+  filter: none;
+}
+
 .cc-map {
   position: absolute;
   inset: 0;
@@ -1137,7 +1141,87 @@ a.cc-link:hover {
 
 /* ---- phones: search and chips on top, the panel is a bottom sheet over the map ---- */
 
+/* Map / Satellite toggle, top right; it slides left of the panel like the other controls. */
+.map-page .cc-layers {
+  display: flex;
+  gap: 0.125rem;
+  margin: 1.5rem 1.5rem 0 0;
+  padding: 0.125rem;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px var(--shadow);
+}
+
+.map-page .cc-layers[hidden] {
+  display: none;
+}
+
+.cc-layers button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.cc-layers button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.cc-layers button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.cc-app--panel .leaflet-top.leaflet-right {
+  right: 25rem;
+}
+
+.cc-pin-name {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.1rem 0.45rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cc-map--names .cc-pin-name {
+  display: block;
+}
+
 @media (max-width: 759px) {
+  .map-page .cc-layers {
+    margin: calc(var(--cc-float-bottom, 9rem) + 0.5rem) 0.75rem 0 0;
+  }
+
+  /* The panel is a bottom sheet here, so nothing is beside it to make room for. */
+  .cc-app--panel .leaflet-top.leaflet-right {
+    right: 0;
+  }
+
+  .cc-app--panel .leaflet-bottom.leaflet-right {
+    right: 0;
+    bottom: var(--cc-sheet-height, 0px);
+  }
+
   /* The site nav is a fixed bottom tab bar here, so the map stops above it and the
      bottom sheet is never covered. site.css pads the body by the same amount. */
   .cc-app {
