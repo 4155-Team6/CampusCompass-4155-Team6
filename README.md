@@ -249,7 +249,7 @@ seed creates is listed in [`docs/demo-data-expansion.md`](docs/demo-data-expansi
 
 ```bash
 DEMO_SEED_ENABLED=true python manage.py seed_study_demo --dry-run  # show it, save nothing
-DEMO_SEED_ENABLED=true python manage.py seed_study_demo            # --target 10 --cleanup-days 2
+DEMO_SEED_ENABLED=true python manage.py seed_study_demo            # --target 10 --cleanup-days 90
 ```
 
 Keeps the Study groups page populated: it tops the upcoming demo sessions up to
