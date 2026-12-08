@@ -126,6 +126,8 @@
       clearTimeout(timer);
     }
   });
+  // A page that has just seen something change (My reports) asks the bell to look now.
+  document.addEventListener("cc:updates-changed", poll);
   window.addEventListener("focus", function () {
     if (document.visibilityState === "visible") poll();
   });

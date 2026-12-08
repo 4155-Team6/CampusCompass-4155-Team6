@@ -86,6 +86,7 @@ urlpatterns = [
     path("profile/edit/", student_views.profile_edit, name="profile_edit"),
     path("profile/clubs/", student_views.my_clubs_page, name="my_clubs"),
     path("profile/reports/", report_views.my_reports, name="my_reports"),
+    path("reports/mine/updates/", report_views.my_report_updates, name="my_report_updates"),
     path("reports/<int:pk>/reopen/", report_views.report_reopen, name="report_reopen"),
     path("profile/email/", email_settings.email_settings, name="email_settings"),
     path(

@@ -1,12 +1,17 @@
 """My reports, the "add my voice" and "reopen" actions, and the form's live suggestions. The
 report form itself is ``views.submit_report``."""
 
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST, require_safe
 
 from . import my_reports as my_report_cards
@@ -77,6 +82,44 @@ def report_suggest(request):
     )
 
 
+# A change is stamped before its transaction commits, so each poll looks back a little past the
+# last one. The page ignores a card it already shows.
+_POLL_OVERLAP = timedelta(seconds=10)
+
+
+@require_safe
+def my_report_updates(request):
+    """``?since=<ISO time>``: the student's cards whose status changed after it, as
+    ``{"since": <what to send next>, "reports": [{"id", "changed", "html"}]}``. 401 JSON when signed
+    out, like the bell's summary: a script asks, so there is no redirect."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Sign in to see your reports."}, status=401)
+    try:
+        since = parse_datetime(request.GET.get("since", ""))
+    except ValueError:
+        since = None  # well formed but impossible, e.g. month 13: refused below
+    if since is None or timezone.is_naive(since):
+        return JsonResponse({"error": "since must be an ISO time with an offset."}, status=400)
+    cursor = timezone.now() - _POLL_OVERLAP
+    response = JsonResponse(
+        {
+            "since": cursor.isoformat(),
+            "reports": [
+                {
+                    "id": card["id"],
+                    "changed": card["changed"],
+                    "html": render_to_string(
+                        "resources/_my_report_card.html", {"card": card}, request=request
+                    ),
+                }
+                for card in my_report_cards.cards(request.user, changed_since=since)
+            ],
+        }
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 @require_safe
 @login_required
 def my_reports(request):
@@ -89,6 +132,7 @@ def my_reports(request):
             "show": show,
             "filters": [(key, label) for key, (label, _) in my_report_cards.FILTERS.items()],
             "cards": my_report_cards.cards(request.user, show=show),
+            "since": (timezone.now() - _POLL_OVERLAP).isoformat(),
         },
     )
 

@@ -4277,3 +4277,33 @@ a.cc-issue-chip {
   border-radius: 8px;
   padding: 0.5rem 0.75rem;
 }
+
+.cc-live {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+.cc-live[hidden] {
+  display: none;
+}
+
+.cc-live::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.cc-updated {
+  background: var(--report-progress-bg);
+  color: var(--report-progress-ink);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  max-width: 40rem;
+  overflow-wrap: anywhere;
+}

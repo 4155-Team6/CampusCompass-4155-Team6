@@ -407,3 +407,39 @@ def test_two_staff_changing_at_once_leave_one_consistent_result(report, staff):
     assert report.resolved_by == (staff if winner == RESOLVED else None)
     assert bool(report.fixed_at) == (winner == RESOLVED)
     assert Notification.objects.count() == 2
+
+
+# --- live updates ----------------------------------------------------------------------------
+
+
+def _updates(client, since):
+    return client.get(reverse("my_report_updates"), {"since": since.isoformat()})
+
+
+def test_updates_return_only_my_changed_reports(report, staff, voter):
+    Report.objects.create(
+        user=voter, target_type="building", target_id=report.target_id, title="Untouched"
+    )
+    theirs = Report.objects.create(
+        user=_user("stranger"), target_type="building", target_id=report.target_id, title="Theirs"
+    )
+    start = timezone.now()
+    client = _as(voter)
+    assert _updates(client, start).json()["reports"] == []
+    change_status(report, IN_PROGRESS, actor=staff)
+    change_status(theirs, IN_PROGRESS, actor=staff)
+    data = _updates(client, start).json()
+    assert [row["id"] for row in data["reports"]] == [report.pk]
+    assert "In progress" in data["reports"][0]["html"]
+    assert "staffer" not in data["reports"][0]["html"] and data["since"]
+    assert _updates(client, timezone.now()).json()["reports"] == []
+
+
+def test_updates_need_login(client):
+    assert _updates(client, timezone.now()).status_code == 401
+
+
+@pytest.mark.parametrize("since", ["", "soon", "2026-13-01T00:00:00+00:00", "2026-12-01T00:00:00"])
+def test_updates_refuse_a_bad_time(author, since):
+    response = _as(author).get(reverse("my_report_updates"), {"since": since})
+    assert response.status_code == 400
