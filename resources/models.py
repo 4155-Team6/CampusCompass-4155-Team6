@@ -20,14 +20,15 @@ and that is by design, not a gap.
   no expiry — the plan's Phase 5 Task 8 spec).
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateTimeRangeField, RangeOperators
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
+from django.db.models import Q
 from django.db.models.functions import Greatest, Least, Lower
 from django.utils import timezone
 
@@ -352,6 +353,31 @@ class ParkingFacility(models.Model):
             raise ValidationError({"contact_email": problem})
 
 
+class ReportQuerySet(models.QuerySet):
+    def visible_for(self, target_type, target_id, *, now=None):
+        """The reports on one building, resource or parking facility that students may be shown:
+        open, in progress, or fixed within ``REPORT_FIXED_VISIBLE_DAYS``. Reports on that target
+        itself only (a building's does not include its resources'). Raises ``ValueError`` for any
+        other target type, so reports about club announcements never reach a student list."""
+        if target_type not in Report.PLACE_TYPES:
+            raise ValueError(f"{target_type!r} is not a place that reports are listed for.")
+        now = now or timezone.now()
+        fixed_since = now - timedelta(days=settings.REPORT_FIXED_VISIBLE_DAYS)
+        return self.filter(
+            Q(status__in=[Report.Status.OPEN, Report.Status.IN_PROGRESS])
+            | Q(status=Report.Status.RESOLVED, fixed_at__gte=fixed_since),
+            target_type=target_type,
+            target_id=target_id,
+        )
+
+    def possible_duplicates(self, target_type, target_id, issue_type, *, now=None):
+        """The ``visible_for`` reports with the same issue type. None when the issue type is
+        blank: two reports of unknown type are not known to be about the same thing."""
+        if not issue_type:
+            return self.none()
+        return self.visible_for(target_type, target_id, now=now).filter(issue_type=issue_type)
+
+
 class Report(models.Model):
     """A student's report that campus information needs correction.
 
@@ -364,7 +390,15 @@ class Report(models.Model):
     but leaves the report in the queue. Open campus-info corrections must not
     vanish because the submitter's account was removed. New submissions still
     attach a user; null only happens after that user is deleted.
+
+    Change ``status`` only through ``reports.change_status``, which keeps ``status_changed_at``,
+    ``fixed_at``, ``reopened_count`` and ``resolved_by`` in step with it.
     """
+
+    class IssueType(models.TextChoices):
+        CLOSED_OR_BROKEN = "closed_or_broken", "Closed or broken"
+        WRONG_INFORMATION = "wrong_information", "Wrong information"
+        SAFETY_OR_ACCESS = "safety_or_access", "Safety or access"
 
     class TargetType(models.TextChoices):
         BUILDING = "building", "Building"
@@ -378,6 +412,16 @@ class Report(models.Model):
         RESOLVED = "resolved", "Resolved"
         DISMISSED = "dismissed", "Dismissed"
 
+    PLACE_TYPES = (TargetType.BUILDING, TargetType.RESOURCE, TargetType.PARKING)
+    TITLE_MAX = 80
+    # What students read; staff see the Status labels.
+    STUDENT_STATUS_LABELS = {
+        Status.OPEN: "Reported",
+        Status.IN_PROGRESS: "In progress",
+        Status.RESOLVED: "Fixed",
+        Status.DISMISSED: "Closed",
+    }
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -387,8 +431,18 @@ class Report(models.Model):
     )
     target_type = models.CharField(max_length=20, choices=TargetType.choices)
     target_id = models.PositiveBigIntegerField()
-    description = models.TextField()
+    # The short summary shown in lists. save() fills it in when a report arrives without one.
+    title = models.CharField(max_length=TITLE_MAX)
+    issue_type = models.CharField(max_length=20, choices=IssueType.choices, blank=True)
+    description = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    status_note = models.CharField(max_length=200, blank=True)  # shown to students
+    status_changed_at = models.DateTimeField(null=True, blank=True)
+    fixed_at = models.DateTimeField(null=True, blank=True)
+    reopened_count = models.PositiveSmallIntegerField(default=0)
+    previous_report = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="followups"
+    )
     resolved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -398,12 +452,25 @@ class Report(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = ReportQuerySet.as_manager()
+
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["target_type", "target_id"])]
+        constraints = [
+            models.CheckConstraint(condition=~Q(title=""), name="report_title_not_blank")
+        ]
 
     def __str__(self) -> str:
         return f"{self.get_target_type_display()} report #{self.target_id} ({self.status})"
+
+    @property
+    def student_status(self) -> str:
+        return self.STUDENT_STATUS_LABELS[self.status]
+
+    def voice_count(self) -> int:
+        """How many students have this report, its author included."""
+        return self.voices.count()
 
     def clean(self):
         # Mirrors save()'s check so Django admin's "Add" form surfaces the
@@ -420,11 +487,40 @@ class Report(models.Model):
         # registrations (Phase 5 Task 7). Updates (status changes in admin)
         # do not consume a slot. Also enforced in clean() (see above) so the
         # admin's "Add" form rejects this before save() is ever called.
-        if self._state.adding and self.user_id:
+        adding = self._state.adding
+        if adding and self.user_id:
             from resources.rate_limit import assert_can_submit
 
             assert_can_submit(self.user)
-        super().save(*args, **kwargs)
+        if adding and not self.title.strip():
+            from resources.reports import default_title
+
+            self.title = default_title(self.target_type, self.target_id, self.issue_type)
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if adding and self.user_id:
+                ReportVoice.objects.get_or_create(report=self, user_id=self.user_id)
+
+
+class ReportVoice(models.Model):
+    """One student standing behind a report. The author is the first."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="report_voices"
+    )
+    report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="voices")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "report"], name="reportvoice_user_report_unique"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} on report {self.report_id}"
 
 
 class ClubQuerySet(models.QuerySet):

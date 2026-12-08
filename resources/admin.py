@@ -17,6 +17,7 @@ from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from django.core.exceptions import ValidationError
+from django.db.models import Count
 from django.shortcuts import render
 from django.urls import path, reverse
 from django.utils import timezone
@@ -47,6 +48,7 @@ from .models import (
     NotificationState,
     ParkingFacility,
     Report,
+    ReportVoice,
     Resource,
     RoomBlock,
     RoomBooking,
@@ -56,7 +58,7 @@ from .models import (
     Tip,
     TipVote,
 )
-from .reports import is_stale
+from .reports import change_status, check_transition, is_stale
 from .room_rules import DEMO_RESERVATION_LABEL
 from .widgets import LatLngMapWidget
 
@@ -169,16 +171,61 @@ class ParkingFacilityAdmin(admin.ModelAdmin):
     search_fields = ("name",)
 
 
+class ReportVoiceInline(admin.TabularInline):
+    """Who is behind a report. Read-only: a voice is a student's own act."""
+
+    model = ReportVoice
+    fields = readonly_fields = ("user", "created_at")
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+class ReportAdminForm(forms.ModelForm):
+    """Holds a status edit to the same rules as ``reports.change_status``."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.stored_status = self.instance.status
+
+    def clean(self):
+        cleaned = super().clean()
+        new = cleaned.get("status")
+        if new and new != self.stored_status:
+            try:
+                check_transition(
+                    self.stored_status,
+                    new,
+                    actor=self.current_user,
+                    fixed_at=self.instance.fixed_at,
+                    now=timezone.now(),
+                )
+            except ValidationError as error:
+                self.add_error("status", error)
+        return cleaned
+
+
 @admin.register(Report)
 class ReportAdmin(admin.ModelAdmin):
     """Shared queue for campus-information reports. Conflicting reports stay
     as separate rows — nothing is merged or overwritten."""
 
+    form = ReportAdminForm
+    inlines = (ReportVoiceInline,)
+    raw_id_fields = ("previous_report",)
     list_display = (
         "id",
-        "target_type",
-        "target_id",
+        "title",
         "status",
+        "place",
+        "voice_total",
+        "target_type",
+        "issue_type",
         "stale",
         "description",
         "target_contact",
@@ -187,10 +234,49 @@ class ReportAdmin(admin.ModelAdmin):
         "resolved_by",
         "created_at",
     )
-    list_filter = ("target_type", "status")
-    search_fields = ("description",)
-    readonly_fields = ("created_at", "stale", "target_contact", "contact_email_link")
+    list_filter = ("target_type", "status", "issue_type")
+    search_fields = ("title", "description")
+    # reports.change_status sets these.
+    readonly_fields = (
+        "status_changed_at",
+        "fixed_at",
+        "reopened_count",
+        "resolved_by",
+        "created_at",
+        "stale",
+        "target_contact",
+        "contact_email_link",
+    )
     ordering = ("-created_at",)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(voice_total=Count("voices"))
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        form.current_user = request.user
+        return form
+
+    def save_model(self, request, obj, form, change):
+        """Save, sending any status change through ``reports.change_status``."""
+        new = obj.status
+        if new == form.stored_status:
+            super().save_model(request, obj, form, change)
+            return
+        # A note left over from the earlier status is not carried to the new one.
+        note = obj.status_note if "status_note" in form.changed_data else ""
+        obj.status = form.stored_status
+        super().save_model(request, obj, form, change)
+        change_status(obj, new, actor=request.user, note=note)
+
+    @admin.display(description="Voices", ordering="voice_total")
+    def voice_total(self, obj):
+        return obj.voice_total
+
+    @admin.display(description="Place")
+    def place(self, obj):
+        contact = self._contact(obj)
+        return contact.target_label if contact else "Target no longer exists"
 
     @admin.display(description="Stale", boolean=True)
     def stale(self, obj):
