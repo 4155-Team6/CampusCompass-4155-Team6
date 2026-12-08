@@ -17,6 +17,7 @@ from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import render
 from django.urls import path, reverse
@@ -58,7 +59,7 @@ from .models import (
     Tip,
     TipVote,
 )
-from .reports import change_status, check_transition, is_stale
+from .reports import TRANSITIONS, change_status, check_transition, is_stale, participants
 from .room_rules import DEMO_RESERVATION_LABEL
 from .widgets import LatLngMapWidget
 
@@ -187,16 +188,36 @@ class ReportVoiceInline(admin.TabularInline):
 
 
 class ReportAdminForm(forms.ModelForm):
-    """Holds a status edit to the same rules as ``reports.change_status``."""
+    """Holds a status change to the same rules as ``reports.change_status``. On the change page the
+    status moves only by its buttons (``_transition``, with ``transition_note``); the add page keeps
+    the status and note fields."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.stored_status = self.instance.status
+        # A new row starts open, whatever status the add form asks for.
+        self.stored_status = (
+            Report.Status.OPEN if self.instance._state.adding else (self.instance.status)
+        )
+
+    def requested_change(self):
+        """``(new status, note)`` asked for, or None."""
+        if self.instance._state.adding:
+            new = self.cleaned_data.get("status")
+            note = self.cleaned_data.get("status_note", "")
+        else:
+            new = self.data.get("_transition")
+            note = self.data.get("transition_note", "").strip()
+        if not new or (self.instance._state.adding and new == self.stored_status):
+            return None
+        return new, note
 
     def clean(self):
         cleaned = super().clean()
-        new = cleaned.get("status")
-        if new and new != self.stored_status:
+        change = self.requested_change()
+        if change:
+            new, note = change
+            if new not in Report.Status.values:
+                raise ValidationError("That is not a report status.")
             try:
                 check_transition(
                     self.stored_status,
@@ -204,9 +225,10 @@ class ReportAdminForm(forms.ModelForm):
                     actor=self.current_user,
                     fixed_at=self.instance.fixed_at,
                     now=timezone.now(),
+                    note=note,
                 )
             except ValidationError as error:
-                self.add_error("status", error)
+                self.add_error(None, error)
         return cleaned
 
 
@@ -222,6 +244,7 @@ class ReportAdmin(admin.ModelAdmin):
         "id",
         "title",
         "status",
+        "history",
         "place",
         "voice_total",
         "target_type",
@@ -257,17 +280,53 @@ class ReportAdmin(admin.ModelAdmin):
         form.current_user = request.user
         return form
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        # On the change page these move only by the status buttons.
+        return (*fields, "status", "status_note", "history") if obj else fields
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        """Lock the report before it is read, so two staff saving at once take turns and the
+        second is checked against what the first one did."""
+        if request.method != "POST" or not (object_id or "").isdigit():
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        with transaction.atomic():
+            Report.objects.select_for_update().filter(pk=object_id).first()
+            return super().changeform_view(request, object_id, form_url, extra_context)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        if obj is not None:
+            context["transitions"] = [
+                (new, Report.STUDENT_STATUS_LABELS[new]) for new in TRANSITIONS[obj.status]
+            ]
+            context["students_behind"] = participants(obj).count()
+            context["transition_note"] = request.POST.get("transition_note", "")
+            context["history_hint"] = self.history(obj)
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
     def save_model(self, request, obj, form, change):
-        """Save, sending any status change through ``reports.change_status``."""
-        new = obj.status
-        if new == form.stored_status:
+        """Save the edited fields, then make any status change through ``change_status``."""
+        requested = form.requested_change()
+        if change:
+            # Only what was edited: writing the whole row could undo someone else's change.
+            edited = {f.name for f in obj._meta.concrete_fields} & set(form.changed_data)
+            obj.save(update_fields=edited)
+        else:
+            obj.status, obj.status_note = form.stored_status, ""
             super().save_model(request, obj, form, change)
-            return
-        # A note left over from the earlier status is not carried to the new one.
-        note = obj.status_note if "status_note" in form.changed_data else ""
-        obj.status = form.stored_status
-        super().save_model(request, obj, form, change)
-        change_status(obj, new, actor=request.user, note=note)
+        if requested:
+            new, note = requested
+            change_status(obj, new, actor=request.user, note=note)
+
+    @admin.display(description="History")
+    def history(self, obj):
+        hints = []
+        if obj.reopened_count:
+            times = "time" if obj.reopened_count == 1 else "times"
+            hints.append(f"Reopened {obj.reopened_count} {times}")
+        if obj.previous_report_id:
+            hints.append("Follow-up to an earlier report")
+        return ", ".join(hints) or "-"
 
     @admin.display(description="Voices", ordering="voice_total")
     def voice_total(self, obj):
