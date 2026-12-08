@@ -1,0 +1,32 @@
+{% comment %}
+  One report on My reports (also what the live update swaps in). Needs ``card`` (my_reports.cards).
+{% endcomment %}
+<li class="cc-myreport" id="report-{{ card.id }}" data-changed="{{ card.changed }}" data-title="{{ card.title }}" data-status="{{ card.status_label }}">
+  <div class="cc-myreport-head">
+    <div class="cc-issue-text">
+      <h2 class="cc-issue-title">{{ card.title }}</h2>
+      <p class="cc-muted">{{ card.place }} · {{ card.who }}</p>
+      {% if card.when %}<p class="cc-muted">{{ card.when }}</p>{% endif %}
+    </div>
+    {% include "resources/_report_status.html" with status=card.status label=card.status_label %}
+  </div>
+  {% if card.steps %}
+    <ol class="cc-track" aria-hidden="true">
+      {% for step in card.steps %}<li{% if step.done %} class="cc-track-done"{% endif %}>{{ step.label }}</li>{% endfor %}
+    </ol>
+  {% endif %}
+  {% if card.note %}
+    <div class="cc-myreport-note">
+      <p class="cc-muted">Staff note{% if card.noted_on %}, {{ card.noted_on }}{% endif %}</p>
+      <p>{{ card.note }}</p>
+    </div>
+  {% endif %}
+  {% if card.days_left %}
+    <form method="post" action="{% url 'report_reopen' card.id %}">
+      {% csrf_token %}
+      <button type="submit" class="cc-btn">Still broken? Reopen · {{ card.days_left }} day{{ card.days_left|pluralize }} left</button>
+    </form>
+  {% elif card.report_again %}
+    <p><a class="cc-button cc-button--quiet" href="{% url 'report_new' %}?again={{ card.id }}">Report again</a></p>
+  {% endif %}
+</li>

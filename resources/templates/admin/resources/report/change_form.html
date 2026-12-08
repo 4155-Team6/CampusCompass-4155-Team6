@@ -1,0 +1,28 @@
+{% extends "admin/change_form.html" %}
+
+{% block form_top %}
+  {# Enter in a text field presses the form's first submit button: make that plain Save, not a status change. #}
+  {% if transitions is not None %}<input type="submit" name="_save" value="Save" tabindex="-1" aria-hidden="true" style="display:none">{% endif %}
+{% endblock %}
+
+{% block after_field_sets %}
+  {{ block.super }}
+  {% if transitions is not None %}
+    <fieldset class="module aligned" id="status-control">
+      <h2>Change status</h2>
+      <div class="form-row"><p>Now: <strong>{{ original.student_status }}</strong>{% if history_hint != "-" %} · {{ history_hint }}{% endif %}</p></div>
+      {% if transitions %}
+        <div class="form-row">
+          <label for="transition_note">Note shown to students (optional, required to close)</label>
+          <input type="text" id="transition_note" name="transition_note" maxlength="200" class="vTextField" value="{{ transition_note }}">
+        </div>
+        <div class="form-row">
+          {% for value, label in transitions %}<button type="submit" class="button" name="_transition" value="{{ value }}">{{ label }}</button> {% endfor %}
+          <p class="help">Changing the status notifies {{ students_behind }} student{{ students_behind|pluralize }}.</p>
+        </div>
+      {% else %}
+        <div class="form-row"><p>This report is closed. Its status cannot change.</p></div>
+      {% endif %}
+    </fieldset>
+  {% endif %}
+{% endblock %}

@@ -59,7 +59,7 @@ def test_staff_can_make_exactly_the_allowed_transitions(current, new):
     report = _set(_report(), status=current)
     if (current, new) in ALLOWED:
         now = timezone.now()
-        change_status(report, new, actor=staff, now=now)
+        change_status(report, new, actor=staff, now=now, note="Why.")
         report.refresh_from_db()
         assert report.status == new
         assert report.status_changed_at == now
@@ -263,12 +263,12 @@ def test_admin_shows_title_place_and_voices(admin_client):
 def test_an_admin_status_edit_follows_the_rules(admin_client):
     report = _set(_report(), status_note="Waiting on a part.")
     url = reverse("admin:resources_report_change", args=[report.pk])
-    assert admin_client.post(url, _admin_data(report, status=RESOLVED)).status_code == 302
+    assert admin_client.post(url, _admin_data(report, _transition=RESOLVED)).status_code == 302
     report.refresh_from_db()
     assert report.status == RESOLVED and report.fixed_at and report.resolved_by
     assert report.status_note == ""
 
-    refused = admin_client.post(url, _admin_data(report, status=DISMISSED))
+    refused = admin_client.post(url, _admin_data(report, _transition=DISMISSED))
     assert refused.status_code == 200
     assert "cannot be changed to dismissed" in refused.content.decode()
     report.refresh_from_db()
